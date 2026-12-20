@@ -131,16 +131,20 @@ export function startJanken(config: JankenConfig, players: string[], now: number
   };
 }
 
+/** After this many あいこ in a row, a round with all three hands is decided by score. */
+export const AIKO_LIMIT = 3;
+
 /**
- * Which hands win this round. Two kinds: the usual. All three kinds (common with many people):
- * each hand scores the players it beats minus the players it loses to, and the best score wins.
- * Returns [] for あいこ.
+ * Which hands win this round. Two kinds: the usual. All three kinds: あいこ, unless `tiebreak`
+ * (after あいこ 3回連続): each hand scores the players it beats minus the players it loses to,
+ * and the best score wins. Returns [] for あいこ.
  */
-export function winningHands(hands: Hand[]): Hand[] {
+export function winningHands(hands: Hand[], tiebreak = false): Hand[] {
   const count = (h: Hand) => hands.filter((x) => x === h).length;
   const present = HANDS.filter((h) => count(h) > 0);
   if (present.length <= 1) return [];
   if (present.length === 2) return present.filter((h) => present.includes(BEATS[h]));
+  if (!tiebreak) return [];
   const loseTo = (h: Hand) => HANDS.find((x) => BEATS[x] === h)!;
   const score = (h: Hand) => count(BEATS[h]) - count(loseTo(h));
   const best = Math.max(...present.map(score));
@@ -151,7 +155,11 @@ export function winningHands(hands: Hand[]): Hand[] {
 /** Missing hands are picked at random. Then 勝ち残り keeps the winners, 負け残り keeps the losers. */
 export function resolveJanken(j: JankenState, rand: Rand) {
   for (const id of j.alive) if (!j.hands[id]) j.hands[id] = HANDS[Math.floor(rand() * 3)];
-  const win = winningHands(j.alive.map((id) => j.hands[id]));
+  const win = winningHands(
+    j.alive.map((id) => j.hands[id]),
+    (j.aiko ?? 0) >= AIKO_LIMIT,
+  );
+  j.aiko = win.length === 0 ? (j.aiko ?? 0) + 1 : 0;
   const keep = win.length === 0 ? j.alive : j.alive.filter((id) => win.includes(j.hands[id]) === (j.config.rule === "win"));
   const out = j.alive.filter((id) => !keep.includes(id));
   for (const id of out) j.outRound[id] = j.round;

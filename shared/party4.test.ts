@@ -97,8 +97,11 @@ describe("ジャンケン大会", () => {
     expect(winningHands(["rock", "scissors"])).toEqual(["rock"]);
     expect(winningHands(["rock", "rock"])).toEqual([]);
     expect(winningHands(["rock", "scissors", "paper"])).toEqual([]);
-    // rock beats 2 scissors, loses to 1 paper → +1; scissors -2+... paper beats 1 rock, loses to 2 scissors → -1
-    expect(winningHands(["rock", "scissors", "scissors", "paper"])).toEqual(["rock"]);
+    // All three hands are あいこ, until the tiebreak after 3 あいこ in a row.
+    expect(winningHands(["rock", "scissors", "scissors", "paper"])).toEqual([]);
+    // rock beats 2 scissors, loses to 1 paper → +1; scissors beats 1 paper, loses to 1 rock → 0; paper beats 1 rock, loses to 2 scissors → -1
+    expect(winningHands(["rock", "scissors", "scissors", "paper"], true)).toEqual(["rock"]);
+    expect(winningHands(["rock", "scissors", "paper"], true)).toEqual([]);
   });
 
   it("勝ち残り: the last one wins, the first out lose; hands hidden until reveal", () => {
@@ -111,6 +114,23 @@ describe("ジャンケン大会", () => {
     s = send(s, "a", { type: "jankenNext" });
     expect(s.game!.result!.winners).toEqual(["a"]);
     expect(s.game!.result!.losers.sort()).toEqual(["b", "c"]);
+  });
+
+  it("3種類の手はあいこ、3回続いたら勝てる相手が多い手の勝ち", () => {
+    let s = started(["a", "b", "c", "d"], { game: "janken", config: { rule: "win" } });
+    const play = (hs: string[]) => {
+      ["a", "b", "c", "d"].forEach((id, i) => (s = send(s, id, { type: "jankenHand", hand: hs[i] as never })));
+    };
+    for (let k = 0; k < 3; k++) {
+      play(["rock", "paper", "paper", "scissors"]);
+      expect(s.game!.janken!.alive.length).toBe(4);
+      s = send(s, "a", { type: "jankenNext" });
+    }
+    expect(s.game!.janken!.aiko).toBe(3);
+    // rock: beats 1, loses to 2 → -1; paper: beats 1, loses to 1 → 0; scissors: beats 2, loses to 1 → +1
+    play(["rock", "paper", "paper", "scissors"]);
+    expect(s.game!.janken!.alive).toEqual(["d"]);
+    expect(s.game!.janken!.aiko).toBe(0);
   });
 
   it("負け残り: the last one loses", () => {

@@ -353,6 +353,8 @@ export interface JankenState {
   endsAt: number;
   history: { hands: Record<string, Hand>; out: string[] }[];
   outRound: Record<string, number>;
+  /** あいこ in a row. After 3, a round with all three hands is decided by score. */
+  aiko?: number;
   /** Phones only: who still has to choose. */
   waiting?: string[];
 }

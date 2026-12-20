@@ -493,7 +493,7 @@ function JankenSetup({ send }: { send: RoomProps["send"] }) {
         {rule === "win"
           ? "全員が10秒以内に手を選んで一斉にジャンケン。勝った人だけ残り、最後の1人が勝ち。最初に抜けた人が負け。"
           : "全員が10秒以内に手を選んで一斉にジャンケン。負けた人だけ残り、最後の1人が負け。"}
-        3種類の手が全部出たときは、勝てる人数が多い手の勝ちです。
+        3種類の手が出たらあいこ。あいこが3回続いたら、次は勝てる相手が一番多い手の勝ちにします。
       </p>
       <button className="btn primary big" onClick={() => send({ type: "selectGame", game: "janken", config: { rule } })}>
         このゲームで遊ぶ

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
 import { useSecondsLeft, Watching } from "./PartyPlay";
-import { chickenValue, HANDS, HILO_MAX_ROUNDS } from "../../shared/party4";
+import { AIKO_LIMIT, chickenValue, HANDS, HILO_MAX_ROUNDS } from "../../shared/party4";
 import type { Hand, KujiCard } from "../../shared/types";
 import { playCymbal, playOut, playSuccess, playTap } from "../sound";
 
@@ -196,6 +196,13 @@ export function JankenPlay({ state, me, send }: RoomProps) {
             <p className="watch-note">{j.config.rule === "win" ? "負けて抜けました。" : "勝ち抜けました！"}みんなを見守ろう。</p>
           ) : (
             <Watching />
+          )}
+          {(j.aiko ?? 0) > 0 && (
+            <p className="hint">
+              {(j.aiko ?? 0) >= AIKO_LIMIT
+                ? `あいこが${j.aiko}回続いたので、今回は3種類出ても勝てる相手が一番多い手の勝ち！`
+                : `あいこ${j.aiko}回目。あと${AIKO_LIMIT - (j.aiko ?? 0)}回続いたら、勝てる相手が一番多い手の勝ちになります。`}
+            </p>
           )}
           {(j.waiting?.length ?? 0) > 0 && <p className="hint">まだの人：{j.waiting!.map((id) => nameOf(state, id)).join("、")}</p>}
         </>
