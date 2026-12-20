@@ -1,6 +1,6 @@
 // Logic for ハイ＆ロー, くじ引き, ジャンケン大会 and インディアンポーカー.
 
-import type { ChickenState, Hand, HiloGuess, HiloState, PittariState, JankenConfig, JankenState, KujiCard, KujiConfig, KujiState, PokerState } from "./types";
+import type { ChickenState, Hand, HiloGuess, HiloState, PittariConfig, PittariGroup, PittariState, Team, JankenConfig, JankenState, KujiCard, KujiConfig, KujiState, PokerState } from "./types";
 
 type Rand = () => number;
 
@@ -46,11 +46,16 @@ export function startHilo(players: string[], now: number, rand: Rand): HiloState
   return { current, deck, round: 1, alive: order, turn: order[0] ?? "", stage: "guess", endsAt: now + HILO_SECONDS * 1000, history: [], outRound: {} };
 }
 
-/** Draws the next number for the player whose turn it is. Wrong (or no guess) is out; the same number is safe. */
+/** Draws the next number (never the same as the previous one) for the player whose turn it is. Wrong (or no guess) is out. */
 export function resolveHilo(h: HiloState, guess: HiloGuess | null, rand: Rand) {
-  if (h.deck.length === 0) h.deck = newDeck(rand);
   const from = h.current;
-  const to = h.deck.shift()!;
+  // Never the same number as before, so every guess is right or wrong.
+  let i = h.deck.findIndex((n) => n !== from);
+  if (i < 0) {
+    h.deck = newDeck(rand);
+    i = h.deck.findIndex((n) => n !== from);
+  }
+  const [to] = h.deck.splice(i, 1);
   const right = to > from ? "high" : "low";
   const out = to !== from && guess !== right;
   h.history.push({ playerId: h.turn, from, to, guess, out });
@@ -245,19 +250,62 @@ export function judgePoker(p: PokerState, players: string[]) {
 export const PITTARI_MIN = 2;
 export const PITTARI_MAX_PICK = 10;
 
-/** A target that is reachable but not easy: between 3 and 7 per player on average. */
-export function startPittari(players: string[], rand: Rand): PittariState {
-  const n = players.length;
-  return { target: n * 3 + Math.floor(rand() * (n * 4 + 1)), picks: {} };
+/** A target that is reachable but not easy: between 3 and 7 per person on average. */
+function pittariTarget(size: number, rand: Rand): number {
+  return size * 3 + Math.floor(rand() * (size * 4 + 1));
 }
 
-export function pittariSum(p: PittariState): number {
-  return Object.values(p.picks).reduce((a, b) => a + b, 0);
+/** 全員: one group. チーム戦: one group per team, each with its own target. */
+export function startPittari(config: PittariConfig, players: string[], teamOf: (id: string) => Team | null, rand: Rand): PittariState {
+  const mode = config.mode === "team" ? "team" : "solo";
+  const groups: [Team | null, string[]][] =
+    mode === "team"
+      ? (["A", "B"] as Team[]).map((t) => [t, players.filter((id) => teamOf(id) === t)])
+      : [[null, [...players]]];
+  return {
+    config: { mode },
+    groups: groups.map(([team, members]) => ({ team, members, target: pittariTarget(members.length, rand), picks: {}, revealed: false, done: false, tries: [] })),
+    talkers: [],
+  };
 }
 
-/** Exactly the target: everyone wins. Otherwise everyone loses. */
-export function judgePittari(p: PittariState, players: string[]) {
-  return pittariSum(p) === p.target ? { winners: [...players], losers: [] } : { winners: [], losers: [...players] };
+export function pittariGroupOf(p: PittariState, id: string): PittariGroup | undefined {
+  return p.groups.find((gr) => gr.members.includes(id));
+}
+
+export function pittariSum(picks: Record<string, number>): number {
+  return Object.values(picks).reduce((a, b) => a + b, 0);
+}
+
+/** Shows this try's total. Exactly the target finishes the group. */
+export function revealPittari(gr: PittariGroup) {
+  const sum = pittariSum(gr.picks);
+  gr.tries.push({ picks: { ...gr.picks }, sum });
+  gr.revealed = true;
+  if (sum === gr.target) gr.done = true;
+}
+
+export function retryPittari(gr: PittariGroup) {
+  gr.picks = {};
+  gr.revealed = false;
+}
+
+/**
+ * 全員: nobody wins or loses, except that whoever talked loses.
+ * チーム戦: the team with fewer tries wins (a tie is a draw); whoever talked loses either way.
+ */
+export function judgePittari(p: PittariState) {
+  const talked = (id: string) => p.talkers.includes(id);
+  if (p.config.mode !== "team") return { winners: [], losers: [...p.talkers] };
+  const [a, b] = p.groups;
+  const ta = a.done ? a.tries.length : Infinity;
+  const tb = b.done ? b.tries.length : Infinity;
+  if (ta === tb) return { winners: [], losers: [...p.talkers] };
+  const [win, lose] = ta < tb ? [a, b] : [b, a];
+  return {
+    winners: win.members.filter((id) => !talked(id)),
+    losers: [...new Set([...lose.members, ...p.talkers])],
+  };
 }
 
 // ---------------- チキンレース ----------------

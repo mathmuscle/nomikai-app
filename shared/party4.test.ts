@@ -18,7 +18,7 @@ function started(names: string[], spec: GameSpec): RoomState {
 }
 
 describe("ハイ＆ロー", () => {
-  it("takes turns guessing against the previous number; wrong is out; last one wins", () => {
+  it("takes turns guessing against the previous number; never the same number; wrong is out; last one wins", () => {
     let s = started(["a", "b", "c"], { game: "hilo", config: {} });
     const h = s.game!.hilo!;
     h.alive = ["a", "b", "c"];
@@ -30,18 +30,16 @@ describe("ハイ＆ロー", () => {
     s = send(s, "a", { type: "hiloGuess", guess: "high" }); // 7→10 right
     s = send(s, "a", { type: "hiloNext" });
     expect(s.game!.hilo!.turn).toBe("b");
-    s = send(s, "b", { type: "hiloGuess", guess: "low" }); // 10→10 same: safe
+    s = send(s, "b", { type: "hiloGuess", guess: "low" }); // 10 is skipped: 10→2 right
+    expect(s.game!.hilo!.history.at(-1)).toMatchObject({ from: 10, to: 2, out: false });
     s = send(s, "a", { type: "hiloNext" });
-    s = send(s, "c", { type: "hiloGuess", guess: "high" }); // 10→2 wrong
+    s = send(s, "c", { type: "hiloGuess", guess: "high" }); // 2→10 right
+    s = send(s, "a", { type: "hiloNext" });
+    s = send(s, "a", { type: "hiloGuess", guess: "high" }); // 10→5 wrong
     expect(s.game!.hilo!.history.at(-1)!.out).toBe(true);
     s = send(s, "a", { type: "hiloNext" });
-    expect(s.game!.hilo!.alive).toEqual(["a", "b"]);
-    expect(s.game!.hilo!.turn).toBe("a");
-    s = send(s, "a", { type: "hiloGuess", guess: "low" }); // 2→5 wrong
-    s = send(s, "a", { type: "hiloNext" });
-    expect(s.phase).toBe("result");
-    expect(s.game!.result!.winners).toEqual(["b"]);
-    expect(s.game!.result!.losers).toEqual(["c"]);
+    expect(s.game!.hilo!.alive).toEqual(["b", "c"]);
+    expect(s.game!.hilo!.turn).toBe("b");
   });
 
   it("treats no guess at time-up as wrong", () => {
@@ -173,24 +171,59 @@ describe("インディアンポーカー", () => {
 });
 
 describe("ぴったり合計", () => {
-  it("hides picks; exactly the target means everyone wins, otherwise everyone loses", () => {
-    let s = started(["a", "b", "c"], { game: "pittari", config: {} });
-    const t = s.game!.pittari!.target;
-    expect(t).toBeGreaterThanOrEqual(9);
-    expect(t).toBeLessThanOrEqual(21);
-    s.game!.pittari!.target = 15;
+  it("全員: repeats until the total hits the target; the reveal button needs everyone; talkers lose", () => {
+    let s = started(["a", "b", "c"], { game: "pittari", config: { mode: "solo" } });
+    const gr = () => s.game!.pittari!.groups[0];
+    expect(gr().target).toBeGreaterThanOrEqual(9);
+    expect(gr().target).toBeLessThanOrEqual(21);
+    gr().target = 15;
     s = send(s, "a", { type: "pittariPick", value: 5 });
-    expect(publicView(s, "b").game!.pittari!.picks).toEqual({});
-    expect(publicView(s, "b").game!.pittari!.decided).toEqual(["a"]);
+    expect(publicView(s, "b").game!.pittari!.groups[0].picks).toEqual({});
+    expect(publicView(s, "b").game!.pittari!.groups[0].decided).toEqual(["a"]);
     expect(() => send(s, "b", { type: "pittariPick", value: 11 })).toThrow();
+    expect(() => send(s, "a", { type: "pittariReveal" })).toThrow();
     s = send(s, "b", { type: "pittariPick", value: 4 });
-    s = send(s, "c", { type: "pittariPick", value: 6 });
-    expect(s.game!.result!.winners).toEqual(["a", "b", "c"]);
-    let s2 = started(["a", "b"], { game: "pittari", config: {} });
-    s2.game!.pittari!.target = 10;
-    s2 = send(s2, "a", { type: "pittariPick", value: 5 });
-    s2 = send(s2, "b", { type: "pittariPick", value: 6 });
-    expect(s2.game!.result!.losers).toEqual(["a", "b"]);
+    s = send(s, "c", { type: "pittariPick", value: 5 });
+    s = send(s, "c", { type: "pittariReveal" });
+    expect(gr().tries.at(-1)!.sum).toBe(14);
+    expect(publicView(s, "b").game!.pittari!.groups[0].picks).toEqual({ a: 5, b: 4, c: 5 });
+    s = send(s, "a", { type: "pittariRetry" });
+    s = send(s, "b", { type: "pittariTalk", target: "c" });
+    ["a", "b", "c"].forEach((id, i) => (s = send(s, id, { type: "pittariPick", value: [5, 4, 6][i] })));
+    s = send(s, "a", { type: "pittariReveal" });
+    expect(s.phase).toBe("result");
+    expect(gr().tries.length).toBe(2);
+    expect(s.game!.result!.winners).toEqual([]);
+    expect(s.game!.result!.losers).toEqual(["c"]);
+  });
+
+  it("チーム戦: each team plays its own target; fewer tries wins", () => {
+    let s = started(["a", "b", "c", "d"], { game: "pittari", config: { mode: "solo" } });
+    // set teams then start team mode
+    s = newRoom("ABCD", 0);
+    for (const n of ["a", "b", "c", "d"]) s = send(s, n, { type: "join", playerId: n, name: n });
+    s = send(s, "a", { type: "setTeam", team: "A", playerId: "a" });
+    s = send(s, "a", { type: "setTeam", team: "A", playerId: "b" });
+    s = send(s, "a", { type: "setTeam", team: "B", playerId: "c" });
+    s = send(s, "a", { type: "setTeam", team: "B", playerId: "d" });
+    s = send(s, "a", { type: "openEntry", sameGame: false });
+    s = send(s, "a", { type: "toSelect" });
+    s = send(s, "a", { type: "selectGame", game: "pittari", config: { mode: "team" } });
+    const [A, B] = s.game!.pittari!.groups;
+    expect(A.members).toEqual(["a", "b"]);
+    A.target = 10;
+    B.target = 10;
+    const tryTeam = (ids: string[], vals: number[]) => {
+      ids.forEach((id, i) => (s = send(s, id, { type: "pittariPick", value: vals[i] })));
+      s = send(s, ids[0], { type: "pittariReveal" });
+    };
+    tryTeam(["c", "d"], [3, 3]);
+    s = send(s, "c", { type: "pittariRetry" });
+    tryTeam(["c", "d"], [5, 5]); // B done in 2
+    tryTeam(["a", "b"], [5, 5]); // A done in 1
+    expect(s.phase).toBe("result");
+    expect(s.game!.result!.winners).toEqual(["a", "b"]);
+    expect(s.game!.result!.losers).toEqual(["c", "d"]);
   });
 });
 

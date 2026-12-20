@@ -71,7 +71,7 @@ export function HiloPlay({ state, me, send }: RoomProps) {
           ) : h.outRound[me] !== undefined ? (
             <p className="watch-note">脱落しました。みんなを応援しよう。</p>
           ) : null}
-          <p className="hint">残り{left}秒。時間内に選ばないと脱落です。同じ数字ならセーフ。</p>
+          <p className="hint">残り{left}秒。時間内に選ばないと脱落です。前と同じ数字は出ません。</p>
         </>
       ) : (
         last && (
@@ -438,35 +438,116 @@ export function ChickenPlay({ state, me, send }: RoomProps) {
 export function PittariPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const p = g.pittari!;
-  const playing = g.participants.includes(me);
-  const mine = p.picks[me];
-  const decided = p.decided ?? [];
+  const team = p.config.mode === "team";
+  const mine = p.groups.find((gr) => gr.members.includes(me));
+  const [reporting, setReporting] = useState(false);
+  const last = mine?.tries[mine.tries.length - 1];
+  useEffect(() => {
+    if (!mine?.revealed) return;
+    if (mine.done) playSuccess();
+    else playOut();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mine?.revealed, mine?.tries.length]);
+
+  const groupView = (gr: NonNullable<typeof mine>) => {
+    const decided = gr.decided ?? Object.keys(gr.picks);
+    const allIn = gr.members.every((id) => decided.includes(id));
+    const myPick = gr.picks[me];
+    const lastTry = gr.tries[gr.tries.length - 1];
+    return (
+      <>
+        <div className={`card hilo-card ${gr.revealed && !gr.done ? "bad" : ""} ${gr.done ? "good" : ""}`}>
+          <span className="mash-label">
+            {team ? `チーム${gr.team}・` : ""}
+            {gr.revealed ? gr.tries.length : gr.tries.length + 1}回目
+          </span>
+          {gr.revealed && lastTry ? (
+            <>
+              <span className="mash-label">目標 {gr.target}</span>
+              <span className="hilo-num">{lastTry.sum}</span>
+              <span className="mash-label">{gr.done ? "ぴったり！" : lastTry.sum > gr.target ? `${lastTry.sum - gr.target}オーバー` : `${gr.target - lastTry.sum}たりない`}</span>
+            </>
+          ) : (
+            <>
+              <span className="mash-label">合計を</span>
+              <span className="hilo-num">{gr.target}</span>
+              <span className="mash-label">ぴったりにしよう！</span>
+            </>
+          )}
+        </div>
+        {gr.revealed ? (
+          <>
+            <div className="chips">
+              {gr.members.map((id) => (
+                <span key={id} className={`chip ${id === me ? "me" : ""}`}>
+                  {nameOf(state, id)} <small className="note">{lastTry?.picks[id]}</small>
+                </span>
+              ))}
+            </div>
+            {gr.done ? (
+              <p className="watch-note">{team ? "ぴったり！相手チームを待っています。" : "ぴったり！"}</p>
+            ) : (
+              <button className="btn primary big" onClick={() => send({ type: "pittariRetry" })}>
+                もう一回
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="pittari-grid">
+              {Array.from({ length: PITTARI_MAX_PICK }, (_, i) => i + 1).map((n) => (
+                <button key={n} className={`btn big ${myPick === n ? "selected" : ""}`} onClick={() => send({ type: "pittariPick", value: n })}>
+                  {n}
+                </button>
+              ))}
+            </div>
+            <p className="hint">
+              選んだ人 {decided.length}/{gr.members.length}
+              {!allIn && `（まだ：${gr.members.filter((id) => !decided.includes(id)).map((id) => nameOf(state, id)).join("、")}）`}
+            </p>
+            <button className="btn primary big" disabled={!allIn} onClick={() => send({ type: "pittariReveal" })}>
+              {allIn ? "結果を見る" : "全員が選ぶと押せます"}
+            </button>
+          </>
+        )}
+      </>
+    );
+  };
+
   return (
     <main className="page pittari">
       <h2 className="page-title">ぴったり合計</h2>
-      <div className="card hilo-card">
-        <span className="mash-label">全員の合計を</span>
-        <span className="hilo-num">{p.target}</span>
-        <span className="mash-label">ぴったりにしよう！</span>
+      <div className="card rules-card">
+        <p>
+          <b>話したら負け！</b> 相談・ヒントはなし。1〜{PITTARI_MAX_PICK}を1つこっそり選んで、合計がぴったりになるまで何回でも。
+          {team ? "少ない回数でそろえたチームの勝ち。" : ""}
+        </p>
       </div>
-      <p className="hint">相談はなし！ 1〜{PITTARI_MAX_PICK}を1つこっそり選びます。合計がぴったりなら全員の勝ち、外れたら全員の負け。</p>
-      {playing ? (
-        <div className="pittari-grid">
-          {Array.from({ length: PITTARI_MAX_PICK }, (_, i) => i + 1).map((n) => (
-            <button key={n} className={`btn big ${mine === n ? "selected" : ""}`} onClick={() => send({ type: "pittariPick", value: n })}>
-              {n}
+      {mine ? groupView(mine) : <Watching />}
+      {team && (
+        <p className="hint">
+          {p.groups
+            .filter((gr) => gr !== mine)
+            .map((gr) => `チーム${gr.team}：${gr.done ? `${gr.tries.length}回でぴったり！` : `${gr.tries.length + (gr.revealed ? 0 : 1)}回目に挑戦中`}`)
+            .join(" ")}
+        </p>
+      )}
+      {p.talkers.length > 0 && <p className="summary">話した人：{p.talkers.map((id) => nameOf(state, id)).join("、")}（負け）</p>}
+      {g.participants.includes(me) && (
+        <button className="btn ghost" onClick={() => setReporting(!reporting)}>
+          {reporting ? "閉じる" : "話した人がいる！"}
+        </button>
+      )}
+      {reporting && (
+        <div className="moods">
+          {g.participants.map((id) => (
+            <button key={id} className={`pill ${p.talkers.includes(id) ? "active" : ""}`} onClick={() => send({ type: "pittariTalk", target: id })}>
+              {nameOf(state, id)}
             </button>
           ))}
         </div>
-      ) : (
-        <Watching />
       )}
-      {mine !== undefined && <p className="hint">{mine}を選びました（全員が選ぶまで変えられます）。</p>}
-      <p className="hint">
-        選んだ人 {decided.length}/{g.participants.length}
-        {decided.length < g.participants.length &&
-          `（まだ：${g.participants.filter((id) => !decided.includes(id)).map((id) => nameOf(state, id)).join("、")}）`}
-      </p>
+      {last && !mine?.revealed && <p className="hint">前回：合計{last.sum}</p>}
     </main>
   );
 }

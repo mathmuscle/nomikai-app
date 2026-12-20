@@ -330,7 +330,7 @@ function GameCard(props: {
       )}
       {open && game.id === "hilo" && (
         <SimpleSetup
-          hint="順番に、前の人の数字（1〜13）より次の数字が上か下かを15秒以内に選びます。外れた人は脱落。最後まで残った人の勝ち、最初に脱落した人の負け。"
+          hint="順番に、前の人の数字（1〜13）より次の数字が上か下かを15秒以内に選びます。前と同じ数字は出ません。外れた人は脱落。最後まで残った人の勝ち、最初に脱落した人の負け。"
           onStart={() => props.send({ type: "selectGame", game: "hilo", config: {} })}
         />
       )}
@@ -348,12 +348,7 @@ function GameCard(props: {
           onStart={() => props.send({ type: "selectGame", game: "chicken", config: {} })}
         />
       )}
-      {open && game.id === "pittari" && (
-        <SimpleSetup
-          hint="お題の数字が出ます。相談なしで、全員が1〜10をこっそり1つ選びます。合計がぴったりなら全員の勝ち、外れたら全員の負け。"
-          onStart={() => props.send({ type: "selectGame", game: "pittari", config: {} })}
-        />
-      )}
+      {open && game.id === "pittari" && <PittariSetup state={props.state} send={props.send} />}
       {open && game.id === "survey" && (
         <ChoiceSetup
           label="質問の数" choices={SURVEY_QUESTION_CHOICES} initial={3} suffix="問"
@@ -476,6 +471,31 @@ function KujiSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps
         参加者{players}人なので、残り{Math.max(0, safe)}枚はセーフ。人数分のくじが並ぶので、早い者勝ちで1枚選びます。結果は本人にしか見えず、全員引いたら発表。
       </p>
       <StartButton problem={problem} onClick={() => send({ type: "selectGame", game: "kuji", config: { hits, misses } })} />
+    </div>
+  );
+}
+
+function PittariSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps["send"] }) {
+  const [mode, setMode] = useState<Mode>("solo");
+  return (
+    <div className="setup">
+      <div className="field">
+        <span>対戦方法</span>
+        <div className="row">
+          <button className={`btn small ${mode === "solo" ? "selected" : ""}`} onClick={() => setMode("solo")}>
+            全員で
+          </button>
+          <button className={`btn small ${mode === "team" ? "selected" : ""}`} onClick={() => setMode("team")}>
+            チーム戦
+          </button>
+        </div>
+      </div>
+      <p className="hint">
+        目標の数字が出ます。話したら負け！相談なしで1〜10をこっそり選び、全員選んだら「結果を見る」。合計がぴったりになるまで何回でも繰り返します。
+        {mode === "team" ? "チームごとに別の目標で同時にスタート。少ない回数でそろえたチームの勝ち。各チーム2人以上。" : "全員で協力。話した人だけ負けです。"}
+      </p>
+      {mode === "team" && <TeamAssign state={state} send={send} />}
+      <StartButton problem={mode === "team" ? teamProblem(state, 2) : null} onClick={() => send({ type: "selectGame", game: "pittari", config: { mode } })} />
     </div>
   );
 }

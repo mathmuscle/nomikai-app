@@ -6,7 +6,7 @@ import { SurveyBars } from "./PartyPlay";
 import { QuizScores } from "./PartyPlay2";
 import { groupAnswers, Scoreboard } from "./PartyPlay3";
 import { HAND_LABEL, KUJI_LABEL, RankGroups } from "./PartyPlay4";
-import { chickenValue, kujiCardOf, pittariSum } from "../../shared/party4";
+import { chickenValue, kujiCardOf } from "../../shared/party4";
 import { useEffect } from "react";
 import { playCymbal, playDrumroll, playOut, playSuccess } from "../sound";
 
@@ -623,23 +623,21 @@ function ChickenResult(props: RoomProps) {
   );
 }
 
-function PittariResult({ state }: RoomProps) {
+function PittariResult(props: RoomProps) {
+  const { state } = props;
   const p = state.game!.pittari!;
-  const sum = pittariSum(p);
-  const ok = sum === p.target;
   return (
     <>
-      <p className="summary">
-        目標 {p.target} に対して合計 {sum}。{ok ? "ぴったり！全員の勝ち！" : `${Math.abs(sum - p.target)}${sum > p.target ? "オーバー" : "たりない"}…全員の負け`}
-      </p>
-      <ul className="ranking">
-        {state.game!.participants.map((id) => (
-          <li key={id} className={ok ? "winner" : "loser"}>
-            <span className="rank">{p.picks[id] ?? "-"}</span>
-            <span className="who">{nameOf(state, id)}</span>
-          </li>
-        ))}
-      </ul>
+      {p.groups.map((gr, i) => (
+        <section key={i} className="card survey-summary">
+          <h3 className="question-small">
+            {gr.team ? `チーム${gr.team}：` : ""}目標 {gr.target} → {gr.done ? `${gr.tries.length}回目でぴったり！` : "そろわず"}
+          </h3>
+          <p className="hint">{gr.tries.map((t) => t.sum).join(" → ")}</p>
+        </section>
+      ))}
+      {p.talkers.length > 0 && <p className="summary">話した人：{p.talkers.map((id) => nameOf(state, id)).join("、")}</p>}
+      {(state.game!.result!.winners.length > 0 || state.game!.result!.losers.length > 0) && <WinLose {...props} />}
     </>
   );
 }

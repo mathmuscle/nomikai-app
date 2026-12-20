@@ -85,7 +85,7 @@ export function gameSummary(spec: GameSpec): string {
     case "chicken":
       return "上限は秘密";
     case "pittari":
-      return "協力ゲーム";
+      return spec.config.mode === "team" ? "チーム戦" : "全員で協力";
     case "quiz":
       return `${spec.config.questions}問／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "timing":

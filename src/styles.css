@@ -1845,3 +1845,6 @@ body:has(.tap-zone) .mute-btn {
   font-size: 52px;
   white-space: nowrap;
 }
+.hilo-card.good {
+  background: var(--mint);
+}

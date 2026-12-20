@@ -382,12 +382,28 @@ export interface PokerState {
 }
 
 // ---- ぴったり合計 ----
-export interface PittariState {
+export interface PittariConfig {
+  mode: Mode;
+}
+export interface PittariGroup {
+  /** null for 全員. */
+  team: Team | null;
+  members: string[];
   target: number;
-  /** Each player's secret number (1〜10). Phones see only their own until the result. */
+  /** This try's secret numbers (1〜10). Phones see only their own until revealed. */
   picks: Record<string, number>;
-  /** Phones only: who has chosen. */
+  revealed: boolean;
+  /** Hit the target exactly. */
+  done: boolean;
+  tries: { picks: Record<string, number>; sum: number }[];
+  /** Phones only: who has chosen this try. */
   decided?: string[];
+}
+export interface PittariState {
+  config: PittariConfig;
+  groups: PittariGroup[];
+  /** Players caught talking (they lose). */
+  talkers: string[];
 }
 
 // ---- チキンレース ----
@@ -504,7 +520,7 @@ export type GameSpec =
   | { game: "janken"; config: JankenConfig }
   | { game: "poker"; config: Record<string, never> }
   | { game: "chicken"; config: Record<string, never> }
-  | { game: "pittari"; config: Record<string, never> };
+  | { game: "pittari"; config: PittariConfig };
 
 export interface RoomSettings {
   /** When true, a loser may choose to drink instead of the penalty. */
@@ -584,6 +600,10 @@ export type ClientMessage =
   | { type: "pokerSwap" }
   | { type: "pokerReady" }
   | { type: "pittariPick"; value: number }
+  | { type: "pittariReveal" }
+  | { type: "pittariRetry" }
+  /** Marks (or unmarks) someone who talked. */
+  | { type: "pittariTalk"; target: string }
   | { type: "numberTopic"; index: number }
   | { type: "chickenStop" }
   | { type: "reroll" }
