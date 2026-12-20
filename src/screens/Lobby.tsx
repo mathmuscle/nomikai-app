@@ -318,7 +318,7 @@ function GameCard(props: {
       )}
       {open && game.id === "yamanote" && (
         <SimpleSetup
-          hint="スマホはお題を出すだけです。手拍子に合わせて順番に答えて、詰まった人が負け。"
+          hint="スマホはお題を出すだけです。手拍子に合わせて順番に答えて、詰まった人が負け。終わったら負けた人を選びます。"
           onStart={() => props.send({ type: "selectGame", game: "yamanote", config: {} })}
         />
       )}

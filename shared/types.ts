@@ -282,6 +282,7 @@ export interface YamanoteState {
   config: YamanoteConfig;
   topic: string;
   count: number;
+  losers?: string[];
 }
 
 // ---- 指スマ ----
@@ -993,6 +994,7 @@ export type ClientMessage =
   | { type: "telSubmit"; image?: string; word?: string }
   | { type: "yamanoteNext" }
   | { type: "yubiResult"; winners: string[]; losers: string[] }
+  | { type: "yamanoteResult"; losers: string[] }
   | { type: "rouletteSpin"; purpose: string }
   | { type: "hiloGuess"; guess: HiloGuess }
   | { type: "hiloNext" }

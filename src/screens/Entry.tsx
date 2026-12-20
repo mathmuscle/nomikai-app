@@ -96,7 +96,7 @@ export function gameSummary(spec: GameSpec): string {
     case "tel":
       return `描く時間${spec.config.seconds}秒`;
     case "yamanote":
-      return "お題を出すだけ";
+      return "最後に負けた人を入力";
     case "yubi":
       return "勝ち負けを入力";
     case "roulette":

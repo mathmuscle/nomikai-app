@@ -753,6 +753,16 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "yamanoteResult": {
+      const g = playing(s, "yamanote");
+      requireParticipant(g, playerId);
+      const losers = [...new Set((Array.isArray(msg.losers) ? msg.losers : []).filter((id) => g.participants.includes(id)))];
+      if (losers.length === 0) throw new RoomError("負けた人を選んでください");
+      g.yamanote!.losers = losers;
+      finishRound(s, ctx);
+      return s;
+    }
+
     case "yubiResult": {
       const g = playing(s, "yubi");
       requireParticipant(g, playerId);
@@ -2128,6 +2138,8 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], ...judgePittari(g.pittari) }
                     : g.yubi
                     ? { rows: [], winners: g.yubi.winners, losers: g.yubi.losers }
+                    : g.yamanote?.losers?.length
+                    ? { rows: [], winners: g.participants.filter((id) => !g.yamanote!.losers!.includes(id)), losers: g.yamanote.losers }
                     : g.tel || g.yamanote || g.roulette
                       ? { rows: [], winners: [], losers: [] }
                   : judgeTiming(g.config, g.participants, g.records, g.targetSec ?? 0, s.players);

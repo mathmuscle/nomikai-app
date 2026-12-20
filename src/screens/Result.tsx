@@ -73,7 +73,10 @@ export default function Result(props: RoomProps) {
       ) : game.tel ? (
         <TelResult {...props} />
       ) : game.yamanote ? (
-        <p className="summary">山手線ゲーム おつかれさま！（お題{game.yamanote.count}つ）</p>
+        <>
+          <p className="summary">山手線ゲーム おつかれさま！（お題{game.yamanote.count}つ）</p>
+          {game.result!.losers.length > 0 && <WinLose {...props} />}
+        </>
       ) : game.yubi ? (
         <WinLose {...props} />
       ) : game.roulette ? (

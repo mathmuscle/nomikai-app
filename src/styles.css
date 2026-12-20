@@ -2723,3 +2723,11 @@ button.pcard {
 .chip.ng {
   background: var(--pink);
 }
+button.ng-row.pick {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  justify-content: space-between;
+}

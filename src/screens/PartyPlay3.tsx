@@ -422,6 +422,32 @@ function TelGuess({ image, endsAt, onSubmit }: { image: string | null; endsAt: n
 
 export function YamanotePlay({ state, send }: RoomProps) {
   const y = state.game!.yamanote!;
+  const g = state.game!;
+  const [picking, setPicking] = useState(false);
+  const [losers, setLosers] = useState<string[]>([]);
+  const toggle = (id: string) => setLosers((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  if (picking) {
+    return (
+      <main className="page yamanote">
+        <h2 className="page-title">誰が負けた？</h2>
+        <p className="hint">負けた人をタップして選んでね（何人でもOK）。</p>
+        <div className="ng-list">
+          {g.participants.map((id) => (
+            <button key={id} className={`card ng-row pick ${losers.includes(id) ? "out" : ""}`} onClick={() => toggle(id)}>
+              <span className="who">{nameOf(state, id)}</span>
+              <span className={`chip ${losers.includes(id) ? "ng" : ""}`}>{losers.includes(id) ? "負け" : "—"}</span>
+            </button>
+          ))}
+        </div>
+        <button className="btn primary big" disabled={losers.length === 0} onClick={() => send({ type: "yamanoteResult", losers })}>
+          {losers.length === 0 ? "負けた人を選んでね" : "この結果で決定"}
+        </button>
+        <button className="btn ghost" onClick={() => setPicking(false)}>
+          お題にもどる
+        </button>
+      </main>
+    );
+  }
   return (
     <main className="page yamanote">
       <p className="label">{y.count}つ目のお題</p>
@@ -433,8 +459,8 @@ export function YamanotePlay({ state, send }: RoomProps) {
       <button className="btn primary big huge" onClick={() => send({ type: "yamanoteNext" })}>
         次のお題
       </button>
-      <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
-        終わる
+      <button className="btn ghost" onClick={() => setPicking(true)}>
+        終わって負けた人を入力
       </button>
     </main>
   );
