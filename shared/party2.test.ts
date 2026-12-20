@@ -19,6 +19,12 @@ function started(names: string[], spec: GameSpec, teams?: Record<string, "A" | "
 describe("価値観ナンバー", () => {
   it("hides others' numbers, and a perfect line means everyone wins", () => {
     let s = started(["a", "b", "c"], { game: "number", config: { minutes: 3 } });
+    expect(s.game!.number!.stage).toBe("pick");
+    expect(s.game!.number!.topicChoices).toHaveLength(3);
+    s = send(s, "b", { type: "numberTopic", index: 1 });
+    expect(s.game!.number!.topic).toBe(s.game!.number!.topicChoices![1]);
+    expect(s.game!.number!.stage).toBe("talk");
+    expect(() => send(s, "a", { type: "numberTopic", index: 0 })).toThrow();
     const nums = s.game!.number!.numbers;
     expect(new Set(Object.values(nums)).size).toBe(3);
     const v = publicView(s, "a").game!.number!;
@@ -37,6 +43,7 @@ describe("価値観ナンバー", () => {
 
   it("people out of place lose", () => {
     let s = started(["a", "b", "c"], { game: "number", config: { minutes: 5 } });
+    s = send(s, "a", { type: "numberTopic", index: 0 });
     const nums = s.game!.number!.numbers;
     const sorted = ["a", "b", "c"].sort((x, y) => nums[x]! - nums[y]!);
     s = send(s, "a", { type: "numberArrange" });

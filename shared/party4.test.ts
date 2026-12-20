@@ -18,53 +18,43 @@ function started(names: string[], spec: GameSpec): RoomState {
 }
 
 describe("ハイ＆ロー", () => {
-  it("knocks out wrong guesses, hides the deck and other guesses, survivors win", () => {
+  it("takes turns guessing against the previous number; wrong is out; last one wins", () => {
     let s = started(["a", "b", "c"], { game: "hilo", config: {} });
     const h = s.game!.hilo!;
+    h.alive = ["a", "b", "c"];
+    h.turn = "a";
     h.current = 7;
-    h.deck = [10, 2, 5, 5];
-    s = send(s, "a", { type: "hiloGuess", guess: "high" });
-    const view = publicView(s, "b").game!.hilo!;
-    expect(view.deck).toEqual([]);
-    expect(view.guesses).toEqual({});
-    expect(view.waiting).toEqual(["b", "c"]);
-    s = send(s, "b", { type: "hiloGuess", guess: "low" });
-    s = send(s, "c", { type: "hiloGuess", guess: "high" });
-    expect(s.game!.hilo!.alive).toEqual(["a", "c"]);
+    h.deck = [10, 10, 2, 5];
+    expect(publicView(s, "b").game!.hilo!.deck).toEqual([]);
+    expect(() => send(s, "b", { type: "hiloGuess", guess: "high" })).toThrow();
+    s = send(s, "a", { type: "hiloGuess", guess: "high" }); // 7→10 right
     s = send(s, "a", { type: "hiloNext" });
-    // 10 → 2: a wrong, c right
-    s = send(s, "a", { type: "hiloGuess", guess: "high" });
-    s = send(s, "c", { type: "hiloGuess", guess: "low" });
+    expect(s.game!.hilo!.turn).toBe("b");
+    s = send(s, "b", { type: "hiloGuess", guess: "low" }); // 10→10 same: safe
+    s = send(s, "a", { type: "hiloNext" });
+    s = send(s, "c", { type: "hiloGuess", guess: "high" }); // 10→2 wrong
+    expect(s.game!.hilo!.history.at(-1)!.out).toBe(true);
+    s = send(s, "a", { type: "hiloNext" });
+    expect(s.game!.hilo!.alive).toEqual(["a", "b"]);
+    expect(s.game!.hilo!.turn).toBe("a");
+    s = send(s, "a", { type: "hiloGuess", guess: "low" }); // 2→5 wrong
     s = send(s, "a", { type: "hiloNext" });
     expect(s.phase).toBe("result");
-    expect(s.game!.result!.winners).toEqual(["c"]);
-    expect(s.game!.result!.losers).toEqual(["b"]);
-  });
-
-  it("keeps everyone when everyone is wrong or the number is the same", () => {
-    let s = started(["a", "b"], { game: "hilo", config: {} });
-    const h = s.game!.hilo!;
-    h.current = 7;
-    h.deck = [7, 3];
-    s = send(s, "a", { type: "hiloGuess", guess: "high" });
-    s = send(s, "b", { type: "hiloGuess", guess: "low" });
-    expect(s.game!.hilo!.alive).toEqual(["a", "b"]);
-    s = send(s, "a", { type: "hiloNext" });
-    s = send(s, "a", { type: "hiloGuess", guess: "high" });
-    s = send(s, "b", { type: "hiloGuess", guess: "high" });
-    expect(s.game!.hilo!.alive).toEqual(["a", "b"]);
+    expect(s.game!.result!.winners).toEqual(["b"]);
+    expect(s.game!.result!.losers).toEqual(["c"]);
   });
 
   it("treats no guess at time-up as wrong", () => {
     let s = started(["a", "b"], { game: "hilo", config: {} });
-    s.game!.hilo!.current = 7;
-    s.game!.hilo!.deck = [10];
-    s = send(s, "a", { type: "hiloGuess", guess: "high" });
+    const h = s.game!.hilo!;
+    h.current = 7;
+    h.deck = [10];
+    const who = h.turn;
     s = send(s, "a", { type: "roundTimeUp" });
     expect(s.game!.hilo!.stage).toBe("guess"); // too early
     now += 16000;
     s = send(s, "a", { type: "roundTimeUp" });
-    expect(s.game!.hilo!.alive).toEqual(["a"]);
+    expect(s.game!.hilo!.history[0]).toMatchObject({ playerId: who, guess: null, out: true });
   });
 });
 
@@ -74,21 +64,22 @@ describe("くじ引き", () => {
     expect(fitKuji({ hits: 0, misses: 0 }, 4)).toEqual({ hits: 0, misses: 1 });
   });
 
-  it("hides cards until opened, hits win and misses lose", () => {
+  it("first come first served; only the drawer sees their card; hits win and misses lose", () => {
     let s = started(["a", "b", "c"], { game: "kuji", config: { hits: 1, misses: 1 } });
-    const cards = s.game!.kuji!.cards;
-    expect(Object.values(cards).sort()).toEqual(["hit", "miss", "safe"]);
-    s = send(s, "a", { type: "kujiOpen" });
-    const view = publicView(s, "a").game!.kuji!;
-    expect(view.cards.a).toBe(cards.a);
-    expect(view.cards.b).toBeNull();
-    s = send(s, "b", { type: "kujiOpen" });
-    s = send(s, "c", { type: "kujiOpen" });
+    const deck = s.game!.kuji!.deck;
+    expect([...deck].sort()).toEqual(["hit", "miss", "safe"]);
+    s = send(s, "a", { type: "kujiPick", card: 2 });
+    expect(() => send(s, "b", { type: "kujiPick", card: 2 })).toThrow();
+    expect(() => send(s, "a", { type: "kujiPick", card: 1 })).toThrow();
+    expect(publicView(s, "a").game!.kuji!.deck).toEqual([null, null, deck[2]]);
+    expect(publicView(s, "b").game!.kuji!.deck).toEqual([null, null, null]);
+    expect(publicView(s, "b").game!.kuji!.picks).toEqual({ a: 2 });
+    s = send(s, "b", { type: "kujiPick", card: 0 });
+    s = send(s, "c", { type: "kujiPick", card: 1 });
     expect(s.phase).toBe("result");
-    const hit = Object.keys(cards).find((id) => cards[id] === "hit")!;
-    const miss = Object.keys(cards).find((id) => cards[id] === "miss")!;
-    expect(s.game!.result!.winners).toEqual([hit]);
-    expect(s.game!.result!.losers).toEqual([miss]);
+    const owner = (kind: string) => ["a", "b", "c"].find((id) => deck[s.game!.kuji!.picks[id]] === kind)!;
+    expect(s.game!.result!.winners).toEqual([owner("hit")]);
+    expect(s.game!.result!.losers).toEqual([owner("miss")]);
   });
 });
 
@@ -121,7 +112,7 @@ describe("ジャンケン大会", () => {
     }
   });
 
-  it("順位決め: winners and losers keep playing within their group until every place is set", () => {
+  it("順位決め: the winners' group and the losers' group play at the same time until every place is set", () => {
     let s = started(["a", "b", "c", "d"], { game: "janken", config: { rule: "rank" } });
     const play = (hands: Record<string, string>) => {
       for (const [id, h] of Object.entries(hands)) s = send(s, id, { type: "jankenHand", hand: h as never });
@@ -129,12 +120,12 @@ describe("ジャンケン大会", () => {
     };
     play({ a: "rock", b: "rock", c: "scissors", d: "scissors" }); // a,b over c,d
     expect(s.game!.janken!.groups).toEqual([["a", "b"], ["c", "d"]]);
+    expect(s.game!.janken!.alive).toEqual(["a", "b", "c", "d"]);
+    play({ a: "paper", b: "paper", c: "rock", d: "paper" }); // a,b あいこ; d over c
+    expect(s.game!.janken!.groups).toEqual([["a", "b"], ["d"], ["c"]]);
     expect(s.game!.janken!.alive).toEqual(["a", "b"]);
     expect(() => send(s, "c", { type: "jankenHand", hand: "rock" })).toThrow();
-    play({ a: "paper", b: "paper" }); // あいこ
     play({ a: "paper", b: "rock" });
-    expect(s.game!.janken!.alive).toEqual(["c", "d"]);
-    play({ c: "rock", d: "paper" });
     expect(s.phase).toBe("result");
     expect(s.game!.janken!.groups).toEqual([["a"], ["b"], ["d"], ["c"]]);
     expect(s.game!.result!.winners).toEqual(["a"]);
@@ -157,21 +148,49 @@ describe("ジャンケン大会", () => {
 });
 
 describe("インディアンポーカー", () => {
-  it("shows each phone only its own number", () => {
+  it("shows each phone only its own number, allows 2 swaps, everyone plays", () => {
     let s = started(["a", "b", "c"], { game: "poker", config: {} });
     const view = publicView(s, "a").game!.poker!;
     expect(view.cards.a).toBe(s.game!.poker!.cards.a);
     expect(view.cards.b).toBe(0);
-    s = send(s, "a", { type: "pokerChoose", choice: "fight" });
-    expect(publicView(s, "b").game!.poker!.choices).toEqual({});
-    expect(publicView(s, "b").game!.poker!.decided).toEqual(["a"]);
+    const before = s.game!.poker!.cards.a;
+    s = send(s, "a", { type: "pokerSwap" });
+    expect(s.game!.poker!.cards.a).not.toBe(before);
+    s = send(s, "a", { type: "pokerSwap" });
+    expect(() => send(s, "a", { type: "pokerSwap" })).toThrow();
+    s.game!.poker!.cards = { a: 3, b: 9, c: 5 };
+    s = send(s, "a", { type: "pokerReady" });
+    expect(() => send(s, "a", { type: "pokerSwap" })).toThrow();
+    s = send(s, "b", { type: "pokerReady" });
+    s = send(s, "c", { type: "pokerReady" });
+    expect(s.game!.result!.winners).toEqual(["b"]);
+    expect(s.game!.result!.losers).toEqual(["a"]);
   });
 
-  it("judges fighters, a lone fighter and everyone folding", () => {
-    const cards = { a: 3, b: 9, c: 5 };
-    expect(judgePoker({ cards, choices: { a: "fight", b: "fight", c: "fold" } }, ["a", "b", "c"])).toEqual({ winners: ["b"], losers: ["a"] });
-    expect(judgePoker({ cards, choices: { a: "fight", b: "fold", c: "fold" } }, ["a", "b", "c"])).toEqual({ winners: ["a"], losers: ["c"] });
-    expect(judgePoker({ cards, choices: { a: "fold", b: "fold", c: "fold" } }, ["a", "b", "c"])).toEqual({ winners: [], losers: ["a"] });
+  it("judges ties", () => {
+    expect(judgePoker({ cards: { a: 3, b: 3, c: 9 }, swaps: {}, ready: [] }, ["a", "b", "c"])).toEqual({ winners: ["c"], losers: ["a", "b"] });
+  });
+});
+
+describe("ぴったり合計", () => {
+  it("hides picks; exactly the target means everyone wins, otherwise everyone loses", () => {
+    let s = started(["a", "b", "c"], { game: "pittari", config: {} });
+    const t = s.game!.pittari!.target;
+    expect(t).toBeGreaterThanOrEqual(9);
+    expect(t).toBeLessThanOrEqual(21);
+    s.game!.pittari!.target = 15;
+    s = send(s, "a", { type: "pittariPick", value: 5 });
+    expect(publicView(s, "b").game!.pittari!.picks).toEqual({});
+    expect(publicView(s, "b").game!.pittari!.decided).toEqual(["a"]);
+    expect(() => send(s, "b", { type: "pittariPick", value: 11 })).toThrow();
+    s = send(s, "b", { type: "pittariPick", value: 4 });
+    s = send(s, "c", { type: "pittariPick", value: 6 });
+    expect(s.game!.result!.winners).toEqual(["a", "b", "c"]);
+    let s2 = started(["a", "b"], { game: "pittari", config: {} });
+    s2.game!.pittari!.target = 10;
+    s2 = send(s2, "a", { type: "pittariPick", value: 5 });
+    s2 = send(s2, "b", { type: "pittariPick", value: 6 });
+    expect(s2.game!.result!.losers).toEqual(["a", "b"]);
   });
 });
 
@@ -186,6 +205,9 @@ describe("チキンレース", () => {
     now = 4000 + 10000;
     s = send(s, "b", { type: "chickenStop" });
     expect(s.game!.chicken!.stops).toEqual({ a: 5000, b: 10000 });
+    // Nobody can tell whether the others stopped.
+    expect(publicView(s, "a").game!.chicken!.stops).toEqual({ a: 5000 });
+    expect(publicView(s, "c").game!.chicken!.stops).toEqual({});
     now = 4000 + 12000;
     s = send(s, "a", { type: "roundTimeUp" });
     expect(s.phase).toBe("result");

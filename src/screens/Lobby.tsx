@@ -266,7 +266,7 @@ function GameCard(props: {
       {open && game.id === "number" && (
         <ChoiceSetup
           label="話し合う時間" choices={NUMBER_MINUTE_CHOICES} initial={3} suffix="分"
-          hint="1〜100の秘密の数字が配られます。数字は言わずに、お題に沿ったたとえで伝え合って、小さい順に並びます。間違った位置の人が負け。"
+          hint="1〜100の秘密の数字が配られます。お題は3つから選べます。数字は言わずに、お題に沿ったたとえで伝え合って、小さい順に並びます。間違った位置の人が負け。"
           onStart={(minutes) => props.send({ type: "selectGame", game: "number", config: { minutes } })}
         />
       )}
@@ -330,7 +330,7 @@ function GameCard(props: {
       )}
       {open && game.id === "hilo" && (
         <SimpleSetup
-          hint="いまの数字（1〜13）の次が上か下かを、全員が15秒以内に選びます。外れた人は脱落。最後まで残った人の勝ち、最初に脱落した人の負け。"
+          hint="順番に、前の人の数字（1〜13）より次の数字が上か下かを15秒以内に選びます。外れた人は脱落。最後まで残った人の勝ち、最初に脱落した人の負け。"
           onStart={() => props.send({ type: "selectGame", game: "hilo", config: {} })}
         />
       )}
@@ -338,14 +338,20 @@ function GameCard(props: {
       {open && game.id === "janken" && <JankenSetup send={props.send} />}
       {open && game.id === "poker" && (
         <SimpleSetup
-          hint="全員に1〜13の数字が配られます。自分の数字だけ見えないので、スマホをおでこに当ててみんなに見せます。話し合って、勝負するか降りるかを選びます。勝負した中で一番小さい人の負け。"
+          hint="全員に1〜13の数字が配られます。自分の数字だけ見えないので、スマホをおでこに当ててみんなに見せます。みんなの反応を見て、数字の交換は2回まで。全員で勝負して、一番大きい人の勝ち、一番小さい人の負け。"
           onStart={() => props.send({ type: "selectGame", game: "poker", config: {} })}
         />
       )}
       {open && game.id === "chicken" && (
         <SimpleSetup
-          hint="画面の数字がどんどん増えていきます。好きなところでタップしてストップ。一番大きい数で止めた人の勝ち。でも隠れた上限を超えた時点で止めていない人は全員アウト。"
+          hint="画面の数字がどんどん増えていきます。好きなところでタップしてストップ。ほかの人が止めたかは分かりません。一番大きい数で止めた人の勝ち。でも隠れた上限を超えた時点で止めていない人は全員アウト。"
           onStart={() => props.send({ type: "selectGame", game: "chicken", config: {} })}
+        />
+      )}
+      {open && game.id === "pittari" && (
+        <SimpleSetup
+          hint="お題の数字が出ます。相談なしで、全員が1〜10をこっそり1つ選びます。合計がぴったりなら全員の勝ち、外れたら全員の負け。"
+          onStart={() => props.send({ type: "selectGame", game: "pittari", config: {} })}
         />
       )}
       {open && game.id === "survey" && (
@@ -467,7 +473,7 @@ function KujiSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps
         <Stepper value={misses} min={0} max={players} onChange={setMisses} suffix="枚" />
       </div>
       <p className="hint">
-        参加者{players}人なので、残り{Math.max(0, safe)}枚はセーフ。全員が自分のスマホで1枚ずつめくります。
+        参加者{players}人なので、残り{Math.max(0, safe)}枚はセーフ。人数分のくじが並ぶので、早い者勝ちで1枚選びます。結果は本人にしか見えず、全員引いたら発表。
       </p>
       <StartButton problem={problem} onClick={() => send({ type: "selectGame", game: "kuji", config: { hits, misses } })} />
     </div>
@@ -497,7 +503,7 @@ function JankenSetup({ send }: { send: RoomProps["send"] }) {
           ? "全員が10秒以内に手を選んで一斉にジャンケン。勝った人だけ残り、最後の1人が勝ち。最初に抜けた人が負け。"
           : rule === "lose"
             ? "全員が10秒以内に手を選んで一斉にジャンケン。負けた人だけ残り、最後の1人が負け。"
-            : "全員で一斉にジャンケンしたあと、勝った人同士・負けた人同士でそれぞれ続けて、全員の順位が決まるまで勝負します。1位が勝ち、最下位が負け。"}
+            : "全員で一斉にジャンケンしたあと、勝ったグループと負けたグループが同時にそれぞれ続けて、全員の順位が決まるまで勝負します。1位が勝ち、最下位が負け。"}
         3種類の手が出たり全員同じ手だったりしたらあいこで、やり直しです。
       </p>
       <button className="btn primary big" onClick={() => send({ type: "selectGame", game: "janken", config: { rule } })}>

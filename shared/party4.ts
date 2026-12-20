@@ -1,6 +1,6 @@
 // Logic for ハイ＆ロー, くじ引き, ジャンケン大会 and インディアンポーカー.
 
-import type { ChickenState, Hand, HiloState, JankenConfig, JankenState, KujiCard, KujiConfig, KujiState, PokerState } from "./types";
+import type { ChickenState, Hand, HiloGuess, HiloState, PittariState, JankenConfig, JankenState, KujiCard, KujiConfig, KujiState, PokerState } from "./types";
 
 type Rand = () => number;
 
@@ -24,62 +24,62 @@ function firstOut(outRound: Record<string, number>): string[] {
 // ---------------- ハイ＆ロー ----------------
 
 export const HILO_MIN = 2;
-export const HILO_MAX_ROUNDS = 10;
 export const HILO_SECONDS = 15;
+/** After this many turns the survivors win. */
+export const HILO_MAX_TURNS = 40;
 
-/** A shuffled deck of 1〜13, four of each (like playing cards). */
-export function startHilo(players: string[], now: number, rand: Rand): HiloState {
-  const deck = shuffle(
+function newDeck(rand: Rand): number[] {
+  return shuffle(
     Array.from({ length: 52 }, (_, i) => (i % 13) + 1),
     rand,
   );
+}
+
+/** Players take turns. Each guesses whether the next number is higher or lower than the previous one. */
+export function startHilo(players: string[], now: number, rand: Rand): HiloState {
+  const order = shuffle(players, rand);
+  const deck = newDeck(rand);
   // Start from a middle-ish card so the first guess isn't obvious.
   let first = deck.findIndex((n) => n >= 4 && n <= 10);
   if (first < 0) first = 0;
   const [current] = deck.splice(first, 1);
-  return {
-    current,
-    deck,
-    round: 1,
-    alive: [...players],
-    guesses: {},
-    stage: "guess",
-    endsAt: now + HILO_SECONDS * 1000,
-    history: [],
-    outRound: {},
-  };
+  return { current, deck, round: 1, alive: order, turn: order[0] ?? "", stage: "guess", endsAt: now + HILO_SECONDS * 1000, history: [], outRound: {} };
 }
 
-/** Draws the next card. Wrong guesses (and no guess) are out; a tie keeps everyone; if everyone is wrong, nobody is out. */
-export function resolveHilo(h: HiloState) {
+/** Draws the next number for the player whose turn it is. Wrong (or no guess) is out; the same number is safe. */
+export function resolveHilo(h: HiloState, guess: HiloGuess | null, rand: Rand) {
+  if (h.deck.length === 0) h.deck = newDeck(rand);
   const from = h.current;
-  const to = h.deck.shift() ?? from;
+  const to = h.deck.shift()!;
   const right = to > from ? "high" : "low";
-  let out = to === from ? [] : h.alive.filter((id) => h.guesses[id] !== right);
-  if (out.length === h.alive.length) out = [];
-  for (const id of out) h.outRound[id] = h.round;
-  h.history.push({ from, to, guesses: { ...h.guesses }, out });
-  h.alive = h.alive.filter((id) => !out.includes(id));
+  const out = to !== from && guess !== right;
+  h.history.push({ playerId: h.turn, from, to, guess, out });
+  if (out) h.outRound[h.turn] = h.round;
   h.current = to;
   h.stage = "reveal";
 }
 
 export function hiloOver(h: HiloState): boolean {
-  return h.alive.length <= 1 || h.round >= HILO_MAX_ROUNDS || h.deck.length === 0;
+  const alive = h.alive.filter((id) => h.outRound[id] === undefined);
+  return alive.length <= 1 || h.round >= HILO_MAX_TURNS;
 }
 
-export function nextHiloRound(h: HiloState, now: number) {
+/** Next player still in the game (after whoever just played), then drop the knocked-out player. */
+export function nextHiloTurn(h: HiloState, now: number) {
+  const i = h.alive.indexOf(h.turn);
+  const ring = [...h.alive.slice(i + 1), ...h.alive.slice(0, i + 1)];
+  h.alive = h.alive.filter((id) => h.outRound[id] === undefined);
+  h.turn = ring.find((id) => h.alive.includes(id)) ?? h.alive[0];
   h.round++;
-  h.guesses = {};
   h.stage = "guess";
   h.endsAt = now + HILO_SECONDS * 1000;
 }
 
-/** Survivors win; those who dropped first lose. Nobody wins or loses if nobody dropped. */
+/** Survivors win; the first to drop loses. */
 export function judgeHilo(h: HiloState) {
   const losers = firstOut(h.outRound);
   if (losers.length === 0) return { winners: [], losers: [] };
-  return { winners: [...h.alive], losers };
+  return { winners: h.alive.filter((id) => h.outRound[id] === undefined), losers };
 }
 
 // ---------------- くじ引き ----------------
@@ -95,6 +95,7 @@ export function fitKuji(config: KujiConfig, players: number): KujiConfig {
   return { hits, misses };
 }
 
+/** One face-down card per player. */
 export function startKuji(config: KujiConfig, players: string[], rand: Rand): KujiState {
   const c = fitKuji(config, players.length);
   const kinds: KujiCard[] = [
@@ -102,13 +103,17 @@ export function startKuji(config: KujiConfig, players: string[], rand: Rand): Ku
     ...Array<KujiCard>(c.misses).fill("miss"),
     ...Array<KujiCard>(players.length - c.hits - c.misses).fill("safe"),
   ];
-  const deck = shuffle(kinds, rand);
-  return { config: c, cards: Object.fromEntries(players.map((id, i) => [id, deck[i]])), opened: [] };
+  return { config: c, deck: shuffle(kinds, rand), picks: {} };
+}
+
+export function kujiCardOf(k: KujiState, id: string): KujiCard | null {
+  const i = k.picks[id];
+  return i === undefined ? null : k.deck[i];
 }
 
 export function judgeKuji(k: KujiState) {
-  const ids = Object.keys(k.cards);
-  return { winners: ids.filter((id) => k.cards[id] === "hit"), losers: ids.filter((id) => k.cards[id] === "miss") };
+  const ids = Object.keys(k.picks);
+  return { winners: ids.filter((id) => kujiCardOf(k, id) === "hit"), losers: ids.filter((id) => kujiCardOf(k, id) === "miss") };
 }
 
 // ---------------- ジャンケン大会 ----------------
@@ -143,21 +148,28 @@ export function winningHands(hands: Hand[]): Hand[] {
 /**
  * Missing hands are picked at random. あいこ: everyone plays again.
  * 勝ち残り keeps the winners, 負け残り keeps the losers.
- * 順位決め: the group splits into winners (higher places) and losers (lower places).
+ * 順位決め: every unsettled group plays at the same time; each splits into winners (higher places) and losers.
  */
 export function resolveJanken(j: JankenState, rand: Rand) {
   for (const id of j.alive) if (!j.hands[id]) j.hands[id] = HANDS[Math.floor(rand() * 3)];
-  const win = winningHands(j.alive.map((id) => j.hands[id]));
-  const winners = j.alive.filter((id) => win.includes(j.hands[id]));
-  const losers = j.alive.filter((id) => win.length > 0 && !winners.includes(id));
+  const split = (ids: string[]) => {
+    const win = winningHands(ids.map((id) => j.hands[id]));
+    const winners = ids.filter((id) => win.includes(j.hands[id]));
+    return { win, winners, losers: ids.filter((id) => win.length > 0 && !winners.includes(id)) };
+  };
   if (j.config.rule === "rank") {
-    j.history.push({ hands: { ...j.hands }, out: losers });
-    if (losers.length && j.groups) {
-      const i = j.groups.findIndex((gr) => gr.includes(j.alive[0]));
-      j.groups.splice(i, 1, winners, losers);
-    }
+    const playing = (j.groups ?? []).filter((gr) => gr.length > 1);
+    const out: string[] = [];
+    j.groups = (j.groups ?? []).flatMap((gr) => {
+      if (gr.length <= 1) return [gr];
+      const r = split(gr);
+      out.push(...r.losers);
+      return r.losers.length ? [r.winners, r.losers] : [gr];
+    });
+    j.history.push({ hands: { ...j.hands }, out, groups: playing });
   } else {
-    const keep = win.length === 0 ? j.alive : j.config.rule === "win" ? winners : losers;
+    const r = split(j.alive);
+    const keep = r.win.length === 0 ? j.alive : j.config.rule === "win" ? r.winners : r.losers;
     const out = j.alive.filter((id) => !keep.includes(id));
     for (const id of out) j.outRound[id] = j.round;
     j.history.push({ hands: { ...j.hands }, out });
@@ -166,17 +178,17 @@ export function resolveJanken(j: JankenState, rand: Rand) {
   j.stage = "reveal";
 }
 
-/** 順位決め: the highest group that still has more than one person plays next. */
-function nextGroup(j: JankenState): string[] | null {
-  return j.groups?.find((gr) => gr.length > 1) ?? null;
+/** 順位決め: everyone in a group that still has more than one person. */
+function unsettled(j: JankenState): string[] {
+  return (j.groups ?? []).filter((gr) => gr.length > 1).flat();
 }
 
 export function jankenDone(j: JankenState): boolean {
-  return j.config.rule === "rank" ? nextGroup(j) === null : j.alive.length <= 1;
+  return j.config.rule === "rank" ? unsettled(j).length === 0 : j.alive.length <= 1;
 }
 
 export function nextJankenRound(j: JankenState, now: number) {
-  if (j.config.rule === "rank") j.alive = [...(nextGroup(j) ?? [])];
+  if (j.config.rule === "rank") j.alive = unsettled(j);
   j.round++;
   j.hands = {};
   j.stage = "pick";
@@ -199,6 +211,7 @@ export function judgeJanken(j: JankenState) {
 // ---------------- インディアンポーカー ----------------
 
 export const POKER_MIN = 2;
+export const POKER_SWAPS = 2;
 
 /** Everyone gets a different number from 1〜13. */
 export function startPoker(players: string[], rand: Rand): PokerState {
@@ -206,22 +219,45 @@ export function startPoker(players: string[], rand: Rand): PokerState {
     Array.from({ length: 13 }, (_, i) => i + 1),
     rand,
   );
-  return { cards: Object.fromEntries(players.map((id, i) => [id, nums[i]])), choices: {} };
+  return { cards: Object.fromEntries(players.map((id, i) => [id, nums[i]])), swaps: {}, ready: [] };
 }
 
-/**
- * 2人以上が勝負: 勝負した中で一番大きい人の勝ち、一番小さい人の負け。
- * 1人だけ勝負: その人の勝ち、降りた中で一番小さい人の負け。
- * 全員降りた: 一番小さい人の負け。
- */
+/** A new number nobody holds (any other number if all 13 are taken). */
+export function swapPoker(p: PokerState, id: string, rand: Rand) {
+  const held = new Set(Object.values(p.cards));
+  let pool = Array.from({ length: 13 }, (_, i) => i + 1).filter((n) => !held.has(n));
+  if (pool.length === 0) pool = Array.from({ length: 13 }, (_, i) => i + 1).filter((n) => n !== p.cards[id]);
+  p.cards[id] = pool[Math.floor(rand() * pool.length)];
+  p.swaps[id] = (p.swaps[id] ?? 0) + 1;
+}
+
+/** Everyone plays: the biggest number wins, the smallest loses. */
 export function judgePoker(p: PokerState, players: string[]) {
-  const fight = players.filter((id) => p.choices[id] === "fight");
-  const fold = players.filter((id) => p.choices[id] !== "fight");
-  const lowest = (ids: string[]) => (ids.length ? [ids.reduce((a, b) => (p.cards[a] <= p.cards[b] ? a : b))] : []);
-  const highest = (ids: string[]) => (ids.length ? [ids.reduce((a, b) => (p.cards[a] >= p.cards[b] ? a : b))] : []);
-  if (fight.length >= 2) return { winners: highest(fight), losers: lowest(fight) };
-  if (fight.length === 1) return { winners: fight, losers: lowest(fold) };
-  return { winners: [], losers: lowest(players) };
+  const nums = players.map((id) => p.cards[id]);
+  const hi = Math.max(...nums);
+  const lo = Math.min(...nums);
+  if (hi === lo) return { winners: [], losers: [] };
+  return { winners: players.filter((id) => p.cards[id] === hi), losers: players.filter((id) => p.cards[id] === lo) };
+}
+
+// ---------------- ぴったり合計 ----------------
+
+export const PITTARI_MIN = 2;
+export const PITTARI_MAX_PICK = 10;
+
+/** A target that is reachable but not easy: between 3 and 7 per player on average. */
+export function startPittari(players: string[], rand: Rand): PittariState {
+  const n = players.length;
+  return { target: n * 3 + Math.floor(rand() * (n * 4 + 1)), picks: {} };
+}
+
+export function pittariSum(p: PittariState): number {
+  return Object.values(p.picks).reduce((a, b) => a + b, 0);
+}
+
+/** Exactly the target: everyone wins. Otherwise everyone loses. */
+export function judgePittari(p: PittariState, players: string[]) {
+  return pittariSum(p) === p.target ? { winners: [...players], losers: [] } : { winners: [], losers: [...players] };
 }
 
 // ---------------- チキンレース ----------------

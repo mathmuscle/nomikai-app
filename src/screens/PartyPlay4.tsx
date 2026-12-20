@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
 import { useSecondsLeft, Watching } from "./PartyPlay";
-import { chickenValue, HANDS, HILO_MAX_ROUNDS } from "../../shared/party4";
+import { chickenValue, HANDS, PITTARI_MAX_PICK, POKER_SWAPS } from "../../shared/party4";
 import type { Hand, KujiCard } from "../../shared/types";
 import { playCymbal, playOut, playSuccess, playTap } from "../sound";
 
@@ -30,72 +30,71 @@ export function HiloPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const h = g.hilo!;
   const left = useSecondsLeft(h.endsAt);
-  const alive = h.alive.includes(me);
-  const mine = h.guesses[me];
+  const mine = h.turn === me;
   const last = h.history[h.history.length - 1];
+  const stillIn = h.alive.filter((id) => h.outRound[id] === undefined);
+  const over = stillIn.length <= 1;
   useTimeUp(left, h.stage === "guess", send);
 
   useEffect(() => {
     if (h.stage !== "reveal" || !last) return;
-    if (last.out.includes(me)) playOut();
-    else if (g.participants.includes(me) && h.alive.includes(me)) playSuccess();
-    else playCymbal();
+    if (last.out) (last.playerId === me ? playOut : playCymbal)();
+    else if (last.playerId === me) playSuccess();
+    else playTap();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [h.stage, h.round]);
 
   return (
     <main className="page hilo">
       <p className="label">
-        第{h.round}ラウンド・残り{h.alive.length}人
+        {h.round}人目・残り{stillIn.length}人
       </p>
       {h.stage === "guess" ? (
         <>
+          <div className={`turn-banner ${mine ? "mine" : ""}`}>{mine ? "あなたの番！" : `${nameOf(state, h.turn)} さんの番`}</div>
           <div className="card hilo-card">
-            <span className="mash-label">いまの数字</span>
+            <span className="mash-label">{h.history.length ? `${nameOf(state, last.playerId)} さんの数字` : "最初の数字"}</span>
             <span className="hilo-num">{h.current}</span>
             <span className="mash-label">次は上？下？（1〜13）</span>
           </div>
-          {alive ? (
+          {mine ? (
             <div className="hilo-buttons">
-              <button className={`btn big ${mine === "high" ? "selected" : "primary"}`} onClick={() => send({ type: "hiloGuess", guess: "high" })}>
+              <button className="btn big primary" onClick={() => send({ type: "hiloGuess", guess: "high" })}>
                 ▲ 上（High）
               </button>
-              <button className={`btn big ${mine === "low" ? "selected" : "mint"}`} onClick={() => send({ type: "hiloGuess", guess: "low" })}>
+              <button className="btn big mint" onClick={() => send({ type: "hiloGuess", guess: "low" })}>
                 ▼ 下（Low）
               </button>
             </div>
-          ) : g.participants.includes(me) ? (
-            <p className="watch-note">脱落しました。みんなを応援しよう。</p>
-          ) : (
+          ) : !g.participants.includes(me) ? (
             <Watching />
-          )}
-          <p className="hint">
-            残り{left}秒。{mine ? "選びました。みんなを待っています。" : alive ? "時間内に選ばないと脱落です。" : ""}
-            {(h.waiting?.length ?? 0) > 0 && ` まだの人：${h.waiting!.map((id) => nameOf(state, id)).join("、")}`}
-          </p>
+          ) : h.outRound[me] !== undefined ? (
+            <p className="watch-note">脱落しました。みんなを応援しよう。</p>
+          ) : null}
+          <p className="hint">残り{left}秒。時間内に選ばないと脱落です。同じ数字ならセーフ。</p>
         </>
       ) : (
         last && (
           <>
-            <div className="card hilo-card">
+            <div className={`card hilo-card ${last.out ? "bad" : ""}`}>
+              <span className="mash-label">
+                {nameOf(state, last.playerId)} さんは{last.guess === "high" ? "上" : last.guess === "low" ? "下" : "時間切れ"}
+              </span>
               <span className="mash-label">
                 {last.from} → <b>{last.to}</b>
               </span>
-              <span className="hilo-num">{last.to === last.from ? "同じ！" : last.to > last.from ? "上！" : "下！"}</span>
-              <span className="mash-label">
-                {last.out.length === 0 ? "脱落者なし" : `脱落：${last.out.map((id) => nameOf(state, id)).join("、")}`}
-              </span>
+              <span className="hilo-num small">{last.out ? "脱落！" : last.to === last.from ? "同じ！セーフ" : "セーフ！"}</span>
             </div>
-            {last.out.includes(me) && <span className="mark lose">脱落…</span>}
             <button className="btn primary big" onClick={() => send({ type: "hiloNext" })}>
-              {h.alive.length <= 1 || h.round >= HILO_MAX_ROUNDS ? "結果を見る" : "次のラウンドへ"}
+              {over ? "結果を見る" : "次の人へ"}
             </button>
           </>
         )
       )}
       <div className="chips">
-        {g.participants.map((id) => (
-          <span key={id} className={`chip ${id === me ? "me" : ""} ${h.alive.includes(id) ? "" : "offline"}`}>
+        {h.alive.map((id) => (
+          <span key={id} className={`chip ${id === me ? "me" : ""} ${h.outRound[id] !== undefined ? "offline" : ""}`}>
+            {id === h.turn && h.stage === "guess" ? "▶ " : ""}
             {nameOf(state, id)}
           </span>
         ))}
@@ -110,47 +109,52 @@ export function KujiPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const k = g.kuji!;
   const playing = g.participants.includes(me);
-  const opened = k.opened.includes(me);
-  const myCard = k.cards[me];
+  const myIndex = k.picks[me];
+  const myCard = myIndex === undefined ? null : k.deck[myIndex];
+  const takenBy = (i: number) => Object.keys(k.picks).find((id) => k.picks[id] === i);
   useEffect(() => {
-    if (!opened || !myCard) return;
+    if (!myCard) return;
     if (myCard === "hit") playSuccess();
     else if (myCard === "miss") playOut();
     else playTap();
-  }, [opened, myCard]);
+  }, [myCard]);
+  const drawn = Object.keys(k.picks).length;
 
   return (
     <main className="page kuji">
       <h2 className="page-title">くじ引き</h2>
       <p className="hint">
-        当たり{k.config.hits}枚・ハズレ{k.config.misses}枚・セーフ{g.participants.length - k.config.hits - k.config.misses}枚
+        当たり{k.config.hits}枚・ハズレ{k.config.misses}枚・セーフ{k.deck.length - k.config.hits - k.config.misses}枚。早い者勝ちで1枚選んでね。引いた結果は自分にしか見えません。
       </p>
-      {playing ? (
-        opened && myCard ? (
-          <div className={`card kuji-card open ${myCard}`}>
-            <span className="mash-label">あなたは</span>
-            <span className="hilo-num">{KUJI_LABEL[myCard]}</span>
-          </div>
-        ) : (
-          <button className="card kuji-card closed" data-sound="none" onClick={() => send({ type: "kujiOpen" })}>
-            <span className="hilo-num">？</span>
-            <span className="mash-label">タップしてめくる</span>
-          </button>
-        )
-      ) : (
-        <Watching />
+      {myCard && (
+        <div className={`card kuji-card open ${myCard}`}>
+          <span className="mash-label">あなたは</span>
+          <span className="hilo-num">{KUJI_LABEL[myCard]}</span>
+          <span className="mash-label">みんなには内緒！</span>
+        </div>
       )}
-      <div className="ng-list">
-        {g.participants.map((id) => {
-          const c = k.cards[id];
+      {!playing && <Watching />}
+      <div className="kuji-grid">
+        {k.deck.map((_, i) => {
+          const who = takenBy(i);
+          const isMine = who === me;
           return (
-            <div key={id} className={`card ng-row ${c === "hit" ? "won" : c === "miss" ? "out" : ""}`}>
-              <span className="who">{nameOf(state, id)}</span>
-              <span className="note">{c ? KUJI_LABEL[c] : "まだ"}</span>
-            </div>
+            <button
+              key={i}
+              className={`kuji-ticket ${who ? "taken" : ""} ${isMine ? "mine" : ""}`}
+              data-sound="none"
+              disabled={!playing || !!who || myIndex !== undefined}
+              onClick={() => send({ type: "kujiPick", card: i })}
+            >
+              <span className="kuji-no">{i + 1}</span>
+              <small>{who ? (isMine ? "あなた" : nameOf(state, who)) : "？"}</small>
+            </button>
           );
         })}
       </div>
+      <p className="hint">
+        引いた人 {drawn}/{g.participants.length}。全員が引くと結果発表です。
+      </p>
     </main>
   );
 }
@@ -179,7 +183,13 @@ export function JankenPlay({ state, me, send }: RoomProps) {
         {ruleLabel}・第{j.round}回戦・{rank ? `${j.alive.length}人で勝負` : `残り${j.alive.length}人`}
       </p>
       {rank && j.stage === "pick" && j.round > 1 && (
-        <p className="summary">{j.alive.map((id) => nameOf(state, id)).join("・")} の勝負</p>
+        <p className="summary">
+          {(j.groups ?? [])
+            .filter((gr) => gr.length > 1)
+            .map((gr) => gr.map((id) => nameOf(state, id)).join("・"))
+            .join(" ／ ")}{" "}
+          が同時に勝負
+        </p>
       )}
       {j.stage === "pick" ? (
         <>
@@ -208,6 +218,19 @@ export function JankenPlay({ state, me, send }: RoomProps) {
       ) : (
         last && (
           <>
+            {rank && last.groups ? (
+              last.groups.map((gr, gi) => (
+                <div key={gi} className="ng-list janken-group">
+                  {gr.map((id) => (
+                    <div key={id} className={`card ng-row ${gr.some((x) => last.out.includes(x)) ? (last.out.includes(id) ? "out" : "won") : ""}`}>
+                      <span className="who">{nameOf(state, id)}</span>
+                      <strong>{HAND_LABEL[last.hands[id]]}</strong>
+                    </div>
+                  ))}
+                  {!gr.some((x) => last.out.includes(x)) && <p className="hint">このグループはあいこ</p>}
+                </div>
+              ))
+            ) : (
             <div className="ng-list">
               {Object.entries(last.hands).map(([id, hd]) => (
                 <div
@@ -221,11 +244,12 @@ export function JankenPlay({ state, me, send }: RoomProps) {
                 </div>
               ))}
             </div>
+            )}
             <p className="summary">
               {last.out.length === 0
                 ? "あいこ！もう一回"
                 : rank
-                  ? `${j.alive.filter((id) => !last.out.includes(id)).map((id) => nameOf(state, id)).join("、")} の勝ち！`
+                  ? "順位が動きました"
                   : `${last.out.map((id) => nameOf(state, id)).join("、")} が${j.config.rule === "win" ? "負けて抜けます" : "勝ち抜け"}`}
             </p>
             {rank && <RankGroups state={state} me={me} groups={j.groups ?? []} />}
@@ -271,8 +295,9 @@ export function PokerPlay({ state, me, send }: RoomProps) {
   const p = g.poker!;
   const playing = g.participants.includes(me);
   const myNumber = p.cards[me];
-  const mine = p.choices[me];
-  const decided = p.decided ?? [];
+  const swaps = p.swaps[me] ?? 0;
+  const swapsLeft = POKER_SWAPS - swaps;
+  const ready = p.ready.includes(me);
   const [showAt, setShowAt] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -307,39 +332,45 @@ export function PokerPlay({ state, me, send }: RoomProps) {
     <main className="page poker">
       <h2 className="page-title">インディアンポーカー</h2>
       <p className="hint">
-        自分の数字（1〜13）は自分だけ見えません。スマホをおでこに当てて、みんなに見せよう。ほかの人の数字を見ながら話して、勝負するか降りるか決めます。
+        自分の数字（1〜13）は自分だけ見えません。スマホをおでこに当てて、みんなに見せよう。ほかの人の数字を見ながら話して、自分の数字が小さそうなら交換（{POKER_SWAPS}回まで）。全員が「勝負」を押したら結果発表です。
       </p>
       {playing ? (
-        <>
-          <button className="btn primary big huge" data-sound="none" onClick={() => {
-            playTap();
-            setNow(Date.now());
-            setShowAt(Date.now() + 3000);
-          }}>
-            おでこに当てる（3秒後に数字が出ます）
-          </button>
-          <div className="hilo-buttons">
-            <button className={`btn big ${mine === "fight" ? "selected" : "primary"}`} onClick={() => send({ type: "pokerChoose", choice: "fight" })}>
-              勝負する
+        ready ? (
+          <p className="watch-note">勝負を選びました。みんなを待っています。</p>
+        ) : (
+          <>
+            <button
+              className="btn primary big huge"
+              data-sound="none"
+              onClick={() => {
+                playTap();
+                setNow(Date.now());
+                setShowAt(Date.now() + 3000);
+              }}
+            >
+              おでこに当てる（3秒後に数字が出ます）
             </button>
-            <button className={`btn big ${mine === "fold" ? "selected" : ""}`} onClick={() => send({ type: "pokerChoose", choice: "fold" })}>
-              降りる
-            </button>
-          </div>
-          {mine && <p className="hint">「{mine === "fight" ? "勝負する" : "降りる"}」を選びました。全員が選ぶと結果が出ます（変更もできます）。</p>}
-        </>
+            <div className="hilo-buttons">
+              <button className="btn big" disabled={swapsLeft <= 0} onClick={() => send({ type: "pokerSwap" })}>
+                交換する（あと{swapsLeft}回）
+              </button>
+              <button className="btn big primary" onClick={() => send({ type: "pokerReady" })}>
+                これで勝負
+              </button>
+            </div>
+            {swaps > 0 && <p className="hint">{swaps}回交換しました。新しい数字はおでこに当てて見せよう。</p>}
+          </>
+        )
       ) : (
         <Watching />
       )}
       <div className="card rules-card">
-        <p>2人以上が勝負：勝負した中で一番大きい人の勝ち、一番小さい人の負け。</p>
-        <p>1人だけ勝負：その人の勝ち。降りた中で一番小さい人の負け。</p>
-        <p>全員降りた：一番小さい人の負け。</p>
+        <p>全員で勝負：一番大きい人の勝ち、一番小さい人の負け。</p>
       </div>
       <p className="hint">
-        選んだ人 {decided.length}/{g.participants.length}
-        {decided.length < g.participants.length &&
-          `（まだ：${g.participants.filter((id) => !decided.includes(id)).map((id) => nameOf(state, id)).join("、")}）`}
+        勝負を選んだ人 {p.ready.length}/{g.participants.length}
+        {p.ready.length < g.participants.length &&
+          `（まだ：${g.participants.filter((id) => !p.ready.includes(id)).map((id) => nameOf(state, id)).join("、")}）`}
       </p>
     </main>
   );
@@ -372,7 +403,6 @@ export function ChickenPlay({ state, me, send }: RoomProps) {
   }, [now, toStart, c.startsAt]);
   useTimeUp(toStart > 0 ? 1 : 0, true, send);
 
-  const stops = Object.entries(c.stops).sort((a, b) => b[1] - a[1]);
   return (
     <main className="page chicken">
       <button
@@ -394,20 +424,49 @@ export function ChickenPlay({ state, me, send }: RoomProps) {
           <>
             <span className="mash-label">{stopped ? `あなたは ${chickenValue(myStop)} でストップ` : playing ? "タップでストップ！" : "見学中"}</span>
             <span className="mash-big">{value}</span>
-            <span className="mash-label">止まっていない人：{g.participants.length - stops.length}人</span>
+            <span className="mash-label">ほかの人が止めたかは分かりません</span>
           </>
         )}
       </button>
-      {stops.length > 0 && (
-        <div className="chips">
-          {stops.map(([id, ms]) => (
-            <span key={id} className={`chip ${id === me ? "me" : ""}`}>
-              {nameOf(state, id)} <small className="note">{chickenValue(ms)}</small>
-            </span>
+      <p className="hint">一番大きい数で止めた人の勝ち。上限を超えた時点で止めていない人は全員アウト。</p>
+    </main>
+  );
+}
+
+// ---------------- ぴったり合計 ----------------
+
+export function PittariPlay({ state, me, send }: RoomProps) {
+  const g = state.game!;
+  const p = g.pittari!;
+  const playing = g.participants.includes(me);
+  const mine = p.picks[me];
+  const decided = p.decided ?? [];
+  return (
+    <main className="page pittari">
+      <h2 className="page-title">ぴったり合計</h2>
+      <div className="card hilo-card">
+        <span className="mash-label">全員の合計を</span>
+        <span className="hilo-num">{p.target}</span>
+        <span className="mash-label">ぴったりにしよう！</span>
+      </div>
+      <p className="hint">相談はなし！ 1〜{PITTARI_MAX_PICK}を1つこっそり選びます。合計がぴったりなら全員の勝ち、外れたら全員の負け。</p>
+      {playing ? (
+        <div className="pittari-grid">
+          {Array.from({ length: PITTARI_MAX_PICK }, (_, i) => i + 1).map((n) => (
+            <button key={n} className={`btn big ${mine === n ? "selected" : ""}`} onClick={() => send({ type: "pittariPick", value: n })}>
+              {n}
+            </button>
           ))}
         </div>
+      ) : (
+        <Watching />
       )}
-      <p className="hint">一番大きい数で止めた人の勝ち。上限を超えた時点で止めていない人は全員アウト。</p>
+      {mine !== undefined && <p className="hint">{mine}を選びました（全員が選ぶまで変えられます）。</p>}
+      <p className="hint">
+        選んだ人 {decided.length}/{g.participants.length}
+        {decided.length < g.participants.length &&
+          `（まだ：${g.participants.filter((id) => !decided.includes(id)).map((id) => nameOf(state, id)).join("、")}）`}
+      </p>
     </main>
   );
 }

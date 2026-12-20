@@ -16,7 +16,7 @@ export interface PlayerStats {
   losses: number;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken";
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari";
 
 export type Mode = "solo" | "team";
 
@@ -138,7 +138,9 @@ export interface NumberState {
   topic: string;
   /** Each player's secret number (1-100). A phone sees only its own until the end. */
   numbers: Record<string, number | null>;
-  stage: "talk" | "arrange" | "done";
+  /** pick: choosing one of 3 topics; the talk timer starts once a topic is chosen. */
+  stage: "pick" | "talk" | "arrange" | "done";
+  topicChoices?: string[];
   talkEndsAt: number;
   /** The order the group agreed on, smallest first. Anyone can edit it. */
   order: string[];
@@ -309,20 +311,28 @@ export interface RouletteState {
 
 // ---- ハイ＆ロー ----
 export type HiloGuess = "high" | "low";
+export interface HiloTurn {
+  playerId: string;
+  from: number;
+  to: number;
+  guess: HiloGuess | null;
+  out: boolean;
+}
 export interface HiloState {
+  /** The number the player whose turn it is guesses against (the previous player's number). */
   current: number;
   /** Hidden from phones. */
   deck: number[];
+  /** Turns played so far, counting from 1. */
   round: number;
   alive: string[];
-  guesses: Record<string, HiloGuess>;
+  /** Whose turn it is. */
+  turn: string;
   stage: "guess" | "reveal";
   endsAt: number;
-  history: { from: number; to: number; guesses: Record<string, HiloGuess>; out: string[] }[];
-  /** Round in which each knocked-out player dropped. */
+  history: HiloTurn[];
+  /** Turn on which each knocked-out player dropped. */
   outRound: Record<string, number>;
-  /** Phones only: who still has to choose. */
-  waiting?: string[];
 }
 
 // ---- くじ引き ----
@@ -333,9 +343,10 @@ export interface KujiConfig {
 export type KujiCard = "hit" | "miss" | "safe";
 export interface KujiState {
   config: KujiConfig;
-  /** Unopened cards are hidden from phones ("safe" is shown as null). */
-  cards: Record<string, KujiCard | null>;
-  opened: string[];
+  /** One card per player, laid out face down. Phones see only the card they drew (null for the rest). */
+  deck: (KujiCard | null)[];
+  /** Which card each player drew (first come, first served). */
+  picks: Record<string, number>;
 }
 
 // ---- ジャンケン大会 ----
@@ -351,7 +362,8 @@ export interface JankenState {
   stage: "pick" | "reveal";
   round: number;
   endsAt: number;
-  history: { hands: Record<string, Hand>; out: string[] }[];
+  /** groups: 順位決め only, the groups that played this round. */
+  history: { hands: Record<string, Hand>; out: string[]; groups?: string[][] }[];
   outRound: Record<string, number>;
   /** 順位決め: players grouped by place, best first. A group of one has its place settled. */
   groups?: string[][];
@@ -363,7 +375,17 @@ export interface JankenState {
 export interface PokerState {
   /** Each phone gets only its own number while playing (0 for the others). */
   cards: Record<string, number>;
-  choices: Record<string, "fight" | "fold">;
+  /** Times each player swapped their number (up to 2). */
+  swaps: Record<string, number>;
+  /** Players who pressed 勝負. */
+  ready: string[];
+}
+
+// ---- ぴったり合計 ----
+export interface PittariState {
+  target: number;
+  /** Each player's secret number (1〜10). Phones see only their own until the result. */
+  picks: Record<string, number>;
   /** Phones only: who has chosen. */
   decided?: string[];
 }
@@ -447,6 +469,7 @@ export interface Game {
   janken?: JankenState | null;
   poker?: PokerState | null;
   chicken?: ChickenState | null;
+  pittari?: PittariState | null;
   /** Resolved target seconds once the game starts. */
   targetSec: number | null;
   participants: string[];
@@ -480,7 +503,8 @@ export type GameSpec =
   | { game: "kuji"; config: KujiConfig }
   | { game: "janken"; config: JankenConfig }
   | { game: "poker"; config: Record<string, never> }
-  | { game: "chicken"; config: Record<string, never> };
+  | { game: "chicken"; config: Record<string, never> }
+  | { game: "pittari"; config: Record<string, never> };
 
 export interface RoomSettings {
   /** When true, a loser may choose to drink instead of the penalty. */
@@ -554,10 +578,13 @@ export type ClientMessage =
   | { type: "hiloNext" }
   /** Sent by phones when a ハイ＆ロー, ジャンケン or チキンレース timer has run out; ignored if it hasn't. */
   | { type: "roundTimeUp" }
-  | { type: "kujiOpen" }
+  | { type: "kujiPick"; card: number }
   | { type: "jankenHand"; hand: Hand }
   | { type: "jankenNext" }
-  | { type: "pokerChoose"; choice: "fight" | "fold" }
+  | { type: "pokerSwap" }
+  | { type: "pokerReady" }
+  | { type: "pittariPick"; value: number }
+  | { type: "numberTopic"; index: number }
   | { type: "chickenStop" }
   | { type: "reroll" }
   | { type: "penaltyDrink" }

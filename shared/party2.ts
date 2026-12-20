@@ -84,12 +84,23 @@ export function startNumber(config: NumberConfig, players: string[], now: number
   players.forEach((id, i) => (numbers[id] = pool[i]));
   return {
     config: { minutes },
-    topic: NUMBER_TOPICS[Math.floor(rand() * NUMBER_TOPICS.length)],
+    topic: "",
+    topicChoices: shuffle(NUMBER_TOPICS, rand).slice(0, 3),
     numbers,
-    stage: "talk",
-    talkEndsAt: now + minutes * 60_000,
+    stage: "pick",
+    talkEndsAt: 0,
     order: shuffle(players, rand),
   };
+}
+
+/** Picks one of the 3 topics and starts the talk timer. */
+export function pickNumberTopic(n: NumberState, index: number, now: number) {
+  const topic = n.topicChoices?.[index];
+  if (n.stage !== "pick" || !topic) return false;
+  n.topic = topic;
+  n.stage = "talk";
+  n.talkEndsAt = now + n.config.minutes * 60_000;
+  return true;
 }
 
 /** Players standing in the wrong place lose; a perfect line means everyone wins. */

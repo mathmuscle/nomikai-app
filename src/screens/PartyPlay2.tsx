@@ -31,6 +31,25 @@ export function NumberPlay({ state, me, send }: RoomProps) {
     </button>
   );
 
+  if (n.stage === "pick") {
+    return (
+      <main className="page number">
+        <h2 className="page-title">価値観ナンバー</h2>
+        {numberCard}
+        {!playing && <Watching />}
+        <p className="label">お題を1つ選んでね（誰が選んでもOK）</p>
+        <div className="choice-list">
+          {(n.topicChoices ?? []).map((t, i) => (
+            <button key={t} className="btn big topic-choice" disabled={!playing} onClick={() => send({ type: "numberTopic", index: i })}>
+              {t}
+            </button>
+          ))}
+        </div>
+        <p className="hint">選んだら話し合いのタイマーが始まります。</p>
+      </main>
+    );
+  }
+
   if (n.stage === "talk") {
     return (
       <main className="page number">

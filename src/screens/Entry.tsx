@@ -33,6 +33,7 @@ const TITLES: Record<GameSpec["game"], string> = {
   janken: "ジャンケン大会",
   poker: "インディアンポーカー",
   chicken: "チキンレース",
+  pittari: "ぴったり合計",
 };
 
 export function gameTitle(spec: GameSpec): string {
@@ -80,9 +81,11 @@ export function gameSummary(spec: GameSpec): string {
     case "janken":
       return spec.config.rule === "lose" ? "負け残り" : spec.config.rule === "rank" ? "順位決め" : "勝ち残り";
     case "poker":
-      return "数字は1〜13";
+      return "交換は2回まで";
     case "chicken":
       return "上限は秘密";
+    case "pittari":
+      return "協力ゲーム";
     case "quiz":
       return `${spec.config.questions}問／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "timing":

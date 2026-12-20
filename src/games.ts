@@ -59,11 +59,12 @@ export const GAMES: GameInfo[] = [
   { id: "mash", name: "連打バトル", description: "制限時間内に画面を連打。回数が多い人の勝ち", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: true, moods: ["hype", "body"], available: true },
   { id: "yamanote", name: "山手線ゲーム", description: "スマホはお題を出すだけ。順番に口で答えよう", minMinutes: 1, maxMinutes: 10, minPlayers: 2, team: false, moods: ["talk", "hype"], available: true },
   { id: "yubi", name: "指スマ", description: "リアルで遊んで、勝ち負けだけ入力", minMinutes: 1, maxMinutes: 10, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },
-  { id: "hilo", name: "ハイ＆ロー", description: "次の数字は上か下か。外れたら脱落の勝ち抜き戦", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype"], available: true },
-  { id: "kuji", name: "くじ引き", description: "全員で1枚ずつめくるだけ。当たりとハズレの数を選べる", minMinutes: 1, maxMinutes: 1, minPlayers: 2, team: false, moods: ["hype", "talk"], available: true },
+  { id: "hilo", name: "ハイ＆ロー", description: "順番に、前の人の数字より上か下かを当てる。外れたら脱落", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype"], available: true },
+  { id: "kuji", name: "くじ引き", description: "人数分のくじから早い者勝ちで1枚。当たりとハズレの数を選べる", minMinutes: 1, maxMinutes: 1, minPlayers: 2, team: false, moods: ["hype", "talk"], available: true },
   { id: "janken", name: "ジャンケン大会", description: "全員のスマホで一斉にジャンケン。勝ち残りか負け残りを選べる", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype"], available: true },
-  { id: "poker", name: "インディアンポーカー", description: "自分の数字だけ見えない。スマホをおでこに当てて、勝負か降りるか", minMinutes: 3, maxMinutes: 5, minPlayers: 2, team: false, moods: ["hype", "talk"], available: true },
+  { id: "poker", name: "インディアンポーカー", description: "自分の数字だけ見えない。スマホをおでこに当てて、交換は2回まで", minMinutes: 3, maxMinutes: 5, minPlayers: 2, team: false, moods: ["hype", "talk"], available: true },
   { id: "chicken", name: "チキンレース", description: "増え続ける数字を好きなところでストップ。隠れた上限を超えたらアウト", minMinutes: 1, maxMinutes: 1, minPlayers: 2, team: false, moods: ["hype"], available: true },
+  { id: "pittari", name: "ぴったり合計", description: "相談なしで1〜10を出して、全員の合計をお題の数字ぴったりに。協力ゲーム", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["talk", "brain"], available: true },
   { id: "roulette", name: "ルーレット指名", description: "5秒のカウントダウンで、次に話す人や乾杯の音頭をとる人を決める", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["talk", "hype"], available: true },
 ];
 

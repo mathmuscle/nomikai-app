@@ -1767,3 +1767,81 @@ body:has(.tap-zone) .mute-btn {
   white-space: nowrap;
   min-width: 3.2em;
 }
+.kuji-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.kuji-ticket {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 84px;
+  border: var(--border);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  background: var(--coral);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.kuji-ticket:nth-child(odd) {
+  transform: rotate(-2deg);
+}
+.kuji-ticket:active:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: none;
+}
+.kuji-ticket:disabled {
+  cursor: default;
+}
+.kuji-ticket.taken {
+  background: var(--paper-dark);
+}
+.kuji-ticket.mine {
+  background: var(--yellow);
+}
+.kuji-no {
+  font-family: var(--head);
+  font-size: 26px;
+  line-height: 1;
+}
+.kuji-ticket small {
+  font-size: 11px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pittari-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.pittari-grid .btn {
+  padding-left: 0;
+  padding-right: 0;
+}
+.hilo-card.bad {
+  background: var(--coral);
+}
+.janken-group {
+  padding-bottom: 6px;
+  border-bottom: 3px dashed var(--ink);
+}
+.choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.btn.topic-choice {
+  white-space: normal;
+  line-height: 1.4;
+  text-align: left;
+}
+.hilo-num.small {
+  font-size: 52px;
+  white-space: nowrap;
+}

@@ -6,7 +6,7 @@ import { SurveyBars } from "./PartyPlay";
 import { QuizScores } from "./PartyPlay2";
 import { groupAnswers, Scoreboard } from "./PartyPlay3";
 import { HAND_LABEL, KUJI_LABEL, RankGroups } from "./PartyPlay4";
-import { chickenValue } from "../../shared/party4";
+import { chickenValue, kujiCardOf, pittariSum } from "../../shared/party4";
 import { useEffect } from "react";
 import { playCymbal, playDrumroll, playOut, playSuccess } from "../sound";
 
@@ -83,6 +83,8 @@ export default function Result(props: RoomProps) {
         <PokerResult {...props} />
       ) : game.chicken ? (
         <ChickenResult {...props} />
+      ) : game.pittari ? (
+        <PittariResult {...props} />
       ) : (
         <TimingResult {...props} />
       )}
@@ -533,7 +535,7 @@ function KujiResult(props: RoomProps) {
   return (
     <ul className="ranking">
       {state.game!.participants.map((id) => {
-        const c = k.cards[id] ?? "safe";
+        const c = kujiCardOf(k, id) ?? "safe";
         return (
           <li key={id} className={`${c === "hit" ? "winner" : ""} ${c === "miss" ? "loser" : ""} ${id === me ? "me" : ""}`}>
             <span className="who">{nameOf(state, id)}</span>
@@ -580,7 +582,7 @@ function PokerResult(props: RoomProps) {
           <li key={id} className={`${won ? "winner" : ""} ${lost ? "loser" : ""} ${id === me ? "me" : ""}`}>
             <span className="rank">{p.cards[id]}</span>
             <span className="who">
-              {nameOf(state, id)} <small className="note">{p.choices[id] === "fight" ? "勝負" : "降りた"}</small>
+              {nameOf(state, id)} {(p.swaps[id] ?? 0) > 0 && <small className="note">交換{p.swaps[id]}回</small>}
             </span>
             {won && <span className="mark win">勝ち</span>}
             {lost && <span className="mark lose">負け</span>}
@@ -616,6 +618,27 @@ function ChickenResult(props: RoomProps) {
             </li>
           );
         })}
+      </ul>
+    </>
+  );
+}
+
+function PittariResult({ state }: RoomProps) {
+  const p = state.game!.pittari!;
+  const sum = pittariSum(p);
+  const ok = sum === p.target;
+  return (
+    <>
+      <p className="summary">
+        目標 {p.target} に対して合計 {sum}。{ok ? "ぴったり！全員の勝ち！" : `${Math.abs(sum - p.target)}${sum > p.target ? "オーバー" : "たりない"}…全員の負け`}
+      </p>
+      <ul className="ranking">
+        {state.game!.participants.map((id) => (
+          <li key={id} className={ok ? "winner" : "loser"}>
+            <span className="rank">{p.picks[id] ?? "-"}</span>
+            <span className="who">{nameOf(state, id)}</span>
+          </li>
+        ))}
       </ul>
     </>
   );
