@@ -42,8 +42,17 @@ export function onMutedChange(fn: (muted: boolean) => void): () => void {
   return () => listeners.delete(fn);
 }
 
-/** Creates or resumes the AudioContext. Must run inside a user gesture on iOS. */
+/**
+ * Creates or resumes the AudioContext. Must run inside a user gesture.
+ * Phones only count touchend / pointerup / click as a gesture (not touchstart or a touch
+ * pointerdown), so installButtonSounds listens to those.
+ */
 export function unlock() {
+  try {
+    // iOS 17+: play Web Audio like media, so it isn't silenced by the ringer switch.
+    const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+    if (session && session.type !== "playback") session.type = "playback";
+  } catch {}
   try {
     if (!ctx) {
       const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -53,13 +62,31 @@ export function unlock() {
       master.gain.value = MASTER_VOLUME;
       master.connect(ctx.destination);
     }
-    if (ctx.state === "suspended") void ctx.resume();
+    if (ctx.state !== "running") {
+      void ctx.resume().catch(() => {});
+      // Older iOS also needs a sound started inside the gesture.
+      const silent = ctx.createBufferSource();
+      silent.buffer = ctx.createBuffer(1, 1, 22050);
+      silent.connect(ctx.destination);
+      silent.start(0);
+    }
   } catch {}
 }
 
-function ready(): AudioContext | null {
-  if (muted || !ctx || !master || ctx.state !== "running") return null;
-  return ctx;
+/** Runs `play` once the context is running (right away, or as soon as resume() finishes). */
+function withAudio(play: (c: AudioContext) => void) {
+  if (muted) return;
+  if (!ctx) unlock();
+  const c = ctx;
+  if (!c || !master) return;
+  if (c.state === "running") play(c);
+  else
+    void c
+      .resume()
+      .then(() => {
+        if (!muted && c.state === "running") play(c);
+      })
+      .catch(() => {});
 }
 
 export function vibrate(ms: number | number[]) {
@@ -71,8 +98,10 @@ export function vibrate(ms: number | number[]) {
 
 /** One note with a quick attack and a smooth decay, so it pops instead of beeping. */
 function note(freq: number, start: number, length: number, type: OscillatorType = "sine", volume = 1, endFreq?: number) {
-  const c = ready();
-  if (!c) return;
+  withAudio((c) => playNote(c, freq, start, length, type, volume, endFreq));
+}
+
+function playNote(c: AudioContext, freq: number, start: number, length: number, type: OscillatorType, volume: number, endFreq?: number) {
   const t = c.currentTime + start;
   const osc = c.createOscillator();
   const gain = c.createGain();
@@ -98,8 +127,10 @@ function noiseBuffer(c: AudioContext): AudioBuffer {
 
 /** A burst of filtered white noise (drum hits and the cymbal). */
 function hiss(start: number, length: number, volume: number, filterFreq: number, filterType: BiquadFilterType = "bandpass") {
-  const c = ready();
-  if (!c) return;
+  withAudio((c) => playHiss(c, start, length, volume, filterFreq, filterType));
+}
+
+function playHiss(c: AudioContext, start: number, length: number, volume: number, filterFreq: number, filterType: BiquadFilterType) {
   const t = c.currentTime + start;
   const src = c.createBufferSource();
   src.buffer = noiseBuffer(c);
@@ -163,13 +194,10 @@ export function playCymbal() {
  * Nothing plays inside the 時間ぴったりゲーム tap zone, so sound can't throw off anyone's timing.
  */
 export function installButtonSounds() {
-  document.addEventListener(
-    "pointerdown",
-    () => {
-      unlock();
-    },
-    { capture: true },
-  );
+  // These events count as a user gesture on phones, so the audio can be unlocked here.
+  for (const type of ["pointerup", "touchend", "click", "keydown"]) {
+    document.addEventListener(type, () => unlock(), { capture: true, passive: true });
+  }
   document.addEventListener(
     "click",
     (e) => {
