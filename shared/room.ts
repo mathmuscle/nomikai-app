@@ -2,7 +2,7 @@
 // and broadcasts the new state; keeping it pure makes it easy to test.
 
 import { judgeTiming, maxLosers, resolveTarget, TARGET_MAX } from "./timing";
-import { CUSTOM_MAX, DRINK_PENALTY, pickPenalty } from "./penalties";
+import { CUSTOM_MAX, DRINK_PENALTY, penaltyText, pickPenalty } from "./penalties";
 import {
   currentDrawer,
   GRACE_MS,
@@ -1638,7 +1638,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (!pen) throw new RoomError("あなたの罰ゲームはありません");
       if (pen.rerolled) throw new RoomError("引き直しは1回だけです");
       if (pen.kind !== "random") throw new RoomError("ランダムの罰ゲームだけ変更できます");
-      pen.text = pickPenalty([pen.text], ctx.rand);
+      pen.text = penaltyText(pickPenalty([pen.text], ctx.rand), r.losers.length);
       pen.rerolled = true;
       return s;
     }
@@ -2154,8 +2154,9 @@ function finishRound(s: RoomState, ctx: Context) {
                   : judgeTiming(g.config, g.participants, g.records, g.targetSec ?? 0, s.players);
   const used: string[] = [];
   const penalties = judged.losers.map((id) => {
-    const text = pickPenalty(used, ctx.rand);
-    used.push(text);
+    const raw = pickPenalty(used, ctx.rand);
+    used.push(raw);
+    const text = penaltyText(raw, judged.losers.length);
     return { playerId: id, text, kind: "random" as const, rerolled: false };
   });
   g.result = { ...judged, penalties };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView, RoomError } from "./room";
 import { judgeTiming, rankTiming, resolveTarget } from "./timing";
-import { DRINK_PENALTY, PENALTIES } from "./penalties";
+import { DRINK_PENALTY, PENALTIES, penaltyText } from "./penalties";
 import { connects, findBreaks, lastSound, toHiragana } from "./shiritori";
 import type { ClientMessage, RoomState, TimingConfig } from "./types";
 
@@ -187,8 +187,13 @@ describe("penalties", () => {
 
   it("picks from the list in the design doc", () => {
     const pen = finished(true).game!.result!.penalties[0];
-    expect(PENALTIES).toContain(pen.text);
+    expect(PENALTIES.map((p) => penaltyText(p, 1))).toContain(pen.text);
     expect(pen.kind).toBe("random");
+  });
+
+  it("fills in the push-up count from the number of losers", () => {
+    expect(penaltyText("負けた人数×5回の腕立て伏せ", 3)).toBe("腕立て伏せ15回（負けた人数×5回）");
+    expect(penaltyText("プランク30秒", 3)).toBe("プランク30秒");
   });
 
   it("lets the loser change it once", () => {
