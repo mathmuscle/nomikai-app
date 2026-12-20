@@ -17,13 +17,25 @@ function randomCode(): string {
   return Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
 }
 
+// The page may be served from Cloudflare Pages (another origin), so the API allows cross-origin calls.
+// No cookies or credentials are used, so any origin is safe.
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "access-control-allow-headers": "content-type",
+};
+
 function json(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
+  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", ...CORS } });
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+
+    if (url.pathname.startsWith("/api/") && request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: CORS });
+    }
 
     if (url.pathname === "/api/rooms" && request.method === "POST") {
       for (let attempt = 0; attempt < 8; attempt++) {

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { navigate } from "../App";
+import { apiUrl } from "../api";
 
 export default function Home() {
   const [busy, setBusy] = useState(false);
@@ -10,7 +11,7 @@ export default function Home() {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/rooms", { method: "POST" });
+      const res = await fetch(apiUrl("/api/rooms"), { method: "POST" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "部屋を作れませんでした");
       navigate(`/r/${data.code}`);

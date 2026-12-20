@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClientMessage, RoomState, ServerMessage } from "../shared/types";
+import { apiUrl, wsUrl } from "./api";
 
 const PID_KEY = "nomikai:playerId";
 const NAME_KEY = "nomikai:name";
@@ -39,7 +40,7 @@ export function useRoom(code: string, name: string) {
 
     const connect = async () => {
       try {
-        const res = await fetch(`/api/rooms/${code}`);
+        const res = await fetch(apiUrl(`/api/rooms/${code}`));
         if (res.status === 404) {
           setStatus("missing");
           return;
@@ -48,8 +49,7 @@ export function useRoom(code: string, name: string) {
         // Offline: fall through and let the socket retry.
       }
       if (stopped) return;
-      const proto = location.protocol === "https:" ? "wss:" : "ws:";
-      const ws = new WebSocket(`${proto}//${location.host}/api/rooms/${code}/ws?playerId=${playerId}`);
+      const ws = new WebSocket(wsUrl(`/api/rooms/${code}/ws?playerId=${playerId}`));
       wsRef.current = ws;
       ws.onopen = () => {
         retry = 0;
