@@ -479,11 +479,14 @@ input:focus {
   gap: 16px;
 }
 .segmented {
-  display: flex;
-  overflow-x: auto;
+  /* Every choice fits on screen: no sideways scrolling. */
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
   gap: 8px;
   padding: 2px 4px 6px 2px;
-  scrollbar-width: none;
+}
+.segmented button {
+  padding: 8px 4px;
 }
 .segmented button,
 .pill {
