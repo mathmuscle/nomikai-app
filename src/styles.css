@@ -1460,3 +1460,26 @@ input:focus {
   background: var(--ink);
   color: var(--paper);
 }
+
+/* ---------- Team setup inside game settings ---------- */
+.team-assign {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: var(--border);
+  background: #fffdf6;
+  padding: 10px 12px;
+}
+.team-assign-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.team-assign-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.team-assign-row .team-btn {
+  min-width: 52px;
+}

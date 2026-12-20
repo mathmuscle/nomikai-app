@@ -139,7 +139,8 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     }
 
     case "setTeam": {
-      const p = findPlayer(s, playerId);
+      findPlayer(s, playerId);
+      const p = findPlayer(s, msg.playerId ?? playerId);
       if (s.phase === "playing") throw new RoomError("ゲーム中はチームを変えられません");
       p.team = msg.team === "A" || msg.team === "B" ? msg.team : null;
       return s;
@@ -148,7 +149,8 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     case "shuffleTeams": {
       findPlayer(s, playerId);
       if (s.phase === "playing") throw new RoomError("ゲーム中はチームを変えられません");
-      const ids = s.players.map((p) => p.id);
+      // Only the people playing next are split; in the lobby that is everyone not watching.
+      const ids = joinedPlayers(s);
       for (let i = ids.length - 1; i > 0; i--) {
         const j = Math.floor(ctx.rand() * (i + 1));
         [ids[i], ids[j]] = [ids[j], ids[i]];

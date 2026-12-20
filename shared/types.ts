@@ -309,7 +309,8 @@ export interface RoomState {
 export type ClientMessage =
   | { type: "join"; playerId: string; name: string }
   | { type: "setName"; name: string }
-  | { type: "setTeam"; team: Team | null }
+  /** Sets your own team, or someone else's when playerId is given (from the game setup screen). */
+  | { type: "setTeam"; team: Team | null; playerId?: string }
   | { type: "shuffleTeams" }
   | { type: "setSettings"; settings: Partial<RoomSettings> }
   | ({ type: "selectGame" } & GameSpec)

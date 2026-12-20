@@ -315,3 +315,20 @@ describe("helpers", () => {
     expect(r.losers).toEqual(["b"]);
   });
 });
+
+describe("team setup from the game screen", () => {
+  it("anyone can set another player's team, and shuffling skips watchers", () => {
+    let s = roomWith(["a", "b", "c", "d", "e"]);
+    s = applyMessage(s, "a", { type: "openEntry", sameGame: false }, ctx);
+    s = applyMessage(s, "e", { type: "entry", choice: "watch" }, ctx);
+    s = applyMessage(s, "a", { type: "toSelect" }, ctx);
+    s = applyMessage(s, "a", { type: "setTeam", team: "B", playerId: "c" }, ctx);
+    expect(s.players.find((p) => p.id === "c")!.team).toBe("B");
+    s = applyMessage(s, "a", { type: "shuffleTeams" }, ctx);
+    expect(s.players.find((p) => p.id === "e")!.team).toBeNull();
+    const teams = ["a", "b", "c", "d"].map((id) => s.players.find((p) => p.id === id)!.team);
+    expect(teams.filter((t) => t === "A")).toHaveLength(2);
+    s = applyMessage(s, "a", { type: "selectGame", game: "timing", config: { target: 10, loserCount: 1, mode: "team" } }, ctx);
+    expect(s.phase).toBe("playing");
+  });
+});

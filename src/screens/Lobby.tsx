@@ -197,6 +197,7 @@ export function GamePicker({ state, send }: RoomProps) {
           open={selected === g.id}
           onOpen={() => setSelected(selected === g.id ? null : g.id)}
           playerCount={playing}
+          state={state}
           send={send}
         />
       ))}
@@ -211,6 +212,7 @@ function GameCard(props: {
   open: boolean;
   onOpen: () => void;
   playerCount: number;
+  state: RoomProps["state"];
   send: RoomProps["send"];
 }) {
   const { game, recommended, open, onOpen } = props;
@@ -237,8 +239,8 @@ function GameCard(props: {
           )}
         </div>
       </button>
-      {open && game.id === "timing" && <TimingSetup playerCount={props.playerCount} send={props.send} />}
-      {open && game.id === "shiritori" && <ShiritoriSetup send={props.send} />}
+      {open && game.id === "timing" && <TimingSetup playerCount={props.playerCount} state={props.state} send={props.send} />}
+      {open && game.id === "shiritori" && <ShiritoriSetup state={props.state} send={props.send} />}
       {open && game.id === "bomb" && (
         <ChoiceSetup
           label="マスの数" choices={BOMB_TILE_CHOICES} initial={16} suffix="マス"
@@ -274,12 +276,12 @@ function GameCard(props: {
           onStart={(seconds) => props.send({ type: "selectGame", game: "kokon", config: { seconds } })}
         />
       )}
-      {open && game.id === "gesture" && <ModeChoiceSetup
+      {open && game.id === "gesture" && <ModeChoiceSetup state={props.state} send={props.send}
         label="1人の持ち時間" choices={GESTURE_SECOND_CHOICES} initial={60} suffix="秒"
         hint="演じる人のスマホにだけお題が出ます。声を出さずに体で表現して、当ててもらえたら「正解」。全員1回ずつ演じます。"
         onStart={(seconds, mode) => props.send({ type: "selectGame", game: "gesture", config: { seconds, mode } })}
       />}
-      {open && game.id === "quiz" && <ModeChoiceSetup
+      {open && game.id === "quiz" && <ModeChoiceSetup state={props.state} send={props.send}
         label="問題数" choices={QUIZ_QUESTION_CHOICES} initial={5} suffix="問"
         hint="全員のスマホに同じ4択が出ます。正解で1点、一番早く正解した人はさらに1点。"
         onStart={(questions, mode) => props.send({ type: "selectGame", game: "quiz", config: { questions, mode } })}
@@ -295,7 +297,7 @@ function GameCard(props: {
   );
 }
 
-function TimingSetup({ playerCount, send }: { playerCount: number; send: RoomProps["send"] }) {
+function TimingSetup({ playerCount, state, send }: { playerCount: number; state: RoomProps["state"]; send: RoomProps["send"] }) {
   const [random, setRandom] = useState(true);
   const [target, setTarget] = useState(10);
   const [mode, setMode] = useState<Mode>("solo");
@@ -336,21 +338,23 @@ function TimingSetup({ playerCount, send }: { playerCount: number; send: RoomPro
           <Stepper value={loserCount} min={1} max={max} onChange={setLosers} suffix="人" />
         </div>
       ) : (
-        <p className="hint">チームの平均で、目標から遠いチームが全員負けです。</p>
+        <>
+          <p className="hint">チームの平均で、目標から遠いチームが全員負けです。</p>
+          <TeamAssign state={state} send={send} />
+        </>
       )}
-      <button
-        className="btn primary big"
+      <StartButton
+        problem={mode === "team" ? teamProblem(state, 1) : null}
         onClick={() =>
           send({ type: "selectGame", game: "timing", config: { target: random ? 0 : target, loserCount, mode } })
         }
-      >
-        このゲームで遊ぶ
-      </button>
+      />
+      
     </div>
   );
 }
 
-function ShiritoriSetup({ send }: { send: RoomProps["send"] }) {
+function ShiritoriSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps["send"] }) {
   const [mode, setMode] = useState<Mode>("solo");
   const [seconds, setSeconds] = useState(60);
   const [rounds, setRounds] = useState(1);
@@ -392,9 +396,11 @@ function ShiritoriSetup({ send }: { send: RoomProps["send"] }) {
           ? "しりとりをつなげなかった人（最初の文字が違う・「ん」で終わる・描けなかった）が負け。"
           : "チームごとに同時に描いて、たくさんつながったチームの勝ち。各チーム2人以上必要です。"}
       </p>
-      <button className="btn primary big" onClick={() => send({ type: "selectGame", game: "shiritori", config: { mode, secondsPerTurn: seconds, rounds } })}>
-        このゲームで遊ぶ
-      </button>
+      {mode === "team" && <TeamAssign state={state} send={send} />}
+      <StartButton
+        problem={mode === "team" ? teamProblem(state, 2) : null}
+        onClick={() => send({ type: "selectGame", game: "shiritori", config: { mode, secondsPerTurn: seconds, rounds } })}
+      />
     </div>
   );
 }
@@ -430,6 +436,8 @@ function ChoiceSetup(props: {
 }
 
 function ModeChoiceSetup(props: {
+  state: RoomProps["state"];
+  send: RoomProps["send"];
   label: string;
   choices: number[];
   initial: number;
@@ -467,10 +475,60 @@ function ModeChoiceSetup(props: {
         {props.hint}
         {mode === "team" ? "チーム戦はチームの平均点で勝負。" : "一番点が高い人の勝ち、一番低い人の負け。"}
       </p>
-      <button className="btn primary big" onClick={() => props.onStart(value, mode)}>
-        このゲームで遊ぶ
-      </button>
+      {mode === "team" && <TeamAssign state={props.state} send={props.send} />}
+      <StartButton problem={mode === "team" ? teamProblem(props.state, 1) : null} onClick={() => props.onStart(value, mode)} />
     </div>
+  );
+}
+
+/** Why team play can't start yet, or null when every player is in a team and both teams are big enough. */
+function teamProblem(state: RoomProps["state"], minPerTeam: number): string | null {
+  const ids = joinedPlayers(state);
+  const teamOf = (id: string) => state.players.find((p) => p.id === id)?.team ?? null;
+  if (ids.some((id) => !teamOf(id))) return "先にチームを決めよう";
+  for (const t of ["A", "B"] as Team[]) {
+    if (ids.filter((id) => teamOf(id) === t).length < minPerTeam) return `チーム${t}に${minPerTeam}人以上必要です`;
+  }
+  return null;
+}
+
+/** Team setup shown inside a game's settings when チーム戦 is chosen. Anyone can move anyone. */
+function TeamAssign({ state, send }: { state: RoomProps["state"]; send: RoomProps["send"] }) {
+  const ids = joinedPlayers(state);
+  return (
+    <div className="team-assign">
+      <div className="team-assign-head">
+        <span>チーム分け</span>
+        <button className="btn small mint" onClick={() => send({ type: "shuffleTeams" })}>
+          ランダムに分ける
+        </button>
+      </div>
+      {ids.map((id) => {
+        const p = state.players.find((x) => x.id === id)!;
+        return (
+          <div key={id} className="team-assign-row">
+            <span className="who">{p.name}</span>
+            {(["A", "B"] as Team[]).map((t) => (
+              <button
+                key={t}
+                className={`btn small team-btn team-${t} ${p.team === t ? "selected" : ""}`}
+                onClick={() => send({ type: "setTeam", team: t, playerId: id })}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function StartButton({ problem, onClick }: { problem: string | null; onClick: () => void }) {
+  return (
+    <button className="btn primary big" onClick={onClick} disabled={!!problem}>
+      {problem ?? "このゲームで遊ぶ"}
+    </button>
   );
 }
 
