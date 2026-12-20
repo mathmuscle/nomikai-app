@@ -97,11 +97,7 @@ describe("ジャンケン大会", () => {
     expect(winningHands(["rock", "scissors"])).toEqual(["rock"]);
     expect(winningHands(["rock", "rock"])).toEqual([]);
     expect(winningHands(["rock", "scissors", "paper"])).toEqual([]);
-    // All three hands are あいこ, until the tiebreak after 3 あいこ in a row.
     expect(winningHands(["rock", "scissors", "scissors", "paper"])).toEqual([]);
-    // rock beats 2 scissors, loses to 1 paper → +1; scissors beats 1 paper, loses to 1 rock → 0; paper beats 1 rock, loses to 2 scissors → -1
-    expect(winningHands(["rock", "scissors", "scissors", "paper"], true)).toEqual(["rock"]);
-    expect(winningHands(["rock", "scissors", "paper"], true)).toEqual([]);
   });
 
   it("勝ち残り: the last one wins, the first out lose; hands hidden until reveal", () => {
@@ -116,21 +112,33 @@ describe("ジャンケン大会", () => {
     expect(s.game!.result!.losers.sort()).toEqual(["b", "c"]);
   });
 
-  it("3種類の手はあいこ、3回続いたら勝てる相手が多い手の勝ち", () => {
+  it("3種類の手は何回でもあいこ", () => {
     let s = started(["a", "b", "c", "d"], { game: "janken", config: { rule: "win" } });
-    const play = (hs: string[]) => {
-      ["a", "b", "c", "d"].forEach((id, i) => (s = send(s, id, { type: "jankenHand", hand: hs[i] as never })));
-    };
-    for (let k = 0; k < 3; k++) {
-      play(["rock", "paper", "paper", "scissors"]);
+    for (let k = 0; k < 5; k++) {
+      ["rock", "paper", "paper", "scissors"].forEach((h, i) => (s = send(s, "abcd"[i], { type: "jankenHand", hand: h as never })));
       expect(s.game!.janken!.alive.length).toBe(4);
       s = send(s, "a", { type: "jankenNext" });
     }
-    expect(s.game!.janken!.aiko).toBe(3);
-    // rock: beats 1, loses to 2 → -1; paper: beats 1, loses to 1 → 0; scissors: beats 2, loses to 1 → +1
-    play(["rock", "paper", "paper", "scissors"]);
-    expect(s.game!.janken!.alive).toEqual(["d"]);
-    expect(s.game!.janken!.aiko).toBe(0);
+  });
+
+  it("順位決め: winners and losers keep playing within their group until every place is set", () => {
+    let s = started(["a", "b", "c", "d"], { game: "janken", config: { rule: "rank" } });
+    const play = (hands: Record<string, string>) => {
+      for (const [id, h] of Object.entries(hands)) s = send(s, id, { type: "jankenHand", hand: h as never });
+      s = send(s, "a", { type: "jankenNext" });
+    };
+    play({ a: "rock", b: "rock", c: "scissors", d: "scissors" }); // a,b over c,d
+    expect(s.game!.janken!.groups).toEqual([["a", "b"], ["c", "d"]]);
+    expect(s.game!.janken!.alive).toEqual(["a", "b"]);
+    expect(() => send(s, "c", { type: "jankenHand", hand: "rock" })).toThrow();
+    play({ a: "paper", b: "paper" }); // あいこ
+    play({ a: "paper", b: "rock" });
+    expect(s.game!.janken!.alive).toEqual(["c", "d"]);
+    play({ c: "rock", d: "paper" });
+    expect(s.phase).toBe("result");
+    expect(s.game!.janken!.groups).toEqual([["a"], ["b"], ["d"], ["c"]]);
+    expect(s.game!.result!.winners).toEqual(["a"]);
+    expect(s.game!.result!.losers).toEqual(["c"]);
   });
 
   it("負け残り: the last one loses", () => {

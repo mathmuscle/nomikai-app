@@ -1763,3 +1763,7 @@ body:has(.tap-zone) .mute-btn {
 .mark.safe {
   background: var(--paper-dark);
 }
+.ranking .rank.place {
+  white-space: nowrap;
+  min-width: 3.2em;
+}

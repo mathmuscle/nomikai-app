@@ -341,8 +341,8 @@ export interface KujiState {
 // ---- ジャンケン大会 ----
 export type Hand = "rock" | "scissors" | "paper";
 export interface JankenConfig {
-  /** win = 勝ち残り, lose = 負け残り */
-  rule: "win" | "lose";
+  /** win = 勝ち残り, lose = 負け残り, rank = 順位決め (winners and losers keep playing within their group) */
+  rule: "win" | "lose" | "rank";
 }
 export interface JankenState {
   config: JankenConfig;
@@ -353,8 +353,8 @@ export interface JankenState {
   endsAt: number;
   history: { hands: Record<string, Hand>; out: string[] }[];
   outRound: Record<string, number>;
-  /** あいこ in a row. After 3, a round with all three hands is decided by score. */
-  aiko?: number;
+  /** 順位決め: players grouped by place, best first. A group of one has its place settled. */
+  groups?: string[][];
   /** Phones only: who still has to choose. */
   waiting?: string[];
 }

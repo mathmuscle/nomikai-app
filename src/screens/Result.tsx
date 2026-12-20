@@ -5,7 +5,7 @@ import Stats from "./Stats";
 import { SurveyBars } from "./PartyPlay";
 import { QuizScores } from "./PartyPlay2";
 import { groupAnswers, Scoreboard } from "./PartyPlay3";
-import { HAND_LABEL, KUJI_LABEL } from "./PartyPlay4";
+import { HAND_LABEL, KUJI_LABEL, RankGroups } from "./PartyPlay4";
 import { chickenValue } from "../../shared/party4";
 import { useEffect } from "react";
 import { playCymbal, playDrumroll, playOut, playSuccess } from "../sound";
@@ -550,7 +550,7 @@ function JankenResult(props: RoomProps) {
   return (
     <>
       <p className="summary">
-        {j.config.rule === "win" ? "勝ち残り" : "負け残り"}・{j.history.length}回勝負
+        {j.config.rule === "win" ? "勝ち残り" : j.config.rule === "lose" ? "負け残り" : "順位決め"}・{j.history.length}回勝負
       </p>
       {j.history.map((round, i) => (
         <p key={i} className="hint">
@@ -561,7 +561,7 @@ function JankenResult(props: RoomProps) {
           {round.out.length === 0 ? "（あいこ）" : ""}
         </p>
       ))}
-      <WinLose {...props} />
+      {j.config.rule === "rank" ? <RankGroups state={props.state} me={props.me} groups={j.groups ?? []} /> : <WinLose {...props} />}
     </>
   );
 }

@@ -475,7 +475,7 @@ function KujiSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps
 }
 
 function JankenSetup({ send }: { send: RoomProps["send"] }) {
-  const [rule, setRule] = useState<"win" | "lose">("win");
+  const [rule, setRule] = useState<"win" | "lose" | "rank">("win");
   return (
     <div className="setup">
       <div className="field">
@@ -487,13 +487,18 @@ function JankenSetup({ send }: { send: RoomProps["send"] }) {
           <button className={`btn small ${rule === "lose" ? "selected" : ""}`} onClick={() => setRule("lose")}>
             負け残り
           </button>
+          <button className={`btn small ${rule === "rank" ? "selected" : ""}`} onClick={() => setRule("rank")}>
+            順位決め
+          </button>
         </div>
       </div>
       <p className="hint">
         {rule === "win"
           ? "全員が10秒以内に手を選んで一斉にジャンケン。勝った人だけ残り、最後の1人が勝ち。最初に抜けた人が負け。"
-          : "全員が10秒以内に手を選んで一斉にジャンケン。負けた人だけ残り、最後の1人が負け。"}
-        3種類の手が出たらあいこ。あいこが3回続いたら、次は勝てる相手が一番多い手の勝ちにします。
+          : rule === "lose"
+            ? "全員が10秒以内に手を選んで一斉にジャンケン。負けた人だけ残り、最後の1人が負け。"
+            : "全員で一斉にジャンケンしたあと、勝った人同士・負けた人同士でそれぞれ続けて、全員の順位が決まるまで勝負します。1位が勝ち、最下位が負け。"}
+        3種類の手が出たり全員同じ手だったりしたらあいこで、やり直しです。
       </p>
       <button className="btn primary big" onClick={() => send({ type: "selectGame", game: "janken", config: { rule } })}>
         このゲームで遊ぶ

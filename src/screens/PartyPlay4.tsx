@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
 import { useSecondsLeft, Watching } from "./PartyPlay";
-import { AIKO_LIMIT, chickenValue, HANDS, HILO_MAX_ROUNDS } from "../../shared/party4";
+import { chickenValue, HANDS, HILO_MAX_ROUNDS } from "../../shared/party4";
 import type { Hand, KujiCard } from "../../shared/types";
 import { playCymbal, playOut, playSuccess, playTap } from "../sound";
 
@@ -164,7 +164,8 @@ export function JankenPlay({ state, me, send }: RoomProps) {
   const alive = j.alive.includes(me);
   const mine = j.hands[me];
   const last = j.history[j.history.length - 1];
-  const ruleLabel = j.config.rule === "win" ? "勝ち残り" : "負け残り";
+  const rank = j.config.rule === "rank";
+  const ruleLabel = j.config.rule === "win" ? "勝ち残り" : j.config.rule === "lose" ? "負け残り" : "順位決め";
   useTimeUp(left, j.stage === "pick", send);
 
   useEffect(() => {
@@ -175,8 +176,11 @@ export function JankenPlay({ state, me, send }: RoomProps) {
   return (
     <main className="page janken">
       <p className="label">
-        {ruleLabel}・第{j.round}回戦・残り{j.alive.length}人
+        {ruleLabel}・第{j.round}回戦・{rank ? `${j.alive.length}人で勝負` : `残り${j.alive.length}人`}
       </p>
+      {rank && j.stage === "pick" && j.round > 1 && (
+        <p className="summary">{j.alive.map((id) => nameOf(state, id)).join("・")} の勝負</p>
+      )}
       {j.stage === "pick" ? (
         <>
           <div className="card hilo-card">
@@ -193,16 +197,11 @@ export function JankenPlay({ state, me, send }: RoomProps) {
               ))}
             </div>
           ) : g.participants.includes(me) ? (
-            <p className="watch-note">{j.config.rule === "win" ? "負けて抜けました。" : "勝ち抜けました！"}みんなを見守ろう。</p>
+            <p className="watch-note">
+              {rank ? "ほかの人の勝負中です。" : j.config.rule === "win" ? "負けて抜けました。" : "勝ち抜けました！"}みんなを見守ろう。
+            </p>
           ) : (
             <Watching />
-          )}
-          {(j.aiko ?? 0) > 0 && (
-            <p className="hint">
-              {(j.aiko ?? 0) >= AIKO_LIMIT
-                ? `あいこが${j.aiko}回続いたので、今回は3種類出ても勝てる相手が一番多い手の勝ち！`
-                : `あいこ${j.aiko}回目。あと${AIKO_LIMIT - (j.aiko ?? 0)}回続いたら、勝てる相手が一番多い手の勝ちになります。`}
-            </p>
           )}
           {(j.waiting?.length ?? 0) > 0 && <p className="hint">まだの人：{j.waiting!.map((id) => nameOf(state, id)).join("、")}</p>}
         </>
@@ -211,7 +210,12 @@ export function JankenPlay({ state, me, send }: RoomProps) {
           <>
             <div className="ng-list">
               {Object.entries(last.hands).map(([id, hd]) => (
-                <div key={id} className={`card ng-row ${last.out.includes(id) ? (j.config.rule === "win" ? "out" : "won") : ""}`}>
+                <div
+                  key={id}
+                  className={`card ng-row ${
+                    rank ? (last.out.length === 0 ? "" : last.out.includes(id) ? "out" : "won") : last.out.includes(id) ? (j.config.rule === "win" ? "out" : "won") : ""
+                  }`}
+                >
                   <span className="who">{nameOf(state, id)}</span>
                   <strong>{HAND_LABEL[hd]}</strong>
                 </div>
@@ -220,15 +224,43 @@ export function JankenPlay({ state, me, send }: RoomProps) {
             <p className="summary">
               {last.out.length === 0
                 ? "あいこ！もう一回"
-                : `${last.out.map((id) => nameOf(state, id)).join("、")} が${j.config.rule === "win" ? "負けて抜けます" : "勝ち抜け"}`}
+                : rank
+                  ? `${j.alive.filter((id) => !last.out.includes(id)).map((id) => nameOf(state, id)).join("、")} の勝ち！`
+                  : `${last.out.map((id) => nameOf(state, id)).join("、")} が${j.config.rule === "win" ? "負けて抜けます" : "勝ち抜け"}`}
             </p>
+            {rank && <RankGroups state={state} me={me} groups={j.groups ?? []} />}
             <button className="btn primary big" onClick={() => send({ type: "jankenNext" })}>
-              {j.alive.length <= 1 ? "結果を見る" : "次の勝負へ"}
+              {(rank ? !(j.groups ?? []).some((gr) => gr.length > 1) : j.alive.length <= 1) ? "結果を見る" : "次の勝負へ"}
             </button>
           </>
         )
       )}
     </main>
+  );
+}
+
+/** 順位決め: the places so far. A group of several people shares a place until they play. */
+export function RankGroups({ state, me, groups }: { state: RoomProps["state"]; me: string; groups: string[][] }) {
+  let place = 1;
+  return (
+    <ul className="ranking">
+      {groups.map((gr, i) => {
+        const p = place;
+        place += gr.length;
+        return (
+          <li
+            key={i}
+            className={`${i === 0 && gr.length === 1 ? "winner" : ""} ${i > 0 && i === groups.length - 1 && gr.length === 1 ? "loser" : ""} ${gr.includes(me) ? "me" : ""}`}
+          >
+            <span className="rank place">{gr.length === 1 ? `${p}位` : `${p}〜${p + gr.length - 1}位`}</span>
+            <span className="who">
+              {gr.map((id) => nameOf(state, id)).join("・")}
+              {gr.length > 1 && <small className="note">（これから勝負）</small>}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

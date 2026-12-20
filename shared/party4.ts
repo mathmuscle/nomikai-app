@@ -119,8 +119,9 @@ export const HANDS: Hand[] = ["rock", "scissors", "paper"];
 const BEATS: Record<Hand, Hand> = { rock: "scissors", scissors: "paper", paper: "rock" };
 
 export function startJanken(config: JankenConfig, players: string[], now: number): JankenState {
+  const rule = config.rule === "lose" || config.rule === "rank" ? config.rule : "win";
   return {
-    config: { rule: config.rule === "lose" ? "lose" : "win" },
+    config: { rule },
     alive: [...players],
     hands: {},
     stage: "pick",
@@ -128,55 +129,69 @@ export function startJanken(config: JankenConfig, players: string[], now: number
     endsAt: now + JANKEN_SECONDS * 1000,
     history: [],
     outRound: {},
+    ...(rule === "rank" ? { groups: [[...players]] } : {}),
   };
 }
 
-/** After this many あいこ in a row, a round with all three hands is decided by score. */
-export const AIKO_LIMIT = 3;
-
-/**
- * Which hands win this round. Two kinds: the usual. All three kinds: あいこ, unless `tiebreak`
- * (after あいこ 3回連続): each hand scores the players it beats minus the players it loses to,
- * and the best score wins. Returns [] for あいこ.
- */
-export function winningHands(hands: Hand[], tiebreak = false): Hand[] {
-  const count = (h: Hand) => hands.filter((x) => x === h).length;
-  const present = HANDS.filter((h) => count(h) > 0);
-  if (present.length <= 1) return [];
-  if (present.length === 2) return present.filter((h) => present.includes(BEATS[h]));
-  if (!tiebreak) return [];
-  const loseTo = (h: Hand) => HANDS.find((x) => BEATS[x] === h)!;
-  const score = (h: Hand) => count(BEATS[h]) - count(loseTo(h));
-  const best = Math.max(...present.map(score));
-  const winners = present.filter((h) => score(h) === best);
-  return winners.length === present.length ? [] : winners;
+/** Which hands win: only when exactly two kinds are out. Returns [] for あいこ (one kind or all three). */
+export function winningHands(hands: Hand[]): Hand[] {
+  const present = HANDS.filter((h) => hands.includes(h));
+  if (present.length !== 2) return [];
+  return present.filter((h) => present.includes(BEATS[h]));
 }
 
-/** Missing hands are picked at random. Then 勝ち残り keeps the winners, 負け残り keeps the losers. */
+/**
+ * Missing hands are picked at random. あいこ: everyone plays again.
+ * 勝ち残り keeps the winners, 負け残り keeps the losers.
+ * 順位決め: the group splits into winners (higher places) and losers (lower places).
+ */
 export function resolveJanken(j: JankenState, rand: Rand) {
   for (const id of j.alive) if (!j.hands[id]) j.hands[id] = HANDS[Math.floor(rand() * 3)];
-  const win = winningHands(
-    j.alive.map((id) => j.hands[id]),
-    (j.aiko ?? 0) >= AIKO_LIMIT,
-  );
-  j.aiko = win.length === 0 ? (j.aiko ?? 0) + 1 : 0;
-  const keep = win.length === 0 ? j.alive : j.alive.filter((id) => win.includes(j.hands[id]) === (j.config.rule === "win"));
-  const out = j.alive.filter((id) => !keep.includes(id));
-  for (const id of out) j.outRound[id] = j.round;
-  j.history.push({ hands: { ...j.hands }, out });
-  j.alive = keep;
+  const win = winningHands(j.alive.map((id) => j.hands[id]));
+  const winners = j.alive.filter((id) => win.includes(j.hands[id]));
+  const losers = j.alive.filter((id) => win.length > 0 && !winners.includes(id));
+  if (j.config.rule === "rank") {
+    j.history.push({ hands: { ...j.hands }, out: losers });
+    if (losers.length && j.groups) {
+      const i = j.groups.findIndex((gr) => gr.includes(j.alive[0]));
+      j.groups.splice(i, 1, winners, losers);
+    }
+  } else {
+    const keep = win.length === 0 ? j.alive : j.config.rule === "win" ? winners : losers;
+    const out = j.alive.filter((id) => !keep.includes(id));
+    for (const id of out) j.outRound[id] = j.round;
+    j.history.push({ hands: { ...j.hands }, out });
+    j.alive = keep;
+  }
   j.stage = "reveal";
 }
 
+/** 順位決め: the highest group that still has more than one person plays next. */
+function nextGroup(j: JankenState): string[] | null {
+  return j.groups?.find((gr) => gr.length > 1) ?? null;
+}
+
+export function jankenDone(j: JankenState): boolean {
+  return j.config.rule === "rank" ? nextGroup(j) === null : j.alive.length <= 1;
+}
+
 export function nextJankenRound(j: JankenState, now: number) {
+  if (j.config.rule === "rank") j.alive = [...(nextGroup(j) ?? [])];
   j.round++;
   j.hands = {};
   j.stage = "pick";
   j.endsAt = now + JANKEN_SECONDS * 1000;
 }
 
-/** 勝ち残り: the last one wins and the first out lose. 負け残り: the last one loses and the first out win. */
+/**
+ * 勝ち残り: the last one wins and the first out lose. 負け残り: the last one loses and the first out win.
+ * 順位決め: 1位 wins and the last place loses.
+ */
 export function judgeJanken(j: JankenState) {
+  if (j.config.rule === "rank") {
+    const g = j.groups ?? [];
+    return { winners: [...(g[0] ?? [])], losers: g.length > 1 ? [...g[g.length - 1]] : [] };
+  }
   const first = firstOut(j.outRound);
   return j.config.rule === "win" ? { winners: [...j.alive], losers: first } : { winners: first, losers: [...j.alive] };
 }

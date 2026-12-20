@@ -95,6 +95,7 @@ import {
   JANKEN_MIN,
   HANDS,
   judgeHilo,
+  jankenDone,
   judgeJanken,
   judgeKuji,
   judgePoker,
@@ -694,7 +695,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       requireParticipant(g, playerId);
       const j = g.janken!;
       if (j.stage !== "reveal") return s;
-      if (j.alive.length <= 1) finishRound(s, ctx);
+      if (jankenDone(j)) finishRound(s, ctx);
       else nextJankenRound(j, ctx.now);
       return s;
     }
