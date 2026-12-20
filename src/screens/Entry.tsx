@@ -36,6 +36,7 @@ const TITLES: Record<GameSpec["game"], string> = {
   pittari: "ぴったり合計",
   warai: "笑ったら負け",
   stealth: "ステルス数字",
+  chinchiro: "チンチロ",
 };
 
 export function gameTitle(spec: GameSpec): string {
@@ -88,6 +89,8 @@ export function gameSummary(spec: GameSpec): string {
       return "上限は秘密";
     case "warai":
       return "全員1回ずつ読む";
+    case "chinchiro":
+      return "全員が1回ずつ親";
     case "stealth":
       return "1〜10から1つ";
     case "pittari":

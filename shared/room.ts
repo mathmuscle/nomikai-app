@@ -126,6 +126,20 @@ import {
   startKuji,
   startPoker,
 } from "./party4";
+import {
+  afterParentRoll,
+  BET_MAX,
+  BET_MIN,
+  CHINCHIRO_MIN,
+  childrenOf,
+  judgeChinchiro,
+  nextChinchiroRound,
+  parentOf,
+  rollDice,
+  settle,
+  settled,
+  startChinchiro,
+} from "./chinchiro";
 import type { ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, Team } from "./types";
 import { MAX_PLAYERS, NAME_MAX } from "./types";
 
@@ -806,6 +820,48 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "chinchiroBet": {
+      const g = playing(s, "chinchiro");
+      requireParticipant(g, playerId);
+      const c = g.chinchiro!;
+      if (c.stage !== "bet") throw new RoomError("今は賭けられません");
+      if (playerId === parentOf(c)) throw new RoomError("親は賭けません");
+      const bet = Math.round(Number(msg.bet));
+      if (!(bet >= BET_MIN && bet <= BET_MAX)) throw new RoomError(`賭け点は${BET_MIN}〜${BET_MAX}点です`);
+      c.bets[playerId] = bet;
+      if (childrenOf(c, g.participants).every((id) => c.bets[id] !== undefined)) c.stage = "parent";
+      return s;
+    }
+
+    case "chinchiroRoll": {
+      const g = playing(s, "chinchiro");
+      requireParticipant(g, playerId);
+      const c = g.chinchiro!;
+      const parent = parentOf(c);
+      if (c.stage === "parent" && playerId === parent) {
+        (c.rolls[parent] ??= []).push(rollDice(ctx.rand));
+        afterParentRoll(c, g.participants);
+        return s;
+      }
+      if (c.stage === "children" && playerId !== parent) {
+        const mine = (c.rolls[playerId] ??= []);
+        if (settled(mine)) throw new RoomError("もう振り終わりました");
+        mine.push(rollDice(ctx.rand));
+        if (childrenOf(c, g.participants).every((id) => settled(c.rolls[id] ?? []))) settle(c, g.participants);
+        return s;
+      }
+      throw new RoomError("今はあなたが振る番ではありません");
+    }
+
+    case "chinchiroNext": {
+      const g = playing(s, "chinchiro");
+      requireParticipant(g, playerId);
+      const c = g.chinchiro!;
+      if (c.stage !== "settle") return s;
+      if (!nextChinchiroRound(c)) finishRound(s, ctx);
+      return s;
+    }
+
     case "numberTopic": {
       const g = playing(s, "number");
       requireParticipant(g, playerId);
@@ -853,6 +909,30 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         if (who) t.steps.push({ playerId: who, kind: telKind(t), image: null, word: null });
         t.turnStartedAt = ctx.now;
         if (!telCurrent(t)) finishRound(s, ctx);
+        return s;
+      }
+      if (g.chinchiro && g.chinchiro.stage !== "settle") {
+        // Move things along for phones that went quiet: bet 1, roll for them.
+        const c = g.chinchiro;
+        const kids = childrenOf(c, g.participants);
+        if (c.stage === "bet") {
+          for (const id of kids) c.bets[id] ??= BET_MIN;
+          c.stage = "parent";
+        } else if (c.stage === "parent") {
+          const r = (c.rolls[parentOf(c)] ??= []);
+          while (!settled(r)) r.push(rollDice(ctx.rand));
+          afterParentRoll(c, g.participants);
+        } else {
+          for (const id of kids) {
+            const r = (c.rolls[id] ??= []);
+            while (!settled(r)) r.push(rollDice(ctx.rand));
+          }
+          settle(c, g.participants);
+        }
+        return s;
+      }
+      if (g.chinchiro) {
+        if (!nextChinchiroRound(g.chinchiro)) finishRound(s, ctx);
         return s;
       }
       if (g.hilo?.stage === "guess") {
@@ -1038,6 +1118,7 @@ function specOf(g: Game): GameSpec {
   if (g.pittari) return { game: "pittari", config: g.pittari.config };
   if (g.warai) return { game: "warai", config: {} };
   if (g.stealth) return { game: "stealth", config: {} };
+  if (g.chinchiro) return { game: "chinchiro", config: {} };
   return { game: "timing", config: g.config };
 }
 
@@ -1068,6 +1149,7 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   pittari: PITTARI_MIN,
   warai: WARAI_MIN,
   stealth: STEALTH_MIN,
+  chinchiro: CHINCHIRO_MIN,
 };
 
 function buildGame(spec: GameSpec): Game {
@@ -1127,6 +1209,8 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "hilo") return { ...solo, type: "hilo", hilo: startHilo([], 0, () => 0) };
   if (spec.game === "kuji") return { ...solo, type: "kuji", kuji: { config: fitKuji(spec.config, MAX_PLAYERS), deck: [], picks: {} } };
   if (spec.game === "janken") return { ...solo, type: "janken", janken: startJanken(spec.config, [], 0) };
+  if (spec.game === "chinchiro")
+    return { ...solo, type: "chinchiro", chinchiro: { parents: [], round: 0, stage: "bet", bets: {}, rolls: {}, scores: {}, history: [] } };
   if (spec.game === "warai") return { ...solo, type: "warai", warai: { order: [], index: 0, lines: [], laughs: {} } };
   if (spec.game === "stealth") return { ...solo, type: "stealth", stealth: { picks: {} } };
   if (spec.game === "chicken") return { ...solo, type: "chicken", chicken: { startsAt: 0, bustAt: 0, stops: {} } };
@@ -1200,6 +1284,7 @@ function startGame(s: RoomState, g: Game, ctx: Context) {
   if (g.poker) g.poker = startPoker(joined, ctx.rand);
   if (g.chicken) g.chicken = startChicken(ctx.now, ctx.rand);
   if (g.warai) g.warai = startWarai(joined, ctx.rand);
+  if (g.chinchiro) g.chinchiro = startChinchiro(joined, ctx.rand);
   if (g.pittari) g.pittari = startPittari(g.pittari.config, joined, (id) => findPlayer(s, id).team, ctx.rand);
   g.startedAt = ctx.now;
   s.game = g;
@@ -1253,6 +1338,8 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], ...judgePoker(g.poker, g.participants) }
                     : g.chicken
                     ? { rows: [], ...judgeChicken(g.chicken, g.participants) }
+                    : g.chinchiro
+                    ? { rows: [], ...judgeChinchiro(g.chinchiro, g.participants) }
                     : g.warai
                     ? { rows: [], ...judgeWarai(g.warai, g.participants) }
                     : g.stealth

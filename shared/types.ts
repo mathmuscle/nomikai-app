@@ -16,7 +16,7 @@ export interface PlayerStats {
   losses: number;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth";
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro";
 
 export type Mode = "solo" | "team";
 
@@ -425,6 +425,32 @@ export interface StealthState {
   decided?: string[];
 }
 
+// ---- チンチロ ----
+export interface Hand3 {
+  kind: "pinzoro" | "zorome" | "shigoro" | "me" | "none" | "hifumi";
+  /** ゾロ目: the number. 目: the odd die. */
+  value: number;
+}
+export interface ChinchiroRound {
+  parent: string;
+  bets: Record<string, number>;
+  rolls: Record<string, number[][]>;
+  /** Points each player gained or lost this round. */
+  deltas: Record<string, number>;
+}
+export interface ChinchiroState {
+  /** Who is the parent in each round (everyone once; twice round with 2〜3 players). */
+  parents: string[];
+  round: number;
+  /** bet: children set bets. parent: parent rolls. children: children roll. settle: points moved. */
+  stage: "bet" | "parent" | "children" | "settle";
+  bets: Record<string, number>;
+  /** Each player's rolls this round (up to 3, until a hand comes up). */
+  rolls: Record<string, number[][]>;
+  scores: Record<string, number>;
+  history: ChinchiroRound[];
+}
+
 // ---- チキンレース ----
 export interface ChickenState {
   /** When the number starts climbing (after a 3-second countdown). */
@@ -507,6 +533,7 @@ export interface Game {
   pittari?: PittariState | null;
   warai?: WaraiState | null;
   stealth?: StealthState | null;
+  chinchiro?: ChinchiroState | null;
   /** Resolved target seconds once the game starts. */
   targetSec: number | null;
   participants: string[];
@@ -543,7 +570,8 @@ export type GameSpec =
   | { game: "chicken"; config: Record<string, never> }
   | { game: "pittari"; config: PittariConfig }
   | { game: "warai"; config: Record<string, never> }
-  | { game: "stealth"; config: Record<string, never> };
+  | { game: "stealth"; config: Record<string, never> }
+  | { game: "chinchiro"; config: Record<string, never> };
 
 export interface RoomSettings {
   /** When true, a loser may choose to drink instead of the penalty. */
@@ -629,6 +657,9 @@ export type ClientMessage =
   | { type: "waraiLaugh"; target: string; delta: 1 | -1 }
   | { type: "waraiNext" }
   | { type: "stealthPick"; value: number }
+  | { type: "chinchiroBet"; bet: number }
+  | { type: "chinchiroRoll" }
+  | { type: "chinchiroNext" }
   /** Marks (or unmarks) someone who talked. */
   | { type: "pittariTalk"; target: string }
   | { type: "numberTopic"; index: number }

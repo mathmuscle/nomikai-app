@@ -5,6 +5,7 @@ import Stats from "./Stats";
 import { SurveyBars } from "./PartyPlay";
 import { QuizScores } from "./PartyPlay2";
 import { groupAnswers, Scoreboard } from "./PartyPlay3";
+import { ChinchiroResult } from "./ChinchiroPlay";
 import { HAND_LABEL, KUJI_LABEL, RankGroups } from "./PartyPlay4";
 import { chickenValue, kujiCardOf } from "../../shared/party4";
 import { useEffect } from "react";
@@ -83,6 +84,11 @@ export default function Result(props: RoomProps) {
         <PokerResult {...props} />
       ) : game.chicken ? (
         <ChickenResult {...props} />
+      ) : game.chinchiro ? (
+        <>
+          <ChinchiroResult state={state} me={me} />
+          <WinLose {...props} />
+        </>
       ) : game.warai ? (
         <WaraiResult {...props} />
       ) : game.stealth ? (

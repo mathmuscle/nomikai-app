@@ -348,6 +348,12 @@ function GameCard(props: {
           onStart={() => props.send({ type: "selectGame", game: "chicken", config: {} })}
         />
       )}
+      {open && game.id === "chinchiro" && (
+        <SimpleSetup
+          hint="全員0点スタート（マイナスあり）。親はランダムな順番で全員1回ずつ（2〜3人なら2周）。子が1〜10点を賭けて、親が先にサイコロ3個を振ります（役が出るまで3回まで）。ピンゾロ5倍・ゾロ目3倍・シゴロ2倍は親の総取り、ヒフミは親の総負け。それ以外は子も振って親と1対1で勝負。最後に一番点が多い人の勝ち、一番少ない人の負け。"
+          onStart={() => props.send({ type: "selectGame", game: "chinchiro", config: {} })}
+        />
+      )}
       {open && game.id === "warai" && (
         <SimpleSetup
           hint="1人ずつ順番に、自分のスマホにだけ出る変なセリフを真顔で読み上げます。笑った人はみんなでタップ。一番たくさん笑った人の負け、一度も笑わなかった人の勝ち。"
