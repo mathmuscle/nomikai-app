@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "deploy": "npm run build && wrangler deploy",
-    "deploy:pages": "npm run build && wrangler pages deploy dist/client --project-name nomikai-app --branch main",
+    "deploy:pages": "npm run build && wrangler pages deploy dist/client --project-name nomikai-moriage --branch main",
     "cf-typegen": "wrangler types"
   },
   "dependencies": {
