@@ -58,7 +58,6 @@ export const GAMES: GameInfo[] = [
   { id: "match", name: "以心伝心", description: "お題にみんなで答えて、同じ答えの人が多いほど得点", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: true, moods: ["talk", "brain"], available: true },
   { id: "mash", name: "連打バトル", description: "制限時間内に画面を連打。回数が多い人の勝ち", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: true, moods: ["hype", "body"], available: true },
   { id: "liar", name: "ウソつき自己紹介", description: "自分の話を3つ。1つだけ混ぜたウソをみんなで当てる", minMinutes: 5, maxMinutes: 20, minPlayers: 3, team: false, moods: ["talk"], available: true },
-  { id: "tel", name: "お絵かき伝言ゲーム", description: "お題を絵に、絵を言葉に…と回して、最後に元のお題と比べる", minMinutes: 5, maxMinutes: 15, minPlayers: 4, team: false, moods: ["hype", "talk"], available: true },
   { id: "yamanote", name: "山手線ゲーム", description: "スマホはお題を出すだけ。順番に口で答えよう", minMinutes: 1, maxMinutes: 10, minPlayers: 2, team: false, moods: ["talk", "hype"], available: true },
   { id: "yubi", name: "指スマ", description: "リアルで遊んで、勝ち負けだけ入力", minMinutes: 1, maxMinutes: 10, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },
   { id: "roulette", name: "ルーレット指名", description: "5秒のカウントダウンで、次に話す人や乾杯の音頭をとる人を決める", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["talk", "hype"], available: true },
