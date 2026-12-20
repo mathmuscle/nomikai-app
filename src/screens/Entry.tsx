@@ -51,6 +51,16 @@ const TITLES: Record<GameSpec["game"], string> = {
   daruma: "だるまさんストップ",
   ato: "後出しジャンケン",
   memory: "みんなで神経衰弱",
+  bingo: "5×5ビンゴ",
+  maru: "○×サバイバル",
+  metsu: "目つぶりお絵かき",
+  sugo: "罰ゲームすごろく",
+  defuse: "爆弾解除",
+  hoi: "一斉あっちむいてホイ",
+  baba: "ババ抜き",
+  nana: "七並べ",
+  doubt: "ダウト",
+  daifugo: "大富豪",
 };
 
 export function gameTitle(spec: GameSpec): string {
@@ -125,6 +135,26 @@ export function gameSummary(spec: GameSpec): string {
       return "最初に落とした人が負け";
     case "stroop":
       return `${spec.config.questions}問`;
+    case "bingo":
+      return "数字は1〜50・真ん中フリー";
+    case "maru":
+      return "最大15問";
+    case "metsu":
+      return "目を閉じて25秒";
+    case "sugo":
+      return "軽いお題だけ";
+    case "defuse":
+      return "制限時間3分";
+    case "hoi":
+      return `${spec.config.rounds}回`;
+    case "baba":
+      return "ジョーカー1枚";
+    case "nana":
+      return "パスは3回まで";
+    case "doubt":
+      return "ウソもOK";
+    case "daifugo":
+      return "基本ルール";
     case "stack":
       return "崩した人が負け";
     case "slot":

@@ -16,7 +16,7 @@ export interface PlayerStats {
   losses: number;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory";
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "metsu" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo";
 
 export type Mode = "solo" | "team";
 
@@ -589,6 +589,131 @@ export interface MemoryState {
   turnEndsAt: number;
 }
 
+// ---- 5×5ビンゴ ----
+export interface BingoState {
+  /** 25 cells, 0 = free center. Phones see only their own card. */
+  cards: Record<string, number[]>;
+  /** Call order; one number every intervalMs from startAt. */
+  order: number[];
+  startAt: number;
+  intervalMs: number;
+  /** How many calls each card needs for a line. Hidden while playing. */
+  bingoAt: Record<string, number>;
+  /** The game ends after this many calls. */
+  endCount: number;
+}
+
+// ---- ○×サバイバル ----
+export interface MaruState {
+  items: { q: string; a: boolean; note: string }[];
+  index: number;
+  answers: Record<string, boolean>;
+  revealed: boolean;
+  endsAt: number;
+  miss: Record<string, number>;
+  decided?: string[];
+}
+
+// ---- 目つぶりお絵かき ----
+export interface MetsuState {
+  stage: "draw" | "guess";
+  /** Each artist's topic. Only the artist sees theirs until the end. */
+  topic: Record<string, string>;
+  /** 4 choices for guessing each artist's drawing. */
+  choices: Record<string, string[]>;
+  images: Record<string, string>;
+  /** guesser → artist → topic guessed. */
+  guesses: Record<string, Record<string, string>>;
+  endsAt: number;
+  decided?: string[];
+}
+
+// ---- 罰ゲームすごろく ----
+export interface SugoState {
+  order: string[];
+  turn: number;
+  pos: Record<string, number>;
+  skip: Record<string, boolean>;
+  goals: string[];
+  last: { id: string; die: number; square: string; moved: number | null } | null;
+  /** roll: waiting for the die. task: doing the square's task. */
+  stage: "roll" | "task";
+}
+
+// ---- 爆弾解除 ----
+export interface DefuseState {
+  /** Hidden from phones until the end. */
+  code: string;
+  /** Each phone sees only its own hints. */
+  hints: Record<string, string[]>;
+  guesses: { id: string; code: string; hit: number }[];
+  endsAt: number;
+  solved: boolean;
+}
+
+// ---- 一斉あっちむいてホイ ----
+export type HoiDir = "up" | "down" | "left" | "right";
+export interface HoiState {
+  config: { rounds: number };
+  index: number;
+  dir: HoiDir;
+  showAt: number;
+  endsAt: number;
+  nextAt: number;
+  answers: Record<string, { dir: HoiDir; ms: number }>;
+  revealed: boolean;
+  fails: Record<string, number>;
+}
+
+// ---- ババ抜き ----
+export interface BabaState {
+  order: string[];
+  /** Each phone sees its own hand; others show as blanks. */
+  hands: Record<string, string[]>;
+  /** Who draws next (from the next player still in). */
+  turn: string;
+  finished: string[];
+  last: { from: string; to: string; joker: boolean; pair: boolean } | null;
+}
+
+// ---- 七並べ ----
+export interface NanaState {
+  order: string[];
+  hands: Record<string, string[]>;
+  board: string[];
+  turn: string;
+  passes: Record<string, number>;
+  finished: string[];
+  busted: string[];
+  last: { id: string; card: string | null; busted?: boolean } | null;
+}
+
+// ---- ダウト ----
+export interface DoubtState {
+  order: string[];
+  hands: Record<string, string[]>;
+  turn: number;
+  /** The rank the current player must claim (1〜13). */
+  expect: number;
+  pile: string[];
+  /** The face-down play waiting for a ダウト. */
+  play: { id: string; cards: string[]; claim: number } | null;
+  windowEndsAt: number;
+  lastDoubt: { doubter: string; player: string; lie: boolean; taker: string; cards: string[]; count: number } | null;
+  winner: string | null;
+}
+
+// ---- 大富豪 ----
+export interface DaifugoState {
+  order: string[];
+  hands: Record<string, string[]>;
+  turn: string;
+  field: { cards: string[]; by: string } | null;
+  passed: string[];
+  finished: string[];
+  last: { id: string; cards: string[] | null } | null;
+}
+
 // ---- 自己評価ランキング ----
 export interface UnuboreState {
   /** topic: the chooser picks 1 of 3. vote: top picks + own place guess. reveal: announced from the bottom. */
@@ -722,6 +847,16 @@ export interface Game {
   daruma?: DarumaState | null;
   ato?: AtoState | null;
   memory?: MemoryState | null;
+  bingo?: BingoState | null;
+  maru?: MaruState | null;
+  metsu?: MetsuState | null;
+  sugo?: SugoState | null;
+  defuse?: DefuseState | null;
+  hoi?: HoiState | null;
+  baba?: BabaState | null;
+  nana?: NanaState | null;
+  doubt?: DoubtState | null;
+  daifugo?: DaifugoState | null;
   /** Resolved target seconds once the game starts. */
   targetSec: number | null;
   participants: string[];
@@ -773,7 +908,17 @@ export type GameSpec =
   | { game: "slot"; config: Record<string, never> }
   | { game: "daruma"; config: Record<string, never> }
   | { game: "ato"; config: { questions: number } }
-  | { game: "memory"; config: Record<string, never> };
+  | { game: "memory"; config: Record<string, never> }
+  | { game: "bingo"; config: Record<string, never> }
+  | { game: "maru"; config: Record<string, never> }
+  | { game: "metsu"; config: Record<string, never> }
+  | { game: "sugo"; config: Record<string, never> }
+  | { game: "defuse"; config: Record<string, never> }
+  | { game: "hoi"; config: { rounds: number } }
+  | { game: "baba"; config: Record<string, never> }
+  | { game: "nana"; config: Record<string, never> }
+  | { game: "doubt"; config: Record<string, never> }
+  | { game: "daifugo"; config: Record<string, never> };
 
 export interface RoomSettings {
   /** When true, a loser may choose to drink instead of the penalty. */
@@ -884,6 +1029,22 @@ export type ClientMessage =
   | { type: "darumaDone" }
   | { type: "atoAnswer"; hand: Hand }
   | { type: "memoryFlip"; index: number }
+  | { type: "maruAnswer"; value: boolean }
+  | { type: "maruNext" }
+  | { type: "metsuImage"; image: string }
+  | { type: "metsuGuess"; guesses: Record<string, string> }
+  | { type: "sugoRoll" }
+  | { type: "sugoDone" }
+  | { type: "defuseGuess"; code: string }
+  | { type: "hoiAnswer"; dir: HoiDir }
+  | { type: "babaDraw"; index: number }
+  | { type: "babaShuffle" }
+  | { type: "nanaPlay"; card: string }
+  | { type: "nanaPass" }
+  | { type: "doubtPlay"; cards: string[] }
+  | { type: "doubtCall" }
+  | { type: "daifugoPlay"; cards: string[] }
+  | { type: "daifugoPass" }
   | { type: "bananaResult"; losers: string[] }
   /** Marks (or unmarks) someone who talked. */
   | { type: "pittariTalk"; target: string }

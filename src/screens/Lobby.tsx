@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import type { RoomProps } from "./RoomScreen";
-import { DURATIONS, MOODS, recommend, type Duration, type GameInfo, type Mood } from "../games";
+import { bestOf, DURATIONS, KINDS, recommend, type Duration, type GameInfo, type Kind } from "../games";
 import { maxLosers, TARGET_MAX, TARGET_MIN } from "../../shared/timing";
 import type { Mode, Team } from "../../shared/types";
 import { NAME_MAX } from "../../shared/types";
@@ -12,6 +12,7 @@ import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "..
 import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QUIZ_QUESTION_CHOICES } from "../../shared/party2";
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
+import { HOI_ROUND_CHOICES } from "../../shared/party7";
 import Stats from "./Stats";
 import { PlayerChip } from "./common";
 
@@ -160,10 +161,10 @@ function MyPanel({ name, team, send }: { name: string; team: Team | null; send: 
 /** ゲーム選び: recommends games for the people who chose to play. */
 export function GamePicker({ state, send }: RoomProps) {
   const [duration, setDuration] = useState<Duration>(3);
-  const [mood, setMood] = useState<Mood | null>(null);
+  const [kind, setKind] = useState<Kind | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const playing = joinedPlayers(state).length;
-  const games = recommend(duration, playing, mood);
+  const games = recommend(duration, playing, kind);
 
   return (
     <section className="picker">
@@ -177,20 +178,20 @@ export function GamePicker({ state, send }: RoomProps) {
           </button>
         ))}
       </div>
-      <p className="label">今の気分</p>
+      <p className="label">タイプ</p>
       <div className="moods">
-        {MOODS.map((m) => (
-          <button
-            key={m.id}
-            className={`pill ${mood === m.id ? "active" : ""}`}
-            onClick={() => setMood(mood === m.id ? null : m.id)}
-          >
-            {m.label}
+        <button className={`pill ${kind === null ? "active" : ""}`} onClick={() => setKind(null)}>
+          すべて
+        </button>
+        {KINDS.map((k) => (
+          <button key={k.id} className={`pill ${kind === k.id ? "active" : ""}`} onClick={() => setKind(kind === k.id ? null : k.id)}>
+            {k.label}
           </button>
         ))}
       </div>
+      <p className="hint">{playing}人で遊べるゲームだけを、おすすめ人数に合うものから並べています。</p>
 
-      {games.length === 0 && <p className="hint">この時間・人数で遊べるゲームはまだありません。</p>}
+      {games.length === 0 && <p className="hint">この時間・人数・タイプで遊べるゲームはありません。</p>}
       {games.map((g, i) => (
         <GameCard
           key={g.id}
@@ -235,6 +236,9 @@ function GameCard(props: {
           {game.available ? (
             <>
               {game.minMinutes === game.maxMinutes ? `${game.minMinutes}分` : `${game.minMinutes}〜${game.maxMinutes}分`}
+              <span className={`tag ${props.playerCount >= bestOf(game.id)[0] && props.playerCount <= bestOf(game.id)[1] ? "best" : ""}`}>
+                おすすめ{bestOf(game.id)[0]}〜{bestOf(game.id)[1]}人
+              </span>
               {game.team && <span className="tag">チーム戦OK</span>}
             </>
           ) : (
@@ -422,6 +426,67 @@ function GameCard(props: {
         <SimpleSetup
           hint="バラバラに並んだ1〜20を順番にタッチ。全員同時にスタートして、一番速い人の勝ち、一番遅い人の負け。"
           onStart={() => props.send({ type: "selectGame", game: "numtouch", config: {} })}
+        />
+      )}
+      {open && game.id === "bingo" && (
+        <SimpleSetup
+          hint="全員に5×5のカード（真ん中はフリー、数字は1〜50）。数字は自動で読み上げて、カードにも自動で穴が開きます。最初にビンゴした人の勝ち、最後までビンゴできなかった人の負け。"
+          onStart={() => props.send({ type: "selectGame", game: "bingo", config: {} })}
+        />
+      )}
+      {open && game.id === "maru" && (
+        <SimpleSetup
+          hint="○か×かの問題に全員で答えます。間違えても脱落しません。全員が1回は間違えるまで（最大15問）続けて、間違いが一番少ない人の勝ち、一番多い人の負け。"
+          onStart={() => props.send({ type: "selectGame", game: "maru", config: {} })}
+        />
+      )}
+      {open && game.id === "metsu" && (
+        <SimpleSetup
+          hint="自分のスマホにだけお題と見本のイラストが出ます。見本を覚えたら目を閉じて25秒で描いて、みんなで何の絵か当て合います。一番当ててもらえなかった人の負け。"
+          onStart={() => props.send({ type: "selectGame", game: "metsu", config: {} })}
+        />
+      )}
+      {open && game.id === "sugo" && (
+        <SimpleSetup
+          hint="順番にサイコロを振って進み、止まったマスの軽いお題（ハイタッチ・変顔など）をやります。最初にゴールした人の勝ち、最後まで残った人の負け。"
+          onStart={() => props.send({ type: "selectGame", game: "sugo", config: {} })}
+        />
+      )}
+      {open && game.id === "defuse" && (
+        <SimpleSetup
+          hint="1人ずつ違うヒント（「2桁目は奇数」など）が配られます。口で伝え合って、3分以内に4けたの解除コードを当てよう。チャンスは3回。成功なら全員の勝ち、失敗なら全員の負け。"
+          onStart={() => props.send({ type: "selectGame", game: "defuse", config: {} })}
+        />
+      )}
+      {open && game.id === "hoi" && (
+        <ChoiceSetup
+          label="回数" choices={HOI_ROUND_CHOICES} initial={5} suffix="回"
+          hint="「ホイ！」で上下左右の矢印が出たら、すばやく違う方向へスワイプ。同じ方向を向いたり間に合わなかったらアウト。アウトが一番多い人の負け。"
+          onStart={(rounds) => props.send({ type: "selectGame", game: "hoi", config: { rounds } })}
+        />
+      )}
+      {open && game.id === "baba" && (
+        <SimpleSetup
+          hint="手札は自分のスマホにだけ表示。順番に隣の人の手札から1枚引き、同じ数字の2枚は自動で捨てます。最初にあがった人の勝ち、最後にジョーカーを持っていた人の負け。（3〜8人）"
+          onStart={() => props.send({ type: "selectGame", game: "baba", config: {} })}
+        />
+      )}
+      {open && game.id === "nana" && (
+        <SimpleSetup
+          hint="7は最初から場に並びます。場のカードのとなりの数字を順番に出していき、パスは3回まで。最初にあがった人の勝ち、最後まで手札が残った人の負け。（3〜8人）"
+          onStart={() => props.send({ type: "selectGame", game: "nana", config: {} })}
+        />
+      )}
+      {open && game.id === "doubt" && (
+        <SimpleSetup
+          hint="A→2→…→Kの順に1〜4枚を裏向きで出します。ウソをついてもOK。怪しいと思ったら6秒以内に「ダウト！」。最初に手札がなくなった人の勝ち、一番多く残った人の負け。（3〜8人）"
+          onStart={() => props.send({ type: "selectGame", game: "doubt", config: {} })}
+        />
+      )}
+      {open && game.id === "daifugo" && (
+        <SimpleSetup
+          hint="ローカルルールなしの基本ルール。3が一番弱く2が一番強い。場と同じ枚数でより強いカードを出し、全員パスで場が流れます。最初にあがった人の勝ち（大富豪）、最後の人の負け（大貧民）。（3〜6人）"
+          onStart={() => props.send({ type: "selectGame", game: "daifugo", config: {} })}
         />
       )}
       {open && game.id === "stack" && (

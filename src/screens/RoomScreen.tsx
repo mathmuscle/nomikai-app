@@ -14,6 +14,8 @@ import { GesturePlay, KokonPlay, NumberPlay, QuizPlay } from "./PartyPlay2";
 import { ChinchiroPlay } from "./ChinchiroPlay";
 import { ChickenPlay, HiloPlay, JankenPlay, KujiPlay, PittariPlay, PokerPlay, StealthPlay, WaraiPlay } from "./PartyPlay4";
 import { ApproxPlay, BananaPlay, KingPlay, NumTouchPlay, NyokkiPlay, RelayPlay, StroopPlay, TiltPlay, UnuborePlay } from "./PartyPlay5";
+import { BingoPlay, DefusePlay, HoiPlay, MaruPlay, MetsuPlay, SugoPlay } from "./PartyPlay7";
+import { BabaPlay, DaifugoPlay, DoubtPlay, NanaPlay } from "./CardPlay";
 import { AtoPlay, DarumaPlay, MemoryPlay, SlotPlay, StackPlay } from "./PartyPlay6";
 import { LiarPlay, MashPlay, MatchPlay, RoulettePlay, TelPlay, YamanotePlay, YubiPlay } from "./PartyPlay3";
 
@@ -212,6 +214,36 @@ export default function RoomScreen({ code }: { code: string }) {
             break;
           case "memory":
             body = <MemoryPlay {...props} />;
+            break;
+          case "bingo":
+            body = <BingoPlay {...props} />;
+            break;
+          case "maru":
+            body = <MaruPlay {...props} />;
+            break;
+          case "metsu":
+            body = <MetsuPlay key={state.game.startedAt ?? 0} {...props} />;
+            break;
+          case "sugo":
+            body = <SugoPlay {...props} />;
+            break;
+          case "defuse":
+            body = <DefusePlay {...props} />;
+            break;
+          case "hoi":
+            body = <HoiPlay {...props} />;
+            break;
+          case "baba":
+            body = <BabaPlay {...props} />;
+            break;
+          case "nana":
+            body = <NanaPlay {...props} />;
+            break;
+          case "doubt":
+            body = <DoubtPlay {...props} />;
+            break;
+          case "daifugo":
+            body = <DaifugoPlay {...props} />;
             break;
           default:
             body = <TimingPlay key={state.game?.startedAt ?? 0} {...props} />;

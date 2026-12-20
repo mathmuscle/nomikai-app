@@ -12,6 +12,48 @@ export const MOODS: { id: Mood; label: string }[] = [
   { id: "body", label: "体を動かす" },
 ];
 
+export type Kind = "mind" | "luck" | "cards" | "speed" | "real" | "together";
+export const KINDS: { id: Kind; label: string }[] = [
+  { id: "mind", label: "心理戦・読み合い" },
+  { id: "luck", label: "運・ギャンブル" },
+  { id: "cards", label: "トランプ" },
+  { id: "speed", label: "反射・スピード" },
+  { id: "real", label: "言葉・リアル" },
+  { id: "together", label: "みんなで" },
+];
+
+const KIND_OF: Record<string, Kind> = {
+  poker: "mind", chicken: "mind", wordwolf: "mind", number: "mind", stealth: "mind", doubt: "mind", unubore: "mind",
+  chinchiro: "luck", kuji: "luck", hilo: "luck", bomb: "luck", janken: "luck", slot: "luck", roulette: "luck", bingo: "luck", sugo: "luck",
+  baba: "cards", nana: "cards", daifugo: "cards", memory: "cards",
+  timing: "speed", mash: "speed", quiz: "speed", stroop: "speed", numtouch: "speed", ato: "speed", hoi: "speed", daruma: "speed", tilt: "speed", stack: "speed",
+  ngword: "real", kokon: "real", yamanote: "real", banana: "real", gesture: "real", shiritori: "real", metsu: "real", warai: "real", nyokki: "real", yubi: "real", relay: "real", king: "real",
+  approx: "together", maru: "together", pittari: "together", match: "together", defuse: "together", survey: "together",
+};
+
+/** Recommended number of players [from, to]. */
+const BEST: Record<string, [number, number]> = {
+  timing: [2, 8], shiritori: [4, 10], wordwolf: [4, 8], ngword: [3, 8], number: [3, 8], survey: [4, 12], quiz: [2, 8], kokon: [3, 8],
+  gesture: [4, 10], bomb: [2, 6], match: [3, 10], mash: [2, 12], yamanote: [3, 10], yubi: [3, 6], hilo: [2, 8], kuji: [3, 12],
+  janken: [3, 12], poker: [3, 8], chicken: [2, 10], pittari: [3, 8], warai: [3, 8], stealth: [4, 10], chinchiro: [3, 8], roulette: [3, 12],
+  king: [4, 10], relay: [4, 10], nyokki: [4, 8], banana: [3, 8], tilt: [2, 8], stroop: [2, 8], numtouch: [2, 10], unubore: [5, 10],
+  approx: [3, 10], stack: [2, 6], slot: [2, 8], daruma: [2, 10], ato: [2, 8], memory: [2, 5], bingo: [3, 12], maru: [3, 12],
+  metsu: [3, 8], sugo: [3, 6], defuse: [3, 6], hoi: [2, 10], baba: [3, 6], nana: [3, 6], doubt: [3, 6], daifugo: [4, 6],
+};
+
+/** Most players a game can take, where it is fewer than the app's 12. */
+const MAX_PLAYERS: Record<string, number> = { baba: 8, nana: 8, doubt: 8, daifugo: 6 };
+
+export function kindOf(id: string): Kind {
+  return KIND_OF[id] ?? "together";
+}
+export function bestOf(id: string): [number, number] {
+  return BEST[id] ?? [2, 12];
+}
+export function maxPlayersOf(id: string): number {
+  return MAX_PLAYERS[id] ?? 12;
+}
+
 export interface GameInfo {
   id: string;
   name: string;
@@ -82,18 +124,31 @@ export const GAMES: GameInfo[] = [
   { id: "daruma", name: "だるまさんストップ", description: "緑の間だけ長押しで進み、赤で離す。触っていたらスタートに戻される", minMinutes: 1, maxMinutes: 1, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },
   { id: "ato", name: "後出しジャンケン", description: "「グー」に「勝て！」なら何を出す？正しい手を早押し", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype", "brain"], available: true },
   { id: "memory", name: "みんなで神経衰弱", description: "全員のスマホに同じ盤面。順番にめくってペアを集める", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: false, moods: ["brain", "talk"], available: true },
+  { id: "bingo", name: "5×5ビンゴ", description: "数字は自動で読み上げ。最後までビンゴできなかった人の負け", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: false, moods: ["hype"], available: true },
+  { id: "maru", name: "○×サバイバル", description: "○か×かに全員で答える。間違えても脱落なし、間違いが一番多い人の負け", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: false, moods: ["talk", "brain"], available: true },
+  { id: "metsu", name: "目つぶりお絵かき", description: "見本を見てから目を閉じて描く。何の絵か当ててもらえなかった人の負け", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: false, moods: ["hype", "talk"], available: true },
+  { id: "sugo", name: "罰ゲームすごろく", description: "止まったマスの軽いお題をこなしながらゴールを目指す", minMinutes: 5, maxMinutes: 20, minPlayers: 2, team: false, moods: ["hype", "talk"], available: true },
+  { id: "defuse", name: "爆弾解除", description: "1人ずつ違うヒントを口で伝え合い、4けたの解除コードを当てる協力ゲーム", minMinutes: 3, maxMinutes: 5, minPlayers: 3, team: false, moods: ["talk", "brain"], available: true },
+  { id: "hoi", name: "一斉あっちむいてホイ", description: "「ホイ！」の矢印と違う方向へすばやくスワイプ。同じ方向ならアウト", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },
+  { id: "baba", name: "ババ抜き", description: "自分の手札はスマホに。隣の人から1枚引いて、最後にジョーカーを持っていた人の負け", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["hype", "talk"], available: true },
+  { id: "nana", name: "七並べ", description: "場の7から順番にカードを並べる。パスは3回まで", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["brain"], available: true },
+  { id: "doubt", name: "ダウト", description: "1から順に裏向きで出す。ウソもOK、怪しいと思ったら「ダウト！」", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["brain", "hype"], available: true },
+  { id: "daifugo", name: "大富豪", description: "ローカルルールなしの基本ルール。あがり順で大富豪から大貧民まで", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["brain"], available: true },
   { id: "roulette", name: "ルーレット指名", description: "5秒のカウントダウンで、次に話す人や乾杯の音頭をとる人を決める", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["talk", "hype"], available: true },
 ];
 
 /**
- * Games that can be played within the chosen time with this many players, best match first:
- * playable games, then the chosen mood, then games whose length is closest to the time chosen.
+ * Games that can be played within the chosen time with this many players (and of the chosen type), best match first:
+ * games whose recommended range includes this many players, then games whose length fits the time chosen.
  */
-export function recommend(duration: Duration, players: number, mood: Mood | null): GameInfo[] {
-  return GAMES.filter((g) => g.minMinutes <= duration && players >= g.minPlayers)
+export function recommend(duration: Duration, players: number, kind: Kind | null): GameInfo[] {
+  return GAMES.filter((g) => g.available && g.minMinutes <= duration && players >= g.minPlayers && players <= maxPlayersOf(g.id))
+    .filter((g) => !kind || kindOf(g.id) === kind)
     .map((g) => {
+      const [lo, hi] = bestOf(g.id);
+      const best = players >= lo && players <= hi ? 10 : 0;
       const fits = duration <= g.maxMinutes ? 3 : 0;
-      return { g, score: (g.available ? 100 : 0) + (mood && g.moods.includes(mood) ? 10 : 0) + fits };
+      return { g, score: best + fits };
     })
     .sort((a, b) => b.score - a.score)
     .map((x) => x.g);

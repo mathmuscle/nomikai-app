@@ -23,7 +23,7 @@ import type { Hand } from "../../shared/types";
 import { playConfirm, playCymbal, playOut, playSuccess, playTap } from "../sound";
 
 /** Sends roundTimeUp shortly after `due`, then every 2 seconds while it stays due. */
-function useDue(due: number, send: RoomProps["send"]) {
+export function useDue(due: number, send: RoomProps["send"]) {
   useEffect(() => {
     if (!due) return;
     const first = window.setTimeout(() => send({ type: "roundTimeUp" }), Math.max(0, due - Date.now()) + 300);

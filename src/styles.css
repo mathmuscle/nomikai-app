@@ -2357,3 +2357,296 @@ body:has(.tap-zone) .mute-btn {
 .daruma .page-title {
   font-size: 22px;
 }
+
+/* ---------- タイプ・おすすめ人数 ---------- */
+.tag.best {
+  background: var(--mint);
+}
+
+/* ---------- 5×5ビンゴ ---------- */
+.bingo-call {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--yellow);
+  transform: rotate(-1deg);
+}
+.bingo-card {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border: var(--border);
+  box-shadow: var(--shadow);
+  background: var(--ink);
+  gap: 3px;
+}
+.bingo-cell {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: #fffdf6;
+  font-family: var(--head);
+  font-size: 20px;
+  min-width: 0;
+}
+.bingo-cell.hit {
+  background: var(--coral);
+}
+.bingo-cell.now {
+  outline: 4px solid var(--mint);
+  outline-offset: -4px;
+}
+.big-mark {
+  font-size: 18px;
+}
+
+/* ---------- ○×サバイバル ---------- */
+.maru-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.maru-btn {
+  font-size: 64px;
+  min-height: 120px;
+  line-height: 1;
+}
+.maru-answer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.maru-answer.yes {
+  background: var(--mint);
+}
+.maru-answer.no {
+  background: var(--coral);
+}
+.maru-mark {
+  font-family: var(--head);
+  font-size: 56px;
+  line-height: 1;
+}
+
+/* ---------- 目つぶりお絵かき ---------- */
+.illust {
+  width: 110px;
+  height: 110px;
+  flex: none;
+  background: #fffdf6;
+  border: var(--border);
+}
+.metsu-topic {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--yellow);
+}
+.metsu-guess {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.metsu-guess img {
+  width: 100%;
+  max-width: 320px;
+  border: var(--border);
+  align-self: center;
+}
+.metsu-guess.lost {
+  background: var(--pink);
+}
+.metsu-compare {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 10px;
+  align-items: start;
+}
+
+/* ---------- 罰ゲームすごろく ---------- */
+.sugo-board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.sugo-sq {
+  border: 2px solid var(--ink);
+  background: #fffdf6;
+  padding: 4px 6px;
+  font-size: 11px;
+  line-height: 1.3;
+  display: flex;
+  flex-direction: column;
+  min-height: 62px;
+}
+.sugo-sq.start,
+.sugo-sq.goal {
+  background: var(--yellow);
+}
+.sugo-sq.now {
+  background: var(--coral);
+}
+.sq-no {
+  font-family: var(--head);
+  font-size: 14px;
+}
+.sq-who {
+  margin-top: auto;
+  background: var(--mint);
+  border: 2px solid var(--ink);
+  padding: 0 4px;
+  font-weight: 800;
+}
+
+/* ---------- 爆弾解除 ---------- */
+.code-input {
+  font-family: var(--head);
+  font-size: 40px;
+  letter-spacing: 0.3em;
+  text-align: center;
+}
+
+/* ---------- 一斉あっちむいてホイ ---------- */
+.hoi-pad {
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  user-select: none;
+  background: var(--paper-dark);
+}
+.hoi-pad.go {
+  background: var(--yellow);
+}
+.hoi-arrow {
+  font-family: var(--head);
+  font-size: 110px;
+  line-height: 1;
+}
+.hoi-cross {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-areas: ". up ." "left . right" ". down .";
+  gap: 8px;
+}
+.hoi-cross .btn {
+  font-size: 30px;
+  min-height: 60px;
+}
+.hoi-up { grid-area: up; }
+.hoi-down { grid-area: down; }
+.hoi-left { grid-area: left; }
+.hoi-right { grid-area: right; }
+
+/* ---------- トランプ ---------- */
+.hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.hand.fan .pcard {
+  margin-right: -14px;
+}
+.pcard {
+  width: 46px;
+  height: 66px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: #fffdf6;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--head);
+  line-height: 1;
+  padding: 0;
+  box-shadow: 2px 2px 0 var(--ink);
+  flex: none;
+}
+.pcard.red {
+  color: #d62839;
+}
+.pcard.back {
+  background: var(--coral) repeating-linear-gradient(45deg, transparent 0 5px, rgba(30, 30, 36, 0.2) 5px 7px);
+}
+.pcard.selected {
+  transform: translateY(-8px);
+  background: var(--yellow);
+}
+.pcard.dim {
+  opacity: 0.45;
+}
+.pcard.small {
+  width: 34px;
+  height: 48px;
+}
+.card-rank {
+  font-size: 18px;
+}
+.card-suit {
+  font-size: 18px;
+}
+.card-joker {
+  font-size: 9px;
+  writing-mode: vertical-rl;
+}
+button.pcard {
+  cursor: pointer;
+}
+.card-others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.nana-board {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+}
+.nana-row {
+  display: grid;
+  grid-template-columns: repeat(13, 1fr) 18px;
+  gap: 2px;
+}
+.nana-cell {
+  height: 26px;
+  border: 1.5px solid rgba(30, 30, 36, 0.25);
+  font-size: 11px;
+  display: grid;
+  place-items: center;
+  font-family: var(--head);
+}
+.nana-cell.on {
+  background: #fffdf6;
+  border-color: var(--ink);
+}
+.nana-cell.red,
+.nana-suit.red {
+  color: #d62839;
+}
+.doubt-pile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: var(--paper-dark);
+}
+.doubt-btn {
+  background: var(--coral);
+}
+.doubt-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.doubt-result.lie {
+  background: var(--mint);
+}
+.doubt-result.truth {
+  background: var(--pink);
+}

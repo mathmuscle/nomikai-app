@@ -9,6 +9,8 @@ import { ChinchiroResult } from "./ChinchiroPlay";
 import { HAND_LABEL, KUJI_LABEL, RankGroups } from "./PartyPlay4";
 import { chickenValue, kujiCardOf } from "../../shared/party4";
 import { useEffect } from "react";
+import { BingoResult, DefuseResult, HoiResult, MaruResult, MetsuResult } from "./PartyPlay7";
+import { BabaResult, DaifugoResult, DoubtResult, NanaResult } from "./CardPlay";
 import { AtoResult, DarumaResult, MemoryResult, SlotResult, StackResult } from "./PartyPlay6";
 import { ApproxResult, NumTouchResult, RelayResult, StroopResult, TiltResult, UnuboreResult } from "./PartyPlay5";
 import { playCymbal, playDrumroll, playOut, playSuccess } from "../sound";
@@ -120,6 +122,35 @@ export default function Result(props: RoomProps) {
           <StroopResult {...props} />
           <WinLose {...props} />
         </>
+      ) : game.bingo ? (
+        <BingoResult {...props} />
+      ) : game.maru ? (
+        <>
+          <MaruResult {...props} />
+          <WinLose {...props} />
+        </>
+      ) : game.metsu ? (
+        <>
+          <MetsuResult {...props} />
+          <WinLose {...props} />
+        </>
+      ) : game.sugo ? (
+        <WinLose {...props} />
+      ) : game.defuse ? (
+        <DefuseResult {...props} />
+      ) : game.hoi ? (
+        <>
+          <HoiResult {...props} />
+          <WinLose {...props} />
+        </>
+      ) : game.baba ? (
+        <BabaResult {...props} />
+      ) : game.nana ? (
+        <NanaResult {...props} />
+      ) : game.doubt ? (
+        <DoubtResult {...props} />
+      ) : game.daifugo ? (
+        <DaifugoResult {...props} />
       ) : game.stack ? (
         <>
           <StackResult {...props} />

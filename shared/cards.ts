@@ -1,0 +1,284 @@
+// Card games: ババ抜き, 七並べ, ダウト and 大富豪. Cards are "S1"〜"C13" (suit + rank) and "JK".
+// Each phone sees only its own hand; publicView blanks the rest.
+
+import type { BabaState, DaifugoState, DoubtState, NanaState } from "./types";
+import { shuffle } from "./party7";
+
+type Rand = () => number;
+
+export const SUITS = ["S", "H", "D", "C"] as const;
+export const JOKER = "JK";
+
+export function fullDeck(joker = false): string[] {
+  const d = SUITS.flatMap((s) => Array.from({ length: 13 }, (_, i) => `${s}${i + 1}`));
+  return joker ? [...d, JOKER] : d;
+}
+
+export function rankOf(c: string): number {
+  return c === JOKER ? 0 : Number(c.slice(1));
+}
+export function suitOf(c: string): string {
+  return c === JOKER ? "" : c[0];
+}
+
+export function deal(deck: string[], players: string[]): Record<string, string[]> {
+  const hands: Record<string, string[]> = Object.fromEntries(players.map((id) => [id, []]));
+  if (players.length === 0) return hands;
+  deck.forEach((c, i) => hands[players[i % players.length]].push(c));
+  return hands;
+}
+
+/** Sorts a hand by rank then suit, for showing. Daifugo strength order when `strong` is given. */
+export function sortHand(hand: string[], strength: (c: string) => number = rankOf): string[] {
+  return [...hand].sort((a, b) => strength(a) - strength(b) || SUITS.indexOf(suitOf(a) as never) - SUITS.indexOf(suitOf(b) as never));
+}
+
+function nextActive(order: string[], from: string, out: string[]): string {
+  const i = order.indexOf(from);
+  for (let k = 1; k <= order.length; k++) {
+    const id = order[(i + k) % order.length];
+    if (!out.includes(id)) return id;
+  }
+  return from;
+}
+
+// ---------------- ババ抜き ----------------
+
+export const BABA_MIN = 3;
+export const BABA_MAX = 8;
+
+/** Drops pairs of the same rank. The joker never pairs. */
+export function dropPairs(hand: string[]): string[] {
+  const out: string[] = [];
+  for (const c of hand) {
+    const j = out.findIndex((x) => x !== JOKER && c !== JOKER && rankOf(x) === rankOf(c));
+    if (j >= 0) out.splice(j, 1);
+    else out.push(c);
+  }
+  return out;
+}
+
+export function startBaba(players: string[], rand: Rand): BabaState {
+  const order = shuffle(players, rand);
+  const hands = deal(shuffle(fullDeck(true), rand), order);
+  for (const id of order) hands[id] = shuffle(dropPairs(hands[id]), rand);
+  const finished = order.filter((id) => hands[id].length === 0);
+  const turn = order.find((id) => !finished.includes(id)) ?? order[0];
+  return { order, hands, turn, finished, last: null };
+}
+
+export function babaTarget(b: BabaState): string {
+  return nextActive(b.order, b.turn, b.finished);
+}
+
+export function babaActive(b: BabaState): string[] {
+  return b.order.filter((id) => !b.finished.includes(id));
+}
+
+export function drawBaba(b: BabaState, index: number, rand: Rand) {
+  const from = babaTarget(b);
+  const to = b.turn;
+  const [card] = b.hands[from].splice(index, 1);
+  const pairAt = card === JOKER ? -1 : b.hands[to].findIndex((x) => x !== JOKER && rankOf(x) === rankOf(card));
+  let pair: string | null = null;
+  if (pairAt >= 0) {
+    pair = b.hands[to][pairAt];
+    b.hands[to].splice(pairAt, 1);
+  } else {
+    b.hands[to].splice(Math.floor(rand() * (b.hands[to].length + 1)), 0, card);
+  }
+  b.last = { from, to, joker: card === JOKER, pair: pair !== null };
+  if (b.hands[from].length === 0 && !b.finished.includes(from)) b.finished.push(from);
+  if (b.hands[to].length === 0 && !b.finished.includes(to)) b.finished.push(to);
+  if (babaActive(b).length > 1) b.turn = nextActive(b.order, to, b.finished);
+}
+
+// ---------------- 七並べ ----------------
+
+export const NANA_MIN = 3;
+export const NANA_MAX = 8;
+export const NANA_PASSES = 3;
+
+export function startNana(players: string[], rand: Rand): NanaState {
+  const order = shuffle(players, rand);
+  const hands = deal(shuffle(fullDeck(), rand), order);
+  const board: string[] = [];
+  let first = order[0];
+  for (const id of order) {
+    const sevens = hands[id].filter((c) => rankOf(c) === 7);
+    if (sevens.includes("D7")) first = id;
+    board.push(...sevens);
+    hands[id] = hands[id].filter((c) => rankOf(c) !== 7);
+  }
+  const finished = order.filter((id) => hands[id].length === 0);
+  // The one who had ♦7 starts; then turns go in order.
+  const turn = finished.includes(first) ? nextActive(order, first, finished) : first;
+  return { order, hands, board, turn, passes: Object.fromEntries(order.map((id) => [id, 0])), finished, busted: [], last: null };
+}
+
+export function nanaPlayable(board: string[], c: string): boolean {
+  if (board.includes(c)) return false;
+  const s = suitOf(c);
+  const r = rankOf(c);
+  return board.includes(`${s}${r - 1}`) || board.includes(`${s}${r + 1}`);
+}
+
+export function nanaOut(n: NanaState): string[] {
+  return [...n.finished, ...n.busted];
+}
+
+export function nanaActive(n: NanaState): string[] {
+  return n.order.filter((id) => !nanaOut(n).includes(id));
+}
+
+export function playNana(n: NanaState, id: string, card: string) {
+  n.hands[id] = n.hands[id].filter((c) => c !== card);
+  n.board.push(card);
+  n.last = { id, card };
+  if (n.hands[id].length === 0) n.finished.push(id);
+  n.turn = nextActive(n.order, id, nanaOut(n));
+}
+
+/** A 4th pass puts you out: your cards go on the board. */
+export function passNana(n: NanaState, id: string) {
+  if (n.passes[id] >= NANA_PASSES) {
+    n.board.push(...n.hands[id]);
+    n.hands[id] = [];
+    n.busted.push(id);
+    n.last = { id, card: null, busted: true };
+  } else {
+    n.passes[id]++;
+    n.last = { id, card: null };
+  }
+  n.turn = nextActive(n.order, id, nanaOut(n));
+}
+
+/** Best first: finished in order, then whoever is still holding cards, then the busted (earliest busted last). */
+export function nanaRanking(n: NanaState): string[] {
+  return [...n.finished, ...nanaActive(n), ...[...n.busted].reverse()];
+}
+
+// ---------------- ダウト ----------------
+
+export const DOUBT_MIN = 3;
+export const DOUBT_MAX = 8;
+export const DOUBT_WINDOW_MS = 6_000;
+
+export function startDoubt(players: string[], rand: Rand): DoubtState {
+  const order = shuffle(players, rand);
+  return { order, hands: deal(shuffle(fullDeck(), rand), order), turn: 0, expect: 1, pile: [], play: null, windowEndsAt: 0, lastDoubt: null, winner: null };
+}
+
+export function doubtTurn(d: DoubtState): string {
+  return d.order[d.turn % d.order.length];
+}
+
+export function playDoubt(d: DoubtState, id: string, cards: string[], now: number) {
+  d.hands[id] = d.hands[id].filter((c) => !cards.includes(c));
+  d.pile.push(...cards);
+  d.play = { id, cards, claim: d.expect };
+  d.windowEndsAt = now + DOUBT_WINDOW_MS;
+  d.lastDoubt = null;
+}
+
+/** Ends the doubt window with nobody calling: the player wins if their hand is empty, otherwise the next turn. */
+export function passDoubtWindow(d: DoubtState) {
+  const p = d.play!;
+  d.play = null;
+  if (d.hands[p.id].length === 0) {
+    d.winner = p.id;
+    return;
+  }
+  d.turn++;
+  d.expect = (d.expect % 13) + 1;
+}
+
+export function callDoubt(d: DoubtState, doubter: string) {
+  const p = d.play!;
+  const lie = p.cards.some((c) => rankOf(c) !== p.claim);
+  const taker = lie ? p.id : doubter;
+  d.hands[taker].push(...d.pile);
+  d.lastDoubt = { doubter, player: p.id, lie, taker, cards: p.cards, count: d.pile.length };
+  d.pile = [];
+  d.play = null;
+  if (!lie && d.hands[p.id].length === 0) {
+    d.winner = p.id;
+    return;
+  }
+  d.turn++;
+  d.expect = (d.expect % 13) + 1;
+}
+
+// ---------------- 大富豪 ----------------
+
+export const DAIFUGO_MIN = 3;
+export const DAIFUGO_MAX = 6;
+
+/** 3 is weakest, then 4 … K, A, and 2 is strongest. */
+export function strength(c: string): number {
+  return (rankOf(c) + 10) % 13;
+}
+
+export function startDaifugo(players: string[], rand: Rand): DaifugoState {
+  const order = shuffle(players, rand);
+  const hands = deal(shuffle(fullDeck(), rand), order);
+  const first = order.find((id) => hands[id].includes("D3")) ?? order[0];
+  return { order, hands, turn: first, field: null, passed: [], finished: [], last: null };
+}
+
+export function daifugoActive(f: DaifugoState): string[] {
+  return f.order.filter((id) => !f.finished.includes(id));
+}
+
+export function canPlayDaifugo(f: DaifugoState, cards: string[]): boolean {
+  if (cards.length === 0 || cards.length > 4) return false;
+  if (!cards.every((c) => rankOf(c) === rankOf(cards[0]))) return false;
+  if (!f.field) return true;
+  return cards.length === f.field.cards.length && strength(cards[0]) > strength(f.field.cards[0]);
+}
+
+export function playDaifugo(f: DaifugoState, id: string, cards: string[]) {
+  f.hands[id] = f.hands[id].filter((c) => !cards.includes(c));
+  f.field = { cards, by: id };
+  f.passed = [];
+  f.last = { id, cards };
+  if (f.hands[id].length === 0) f.finished.push(id);
+  advanceDaifugo(f, id);
+}
+
+export function passDaifugo(f: DaifugoState, id: string) {
+  f.passed.push(id);
+  f.last = { id, cards: null };
+  advanceDaifugo(f, id);
+}
+
+/** Next player; if everyone else has passed on the field, it clears and its owner (or the next one) leads. */
+function advanceDaifugo(f: DaifugoState, from: string) {
+  const active = daifugoActive(f);
+  if (active.length <= 1) return;
+  if (f.field) {
+    const waiting = active.filter((id) => id !== f.field!.by && !f.passed.includes(id));
+    if (waiting.length === 0) {
+      const owner = f.field.by;
+      f.field = null;
+      f.passed = [];
+      f.turn = active.includes(owner) ? owner : nextActive(f.order, owner, f.finished);
+      return;
+    }
+  }
+  let next = nextActive(f.order, from, f.finished);
+  while (f.passed.includes(next) && next !== from) next = nextActive(f.order, next, f.finished);
+  f.turn = next;
+}
+
+export function daifugoRanking(f: DaifugoState): string[] {
+  return [...f.finished, ...daifugoActive(f)];
+}
+
+export function daifugoTitle(place: number, total: number): string {
+  if (place === 0) return "大富豪";
+  if (place === total - 1) return "大貧民";
+  if (place === 1 && total >= 4) return "富豪";
+  if (place === total - 2 && total >= 4) return "貧民";
+  return "平民";
+}

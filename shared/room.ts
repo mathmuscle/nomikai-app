@@ -142,6 +142,64 @@ import {
   startChinchiro,
 } from "./chinchiro";
 import {
+  BINGO_MIN,
+  bingoCalled,
+  DEFUSE_MIN,
+  DEFUSE_TRIES,
+  HOI_DIRS,
+  HOI_MIN,
+  HOI_ROUND_CHOICES,
+  judgeBingo,
+  judgeMaru,
+  MARU_ANSWER_MS,
+  MARU_MIN,
+  maruOver,
+  METSU_MIN,
+  metsuCorrect,
+  nextHoi,
+  nextSugo,
+  revealHoi,
+  revealMaru,
+  rollSugo,
+  shuffle,
+  startBingo,
+  startDefuse,
+  startHoi,
+  startMaru,
+  startMetsu,
+  startSugo,
+  SUGO_MIN,
+  sugoOver,
+  sugoTurn,
+} from "./party7";
+import {
+  BABA_MIN,
+  babaActive,
+  babaTarget,
+  callDoubt,
+  canPlayDaifugo,
+  DAIFUGO_MIN,
+  daifugoActive,
+  daifugoRanking,
+  DOUBT_MIN,
+  doubtTurn,
+  drawBaba,
+  NANA_MIN,
+  nanaActive,
+  nanaPlayable,
+  nanaRanking,
+  passDaifugo,
+  passDoubtWindow,
+  passNana,
+  playDaifugo,
+  playDoubt,
+  playNana,
+  startBaba,
+  startDaifugo,
+  startDoubt,
+  startNana,
+} from "./cards";
+import {
   ATO_MIN,
   ATO_QUESTION_CHOICES,
   DARUMA_GOAL,
@@ -200,7 +258,7 @@ import {
   unuboreOrder,
   startRelay,
 } from "./party5";
-import type { AtoState, ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, Team } from "./types";
+import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, Team } from "./types";
 import { MAX_PLAYERS, NAME_MAX } from "./types";
 
 export const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
@@ -745,6 +803,25 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (g.tilt && g.tilt.stage === "play" && ctx.now >= g.tilt.endsAt) finishRound(s, ctx);
       if (g.numtouch && ctx.now >= g.numtouch.endsAt) finishRound(s, ctx);
       if (g.daruma && ctx.now >= g.daruma.endsAt) finishRound(s, ctx);
+      if (g.bingo && bingoCalled(g.bingo, ctx.now) >= g.bingo.endCount && ctx.now >= g.bingo.startAt + g.bingo.endCount * g.bingo.intervalMs) finishRound(s, ctx);
+      if (g.maru && !g.maru.revealed && ctx.now >= g.maru.endsAt) revealMaru(g.maru, g.participants);
+      if (g.metsu && g.metsu.stage === "draw" && ctx.now >= g.metsu.endsAt) {
+        for (const id of g.participants) g.metsu.images[id] ??= "";
+        g.metsu.stage = "guess";
+      }
+      if (g.defuse && ctx.now >= g.defuse.endsAt) finishRound(s, ctx);
+      if (g.hoi) {
+        const h = g.hoi;
+        if (!h.revealed && ctx.now >= h.endsAt) revealHoi(h, g.participants, ctx.now);
+        else if (h.revealed && ctx.now >= h.nextAt) {
+          if (h.index + 1 >= h.config.rounds) finishRound(s, ctx);
+          else nextHoi(h, ctx.now, ctx.rand);
+        }
+      }
+      if (g.doubt && g.doubt.play && ctx.now >= g.doubt.windowEndsAt) {
+        passDoubtWindow(g.doubt);
+        if (g.doubt.winner) finishRound(s, ctx);
+      }
       if (g.stack && !g.stack.collapsed && ctx.now >= g.stack.turnEndsAt) {
         // Time's up: the block drops wherever it is.
         const st = g.stack;
@@ -1189,6 +1266,191 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "maruAnswer": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "maru");
+      requireParticipant(g, playerId);
+      const m = g.maru!;
+      if (m.revealed) return s;
+      m.answers[playerId] = !!msg.value;
+      if (g.participants.every((id) => m.answers[id] !== undefined)) revealMaru(m, g.participants);
+      return s;
+    }
+
+    case "maruNext": {
+      const g = playing(s, "maru");
+      requireParticipant(g, playerId);
+      const m = g.maru!;
+      if (!m.revealed) return s;
+      if (maruOver(m, g.participants)) finishRound(s, ctx);
+      else {
+        m.index++;
+        m.answers = {};
+        m.revealed = false;
+        m.endsAt = ctx.now + MARU_ANSWER_MS;
+      }
+      return s;
+    }
+
+    case "metsuImage": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "metsu");
+      requireParticipant(g, playerId);
+      const m = g.metsu!;
+      if (m.stage !== "draw") return s;
+      const image = typeof msg.image === "string" ? msg.image : "";
+      if (image.length > 200_000) throw new RoomError("絵のデータが大きすぎます");
+      m.images[playerId] = image;
+      if (g.participants.every((id) => m.images[id] !== undefined)) m.stage = "guess";
+      return s;
+    }
+
+    case "metsuGuess": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "metsu");
+      requireParticipant(g, playerId);
+      const m = g.metsu!;
+      if (m.stage !== "guess") return s;
+      const out: Record<string, string> = {};
+      for (const id of g.participants) {
+        if (id === playerId) continue;
+        const t = msg.guesses?.[id];
+        if (typeof t !== "string" || !m.choices[id]?.includes(t)) throw new RoomError("全員の絵に答えてください");
+        out[id] = t;
+      }
+      m.guesses[playerId] = out;
+      if (g.participants.every((id) => m.guesses[id])) finishRound(s, ctx);
+      return s;
+    }
+
+    case "sugoRoll": {
+      const g = playing(s, "sugo");
+      const su = g.sugo!;
+      if (su.stage !== "roll") return s;
+      if (sugoTurn(su) !== playerId) throw new RoomError("あなたの番ではありません");
+      rollSugo(su, ctx.rand);
+      return s;
+    }
+
+    case "sugoDone": {
+      const g = playing(s, "sugo");
+      requireParticipant(g, playerId);
+      const su = g.sugo!;
+      if (su.stage !== "task") return s;
+      if (sugoOver(su)) finishRound(s, ctx);
+      else nextSugo(su);
+      return s;
+    }
+
+    case "defuseGuess": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "defuse");
+      requireParticipant(g, playerId);
+      const df = g.defuse!;
+      const code = String(msg.code ?? "");
+      if (!/^\d{4}$/.test(code)) throw new RoomError("4けたの数字を入れてください");
+      if (df.guesses.length >= DEFUSE_TRIES) return s;
+      const hit = [...code].filter((c, i) => df.code[i] === c).length;
+      df.guesses.push({ id: playerId, code, hit });
+      if (code === df.code) df.solved = true;
+      if (df.solved || df.guesses.length >= DEFUSE_TRIES) finishRound(s, ctx);
+      return s;
+    }
+
+    case "hoiAnswer": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "hoi");
+      requireParticipant(g, playerId);
+      const h = g.hoi!;
+      if (h.revealed || ctx.now < h.showAt || h.answers[playerId]) return s;
+      if (!HOI_DIRS.includes(msg.dir)) throw new RoomError("もう一度スワイプしてください");
+      h.answers[playerId] = { dir: msg.dir, ms: ctx.now - h.showAt };
+      if (g.participants.every((id) => h.answers[id])) revealHoi(h, g.participants, ctx.now);
+      return s;
+    }
+
+    case "babaDraw": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "baba");
+      const b = g.baba!;
+      if (b.turn !== playerId) throw new RoomError("あなたの番ではありません");
+      const target = babaTarget(b);
+      const i = Math.round(Number(msg.index));
+      if (!(i >= 0 && i < b.hands[target].length)) throw new RoomError("カードを選び直してください");
+      drawBaba(b, i, ctx.rand);
+      if (babaActive(b).length <= 1) finishRound(s, ctx);
+      return s;
+    }
+
+    case "babaShuffle": {
+      const g = playing(s, "baba");
+      const b = g.baba!;
+      if (b.hands[playerId]) b.hands[playerId] = shuffle(b.hands[playerId], ctx.rand);
+      return s;
+    }
+
+    case "nanaPlay":
+    case "nanaPass": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "nana");
+      const n = g.nana!;
+      if (n.turn !== playerId) throw new RoomError("あなたの番ではありません");
+      if (msg.type === "nanaPlay") {
+        if (!n.hands[playerId].includes(msg.card) || !nanaPlayable(n.board, msg.card)) throw new RoomError("そのカードは出せません");
+        playNana(n, playerId, msg.card);
+      } else passNana(n, playerId);
+      if (nanaActive(n).length <= 1) finishRound(s, ctx);
+      return s;
+    }
+
+    case "doubtPlay": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "doubt");
+      const d = g.doubt!;
+      if (d.play && ctx.now >= d.windowEndsAt) {
+        passDoubtWindow(d);
+        if (d.winner) {
+          finishRound(s, ctx);
+          return s;
+        }
+      }
+      if (d.play) throw new RoomError("ダウトの受付中です");
+      if (doubtTurn(d) !== playerId) throw new RoomError("あなたの番ではありません");
+      const cards = Array.isArray(msg.cards) ? [...new Set(msg.cards)] : [];
+      if (cards.length < 1 || cards.length > 4 || !cards.every((c) => d.hands[playerId].includes(c))) throw new RoomError("1〜4枚選んでください");
+      playDoubt(d, playerId, cards, ctx.now);
+      return s;
+    }
+
+    case "doubtCall": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "doubt");
+      requireParticipant(g, playerId);
+      const d = g.doubt!;
+      if (!d.play || ctx.now >= d.windowEndsAt || d.play.id === playerId) return s;
+      callDoubt(d, playerId);
+      if (d.winner) finishRound(s, ctx);
+      return s;
+    }
+
+    case "daifugoPlay":
+    case "daifugoPass": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "daifugo");
+      const f = g.daifugo!;
+      if (f.turn !== playerId) throw new RoomError("あなたの番ではありません");
+      if (msg.type === "daifugoPlay") {
+        const cards = Array.isArray(msg.cards) ? [...new Set(msg.cards)] : [];
+        if (!cards.every((c) => f.hands[playerId].includes(c)) || !canPlayDaifugo(f, cards)) throw new RoomError("そのカードは出せません");
+        playDaifugo(f, playerId, cards);
+      } else {
+        if (!f.field) throw new RoomError("場が空のときはパスできません");
+        passDaifugo(f, playerId);
+      }
+      if (daifugoActive(f).length <= 1) finishRound(s, ctx);
+      return s;
+    }
+
     case "bananaNext": {
       const g = playing(s, "banana");
       requireParticipant(g, playerId);
@@ -1309,7 +1571,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         revealApprox(g.approx, g.participants);
         return s;
       }
-      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth || g.king || g.relay || g.nyokki || g.unubore || g.approx || g.tilt || g.banana || g.stroop || g.numtouch || g.stack || g.slot || g.daruma || g.ato || g.memory) {
+      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth || g.king || g.relay || g.nyokki || g.unubore || g.approx || g.tilt || g.banana || g.stroop || g.numtouch || g.stack || g.slot || g.daruma || g.ato || g.memory || g.bingo || g.maru || g.metsu || g.sugo || g.defuse || g.hoi || g.baba || g.nana || g.doubt || g.daifugo) {
         finishRound(s, ctx);
         return s;
       }
@@ -1372,6 +1634,12 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     }
   }
   throw new RoomError("不明な操作です");
+}
+
+/** The doubt winner, or none; whoever holds the most cards loses. */
+function doubtJudge(d: NonNullable<Game["doubt"]>, players: string[]) {
+  const max = Math.max(...players.map((id) => d.hands[id]?.length ?? 0));
+  return { winners: d.winner ? [d.winner] : [], losers: players.filter((id) => id !== d.winner && (d.hands[id]?.length ?? 0) === max) };
 }
 
 function playing(s: RoomState, type: Game["type"]): Game {
@@ -1487,6 +1755,16 @@ function specOf(g: Game): GameSpec {
   if (g.daruma) return { game: "daruma", config: {} };
   if (g.ato) return { game: "ato", config: g.ato.config };
   if (g.memory) return { game: "memory", config: {} };
+  if (g.bingo) return { game: "bingo", config: {} };
+  if (g.maru) return { game: "maru", config: {} };
+  if (g.metsu) return { game: "metsu", config: {} };
+  if (g.sugo) return { game: "sugo", config: {} };
+  if (g.defuse) return { game: "defuse", config: {} };
+  if (g.hoi) return { game: "hoi", config: g.hoi.config };
+  if (g.baba) return { game: "baba", config: {} };
+  if (g.nana) return { game: "nana", config: {} };
+  if (g.doubt) return { game: "doubt", config: {} };
+  if (g.daifugo) return { game: "daifugo", config: {} };
   return { game: "timing", config: g.config };
 }
 
@@ -1532,6 +1810,16 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   daruma: DARUMA_MIN,
   ato: ATO_MIN,
   memory: MEMORY_MIN,
+  bingo: BINGO_MIN,
+  maru: MARU_MIN,
+  metsu: METSU_MIN,
+  sugo: SUGO_MIN,
+  defuse: DEFUSE_MIN,
+  hoi: HOI_MIN,
+  baba: BABA_MIN,
+  nana: NANA_MIN,
+  doubt: DOUBT_MIN,
+  daifugo: DAIFUGO_MIN,
 };
 
 function buildGame(spec: GameSpec): Game {
@@ -1591,6 +1879,16 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "hilo") return { ...solo, type: "hilo", hilo: startHilo([], 0, () => 0) };
   if (spec.game === "kuji") return { ...solo, type: "kuji", kuji: { config: fitKuji(spec.config, MAX_PLAYERS), deck: [], picks: {} } };
   if (spec.game === "janken") return { ...solo, type: "janken", janken: startJanken(spec.config, [], 0) };
+  if (spec.game === "bingo") return { ...solo, type: "bingo", bingo: startBingo([], 0, () => 0) };
+  if (spec.game === "maru") return { ...solo, type: "maru", maru: startMaru([], 0, () => 0) };
+  if (spec.game === "metsu") return { ...solo, type: "metsu", metsu: startMetsu([], 0, () => 0) };
+  if (spec.game === "sugo") return { ...solo, type: "sugo", sugo: startSugo([], () => 0) };
+  if (spec.game === "defuse") return { ...solo, type: "defuse", defuse: { code: "", hints: {}, guesses: [], endsAt: 0, solved: false } };
+  if (spec.game === "hoi") return { ...solo, type: "hoi", hoi: startHoi(choose(spec.config.rounds, HOI_ROUND_CHOICES, 5), [], 0, () => 0) };
+  if (spec.game === "baba") return { ...solo, type: "baba", baba: { order: [], hands: {}, turn: "", finished: [], last: null } };
+  if (spec.game === "nana") return { ...solo, type: "nana", nana: { order: [], hands: {}, board: [], turn: "", passes: {}, finished: [], busted: [], last: null } };
+  if (spec.game === "doubt") return { ...solo, type: "doubt", doubt: startDoubt([], () => 0) };
+  if (spec.game === "daifugo") return { ...solo, type: "daifugo", daifugo: { order: [], hands: {}, turn: "", field: null, passed: [], finished: [], last: null } };
   if (spec.game === "stack") return { ...solo, type: "stack", stack: startStack([], 0, () => 0) };
   if (spec.game === "slot") return { ...solo, type: "slot", slot: { spins: {} } };
   if (spec.game === "daruma") return { ...solo, type: "daruma", daruma: startDaruma([], 0, () => 0) };
@@ -1683,6 +1981,16 @@ function startGame(s: RoomState, g: Game, ctx: Context) {
   if (g.chinchiro) g.chinchiro = startChinchiro(joined, ctx.rand);
   if (g.king) dealKing(g.king, joined, ctx.rand);
   if (g.relay) g.relay = startRelay(joined, ctx.now, ctx.rand);
+  if (g.bingo) g.bingo = startBingo(joined, ctx.now, ctx.rand);
+  if (g.maru) g.maru = startMaru(joined, ctx.now, ctx.rand);
+  if (g.metsu) g.metsu = startMetsu(joined, ctx.now, ctx.rand);
+  if (g.sugo) g.sugo = startSugo(joined, ctx.rand);
+  if (g.defuse) g.defuse = startDefuse(joined, ctx.now, ctx.rand);
+  if (g.hoi) g.hoi = startHoi(g.hoi.config.rounds, joined, ctx.now, ctx.rand);
+  if (g.baba) g.baba = startBaba(joined, ctx.rand);
+  if (g.nana) g.nana = startNana(joined, ctx.rand);
+  if (g.doubt) g.doubt = startDoubt(joined, ctx.rand);
+  if (g.daifugo) g.daifugo = startDaifugo(joined, ctx.rand);
   if (g.stack) g.stack = startStack(joined, ctx.now, ctx.rand);
   if (g.slot) g.slot = { spins: {} };
   if (g.daruma) g.daruma = startDaruma(joined, ctx.now, ctx.rand);
@@ -1748,6 +2056,26 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], ...judgeChicken(g.chicken, g.participants) }
                     : g.relay
                     ? { rows: [], winners: g.participants.filter((id) => id !== g.relay!.holder), losers: [g.relay.holder] }
+                    : g.bingo
+                    ? { rows: [], ...judgeBingo(g.bingo, g.participants) }
+                    : g.maru
+                    ? { rows: [], ...judgeMaru(g.maru, g.participants) }
+                    : g.metsu
+                    ? { rows: [], ...judgeScores(metsuCorrect(g.metsu, g.participants), g.participants) }
+                    : g.sugo
+                    ? { rows: [], winners: g.sugo.goals.slice(0, 1), losers: g.participants.filter((id) => !g.sugo!.goals.includes(id)) }
+                    : g.defuse
+                    ? { rows: [], winners: g.defuse.solved ? [...g.participants] : [], losers: g.defuse.solved ? [] : [...g.participants] }
+                    : g.hoi
+                    ? { rows: [], ...judgeScores(Object.fromEntries(g.participants.map((id) => [id, -(g.hoi!.fails[id] ?? 0)])), g.participants) }
+                    : g.baba
+                    ? { rows: [], winners: g.baba.finished.slice(0, 1), losers: babaActive(g.baba) }
+                    : g.nana
+                    ? { rows: [], winners: nanaRanking(g.nana).slice(0, 1), losers: nanaRanking(g.nana).slice(-1) }
+                    : g.doubt
+                    ? { rows: [], ...doubtJudge(g.doubt, g.participants) }
+                    : g.daifugo
+                    ? { rows: [], winners: daifugoRanking(g.daifugo).slice(0, 1), losers: daifugoRanking(g.daifugo).slice(-1) }
                     : g.stack
                     ? { rows: [], winners: [], losers: g.stack.collapsed ? [g.stack.collapsed.id] : [] }
                     : g.slot
@@ -1944,6 +2272,53 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     const numbers: Record<string, number> = {};
     if (viewerId && k.numbers[viewerId] !== undefined) numbers[viewerId] = k.numbers[viewerId];
     game = { ...game, king: { ...k, numbers, draft: viewerId === k.king ? k.draft : "" } };
+  }
+  const blankHands = (hands: Record<string, string[]>) =>
+    Object.fromEntries(Object.entries(hands).map(([id, h]) => [id, id === viewerId ? h : h.map(() => "")]));
+  if (playingNow && g.bingo) {
+    const b = g.bingo;
+    game = { ...game, bingo: { ...b, cards: viewerId && b.cards[viewerId] ? { [viewerId]: b.cards[viewerId] } : {}, bingoAt: {} } };
+  }
+  if (playingNow && g.maru) {
+    const m = g.maru;
+    const items = m.items.map((it, i) => (i < m.index || (i === m.index && m.revealed) ? it : { ...it, a: false, note: "" }));
+    const answers = m.revealed ? m.answers : Object.fromEntries(Object.entries(m.answers).filter(([id]) => id === viewerId));
+    game = { ...game, maru: { ...m, items, answers, decided: Object.keys(m.answers) } };
+  }
+  if (playingNow && g.metsu) {
+    const m = g.metsu;
+    game = {
+      ...game,
+      metsu: {
+        ...m,
+        topic: viewerId && m.topic[viewerId] ? { [viewerId]: m.topic[viewerId] } : {},
+        images: m.stage === "draw" ? {} : m.images,
+        guesses: {},
+        decided: Object.keys(m.stage === "draw" ? m.images : m.guesses),
+      },
+    };
+  }
+  if (playingNow && g.defuse) {
+    const d = g.defuse;
+    game = { ...game, defuse: { ...d, code: "", hints: viewerId && d.hints[viewerId] ? { [viewerId]: d.hints[viewerId] } : {} } };
+  }
+  if (playingNow && g.hoi) {
+    const h = g.hoi;
+    const answers: HoiState["answers"] = {};
+    for (const [id, x] of Object.entries(h.answers)) answers[id] = h.revealed || id === viewerId ? x : { dir: "up", ms: -1 };
+    game = { ...game, hoi: { ...h, answers } };
+  }
+  if (playingNow && g.baba) {
+    const b = g.baba;
+    // Only the two players involved know whether the joker moved.
+    const last = b.last && viewerId !== b.last.from && viewerId !== b.last.to ? { ...b.last, joker: false } : b.last;
+    game = { ...game, baba: { ...b, hands: blankHands(b.hands), last } };
+  }
+  if (playingNow && g.nana) game = { ...game, nana: { ...g.nana, hands: blankHands(g.nana.hands) } };
+  if (playingNow && g.daifugo) game = { ...game, daifugo: { ...g.daifugo, hands: blankHands(g.daifugo.hands) } };
+  if (playingNow && g.doubt) {
+    const d = g.doubt;
+    game = { ...game, doubt: { ...d, hands: blankHands(d.hands), pile: d.pile.map(() => ""), play: d.play ? { ...d.play, cards: d.play.cards.map(() => "") } : null } };
   }
   if (playingNow && g.memory) {
     const m = g.memory;
