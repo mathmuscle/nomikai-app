@@ -1,0 +1,124 @@
+import { useState } from "react";
+import { navigate } from "../App";
+import { getSavedName, saveName, useRoom } from "../useRoom";
+import { cleanName } from "../../shared/room";
+import type { ClientMessage, RoomState } from "../../shared/types";
+import { NAME_MAX } from "../../shared/types";
+import Lobby from "./Lobby";
+import Entry from "./Entry";
+import TimingPlay from "./TimingPlay";
+import Result from "./Result";
+
+export interface RoomProps {
+  state: RoomState;
+  me: string;
+  send: (msg: ClientMessage) => void;
+}
+
+export default function RoomScreen({ code }: { code: string }) {
+  const [name, setName] = useState(getSavedName);
+  const [joined, setJoined] = useState(false);
+  const { state, status, error, send, playerId } = useRoom(code, joined ? name : "");
+
+  const inRoom = state?.players.some((p) => p.id === playerId) ?? false;
+
+  if (status === "missing" || status === "expired") {
+    return (
+      <main className="page center">
+        <h2>{status === "missing" ? "部屋が見つかりません" : "この部屋は終了しました"}</h2>
+        <p className="hint">部屋は作ってから24時間で消えます。</p>
+        <button className="btn primary" onClick={() => navigate("/")}>
+          トップに戻る
+        </button>
+      </main>
+    );
+  }
+  if (status === "replaced") {
+    return (
+      <main className="page center">
+        <h2>別のタブで開かれました</h2>
+        <button className="btn primary" onClick={() => location.reload()}>
+          このタブで続ける
+        </button>
+      </main>
+    );
+  }
+
+  if (!state) {
+    return (
+      <main className="page center">
+        <p>接続中…</p>
+      </main>
+    );
+  }
+
+  let body: React.ReactNode;
+  if (!inRoom && !joined) {
+    body = (
+      <NameForm
+        initial={name}
+        code={code}
+        onSubmit={(n) => {
+          saveName(n);
+          setName(n);
+          setJoined(true);
+        }}
+      />
+    );
+  } else if (!inRoom) {
+    body = <p className="center">参加中…</p>;
+  } else {
+    const props: RoomProps = { state, me: playerId, send };
+    switch (state.phase) {
+      case "lobby":
+        body = <Lobby {...props} />;
+        break;
+      case "entry":
+        body = <Entry {...props} />;
+        break;
+      case "playing":
+        body = <TimingPlay key={state.game?.startedAt ?? 0} {...props} />;
+        break;
+      case "result":
+        body = <Result {...props} />;
+        break;
+    }
+  }
+
+  return (
+    <>
+      {status === "reconnecting" && <div className="banner">再接続中…</div>}
+      {error && <div className="toast">{error}</div>}
+      {body}
+    </>
+  );
+}
+
+function NameForm({ initial, code, onSubmit }: { initial: string; code: string; onSubmit: (name: string) => void }) {
+  const [value, setValue] = useState(initial);
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const n = cleanName(value);
+    if (n) onSubmit(n);
+  };
+  return (
+    <main className="page center">
+      <p className="room-code-label">部屋 {code}</p>
+      <form className="card name-form" onSubmit={submit}>
+        <label htmlFor="name">ニックネーム</label>
+        <input
+          id="name"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          maxLength={NAME_MAX * 2}
+          placeholder="例：なおと"
+          autoFocus
+          autoComplete="nickname"
+        />
+        <button className="btn primary big" type="submit" disabled={!cleanName(value)}>
+          参加する
+        </button>
+      </form>
+    </main>
+  );
+}

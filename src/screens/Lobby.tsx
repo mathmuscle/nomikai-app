@@ -1,0 +1,293 @@
+import { useEffect, useState } from "react";
+import QRCode from "qrcode";
+import type { RoomProps } from "./RoomScreen";
+import { DURATIONS, MOODS, recommend, type Duration, type GameInfo, type Mood } from "../games";
+import { maxLosers, TARGET_MAX, TARGET_MIN } from "../../shared/timing";
+import type { Mode, Team } from "../../shared/types";
+import { NAME_MAX } from "../../shared/types";
+import { cleanName } from "../../shared/room";
+import Stats from "./Stats";
+import { PlayerChip } from "./common";
+
+export default function Lobby({ state, me, send }: RoomProps) {
+  const [tab, setTab] = useState<"games" | "stats">("games");
+  const [showInvite, setShowInvite] = useState(state.players.length <= 1);
+  const self = state.players.find((p) => p.id === me)!;
+
+  return (
+    <main className="page lobby">
+      <header className="room-header">
+        <div>
+          <span className="room-code-label">部屋</span> <strong className="room-code">{state.code}</strong>
+        </div>
+        <button className="btn small" onClick={() => setShowInvite((v) => !v)}>
+          {showInvite ? "閉じる" : "みんなを招待"}
+        </button>
+      </header>
+
+      {showInvite && <Invite code={state.code} />}
+
+      <section className="card">
+        <h3>
+          参加者 <span className="count">{state.players.length}人</span>
+        </h3>
+        <div className="chips">
+          {state.players.map((p) => (
+            <PlayerChip key={p.id} player={p} me={me} />
+          ))}
+        </div>
+      </section>
+
+      <MyPanel name={self.name} team={self.team} send={send} />
+
+      <section className="card settings">
+        <label className="switch">
+          <input
+            type="checkbox"
+            checked={state.settings.drinkMode}
+            onChange={(e) => send({ type: "setSettings", settings: { drinkMode: e.target.checked } })}
+          />
+          <span>罰ゲームに「飲む」を入れる</span>
+        </label>
+        <p className="hint">オフにすると、飲まない罰ゲームだけになります。</p>
+      </section>
+
+      <nav className="tabs">
+        <button className={tab === "games" ? "active" : ""} onClick={() => setTab("games")}>
+          ゲームを選ぶ
+        </button>
+        <button className={tab === "stats" ? "active" : ""} onClick={() => setTab("stats")}>
+          今日の成績
+        </button>
+      </nav>
+
+      {tab === "games" ? <GamePicker {...{ state, me, send }} /> : <Stats state={state} me={me} />}
+    </main>
+  );
+}
+
+function Invite({ code }: { code: string }) {
+  const url = `${location.origin}/r/${code}`;
+  const [qr, setQr] = useState<string>("");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    QRCode.toDataURL(url, { width: 480, margin: 1 }).then(setQr);
+  }, [url]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {}
+  };
+  return (
+    <section className="card invite">
+      {qr && <img src={qr} alt="部屋のQRコード" />}
+      <p className="hint">カメラでQRコードを読み取ると参加できます</p>
+      <button className="btn small" onClick={copy}>
+        {copied ? "コピーしました" : "リンクをコピー"}
+      </button>
+    </section>
+  );
+}
+
+function MyPanel({ name, team, send }: { name: string; team: Team | null; send: RoomProps["send"] }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(name);
+  useEffect(() => setValue(name), [name]);
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    const n = cleanName(value);
+    if (n) {
+      send({ type: "setName", name: n });
+      localStorage.setItem("nomikai:name", n);
+    }
+    setEditing(false);
+  };
+  return (
+    <section className="card">
+      <h3>自分</h3>
+      {editing ? (
+        <form className="row" onSubmit={save}>
+          <input value={value} onChange={(e) => setValue(e.target.value)} maxLength={NAME_MAX * 2} autoFocus />
+          <button className="btn small" type="submit">
+            保存
+          </button>
+        </form>
+      ) : (
+        <div className="row">
+          <strong className="my-name">{name}</strong>
+          <button className="btn small ghost" onClick={() => setEditing(true)}>
+            名前を変える
+          </button>
+        </div>
+      )}
+      <div className="team-picker">
+        <span>チーム</span>
+        {([null, "A", "B"] as (Team | null)[]).map((t) => (
+          <button
+            key={t ?? "none"}
+            className={`btn small team-btn ${t ? `team-${t}` : ""} ${team === t ? "selected" : ""}`}
+            onClick={() => send({ type: "setTeam", team: t })}
+          >
+            {t ? `チーム${t}` : "なし"}
+          </button>
+        ))}
+        <button className="btn small ghost" onClick={() => send({ type: "shuffleTeams" })}>
+          全員をランダムに分ける
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function GamePicker({ state, send }: RoomProps) {
+  const [duration, setDuration] = useState<Duration>(3);
+  const [mood, setMood] = useState<Mood | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const games = recommend(duration, state.players.length, mood);
+
+  return (
+    <section className="picker">
+      <div className="segmented">
+        {DURATIONS.map((d) => (
+          <button key={d} className={d === duration ? "active" : ""} onClick={() => setDuration(d)}>
+            {d}分
+          </button>
+        ))}
+      </div>
+      <div className="moods">
+        {MOODS.map((m) => (
+          <button
+            key={m.id}
+            className={`pill ${mood === m.id ? "active" : ""}`}
+            onClick={() => setMood(mood === m.id ? null : m.id)}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+
+      {games.length === 0 && <p className="hint">この時間・人数で遊べるゲームはまだありません。</p>}
+      {games.map((g, i) => (
+        <GameCard
+          key={g.id}
+          game={g}
+          recommended={i === 0 && g.available}
+          open={selected === g.id}
+          onOpen={() => setSelected(selected === g.id ? null : g.id)}
+          playerCount={state.players.length}
+          send={send}
+        />
+      ))}
+    </section>
+  );
+}
+
+function GameCard(props: {
+  game: GameInfo;
+  recommended: boolean;
+  open: boolean;
+  onOpen: () => void;
+  playerCount: number;
+  send: RoomProps["send"];
+}) {
+  const { game, recommended, open, onOpen } = props;
+  return (
+    <div className={`card game-card ${game.available ? "" : "disabled"}`}>
+      <button className="game-head" onClick={game.available ? onOpen : undefined} disabled={!game.available}>
+        <div>
+          <div className="game-name">
+            {recommended && <span className="badge">オススメ</span>}
+            {game.name}
+          </div>
+          <div className="game-desc">{game.description}</div>
+        </div>
+        <div className="game-meta">
+          {game.available ? (
+            <>
+              {game.minMinutes === game.maxMinutes ? `${game.minMinutes}分` : `${game.minMinutes}〜${game.maxMinutes}分`}
+              {game.team && <span className="tag">チーム戦OK</span>}
+            </>
+          ) : (
+            <span className="tag">準備中</span>
+          )}
+        </div>
+      </button>
+      {open && game.id === "timing" && <TimingSetup playerCount={props.playerCount} send={props.send} />}
+    </div>
+  );
+}
+
+function TimingSetup({ playerCount, send }: { playerCount: number; send: RoomProps["send"] }) {
+  const [random, setRandom] = useState(true);
+  const [target, setTarget] = useState(10);
+  const [mode, setMode] = useState<Mode>("solo");
+  const [losers, setLosers] = useState(1);
+  const max = maxLosers(playerCount);
+  const loserCount = Math.min(losers, max);
+
+  return (
+    <div className="setup">
+      <div className="field">
+        <span>目標タイム</span>
+        <div className="row">
+          <button className={`btn small ${random ? "selected" : ""}`} onClick={() => setRandom(true)}>
+            ランダム
+          </button>
+          <button className={`btn small ${!random ? "selected" : ""}`} onClick={() => setRandom(false)}>
+            指定する
+          </button>
+        </div>
+        {!random && (
+          <Stepper value={target} min={TARGET_MIN} max={TARGET_MAX} onChange={setTarget} suffix="秒" />
+        )}
+      </div>
+      <div className="field">
+        <span>対戦方法</span>
+        <div className="row">
+          <button className={`btn small ${mode === "solo" ? "selected" : ""}`} onClick={() => setMode("solo")}>
+            個人戦
+          </button>
+          <button className={`btn small ${mode === "team" ? "selected" : ""}`} onClick={() => setMode("team")}>
+            チーム戦
+          </button>
+        </div>
+      </div>
+      {mode === "solo" ? (
+        <div className="field">
+          <span>負ける人数</span>
+          <Stepper value={loserCount} min={1} max={max} onChange={setLosers} suffix="人" />
+        </div>
+      ) : (
+        <p className="hint">チームの平均で、目標から遠いチームが全員負けです。</p>
+      )}
+      <button
+        className="btn primary big"
+        onClick={() =>
+          send({ type: "selectGame", game: "timing", config: { target: random ? 0 : target, loserCount, mode } })
+        }
+      >
+        このゲームで遊ぶ
+      </button>
+    </div>
+  );
+}
+
+function Stepper(props: { value: number; min: number; max: number; onChange: (v: number) => void; suffix: string }) {
+  const { value, min, max, onChange, suffix } = props;
+  return (
+    <div className="stepper">
+      <button className="btn small" onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min}>
+        −
+      </button>
+      <span className="stepper-value">
+        {value}
+        {suffix}
+      </span>
+      <button className="btn small" onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max}>
+        ＋
+      </button>
+    </div>
+  );
+}

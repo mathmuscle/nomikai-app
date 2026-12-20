@@ -1,0 +1,61 @@
+// Catalog of games shown on the game-selection screen.
+// Only "timing" is playable for now; the rest are listed as coming soon.
+
+export const DURATIONS = [1, 3, 5, 10, 15, 20, 30] as const;
+export type Duration = (typeof DURATIONS)[number];
+
+export type Mood = "talk" | "hype" | "brain" | "body";
+export const MOODS: { id: Mood; label: string }[] = [
+  { id: "talk", label: "ゆるく話したい" },
+  { id: "hype", label: "がっつり盛り上がりたい" },
+  { id: "brain", label: "頭を使う" },
+  { id: "body", label: "体を動かす" },
+];
+
+export interface GameInfo {
+  id: string;
+  name: string;
+  description: string;
+  minMinutes: number;
+  maxMinutes: number;
+  minPlayers: number;
+  team: boolean;
+  moods: Mood[];
+  available: boolean;
+}
+
+export const GAMES: GameInfo[] = [
+  {
+    id: "timing",
+    name: "時間ぴったりゲーム",
+    description: "目標タイムぴったりで画面をタップ。一番遠い人が負け！",
+    minMinutes: 1,
+    maxMinutes: 3,
+    minPlayers: 2,
+    team: true,
+    moods: ["hype", "brain"],
+    available: true,
+  },
+  { id: "wordwolf", name: "ワードウルフ", description: "1人だけ違うお題の人を会話で探す", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["talk", "brain"], available: false },
+  { id: "ngword", name: "NGワードゲーム", description: "他の人のNGワードを言わせたら勝ち", minMinutes: 10, maxMinutes: 30, minPlayers: 3, team: false, moods: ["talk", "hype"], available: false },
+  { id: "number", name: "価値観ナンバー", description: "秘密の数字を言葉で表して、全員で順番に並ぶ", minMinutes: 5, maxMinutes: 10, minPlayers: 3, team: false, moods: ["talk", "brain"], available: false },
+  { id: "survey", name: "匿名アンケート", description: "「この中で一番〇〇な人は？」に匿名で投票", minMinutes: 3, maxMinutes: 5, minPlayers: 3, team: false, moods: ["talk", "hype"], available: false },
+  { id: "quiz", name: "早押しクイズ", description: "スマホで早押し対決", minMinutes: 5, maxMinutes: 10, minPlayers: 2, team: true, moods: ["brain", "hype"], available: false },
+  { id: "kokon", name: "古今東西", description: "お題に沿って順番に答える。詰まったら負け", minMinutes: 3, maxMinutes: 5, minPlayers: 3, team: true, moods: ["talk", "brain"], available: false },
+  { id: "gesture", name: "ジェスチャー当て", description: "お題を体で表現して当ててもらう", minMinutes: 10, maxMinutes: 20, minPlayers: 4, team: true, moods: ["body", "hype"], available: false },
+  { id: "bomb", name: "ドキドキ爆弾", description: "順番にボタンを押して、当たったら負け", minMinutes: 1, maxMinutes: 1, minPlayers: 2, team: false, moods: ["hype"], available: false },
+];
+
+/**
+ * Games that can be played within the chosen time with this many players, best match first:
+ * playable games, then the chosen mood, then games whose length is closest to the time chosen.
+ */
+export function recommend(duration: Duration, players: number, mood: Mood | null): GameInfo[] {
+  return GAMES.filter((g) => g.minMinutes <= duration && players >= g.minPlayers)
+    .map((g) => {
+      const fits = duration <= g.maxMinutes ? 3 : 0;
+      return { g, score: (g.available ? 100 : 0) + (mood && g.moods.includes(mood) ? 10 : 0) + fits };
+    })
+    .sort((a, b) => b.score - a.score)
+    .map((x) => x.g);
+}

@@ -1,0 +1,162 @@
+import { DurableObject } from "cloudflare:workers";
+import { applyMessage, newRoom, RoomError } from "../shared/room";
+import type { ClientMessage, RoomState, ServerMessage } from "../shared/types";
+
+interface Env {
+  ROOM: DurableObjectNamespace<Room>;
+  ASSETS: Fetcher;
+}
+
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const CODE_LENGTH = 4;
+const CODE_RE = new RegExp(`^[${CODE_CHARS}]{${CODE_LENGTH}}$`);
+const PLAYER_ID_RE = /^[A-Za-z0-9-]{8,64}$/;
+
+function randomCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
+  return Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
+}
+
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/api/rooms" && request.method === "POST") {
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const code = randomCode();
+        const stub = env.ROOM.get(env.ROOM.idFromName(code));
+        if (await stub.init(code)) return json({ code }, 201);
+      }
+      return json({ error: "部屋を作れませんでした。もう一度お試しください" }, 503);
+    }
+
+    const m = url.pathname.match(/^\/api\/rooms\/([A-Za-z0-9]+)(\/ws)?$/);
+    if (m) {
+      const code = m[1].toUpperCase();
+      if (!CODE_RE.test(code)) return json({ error: "部屋コードが正しくありません" }, 404);
+      const stub = env.ROOM.get(env.ROOM.idFromName(code));
+      if (m[2]) return stub.fetch(request);
+      return (await stub.exists()) ? json({ code }) : json({ error: "部屋が見つかりません" }, 404);
+    }
+
+    if (url.pathname.startsWith("/api/")) return json({ error: "not found" }, 404);
+    return env.ASSETS.fetch(request);
+  },
+} satisfies ExportedHandler<Env>;
+
+interface Attachment {
+  playerId: string;
+}
+
+/** One Durable Object per party room. Holds the room state and every phone's WebSocket. */
+export class Room extends DurableObject<Env> {
+  private state: RoomState | null = null;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    ctx.blockConcurrencyWhile(async () => {
+      this.state = (await ctx.storage.get<RoomState>("state")) ?? null;
+    });
+  }
+
+  async init(code: string): Promise<boolean> {
+    if (this.state) return false;
+    this.state = newRoom(code, Date.now());
+    await this.ctx.storage.put("state", this.state);
+    await this.ctx.storage.setAlarm(this.state.expiresAt);
+    return true;
+  }
+
+  async exists(): Promise<boolean> {
+    return this.state !== null && Date.now() < this.state.expiresAt;
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    if (request.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
+    if (!(await this.exists())) return json({ error: "部屋が見つかりません" }, 404);
+    const playerId = new URL(request.url).searchParams.get("playerId") ?? "";
+    if (!PLAYER_ID_RE.test(playerId)) return json({ error: "bad player id" }, 400);
+
+    // A phone that reconnects replaces its old socket.
+    for (const old of this.ctx.getWebSockets(playerId)) {
+      try {
+        old.close(4000, "replaced");
+      } catch {}
+    }
+
+    const pair = new WebSocketPair();
+    const [client, server] = [pair[0], pair[1]];
+    this.ctx.acceptWebSocket(server, [playerId]);
+    server.serializeAttachment({ playerId } satisfies Attachment);
+    server.send(JSON.stringify({ type: "state", state: this.view() } satisfies ServerMessage));
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    if (!this.state) return;
+    const { playerId } = ws.deserializeAttachment() as Attachment;
+    let msg: ClientMessage;
+    try {
+      msg = JSON.parse(typeof raw === "string" ? raw : new TextDecoder().decode(raw));
+    } catch {
+      return;
+    }
+    try {
+      this.state = applyMessage(this.state, playerId, msg, { now: Date.now(), rand: Math.random });
+    } catch (e) {
+      const message = e instanceof RoomError ? e.message : "エラーが起きました";
+      if (!(e instanceof RoomError)) console.error(e);
+      ws.send(JSON.stringify({ type: "error", message } satisfies ServerMessage));
+      return;
+    }
+    await this.ctx.storage.put("state", this.state);
+    this.broadcast();
+  }
+
+  async webSocketClose(ws: WebSocket) {
+    try {
+      ws.close();
+    } catch {}
+    this.broadcast(ws);
+  }
+
+  async webSocketError(ws: WebSocket) {
+    this.broadcast(ws);
+  }
+
+  async alarm() {
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.close(4001, "expired");
+      } catch {}
+    }
+    this.state = null;
+    await this.ctx.storage.deleteAll();
+  }
+
+  /** The state with each player's live connection status filled in. */
+  private view(closing?: WebSocket): RoomState {
+    const s = this.state!;
+    const online = new Set<string>();
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws === closing || ws.readyState !== WebSocket.READY_STATE_OPEN) continue;
+      online.add((ws.deserializeAttachment() as Attachment).playerId);
+    }
+    return { ...s, players: s.players.map((p) => ({ ...p, connected: online.has(p.id) })) };
+  }
+
+  private broadcast(closing?: WebSocket) {
+    if (!this.state) return;
+    const data = JSON.stringify({ type: "state", state: this.view(closing) } satisfies ServerMessage);
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws === closing) continue;
+      try {
+        ws.send(data);
+      } catch {}
+    }
+  }
+}
