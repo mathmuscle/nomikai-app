@@ -328,6 +328,26 @@ function GameCard(props: {
           onStart={() => props.send({ type: "selectGame", game: "roulette", config: {} })}
         />
       )}
+      {open && game.id === "hilo" && (
+        <SimpleSetup
+          hint="いまの数字（1〜13）の次が上か下かを、全員が15秒以内に選びます。外れた人は脱落。最後まで残った人の勝ち、最初に脱落した人の負け。"
+          onStart={() => props.send({ type: "selectGame", game: "hilo", config: {} })}
+        />
+      )}
+      {open && game.id === "kuji" && <KujiSetup state={props.state} send={props.send} />}
+      {open && game.id === "janken" && <JankenSetup send={props.send} />}
+      {open && game.id === "poker" && (
+        <SimpleSetup
+          hint="全員に1〜13の数字が配られます。自分の数字だけ見えないので、スマホをおでこに当ててみんなに見せます。話し合って、勝負するか降りるかを選びます。勝負した中で一番小さい人の負け。"
+          onStart={() => props.send({ type: "selectGame", game: "poker", config: {} })}
+        />
+      )}
+      {open && game.id === "chicken" && (
+        <SimpleSetup
+          hint="画面の数字がどんどん増えていきます。好きなところでタップしてストップ。一番大きい数で止めた人の勝ち。でも隠れた上限を超えた時点で止めていない人は全員アウト。"
+          onStart={() => props.send({ type: "selectGame", game: "chicken", config: {} })}
+        />
+      )}
       {open && game.id === "survey" && (
         <ChoiceSetup
           label="質問の数" choices={SURVEY_QUESTION_CHOICES} initial={3} suffix="問"
@@ -426,6 +446,58 @@ function ShiritoriSetup({ state, send }: { state: RoomProps["state"]; send: Room
         problem={mode === "team" ? teamProblem(state, 2) : null}
         onClick={() => send({ type: "selectGame", game: "shiritori", config: { mode, minutes } })}
       />
+    </div>
+  );
+}
+
+function KujiSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps["send"] }) {
+  const players = joinedPlayers(state).length;
+  const [hits, setHits] = useState(1);
+  const [misses, setMisses] = useState(1);
+  const safe = players - hits - misses;
+  const problem = hits + misses === 0 ? "当たりかハズレを1枚以上にしてね" : safe < 0 ? `くじは参加者の${players}枚までです` : null;
+  return (
+    <div className="setup">
+      <div className="field">
+        <span>当たり（勝ち）</span>
+        <Stepper value={hits} min={0} max={players} onChange={setHits} suffix="枚" />
+      </div>
+      <div className="field">
+        <span>ハズレ（負け・罰ゲーム）</span>
+        <Stepper value={misses} min={0} max={players} onChange={setMisses} suffix="枚" />
+      </div>
+      <p className="hint">
+        参加者{players}人なので、残り{Math.max(0, safe)}枚はセーフ。全員が自分のスマホで1枚ずつめくります。
+      </p>
+      <StartButton problem={problem} onClick={() => send({ type: "selectGame", game: "kuji", config: { hits, misses } })} />
+    </div>
+  );
+}
+
+function JankenSetup({ send }: { send: RoomProps["send"] }) {
+  const [rule, setRule] = useState<"win" | "lose">("win");
+  return (
+    <div className="setup">
+      <div className="field">
+        <span>ルール</span>
+        <div className="row">
+          <button className={`btn small ${rule === "win" ? "selected" : ""}`} onClick={() => setRule("win")}>
+            勝ち残り
+          </button>
+          <button className={`btn small ${rule === "lose" ? "selected" : ""}`} onClick={() => setRule("lose")}>
+            負け残り
+          </button>
+        </div>
+      </div>
+      <p className="hint">
+        {rule === "win"
+          ? "全員が10秒以内に手を選んで一斉にジャンケン。勝った人だけ残り、最後の1人が勝ち。最初に抜けた人が負け。"
+          : "全員が10秒以内に手を選んで一斉にジャンケン。負けた人だけ残り、最後の1人が負け。"}
+        3種類の手が全部出たときは、勝てる人数が多い手の勝ちです。
+      </p>
+      <button className="btn primary big" onClick={() => send({ type: "selectGame", game: "janken", config: { rule } })}>
+        このゲームで遊ぶ
+      </button>
     </div>
   );
 }

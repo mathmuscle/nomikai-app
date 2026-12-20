@@ -85,6 +85,30 @@ import {
   MASH_SECOND_CHOICES,
   TEL_SECOND_CHOICES,
 } from "./party3";
+import {
+  CHICKEN_MIN,
+  fitKuji,
+  judgeChicken,
+  startChicken,
+  HILO_MIN,
+  hiloOver,
+  JANKEN_MIN,
+  HANDS,
+  judgeHilo,
+  judgeJanken,
+  judgeKuji,
+  judgePoker,
+  KUJI_MIN,
+  nextHiloRound,
+  nextJankenRound,
+  POKER_MIN,
+  resolveHilo,
+  resolveJanken,
+  startHilo,
+  startJanken,
+  startKuji,
+  startPoker,
+} from "./party4";
 import type { ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, Team } from "./types";
 import { MAX_PLAYERS, NAME_MAX } from "./types";
 
@@ -600,6 +624,90 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "hiloGuess": {
+      const g = playing(s, "hilo");
+      const h = g.hilo!;
+      if (!h.alive.includes(playerId)) throw new RoomError("もう脱落しています");
+      if (h.stage !== "guess") throw new RoomError("今は選べません");
+      if (msg.guess !== "high" && msg.guess !== "low") throw new RoomError("選び直してください");
+      h.guesses[playerId] = msg.guess;
+      if (h.alive.every((id) => h.guesses[id])) resolveHilo(h);
+      return s;
+    }
+
+    case "hiloNext": {
+      const g = playing(s, "hilo");
+      requireParticipant(g, playerId);
+      const h = g.hilo!;
+      if (h.stage !== "reveal") return s;
+      if (hiloOver(h)) finishRound(s, ctx);
+      else nextHiloRound(h, ctx.now);
+      return s;
+    }
+
+    case "roundTimeUp": {
+      const g = s.game;
+      if (s.phase !== "playing" || !g) return s;
+      if (g.hilo && g.hilo.stage === "guess" && ctx.now >= g.hilo.endsAt) resolveHilo(g.hilo);
+      if (g.janken && g.janken.stage === "pick" && ctx.now >= g.janken.endsAt) resolveJanken(g.janken, ctx.rand);
+      if (g.chicken && ctx.now >= g.chicken.bustAt) finishRound(s, ctx);
+      return s;
+    }
+
+    case "chickenStop": {
+      const g = playing(s, "chicken");
+      requireParticipant(g, playerId);
+      const c = g.chicken!;
+      if (ctx.now < c.startsAt) throw new RoomError("まだ始まっていません");
+      if (c.stops[playerId] !== undefined) return s;
+      if (ctx.now >= c.bustAt) {
+        finishRound(s, ctx);
+        return s;
+      }
+      c.stops[playerId] = ctx.now - c.startsAt;
+      if (g.participants.every((id) => c.stops[id] !== undefined)) finishRound(s, ctx);
+      return s;
+    }
+
+    case "kujiOpen": {
+      const g = playing(s, "kuji");
+      requireParticipant(g, playerId);
+      const k = g.kuji!;
+      if (!k.opened.includes(playerId)) k.opened.push(playerId);
+      if (g.participants.every((id) => k.opened.includes(id))) finishRound(s, ctx);
+      return s;
+    }
+
+    case "jankenHand": {
+      const g = playing(s, "janken");
+      const j = g.janken!;
+      if (!j.alive.includes(playerId)) throw new RoomError("もう抜けています");
+      if (j.stage !== "pick") throw new RoomError("今は選べません");
+      if (!HANDS.includes(msg.hand)) throw new RoomError("選び直してください");
+      j.hands[playerId] = msg.hand;
+      if (j.alive.every((id) => j.hands[id])) resolveJanken(j, ctx.rand);
+      return s;
+    }
+
+    case "jankenNext": {
+      const g = playing(s, "janken");
+      requireParticipant(g, playerId);
+      const j = g.janken!;
+      if (j.stage !== "reveal") return s;
+      if (j.alive.length <= 1) finishRound(s, ctx);
+      else nextJankenRound(j, ctx.now);
+      return s;
+    }
+
+    case "pokerChoose": {
+      const g = playing(s, "poker");
+      requireParticipant(g, playerId);
+      if (msg.choice !== "fight" && msg.choice !== "fold") throw new RoomError("選び直してください");
+      g.poker!.choices[playerId] = msg.choice;
+      if (g.participants.every((id) => g.poker!.choices[id])) finishRound(s, ctx);
+      return s;
+    }
+
     case "closeRound": {
       findPlayer(s, playerId);
       const g = s.game;
@@ -636,6 +744,24 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         if (who) t.steps.push({ playerId: who, kind: telKind(t), image: null, word: null });
         t.turnStartedAt = ctx.now;
         if (!telCurrent(t)) finishRound(s, ctx);
+        return s;
+      }
+      if (g.hilo?.stage === "guess") {
+        resolveHilo(g.hilo);
+        return s;
+      }
+      if (g.janken?.stage === "pick") {
+        resolveJanken(g.janken, ctx.rand);
+        return s;
+      }
+      if (g.kuji) {
+        // Open everyone's card (for example, a phone that went offline).
+        g.kuji.opened = [...g.participants];
+        finishRound(s, ctx);
+        return s;
+      }
+      if (g.hilo || g.janken || g.poker || g.chicken) {
+        finishRound(s, ctx);
         return s;
       }
       if (g.survey || g.number || g.kokon || g.gesture || g.quiz || g.match || g.mash || g.liar || g.yamanote || g.yubi || g.roulette) {
@@ -789,6 +915,11 @@ function specOf(g: Game): GameSpec {
   if (g.yamanote) return { game: "yamanote", config: {} };
   if (g.yubi) return { game: "yubi", config: {} };
   if (g.roulette) return { game: "roulette", config: {} };
+  if (g.hilo) return { game: "hilo", config: {} };
+  if (g.kuji) return { game: "kuji", config: g.kuji.config };
+  if (g.janken) return { game: "janken", config: g.janken.config };
+  if (g.poker) return { game: "poker", config: {} };
+  if (g.chicken) return { game: "chicken", config: {} };
   return { game: "timing", config: g.config };
 }
 
@@ -811,6 +942,11 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   yamanote: YAMANOTE_MIN,
   yubi: YUBI_MIN,
   roulette: ROULETTE_MIN,
+  hilo: HILO_MIN,
+  kuji: KUJI_MIN,
+  janken: JANKEN_MIN,
+  poker: POKER_MIN,
+  chicken: CHICKEN_MIN,
 };
 
 function buildGame(spec: GameSpec): Game {
@@ -867,6 +1003,11 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "yamanote") return { ...solo, type: "yamanote", yamanote: { config: {}, topic: "", count: 0 } };
   if (spec.game === "yubi") return { ...solo, type: "yubi", yubi: { config: {}, winners: [], losers: [] } };
   if (spec.game === "roulette") return { ...solo, type: "roulette", roulette: { config: {}, spins: [] } };
+  if (spec.game === "hilo") return { ...solo, type: "hilo", hilo: startHilo([], 0, () => 0) };
+  if (spec.game === "kuji") return { ...solo, type: "kuji", kuji: { config: fitKuji(spec.config, MAX_PLAYERS), cards: {}, opened: [] } };
+  if (spec.game === "janken") return { ...solo, type: "janken", janken: startJanken(spec.config, [], 0) };
+  if (spec.game === "chicken") return { ...solo, type: "chicken", chicken: { startsAt: 0, bustAt: 0, stops: {} } };
+  if (spec.game === "poker") return { ...solo, type: "poker", poker: { cards: {}, choices: {} } };
   if (spec.game === "number")
     return { ...solo, type: "number", number: { config: { minutes: choose(spec.config.minutes, NUMBER_MINUTE_CHOICES, 3) }, topic: "", numbers: {}, stage: "talk", talkEndsAt: 0, order: [] } };
   if (spec.game === "kokon")
@@ -929,6 +1070,11 @@ function startGame(s: RoomState, g: Game, ctx: Context) {
   if (g.liar) g.liar = startLiar(joined, ctx.rand);
   if (g.tel) g.tel = startTel(g.tel.config, joined, ctx.now, ctx.rand);
   if (g.yamanote) g.yamanote = { config: {}, topic: pickTopic(ctx.rand), count: 1 };
+  if (g.hilo) g.hilo = startHilo(joined, ctx.now, ctx.rand);
+  if (g.kuji) g.kuji = startKuji(g.kuji.config, joined, ctx.rand);
+  if (g.janken) g.janken = startJanken(g.janken.config, joined, ctx.now);
+  if (g.poker) g.poker = startPoker(joined, ctx.rand);
+  if (g.chicken) g.chicken = startChicken(ctx.now, ctx.rand);
   g.startedAt = ctx.now;
   s.game = g;
   s.pendingGame = null;
@@ -971,7 +1117,17 @@ function finishRound(s: RoomState, ctx: Context) {
                 ? { rows: [], ...judgeKokon(g.kokon, g.participants) }
                 : g.gesture || g.quiz || g.match || g.mash || g.liar
                   ? { rows: [], ...judgeByScores(g, s) }
-                  : g.yubi
+                  : g.hilo
+                    ? { rows: [], ...judgeHilo(g.hilo) }
+                    : g.kuji
+                    ? { rows: [], ...judgeKuji(g.kuji) }
+                    : g.janken
+                    ? { rows: [], ...judgeJanken(g.janken) }
+                    : g.poker
+                    ? { rows: [], ...judgePoker(g.poker, g.participants) }
+                    : g.chicken
+                    ? { rows: [], ...judgeChicken(g.chicken, g.participants) }
+                    : g.yubi
                     ? { rows: [], winners: g.yubi.winners, losers: g.yubi.losers }
                     : g.tel || g.yamanote || g.roulette
                       ? { rows: [], winners: [], losers: [] }
@@ -1100,6 +1256,34 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
       },
     };
   }
+  if (playingNow && g.hilo) {
+    const h = g.hilo;
+    const guesses: typeof h.guesses = {};
+    // Who has chosen is visible, but not what (shown as the viewer's own choice or omitted).
+    if (viewerId && h.guesses[viewerId]) guesses[viewerId] = h.guesses[viewerId];
+    game = { ...game, hilo: { ...h, deck: [], guesses, waiting: h.alive.filter((id) => !h.guesses[id]) } };
+  }
+  if (playingNow && g.kuji) {
+    const k = g.kuji;
+    const cards: typeof k.cards = {};
+    for (const id of Object.keys(k.cards)) cards[id] = k.opened.includes(id) ? k.cards[id] : null;
+    game = { ...game, kuji: { ...k, cards } };
+  }
+  if (playingNow && g.janken && g.janken.stage === "pick") {
+    const j = g.janken;
+    const hands: typeof j.hands = {};
+    if (viewerId && j.hands[viewerId]) hands[viewerId] = j.hands[viewerId];
+    game = { ...game, janken: { ...j, hands, waiting: j.alive.filter((id) => !j.hands[id]) } };
+  }
+  if (playingNow && g.poker) {
+    const p = g.poker;
+    const cards: Record<string, number> = {};
+    for (const id of Object.keys(p.cards)) cards[id] = id === viewerId ? p.cards[id] : 0;
+    const choices: typeof p.choices = {};
+    if (viewerId && p.choices[viewerId]) choices[viewerId] = p.choices[viewerId];
+    game = { ...game, poker: { cards, choices, decided: Object.keys(p.choices) } };
+  }
+  if (playingNow && g.chicken) game = { ...game, chicken: { ...g.chicken, bustAt: 0 } };
   return game === g ? state : { ...state, game };
 }
 

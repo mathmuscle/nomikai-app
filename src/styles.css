@@ -1655,3 +1655,111 @@ body:has(.tap-zone) .mute-btn {
 .roulette-name.big {
   font-size: 36px;
 }
+
+/* ---- ハイ＆ロー / くじ引き / ジャンケン / インディアンポーカー / チキンレース ---- */
+.hilo-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: var(--yellow);
+  transform: rotate(-1deg);
+}
+.hilo-num {
+  font-family: var(--head);
+  font-size: 88px;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.hilo-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.btn.mint {
+  background: var(--mint);
+}
+.janken-hands {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.janken-hands .btn {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+.kuji-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 220px;
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+.kuji-card.closed {
+  background: var(--coral);
+  transform: rotate(-2deg);
+}
+.kuji-card.closed:active {
+  transform: rotate(-2deg) translate(4px, 4px);
+  box-shadow: none;
+}
+.kuji-card.open.hit {
+  background: var(--mint);
+}
+.kuji-card.open.miss {
+  background: var(--coral);
+}
+.kuji-card.open.safe {
+  background: var(--paper-dark);
+}
+.poker-forehead {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  border: none;
+  background: var(--paper);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  font: inherit;
+  text-align: center;
+  padding: 24px;
+}
+.poker-forehead.show {
+  background: var(--yellow);
+}
+.poker-num {
+  font-family: var(--head);
+  font-size: min(48vw, 50vh);
+  line-height: 1;
+}
+.rules-card p {
+  margin: 4px 0;
+  font-size: 14px;
+}
+.chicken-zone {
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  min-height: calc(100dvh - 260px);
+}
+.chicken-zone:disabled {
+  opacity: 1;
+}
+.chicken-zone.stopped {
+  background: var(--mint);
+}
+.chicken-zone .mash-big {
+  font-size: 120px;
+}
+.mark.safe {
+  background: var(--paper-dark);
+}

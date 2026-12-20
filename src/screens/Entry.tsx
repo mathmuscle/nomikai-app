@@ -28,6 +28,11 @@ const TITLES: Record<GameSpec["game"], string> = {
   yamanote: "山手線ゲーム",
   yubi: "指スマ",
   roulette: "ルーレット指名",
+  hilo: "ハイ＆ロー",
+  kuji: "くじ引き",
+  janken: "ジャンケン大会",
+  poker: "インディアンポーカー",
+  chicken: "チキンレース",
 };
 
 export function gameTitle(spec: GameSpec): string {
@@ -68,6 +73,16 @@ export function gameSummary(spec: GameSpec): string {
       return "勝ち負けを入力";
     case "roulette":
       return "5秒カウントダウン";
+    case "hilo":
+      return "外れたら脱落";
+    case "kuji":
+      return `当たり${spec.config.hits}・ハズレ${spec.config.misses}`;
+    case "janken":
+      return spec.config.rule === "lose" ? "負け残り" : "勝ち残り";
+    case "poker":
+      return "数字は1〜13";
+    case "chicken":
+      return "上限は秘密";
     case "quiz":
       return `${spec.config.questions}問／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "timing":

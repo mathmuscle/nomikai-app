@@ -16,7 +16,7 @@ export interface PlayerStats {
   losses: number;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette";
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken";
 
 export type Mode = "solo" | "team";
 
@@ -307,6 +307,75 @@ export interface RouletteState {
   spins: RouletteSpin[];
 }
 
+// ---- ハイ＆ロー ----
+export type HiloGuess = "high" | "low";
+export interface HiloState {
+  current: number;
+  /** Hidden from phones. */
+  deck: number[];
+  round: number;
+  alive: string[];
+  guesses: Record<string, HiloGuess>;
+  stage: "guess" | "reveal";
+  endsAt: number;
+  history: { from: number; to: number; guesses: Record<string, HiloGuess>; out: string[] }[];
+  /** Round in which each knocked-out player dropped. */
+  outRound: Record<string, number>;
+  /** Phones only: who still has to choose. */
+  waiting?: string[];
+}
+
+// ---- くじ引き ----
+export interface KujiConfig {
+  hits: number;
+  misses: number;
+}
+export type KujiCard = "hit" | "miss" | "safe";
+export interface KujiState {
+  config: KujiConfig;
+  /** Unopened cards are hidden from phones ("safe" is shown as null). */
+  cards: Record<string, KujiCard | null>;
+  opened: string[];
+}
+
+// ---- ジャンケン大会 ----
+export type Hand = "rock" | "scissors" | "paper";
+export interface JankenConfig {
+  /** win = 勝ち残り, lose = 負け残り */
+  rule: "win" | "lose";
+}
+export interface JankenState {
+  config: JankenConfig;
+  alive: string[];
+  hands: Record<string, Hand>;
+  stage: "pick" | "reveal";
+  round: number;
+  endsAt: number;
+  history: { hands: Record<string, Hand>; out: string[] }[];
+  outRound: Record<string, number>;
+  /** Phones only: who still has to choose. */
+  waiting?: string[];
+}
+
+// ---- インディアンポーカー ----
+export interface PokerState {
+  /** Each phone gets only its own number while playing (0 for the others). */
+  cards: Record<string, number>;
+  choices: Record<string, "fight" | "fold">;
+  /** Phones only: who has chosen. */
+  decided?: string[];
+}
+
+// ---- チキンレース ----
+export interface ChickenState {
+  /** When the number starts climbing (after a 3-second countdown). */
+  startsAt: number;
+  /** When the hidden limit is reached. Phones see 0 until the result. */
+  bustAt: number;
+  /** Milliseconds after startsAt when each player stopped. */
+  stops: Record<string, number>;
+}
+
 export interface TimingRecord {
   elapsedMs: number;
 }
@@ -371,6 +440,11 @@ export interface Game {
   yamanote?: YamanoteState | null;
   yubi?: YubiState | null;
   roulette?: RouletteState | null;
+  hilo?: HiloState | null;
+  kuji?: KujiState | null;
+  janken?: JankenState | null;
+  poker?: PokerState | null;
+  chicken?: ChickenState | null;
   /** Resolved target seconds once the game starts. */
   targetSec: number | null;
   participants: string[];
@@ -399,7 +473,12 @@ export type GameSpec =
   | { game: "tel"; config: TelConfig }
   | { game: "yamanote"; config: YamanoteConfig }
   | { game: "yubi"; config: YubiConfig }
-  | { game: "roulette"; config: RouletteConfig };
+  | { game: "roulette"; config: RouletteConfig }
+  | { game: "hilo"; config: Record<string, never> }
+  | { game: "kuji"; config: KujiConfig }
+  | { game: "janken"; config: JankenConfig }
+  | { game: "poker"; config: Record<string, never> }
+  | { game: "chicken"; config: Record<string, never> };
 
 export interface RoomSettings {
   /** When true, a loser may choose to drink instead of the penalty. */
@@ -469,6 +548,15 @@ export type ClientMessage =
   | { type: "yamanoteNext" }
   | { type: "yubiResult"; winners: string[]; losers: string[] }
   | { type: "rouletteSpin"; purpose: string }
+  | { type: "hiloGuess"; guess: HiloGuess }
+  | { type: "hiloNext" }
+  /** Sent by phones when a ハイ＆ロー, ジャンケン or チキンレース timer has run out; ignored if it hasn't. */
+  | { type: "roundTimeUp" }
+  | { type: "kujiOpen" }
+  | { type: "jankenHand"; hand: Hand }
+  | { type: "jankenNext" }
+  | { type: "pokerChoose"; choice: "fight" | "fold" }
+  | { type: "chickenStop" }
   | { type: "reroll" }
   | { type: "penaltyDrink" }
   | { type: "penaltyCustom"; text: string }

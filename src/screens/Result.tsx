@@ -5,6 +5,8 @@ import Stats from "./Stats";
 import { SurveyBars } from "./PartyPlay";
 import { QuizScores } from "./PartyPlay2";
 import { groupAnswers, Scoreboard } from "./PartyPlay3";
+import { HAND_LABEL, KUJI_LABEL } from "./PartyPlay4";
+import { chickenValue } from "../../shared/party4";
 import { useEffect } from "react";
 import { playCymbal, playDrumroll, playOut, playSuccess } from "../sound";
 
@@ -71,6 +73,16 @@ export default function Result(props: RoomProps) {
         <WinLose {...props} />
       ) : game.roulette ? (
         <RouletteResult {...props} />
+      ) : game.hilo ? (
+        <HiloResult {...props} />
+      ) : game.kuji ? (
+        <KujiResult {...props} />
+      ) : game.janken ? (
+        <JankenResult {...props} />
+      ) : game.poker ? (
+        <PokerResult {...props} />
+      ) : game.chicken ? (
+        <ChickenResult {...props} />
       ) : (
         <TimingResult {...props} />
       )}
@@ -499,5 +511,112 @@ function RouletteResult({ state }: RoomProps) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function HiloResult(props: RoomProps) {
+  const h = props.state.game!.hilo!;
+  return (
+    <>
+      <p className="summary">数字の流れ：{[h.history[0]?.from, ...h.history.map((x) => x.to)].filter((n) => n !== undefined).join(" → ")}</p>
+      <p className="hint">
+        {h.alive.length > 0 && `最後まで残った人：${h.alive.map((id) => nameOf(props.state, id)).join("、")}`}
+      </p>
+      <WinLose {...props} />
+    </>
+  );
+}
+
+function KujiResult(props: RoomProps) {
+  const { state, me } = props;
+  const k = state.game!.kuji!;
+  return (
+    <ul className="ranking">
+      {state.game!.participants.map((id) => {
+        const c = k.cards[id] ?? "safe";
+        return (
+          <li key={id} className={`${c === "hit" ? "winner" : ""} ${c === "miss" ? "loser" : ""} ${id === me ? "me" : ""}`}>
+            <span className="who">{nameOf(state, id)}</span>
+            <span className={`mark ${c === "hit" ? "win" : c === "miss" ? "lose" : "safe"}`}>{KUJI_LABEL[c]}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function JankenResult(props: RoomProps) {
+  const j = props.state.game!.janken!;
+  return (
+    <>
+      <p className="summary">
+        {j.config.rule === "win" ? "勝ち残り" : "負け残り"}・{j.history.length}回勝負
+      </p>
+      {j.history.map((round, i) => (
+        <p key={i} className="hint">
+          {i + 1}回目：
+          {Object.entries(round.hands)
+            .map(([id, hd]) => `${nameOf(props.state, id)} ${HAND_LABEL[hd]}`)
+            .join("、")}
+          {round.out.length === 0 ? "（あいこ）" : ""}
+        </p>
+      ))}
+      <WinLose {...props} />
+    </>
+  );
+}
+
+function PokerResult(props: RoomProps) {
+  const { state, me } = props;
+  const p = state.game!.poker!;
+  const r = state.game!.result!;
+  const ids = [...state.game!.participants].sort((a, b) => p.cards[b] - p.cards[a]);
+  return (
+    <ul className="ranking">
+      {ids.map((id) => {
+        const won = r.winners.includes(id);
+        const lost = r.losers.includes(id);
+        return (
+          <li key={id} className={`${won ? "winner" : ""} ${lost ? "loser" : ""} ${id === me ? "me" : ""}`}>
+            <span className="rank">{p.cards[id]}</span>
+            <span className="who">
+              {nameOf(state, id)} <small className="note">{p.choices[id] === "fight" ? "勝負" : "降りた"}</small>
+            </span>
+            {won && <span className="mark win">勝ち</span>}
+            {lost && <span className="mark lose">負け</span>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function ChickenResult(props: RoomProps) {
+  const { state, me } = props;
+  const c = state.game!.chicken!;
+  const r = state.game!.result!;
+  const limit = chickenValue(c.bustAt - c.startsAt);
+  const ids = [...state.game!.participants].sort((a, b) => (c.stops[b] ?? -1) - (c.stops[a] ?? -1));
+  return (
+    <>
+      <p className="summary">隠れていた上限は {limit}！</p>
+      <ul className="ranking">
+        {ids.map((id) => {
+          const won = r.winners.includes(id);
+          const lost = r.losers.includes(id);
+          const ms = c.stops[id];
+          const busted = ms === undefined || ms >= c.bustAt - c.startsAt;
+          return (
+            <li key={id} className={`${won ? "winner" : ""} ${lost ? "loser" : ""} ${id === me ? "me" : ""}`}>
+              <span className="who">
+                {nameOf(state, id)} <small className="note">{busted ? "止まれずアウト" : `${chickenValue(ms)}でストップ`}</small>
+              </span>
+              {won && <span className="mark win">勝ち</span>}
+              {lost && <span className="mark lose">負け</span>}
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
