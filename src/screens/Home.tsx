@@ -34,11 +34,9 @@ export default function Home() {
     <main className="page home">
       <h1 className="logo">
         <span className="logo-sub tilt">みんなで遊ぶ</span>
-        <span>飲み会</span>
-        <span className="logo-accent">盛り上げ</span>
-        <span>アプリ</span>
+        <span className="logo-accent">モリアゲ！</span>
       </h1>
-      <p className="lead">全員のスマホで参加。飲めない人もみんなで楽しめるゲーム集。</p>
+      <p className="lead">全員のスマホで参加。飲み会でも、家でも、みんなで楽しめるゲーム集。</p>
 
       {lastRoom && (
         <button className="btn big back-room" onClick={() => navigate(`/r/${lastRoom}`)}>
