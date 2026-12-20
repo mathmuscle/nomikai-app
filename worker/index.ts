@@ -109,7 +109,7 @@ export class Room extends DurableObject<Env> {
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server, [playerId]);
     server.serializeAttachment({ playerId } satisfies Attachment);
-    server.send(JSON.stringify({ type: "state", state: this.view() } satisfies ServerMessage));
+    server.send(JSON.stringify({ type: "state", state: this.view(playerId) } satisfies ServerMessage));
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -156,8 +156,8 @@ export class Room extends DurableObject<Env> {
   }
 
   /** The state with each player's live connection status filled in. */
-  private view(closing?: WebSocket): RoomState {
-    const s = publicView(this.state!);
+  private view(viewerId: string, closing?: WebSocket): RoomState {
+    const s = publicView(this.state!, viewerId);
     const online = new Set<string>();
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === closing || ws.readyState !== WebSocket.READY_STATE_OPEN) continue;
@@ -168,11 +168,12 @@ export class Room extends DurableObject<Env> {
 
   private broadcast(closing?: WebSocket) {
     if (!this.state) return;
-    const data = JSON.stringify({ type: "state", state: this.view(closing) } satisfies ServerMessage);
+    // Each phone gets its own view, because some games show each player different secrets.
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === closing) continue;
       try {
-        ws.send(data);
+        const { playerId } = ws.deserializeAttachment() as Attachment;
+        ws.send(JSON.stringify({ type: "state", state: this.view(playerId, closing) } satisfies ServerMessage));
       } catch {}
     }
   }

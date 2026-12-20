@@ -9,6 +9,7 @@ import Entry from "./Entry";
 import TimingPlay from "./TimingPlay";
 import ShiritoriPlay from "./ShiritoriPlay";
 import Result from "./Result";
+import { BombPlay, NgPlay, SurveyPlay, WolfPlay } from "./PartyPlay";
 
 export interface RoomProps {
   state: RoomState;
@@ -88,12 +89,25 @@ export default function RoomScreen({ code }: { code: string }) {
         );
         break;
       case "playing":
-        body =
-          state.game?.type === "shiritori" ? (
-            <ShiritoriPlay {...props} />
-          ) : (
-            <TimingPlay key={state.game?.startedAt ?? 0} {...props} />
-          );
+        switch (state.game?.type) {
+          case "shiritori":
+            body = <ShiritoriPlay {...props} />;
+            break;
+          case "bomb":
+            body = <BombPlay {...props} />;
+            break;
+          case "wordwolf":
+            body = <WolfPlay key={state.game.startedAt ?? 0} {...props} />;
+            break;
+          case "ngword":
+            body = <NgPlay {...props} />;
+            break;
+          case "survey":
+            body = <SurveyPlay {...props} />;
+            break;
+          default:
+            body = <TimingPlay key={state.game?.startedAt ?? 0} {...props} />;
+        }
         break;
       case "result":
         body = <Result {...props} />;

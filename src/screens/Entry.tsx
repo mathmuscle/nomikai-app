@@ -1,7 +1,7 @@
 import type { RoomProps } from "./RoomScreen";
 import { PlayerChip } from "./common";
 import { joinedPlayers } from "../../shared/room";
-import { MIN_PLAYERS as SHIRITORI_MIN } from "../../shared/shiritori";
+import { MIN_PLAYERS_BY_GAME } from "../../shared/room";
 import type { GameSpec, TimingConfig } from "../../shared/types";
 
 export function timingSummary(config: TimingConfig): string {
@@ -10,16 +10,36 @@ export function timingSummary(config: TimingConfig): string {
   return `${target}／${how}`;
 }
 
+const TITLES: Record<GameSpec["game"], string> = {
+  timing: "時間ぴったりゲーム",
+  shiritori: "絵しりとり",
+  bomb: "ドキドキ爆弾",
+  wordwolf: "ワードウルフ",
+  ngword: "NGワードゲーム",
+  survey: "匿名アンケート",
+};
+
 export function gameTitle(spec: GameSpec): string {
-  return spec.game === "shiritori" ? "絵しりとり" : "時間ぴったりゲーム";
+  return TITLES[spec.game];
 }
 
 export function gameSummary(spec: GameSpec): string {
-  if (spec.game === "shiritori") {
-    const c = spec.config;
-    return `1人${c.secondsPerTurn}秒・${c.rounds}回／${c.mode === "team" ? "チーム戦" : "個人戦"}`;
+  switch (spec.game) {
+    case "shiritori": {
+      const c = spec.config;
+      return `1人${c.secondsPerTurn}秒・${c.rounds}回／${c.mode === "team" ? "チーム戦" : "個人戦"}`;
+    }
+    case "bomb":
+      return `${spec.config.tiles}マス`;
+    case "wordwolf":
+      return `話し合い${spec.config.talkMinutes}分`;
+    case "ngword":
+      return `制限時間${spec.config.minutes}分`;
+    case "survey":
+      return `質問${spec.config.questions}問`;
+    case "timing":
+      return timingSummary(spec.config);
   }
-  return timingSummary(spec.config);
 }
 
 /** 参加確認: everyone picks 参加 or 見学. Last round's choice is already selected. */
@@ -27,7 +47,7 @@ export default function Entry({ state, me, send }: RoomProps) {
   const pending = state.pendingGame;
   const mine = state.entries[me] ?? "join";
   const joined = joinedPlayers(state).length;
-  const min = pending?.game === "shiritori" ? SHIRITORI_MIN : 2;
+  const min = pending ? MIN_PLAYERS_BY_GAME[pending.game] : 2;
 
   return (
     <main className="page entry">

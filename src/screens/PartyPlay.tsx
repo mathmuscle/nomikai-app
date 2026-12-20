@@ -1,0 +1,273 @@
+// Play screens for ドキドキ爆弾, ワードウルフ, NGワードゲーム and 匿名アンケート.
+
+import { useEffect, useState } from "react";
+import type { RoomProps } from "./RoomScreen";
+import { nameOf } from "./common";
+import { bombTurn, ngAlive } from "../../shared/party";
+
+/** Seconds left until `endsAt`, updated every half second. */
+function useSecondsLeft(endsAt: number): number {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t);
+  }, []);
+  return Math.max(0, Math.ceil((endsAt - now) / 1000));
+}
+
+function clock(sec: number): string {
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+}
+
+function Watching() {
+  return <p className="watch-note">見学中です。みんなの様子を見守ろう。</p>;
+}
+
+// ---------------- ドキドキ爆弾 ----------------
+
+export function BombPlay({ state, me, send }: RoomProps) {
+  const b = state.game!.bomb!;
+  const turn = bombTurn(b);
+  const mine = turn === me;
+  const openedBy = (i: number) => b.opened.find((o) => o.tile === i);
+
+  return (
+    <main className="page bomb">
+      <h2 className="page-title">ドキドキ爆弾</h2>
+      <div className={`turn-banner ${mine ? "mine" : ""}`}>{mine ? "あなたの番！1マスめくって" : `${nameOf(state, turn)} さんの番`}</div>
+      <div className={`bomb-grid tiles-${b.config.tiles}`}>
+        {Array.from({ length: b.config.tiles }, (_, i) => {
+          const o = openedBy(i);
+          return (
+            <button key={i} className={`bomb-tile ${o ? "safe" : ""}`} disabled={!mine || !!o} onClick={() => send({ type: "bombOpen", tile: i })}>
+              {o ? <small>{nameOf(state, o.playerId)}</small> : i + 1}
+            </button>
+          );
+        })}
+      </div>
+      <p className="hint">
+        残り{b.config.tiles - b.opened.length}マスのどこかに爆弾が1つ。
+      </p>
+      {!state.game!.participants.includes(me) && <Watching />}
+      <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
+        {nameOf(state, turn)} さんの代わりにめくる
+      </button>
+    </main>
+  );
+}
+
+// ---------------- ワードウルフ ----------------
+
+export function WolfPlay({ state, me, send }: RoomProps) {
+  const g = state.game!;
+  const w = g.wordwolf!;
+  const left = useSecondsLeft(w.talkEndsAt);
+  const playing = g.participants.includes(me);
+  const myWord = w.words[me];
+  const [hidden, setHidden] = useState(false);
+  const [guess, setGuess] = useState("");
+  const voted = Object.keys(w.votes).length;
+
+  const wordCard = playing && (
+    <button className="card word-card" onClick={() => setHidden(!hidden)}>
+      <span className="sticker-title tilt">あなたのお題</span>
+      <strong className="secret-word">{hidden ? "＊＊＊" : myWord}</strong>
+      <small>タップで{hidden ? "表示" : "かくす"}</small>
+    </button>
+  );
+
+  if (w.stage === "talk") {
+    return (
+      <main className="page wolf">
+        <div className="draw-head">
+          <h2 className="page-title">話し合い</h2>
+          <span className={`timer wide ${left <= 30 ? "hurry" : ""}`}>{clock(left)}</span>
+        </div>
+        {wordCard}
+        {!playing && <Watching />}
+        <p className="hint">お題について話そう。1人だけ（7人以上なら2人）違うお題の「ウルフ」がいます。自分がウルフかもしれません。</p>
+        <button className="btn primary big" onClick={() => send({ type: "wolfStartVote" })}>
+          {left === 0 ? "時間です！投票へ" : "投票に進む"}
+        </button>
+      </main>
+    );
+  }
+
+  if (w.stage === "vote") {
+    const myVote = w.votes[me];
+    return (
+      <main className="page wolf">
+        <h2 className="page-title">ウルフは誰？</h2>
+        {wordCard}
+        {playing ? (
+          <div className="vote-list">
+            {g.participants
+              .filter((id) => id !== me)
+              .map((id) => (
+                <button key={id} className={`btn big ${myVote === id ? "selected" : ""}`} onClick={() => send({ type: "wolfVote", target: id })}>
+                  {nameOf(state, id)}
+                </button>
+              ))}
+          </div>
+        ) : (
+          <Watching />
+        )}
+        <p className="summary">
+          投票 {voted}/{g.participants.length}人
+        </p>
+        <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
+          投票を締め切る
+        </button>
+      </main>
+    );
+  }
+
+  // stage "guess": a wolf was voted out and gets one chance to name the citizens' word.
+  const amWolf = w.wolves.includes(me);
+  return (
+    <main className="page wolf">
+      <h2 className="page-title tilt-banner">ウルフ発見！</h2>
+      <p className="summary">{w.votedOut ? nameOf(state, w.votedOut) : ""} さんはウルフでした</p>
+      {amWolf ? (
+        <form
+          className="card guess-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send({ type: "wolfGuess", word: guess });
+          }}
+        >
+          <p>逆転のチャンス！みんなのお題を当てたらウルフの勝ち。</p>
+          <input value={guess} onChange={(e) => setGuess(e.target.value)} maxLength={20} placeholder="ひらがな・カタカナで" autoFocus />
+          <button className="btn primary big" type="submit" disabled={!guess.trim()}>
+            これで答える
+          </button>
+        </form>
+      ) : (
+        <p className="card">ウルフがみんなのお題を考えています。当てられたら逆転負け…！</p>
+      )}
+      <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
+        答えずに結果へ
+      </button>
+    </main>
+  );
+}
+
+// ---------------- NGワードゲーム ----------------
+
+export function NgPlay({ state, me, send }: RoomProps) {
+  const g = state.game!;
+  const n = g.ngword!;
+  const left = useSecondsLeft(n.endsAt);
+  const playing = g.participants.includes(me);
+  const alive = ngAlive(n, g.participants).length;
+  const isOut = (id: string) => n.out.some((o) => o.playerId === id);
+
+  return (
+    <main className="page ngword">
+      <div className="draw-head">
+        <h2 className="page-title">NGワード</h2>
+        <span className={`timer wide ${left <= 30 ? "hurry" : ""}`}>{clock(left)}</span>
+      </div>
+      <p className="hint">自分のNGワードだけ見えません。言った人がいたら「アウト」を押そう。</p>
+      <div className="ng-list">
+        {g.participants.map((id) => {
+          const out = isOut(id);
+          const self = id === me;
+          return (
+            <div key={id} className={`card ng-row ${out ? "out" : ""} ${self ? "me" : ""}`}>
+              <div className="ng-info">
+                <span className="ng-name">{nameOf(state, id)}</span>
+                <strong className="ng-word">{self ? "？？？" : n.words[id]}</strong>
+              </div>
+              {out ? (
+                <button className="btn small" onClick={() => send({ type: "ngUndo", target: id })}>
+                  取り消す
+                </button>
+              ) : (
+                <button className="btn small danger" onClick={() => send({ type: "ngOut", target: id })}>
+                  アウト
+                </button>
+              )}
+              {out && <span className="mark lose">アウト</span>}
+            </div>
+          );
+        })}
+      </div>
+      {!playing && <Watching />}
+      <p className="summary">残り {alive}人</p>
+      <button className={`btn big ${left === 0 ? "primary" : "ghost"}`} onClick={() => send({ type: "closeRound" })}>
+        {left === 0 ? "時間切れ！結果へ" : "ここで終わる"}
+      </button>
+    </main>
+  );
+}
+
+// ---------------- 匿名アンケート ----------------
+
+export function SurveyPlay({ state, me, send }: RoomProps) {
+  const g = state.game!;
+  const v = g.survey!;
+  const playing = g.participants.includes(me);
+  const myVote = v.votes[me];
+  const voted = Object.keys(v.votes).length;
+  const last = v.history[v.history.length - 1];
+  const isLast = v.index + 1 >= v.questions.length;
+
+  return (
+    <main className="page survey">
+      <p className="label">
+        質問 {v.index + 1}/{v.questions.length}
+      </p>
+      <h2 className="question card">{v.questions[v.index]}</h2>
+
+      {!v.revealed ? (
+        <>
+          {playing ? (
+            <div className="vote-list">
+              {g.participants.map((id) => (
+                <button key={id} className={`btn big ${myVote === id ? "selected" : ""}`} onClick={() => send({ type: "surveyVote", target: id })}>
+                  {nameOf(state, id)}
+                  {id === me && <small>（自分）</small>}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <Watching />
+          )}
+          <p className="summary">
+            投票 {voted}/{g.participants.length}人
+          </p>
+          <p className="hint">誰が誰に入れたかは誰にもわかりません。</p>
+          <button className="btn ghost" onClick={() => send({ type: "surveyNext" })}>
+            締め切って結果を見る
+          </button>
+        </>
+      ) : (
+        <>
+          <SurveyBars state={state} counts={last.counts} />
+          <button className="btn primary big" onClick={() => send({ type: "surveyNext" })}>
+            {isLast ? "まとめを見る" : "次の質問へ"}
+          </button>
+        </>
+      )}
+    </main>
+  );
+}
+
+export function SurveyBars({ state, counts }: { state: RoomProps["state"]; counts: Record<string, number> }) {
+  const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const max = Math.max(1, ...rows.map(([, n]) => n));
+  if (rows.length === 0) return <p className="hint">投票はありませんでした。</p>;
+  return (
+    <div className="bars">
+      {rows.map(([id, n]) => (
+        <div key={id} className={`bar-row ${n === max ? "top" : ""}`}>
+          <span className="bar-name">{nameOf(state, id)}</span>
+          <span className="bar" style={{ width: `${(n / max) * 100}%` }}>
+            {n}票
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}

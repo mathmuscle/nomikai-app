@@ -7,6 +7,7 @@ import type { Mode, Team } from "../../shared/types";
 import { NAME_MAX } from "../../shared/types";
 import { cleanName, joinedPlayers } from "../../shared/room";
 import { ROUND_CHOICES, SECONDS_CHOICES } from "../../shared/shiritori";
+import { BOMB_TILE_CHOICES, NG_MINUTE_CHOICES, SURVEY_QUESTION_CHOICES, WOLF_MINUTE_CHOICES } from "../../shared/party";
 import Stats from "./Stats";
 import { PlayerChip } from "./common";
 
@@ -237,6 +238,34 @@ function GameCard(props: {
       </button>
       {open && game.id === "timing" && <TimingSetup playerCount={props.playerCount} send={props.send} />}
       {open && game.id === "shiritori" && <ShiritoriSetup send={props.send} />}
+      {open && game.id === "bomb" && (
+        <ChoiceSetup
+          label="マスの数" choices={BOMB_TILE_CHOICES} initial={16} suffix="マス"
+          hint="順番にマスを1つずつめくります。爆弾を引いた人が負け。"
+          onStart={(tiles) => props.send({ type: "selectGame", game: "bomb", config: { tiles } })}
+        />
+      )}
+      {open && game.id === "wordwolf" && (
+        <ChoiceSetup
+          label="話し合う時間" choices={WOLF_MINUTE_CHOICES} initial={3} suffix="分"
+          hint="お題について話して、1人だけ違うお題の人（ウルフ）を投票で当てます。7人以上ならウルフは2人。"
+          onStart={(talkMinutes) => props.send({ type: "selectGame", game: "wordwolf", config: { talkMinutes } })}
+        />
+      )}
+      {open && game.id === "ngword" && (
+        <ChoiceSetup
+          label="制限時間" choices={NG_MINUTE_CHOICES} initial={10} suffix="分"
+          hint="自分以外のNGワードが見えます。普通に話して、相手に言わせよう。言った人を見つけたら「アウト」を押します。"
+          onStart={(minutes) => props.send({ type: "selectGame", game: "ngword", config: { minutes } })}
+        />
+      )}
+      {open && game.id === "survey" && (
+        <ChoiceSetup
+          label="質問の数" choices={SURVEY_QUESTION_CHOICES} initial={3} suffix="問"
+          hint="誰が誰に投票したかは誰にも見えません。勝ち負けと罰ゲームはなしです。"
+          onStart={(questions) => props.send({ type: "selectGame", game: "survey", config: { questions } })}
+        />
+      )}
     </div>
   );
 }
@@ -339,6 +368,36 @@ function ShiritoriSetup({ send }: { send: RoomProps["send"] }) {
           : "チームごとに同時に描いて、たくさんつながったチームの勝ち。各チーム2人以上必要です。"}
       </p>
       <button className="btn primary big" onClick={() => send({ type: "selectGame", game: "shiritori", config: { mode, secondsPerTurn: seconds, rounds } })}>
+        このゲームで遊ぶ
+      </button>
+    </div>
+  );
+}
+
+function ChoiceSetup(props: {
+  label: string;
+  choices: number[];
+  initial: number;
+  suffix: string;
+  hint: string;
+  onStart: (value: number) => void;
+}) {
+  const [value, setValue] = useState(props.initial);
+  return (
+    <div className="setup">
+      <div className="field">
+        <span>{props.label}</span>
+        <div className="row">
+          {props.choices.map((c) => (
+            <button key={c} className={`btn small ${value === c ? "selected" : ""}`} onClick={() => setValue(c)}>
+              {c}
+              {props.suffix}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="hint">{props.hint}</p>
+      <button className="btn primary big" onClick={() => props.onStart(value)}>
         このゲームで遊ぶ
       </button>
     </div>

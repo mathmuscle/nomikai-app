@@ -16,7 +16,7 @@ export interface PlayerStats {
   losses: number;
 }
 
-export type GameType = "timing" | "shiritori";
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey";
 
 export type Mode = "solo" | "team";
 
@@ -69,6 +69,66 @@ export interface ShiritoriBreak {
   reason: BreakReason;
 }
 
+// ---- ドキドキ爆弾 ----
+export interface BombConfig {
+  tiles: number;
+}
+export interface BombState {
+  config: BombConfig;
+  order: string[];
+  /** Index of the bomb tile. Hidden from phones until it goes off. */
+  bomb: number | null;
+  opened: { tile: number; playerId: string }[];
+}
+
+// ---- ワードウルフ ----
+export interface WolfConfig {
+  talkMinutes: number;
+}
+export type WolfStage = "talk" | "vote" | "guess" | "done";
+export interface WolfState {
+  config: WolfConfig;
+  stage: WolfStage;
+  /** Each player's word. A phone sees only its own word until the end. */
+  words: Record<string, string | null>;
+  /** Wolf ids. Hidden until the end. */
+  wolves: string[];
+  majorityWord: string | null;
+  minorityWord: string | null;
+  talkEndsAt: number;
+  votes: Record<string, string>;
+  /** Who was voted out (null when the vote tied). */
+  votedOut: string | null;
+  wolfGuess: string | null;
+}
+
+// ---- NGワード ----
+export interface NgConfig {
+  minutes: number;
+}
+export interface NgState {
+  config: NgConfig;
+  /** Each player's NG word. A phone never sees its own until the end. */
+  words: Record<string, string | null>;
+  out: { playerId: string; by: string; at: number }[];
+  endsAt: number;
+}
+
+// ---- 匿名アンケート ----
+export interface SurveyConfig {
+  questions: number;
+}
+export interface SurveyState {
+  config: SurveyConfig;
+  questions: string[];
+  index: number;
+  /** Votes for the current question: voter → target. Only the count is shown until reveal. */
+  votes: Record<string, string>;
+  revealed: boolean;
+  /** Results of finished questions: target → votes. */
+  history: { question: string; counts: Record<string, number> }[];
+}
+
 export interface TimingRecord {
   elapsedMs: number;
 }
@@ -116,6 +176,10 @@ export interface Game {
   /** 時間ぴったりゲーム settings (also holds the mode for every game). */
   config: TimingConfig;
   shiritori: ShiritoriState | null;
+  bomb?: BombState | null;
+  wordwolf?: WolfState | null;
+  ngword?: NgState | null;
+  survey?: SurveyState | null;
   /** Resolved target seconds once the game starts. */
   targetSec: number | null;
   participants: string[];
@@ -127,7 +191,13 @@ export interface Game {
 /** 待合室 → 参加確認 → ゲーム選び → ゲーム → 結果 (→ 参加確認 again). */
 export type Phase = "lobby" | "entry" | "select" | "playing" | "result";
 
-export type GameSpec = { game: "timing"; config: TimingConfig } | { game: "shiritori"; config: ShiritoriConfig };
+export type GameSpec =
+  | { game: "timing"; config: TimingConfig }
+  | { game: "shiritori"; config: ShiritoriConfig }
+  | { game: "bomb"; config: BombConfig }
+  | { game: "wordwolf"; config: WolfConfig }
+  | { game: "ngword"; config: NgConfig }
+  | { game: "survey"; config: SurveyConfig };
 
 export interface RoomSettings {
   /** When true, a loser may choose to drink instead of the penalty. */
@@ -158,8 +228,7 @@ export type ClientMessage =
   | { type: "setTeam"; team: Team | null }
   | { type: "shuffleTeams" }
   | { type: "setSettings"; settings: Partial<RoomSettings> }
-  | { type: "selectGame"; game: "timing"; config: TimingConfig }
-  | { type: "selectGame"; game: "shiritori"; config: ShiritoriConfig }
+  | ({ type: "selectGame" } & GameSpec)
   | { type: "openEntry"; sameGame: boolean }
   | { type: "entry"; choice: EntryChoice }
   | { type: "toSelect" }
@@ -167,6 +236,14 @@ export type ClientMessage =
   | { type: "timingSubmit"; elapsedMs: number }
   | { type: "closeRound" }
   | { type: "shiritoriSubmit"; image: string; word: string }
+  | { type: "bombOpen"; tile: number }
+  | { type: "wolfStartVote" }
+  | { type: "wolfVote"; target: string }
+  | { type: "wolfGuess"; word: string }
+  | { type: "ngOut"; target: string }
+  | { type: "ngUndo"; target: string }
+  | { type: "surveyVote"; target: string }
+  | { type: "surveyNext" }
   | { type: "reroll" }
   | { type: "penaltyDrink" }
   | { type: "penaltyCustom"; text: string }
