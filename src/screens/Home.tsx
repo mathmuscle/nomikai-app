@@ -30,8 +30,10 @@ export default function Home() {
   return (
     <main className="page home">
       <h1 className="logo">
+        <span className="logo-sub tilt">みんなで遊ぶ</span>
         <span>飲み会</span>
-        <span>盛り上げアプリ</span>
+        <span className="logo-accent">盛り上げ</span>
+        <span>アプリ</span>
       </h1>
       <p className="lead">全員のスマホで参加。飲めない人もみんなで楽しめるゲーム集。</p>
 

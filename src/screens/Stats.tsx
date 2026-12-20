@@ -17,6 +17,7 @@ export default function Stats({ state, me }: { state: RoomState; me: string }) {
 
   return (
     <section className="card stats">
+      <h3 className="sticker-title tilt">今日の成績</h3>
       <p className="hint">今日遊んだゲーム：{state.gamesPlayed}回</p>
       <table>
         <thead>

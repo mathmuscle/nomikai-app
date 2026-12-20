@@ -1,6 +1,5 @@
 import type { RoomProps } from "./RoomScreen";
 import { formatSec, nameOf } from "./common";
-import { timingSummary } from "./Entry";
 
 export default function Result({ state, me, send }: RoomProps) {
   const game = state.game!;
@@ -11,7 +10,7 @@ export default function Result({ state, me, send }: RoomProps) {
 
   return (
     <main className="page result">
-      <h2>結果発表</h2>
+      <h2 className="page-title tilt-banner">結果発表</h2>
       <p className="summary">目標 {target} 秒</p>
 
       {r.teams && (
@@ -54,8 +53,8 @@ export default function Result({ state, me, send }: RoomProps) {
                   </>
                 )}
               </span>
-              {winner && <span className="mark">👑</span>}
-              {loser && <span className="mark">💀</span>}
+              {winner && <span className="mark win">勝ち</span>}
+              {loser && <span className="mark lose">負け</span>}
             </li>
           );
         })}
@@ -63,7 +62,7 @@ export default function Result({ state, me, send }: RoomProps) {
 
       {r.penalties.length > 0 && (
         <section className="card penalties">
-          <h3>罰ゲーム</h3>
+          <h3 className="sticker-title tilt">罰ゲーム</h3>
           {r.penalties.map((p) => (
             <div key={p.playerId} className="penalty">
               <strong>{nameOf(state, p.playerId)}</strong>
@@ -79,7 +78,7 @@ export default function Result({ state, me, send }: RoomProps) {
       )}
 
       <button className="btn primary big" onClick={() => send({ type: "selectGame", game: "timing", config: game.config })}>
-        もう一回（{timingSummary(game.config)}）
+        同じ設定でもう一回
       </button>
       <button className="btn" onClick={() => send({ type: "toLobby" })}>
         ゲーム選び・成績に戻る

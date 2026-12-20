@@ -37,7 +37,21 @@ export default function TimingPlay({ state, me, send }: RoomProps) {
           目標 <strong>{target}</strong> 秒
         </div>
         <div className="tap-instruction">
-          {local === "ready" ? "画面のどこかをタップしてスタート" : "計測中… ぴったりだと思ったらタップ！"}
+          {local === "ready" ? (
+            <>
+              画面のどこかを
+              <br />
+              タップしてスタート
+            </>
+          ) : (
+            <>
+              計測中…
+              <br />
+              ぴったりだと思ったら
+              <br />
+              タップ！
+            </>
+          )}
         </div>
         {local === "running" && <div className="pulse" />}
       </div>

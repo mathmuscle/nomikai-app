@@ -15,7 +15,7 @@ export default function Entry({ state, me, send }: RoomProps) {
 
   return (
     <main className="page entry">
-      <h2>時間ぴったりゲーム</h2>
+      <h2 className="page-title">時間ぴったりゲーム</h2>
       <p className="summary">{timingSummary(game.config)}</p>
 
       <div className="entry-buttons">
@@ -28,7 +28,7 @@ export default function Entry({ state, me, send }: RoomProps) {
       </div>
 
       <section className="card">
-        <h3>
+        <h3 className="sticker-title">
           参加 <span className="count">{joined.length}人</span>
         </h3>
         <div className="chips">

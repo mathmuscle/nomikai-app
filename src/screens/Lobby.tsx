@@ -9,59 +9,67 @@ import { cleanName } from "../../shared/room";
 import Stats from "./Stats";
 import { PlayerChip } from "./common";
 
+type LobbyTab = "games" | "members" | "stats";
+
 export default function Lobby({ state, me, send }: RoomProps) {
-  const [tab, setTab] = useState<"games" | "stats">("games");
-  const [showInvite, setShowInvite] = useState(state.players.length <= 1);
+  const [tab, setTab] = useState<LobbyTab>(state.players.length <= 1 ? "members" : "games");
   const self = state.players.find((p) => p.id === me)!;
 
   return (
     <main className="page lobby">
       <header className="room-header">
-        <div>
-          <span className="room-code-label">部屋</span> <strong className="room-code">{state.code}</strong>
+        <div className="room-tag">
+          <span>ROOM</span>
+          <strong>{state.code}</strong>
         </div>
-        <button className="btn small" onClick={() => setShowInvite((v) => !v)}>
-          {showInvite ? "閉じる" : "みんなを招待"}
+        <button className="member-count" onClick={() => setTab("members")}>
+          {state.players.length}人
         </button>
       </header>
 
-      {showInvite && <Invite code={state.code} />}
+      {tab === "games" && <GamePicker {...{ state, me, send }} />}
 
-      <section className="card">
-        <h3>
-          参加者 <span className="count">{state.players.length}人</span>
-        </h3>
-        <div className="chips">
-          {state.players.map((p) => (
-            <PlayerChip key={p.id} player={p} me={me} />
-          ))}
-        </div>
-      </section>
+      {tab === "members" && (
+        <>
+          <Invite code={state.code} />
+          <section className="card">
+            <h3 className="sticker-title">メンバー</h3>
+            <div className="chips">
+              {state.players.map((p) => (
+                <PlayerChip key={p.id} player={p} me={me} />
+              ))}
+            </div>
+          </section>
+          <MyPanel name={self.name} team={self.team} send={send} />
+          <section className="card">
+            <label className="switch">
+              <input
+                type="checkbox"
+                checked={state.settings.drinkMode}
+                onChange={(e) => send({ type: "setSettings", settings: { drinkMode: e.target.checked } })}
+              />
+              <span>罰ゲームに「飲む」を入れる</span>
+            </label>
+            <p className="hint">オフにすると、飲まない罰ゲームだけになります。</p>
+          </section>
+        </>
+      )}
 
-      <MyPanel name={self.name} team={self.team} send={send} />
+      {tab === "stats" && <Stats state={state} me={me} />}
 
-      <section className="card settings">
-        <label className="switch">
-          <input
-            type="checkbox"
-            checked={state.settings.drinkMode}
-            onChange={(e) => send({ type: "setSettings", settings: { drinkMode: e.target.checked } })}
-          />
-          <span>罰ゲームに「飲む」を入れる</span>
-        </label>
-        <p className="hint">オフにすると、飲まない罰ゲームだけになります。</p>
-      </section>
-
-      <nav className="tabs">
-        <button className={tab === "games" ? "active" : ""} onClick={() => setTab("games")}>
-          ゲームを選ぶ
-        </button>
-        <button className={tab === "stats" ? "active" : ""} onClick={() => setTab("stats")}>
-          今日の成績
-        </button>
+      <nav className="bottom-tabs">
+        {(
+          [
+            ["games", "ゲーム"],
+            ["members", "メンバー"],
+            ["stats", "成績"],
+          ] as [LobbyTab, string][]
+        ).map(([id, label]) => (
+          <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
+            {label}
+          </button>
+        ))}
       </nav>
-
-      {tab === "games" ? <GamePicker {...{ state, me, send }} /> : <Stats state={state} me={me} />}
     </main>
   );
 }
@@ -82,6 +90,7 @@ function Invite({ code }: { code: string }) {
   };
   return (
     <section className="card invite">
+      <h3 className="sticker-title tilt">友だちを呼ぶ</h3>
       {qr && <img src={qr} alt="部屋のQRコード" />}
       <p className="hint">カメラでQRコードを読み取ると参加できます</p>
       <button className="btn small" onClick={copy}>
@@ -106,7 +115,7 @@ function MyPanel({ name, team, send }: { name: string; team: Team | null; send: 
   };
   return (
     <section className="card">
-      <h3>自分</h3>
+      <h3 className="sticker-title">自分</h3>
       {editing ? (
         <form className="row" onSubmit={save}>
           <input value={value} onChange={(e) => setValue(e.target.value)} maxLength={NAME_MAX * 2} autoFocus />
@@ -133,7 +142,7 @@ function MyPanel({ name, team, send }: { name: string; team: Team | null; send: 
             {t ? `チーム${t}` : "なし"}
           </button>
         ))}
-        <button className="btn small ghost" onClick={() => send({ type: "shuffleTeams" })}>
+        <button className="btn small mint" onClick={() => send({ type: "shuffleTeams" })}>
           全員をランダムに分ける
         </button>
       </div>
@@ -149,6 +158,8 @@ function GamePicker({ state, send }: RoomProps) {
 
   return (
     <section className="picker">
+      <h2 className="page-title">何して遊ぶ？</h2>
+      <p className="label">遊べる時間</p>
       <div className="segmented">
         {DURATIONS.map((d) => (
           <button key={d} className={d === duration ? "active" : ""} onClick={() => setDuration(d)}>
@@ -156,6 +167,7 @@ function GamePicker({ state, send }: RoomProps) {
           </button>
         ))}
       </div>
+      <p className="label">今の気分</p>
       <div className="moods">
         {MOODS.map((m) => (
           <button
@@ -172,6 +184,7 @@ function GamePicker({ state, send }: RoomProps) {
       {games.map((g, i) => (
         <GameCard
           key={g.id}
+          index={i}
           game={g}
           recommended={i === 0 && g.available}
           open={selected === g.id}
@@ -185,6 +198,7 @@ function GamePicker({ state, send }: RoomProps) {
 }
 
 function GameCard(props: {
+  index: number;
   game: GameInfo;
   recommended: boolean;
   open: boolean;
@@ -194,11 +208,13 @@ function GameCard(props: {
 }) {
   const { game, recommended, open, onOpen } = props;
   return (
-    <div className={`card game-card ${game.available ? "" : "disabled"}`}>
+    <div
+      className={`game-card ${recommended ? "hero" : `variant-${props.index % 3}`} ${game.available ? "" : "disabled"} ${open ? "open" : ""}`}
+    >
       <button className="game-head" onClick={game.available ? onOpen : undefined} disabled={!game.available}>
         <div>
           <div className="game-name">
-            {recommended && <span className="badge">オススメ</span>}
+            {recommended && <span className="badge tilt">オススメ</span>}
             {game.name}
           </div>
           <div className="game-desc">{game.description}</div>
