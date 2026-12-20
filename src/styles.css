@@ -1532,3 +1532,126 @@ input:focus {
 body:has(.tap-zone) .mute-btn {
   display: none;
 }
+
+/* ---------- 以心伝心 / 連打 / ウソつき / 伝言 / ルーレット ---------- */
+.answer-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.answer-group {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  padding: 10px 14px;
+}
+.answer-group strong {
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 22px;
+}
+.answer-group.hit {
+  background: var(--mint);
+}
+.mash-zone {
+  min-height: calc(100dvh - 160px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: var(--border);
+  box-shadow: var(--shadow-lg);
+  background: var(--yellow);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mash-zone.go {
+  background: var(--coral);
+}
+.mash-zone.go:active {
+  transform: translate(3px, 3px);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.mash-label {
+  font-family: var(--head);
+  font-size: 20px;
+}
+.mash-big {
+  font-family: var(--head);
+  font-size: 96px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.btn.statement {
+  position: relative;
+  text-align: left;
+  justify-content: space-between;
+  display: flex;
+  gap: 8px;
+  line-height: 1.4;
+}
+.btn.statement.right,
+.btn.statement.right:disabled {
+  background: var(--coral);
+  color: var(--ink);
+  opacity: 1;
+}
+.btn.statement.my-lie:disabled {
+  border-style: dashed;
+}
+.liar-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--yellow);
+}
+.liar-form p {
+  margin: 0;
+}
+.liar-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.liar-row input {
+  flex: 1;
+  min-width: 0;
+}
+.chain-img.word {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--head);
+  font-size: 18px;
+  text-align: center;
+  padding: 6px;
+}
+.ng-row.won {
+  background: var(--mint);
+}
+.roulette-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 220px;
+  justify-content: center;
+  position: relative;
+  text-align: center;
+}
+.roulette-stage.counting {
+  background: var(--yellow);
+}
+.roulette-stage.picked {
+  background: var(--mint);
+  transform: rotate(-1deg);
+}
+.roulette-name {
+  font-family: var(--head);
+  font-size: 24px;
+}
+.roulette-name.big {
+  font-size: 36px;
+}

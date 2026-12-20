@@ -21,6 +21,13 @@ const TITLES: Record<GameSpec["game"], string> = {
   kokon: "古今東西",
   gesture: "ジェスチャー当て",
   quiz: "早押しクイズ",
+  match: "以心伝心",
+  mash: "連打バトル",
+  liar: "ウソつき自己紹介",
+  tel: "お絵かき伝言ゲーム",
+  yamanote: "山手線ゲーム",
+  yubi: "指スマ",
+  roulette: "ルーレット指名",
 };
 
 export function gameTitle(spec: GameSpec): string {
@@ -47,6 +54,20 @@ export function gameSummary(spec: GameSpec): string {
       return `1人${spec.config.seconds}秒`;
     case "gesture":
       return `1人${spec.config.seconds}秒／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
+    case "match":
+      return `${spec.config.rounds}問／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
+    case "mash":
+      return `${spec.config.seconds}秒／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
+    case "liar":
+      return "1人3つの話";
+    case "tel":
+      return `描く時間${spec.config.seconds}秒`;
+    case "yamanote":
+      return "お題を出すだけ";
+    case "yubi":
+      return "勝ち負けを入力";
+    case "roulette":
+      return "5秒カウントダウン";
     case "quiz":
       return `${spec.config.questions}問／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "timing":

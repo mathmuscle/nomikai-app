@@ -4,6 +4,7 @@ import Penalties from "./Penalties";
 import Stats from "./Stats";
 import { SurveyBars } from "./PartyPlay";
 import { QuizScores } from "./PartyPlay2";
+import { groupAnswers, Scoreboard } from "./PartyPlay3";
 import { useEffect } from "react";
 import { playCymbal, playDrumroll, playOut, playSuccess } from "../sound";
 
@@ -56,6 +57,20 @@ export default function Result(props: RoomProps) {
         <GestureResult {...props} />
       ) : game.quiz ? (
         <QuizResult {...props} />
+      ) : game.match ? (
+        <MatchResult {...props} />
+      ) : game.mash ? (
+        <MashResult {...props} />
+      ) : game.liar ? (
+        <LiarResult {...props} />
+      ) : game.tel ? (
+        <TelResult {...props} />
+      ) : game.yamanote ? (
+        <p className="summary">山手線ゲーム おつかれさま！（お題{game.yamanote.count}つ）</p>
+      ) : game.yubi ? (
+        <WinLose {...props} />
+      ) : game.roulette ? (
+        <RouletteResult {...props} />
       ) : (
         <TimingResult {...props} />
       )}
@@ -383,5 +398,106 @@ function QuizResult(props: RoomProps) {
       <QuizScores state={props.state} me={props.me} />
       <WinLose {...props} />
     </>
+  );
+}
+
+function MatchResult(props: RoomProps) {
+  const m = props.state.game!.match!;
+  return (
+    <>
+      <TeamScores {...props} />
+      <Scoreboard state={props.state} me={props.me} scores={m.scores} />
+      {m.history.map((h, i) => (
+        <section key={i} className="card survey-summary">
+          <h3 className="question-small">{h.topic}</h3>
+          {groupAnswers(h.answers).map(([a, ids]) => (
+            <p key={a} className="topic-list">
+              <strong>{a}</strong>：{ids.map((id) => nameOf(props.state, id)).join("、")}
+            </p>
+          ))}
+        </section>
+      ))}
+      <WinLose {...props} />
+    </>
+  );
+}
+
+function MashResult(props: RoomProps) {
+  const m = props.state.game!.mash!;
+  return (
+    <>
+      <TeamScores {...props} />
+      <p className="summary">{m.config.seconds}秒の連打回数</p>
+      <Scoreboard state={props.state} me={props.me} scores={m.counts} unit="回" />
+      <WinLose {...props} />
+    </>
+  );
+}
+
+function LiarResult(props: RoomProps) {
+  const l = props.state.game!.liar!;
+  return (
+    <>
+      <Scoreboard state={props.state} me={props.me} scores={l.scores} />
+      {l.order.map((id) => {
+        const e = l.entries[id];
+        if (!e) return null;
+        return (
+          <section key={id} className="card survey-summary">
+            <h3 className="question-small">{nameOf(props.state, id)} さんのウソ</h3>
+            <p className="topic-list">
+              <strong>{e.statements[e.lie]}</strong>
+            </p>
+          </section>
+        );
+      })}
+      <WinLose {...props} />
+    </>
+  );
+}
+
+function TelResult({ state }: RoomProps) {
+  const t = state.game!.tel!;
+  const last = [...t.steps].reverse().find((s) => s.kind === "guess" && s.word);
+  return (
+    <>
+      <p className="summary">
+        お題「{t.topic}」→ 最後は「{last?.word ?? "？"}」
+      </p>
+      <section className="chain">
+        <div className="chain-start">
+          お題「<strong>{t.topic}</strong>」
+        </div>
+        {t.steps.map((st, i) => (
+          <div key={i} className="chain-turn">
+            {st.kind === "draw" ? (
+              <div className="chain-img">{st.image ? <img src={st.image} alt={`${nameOf(state, st.playerId)}の絵`} /> : <span>白紙</span>}</div>
+            ) : (
+              <div className="chain-img word">{st.word ?? "（答えなし）"}</div>
+            )}
+            <div className="chain-info">
+              <span className="chain-name">{nameOf(state, st.playerId)}</span>
+              <strong className="chain-word">{st.kind === "draw" ? "が描いた" : "の答え"}</strong>
+            </div>
+          </div>
+        ))}
+      </section>
+    </>
+  );
+}
+
+function RouletteResult({ state }: RoomProps) {
+  const r = state.game!.roulette!;
+  if (r.spins.length === 0) return <p className="summary">ルーレットはまわしませんでした</p>;
+  return (
+    <ul className="ranking">
+      {r.spins.map((s, i) => (
+        <li key={i}>
+          <span className="who">
+            {s.purpose}：{nameOf(state, s.playerId)}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

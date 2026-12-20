@@ -16,7 +16,7 @@ export interface PlayerStats {
   losses: number;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz";
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette";
 
 export type Mode = "solo" | "team";
 
@@ -203,6 +203,110 @@ export interface QuizState {
   scores: Record<string, number>;
 }
 
+// ---- 以心伝心 ----
+export interface MatchConfig {
+  mode: Mode;
+  rounds: number;
+}
+export interface MatchState {
+  config: MatchConfig;
+  topics: string[];
+  index: number;
+  /** This round's answers (normalized). Others' are hidden until reveal. */
+  answers: Record<string, string>;
+  revealed: boolean;
+  scores: Record<string, number>;
+  /** Finished rounds: topic and each player's answer. */
+  history: { topic: string; answers: Record<string, string> }[];
+}
+
+// ---- 連打バトル ----
+export interface MashConfig {
+  mode: Mode;
+  seconds: number;
+}
+export interface MashState {
+  config: MashConfig;
+  /** Tapping starts after a 3-second countdown. */
+  startsAt: number;
+  endsAt: number;
+  counts: Record<string, number>;
+}
+
+// ---- ウソつき自己紹介 ----
+export interface LiarConfig {
+  statements: number;
+}
+export interface LiarEntry {
+  statements: string[];
+  /** Index of the lie. -1 when hidden. */
+  lie: number;
+}
+export interface LiarState {
+  config: LiarConfig;
+  stage: "write" | "vote" | "reveal";
+  entries: Record<string, LiarEntry | null>;
+  order: string[];
+  /** Whose statements are being guessed (index into order). */
+  index: number;
+  votes: Record<string, number>;
+  scores: Record<string, number>;
+}
+
+// ---- お絵かき伝言ゲーム ----
+export interface TelConfig {
+  seconds: number;
+}
+export interface TelStep {
+  playerId: string;
+  kind: "draw" | "guess";
+  image: string | null;
+  word: string | null;
+}
+export interface TelState {
+  config: TelConfig;
+  /** The first topic. Only the first drawer sees it until the end. */
+  topic: string | null;
+  order: string[];
+  steps: TelStep[];
+  turnStartedAt: number;
+}
+
+// ---- 山手線ゲーム ----
+export interface YamanoteConfig {
+  dummy?: number;
+}
+export interface YamanoteState {
+  config: YamanoteConfig;
+  topic: string;
+  count: number;
+}
+
+// ---- 指スマ ----
+export interface YubiConfig {
+  dummy?: number;
+}
+export interface YubiState {
+  config: YubiConfig;
+  winners: string[];
+  losers: string[];
+}
+
+// ---- ルーレット指名 ----
+export interface RouletteConfig {
+  dummy?: number;
+}
+export interface RouletteSpin {
+  playerId: string;
+  purpose: string;
+  /** When the name is shown (after the 5-second countdown). */
+  revealAt: number;
+}
+export interface RouletteState {
+  config: RouletteConfig;
+  spins: RouletteSpin[];
+}
+
 export interface TimingRecord {
   elapsedMs: number;
 }
@@ -260,6 +364,13 @@ export interface Game {
   kokon?: KokonState | null;
   gesture?: GestureState | null;
   quiz?: QuizState | null;
+  match?: MatchState | null;
+  mash?: MashState | null;
+  liar?: LiarState | null;
+  tel?: TelState | null;
+  yamanote?: YamanoteState | null;
+  yubi?: YubiState | null;
+  roulette?: RouletteState | null;
   /** Resolved target seconds once the game starts. */
   targetSec: number | null;
   participants: string[];
@@ -281,7 +392,14 @@ export type GameSpec =
   | { game: "number"; config: NumberConfig }
   | { game: "kokon"; config: KokonConfig }
   | { game: "gesture"; config: GestureConfig }
-  | { game: "quiz"; config: QuizConfig };
+  | { game: "quiz"; config: QuizConfig }
+  | { game: "match"; config: MatchConfig }
+  | { game: "mash"; config: MashConfig }
+  | { game: "liar"; config: LiarConfig }
+  | { game: "tel"; config: TelConfig }
+  | { game: "yamanote"; config: YamanoteConfig }
+  | { game: "yubi"; config: YubiConfig }
+  | { game: "roulette"; config: RouletteConfig };
 
 export interface RoomSettings {
   /** When true, a loser may choose to drink instead of the penalty. */
@@ -341,6 +459,16 @@ export type ClientMessage =
   | { type: "gestureEnd" }
   | { type: "quizAnswer"; choice: number }
   | { type: "quizNext" }
+  | { type: "matchAnswer"; text: string }
+  | { type: "matchNext" }
+  | { type: "mashSubmit"; count: number }
+  | { type: "liarWrite"; statements: string[]; lie: number }
+  | { type: "liarVote"; choice: number }
+  | { type: "liarNext" }
+  | { type: "telSubmit"; image?: string; word?: string }
+  | { type: "yamanoteNext" }
+  | { type: "yubiResult"; winners: string[]; losers: string[] }
+  | { type: "rouletteSpin"; purpose: string }
   | { type: "reroll" }
   | { type: "penaltyDrink" }
   | { type: "penaltyCustom"; text: string }

@@ -1,0 +1,140 @@
+import { describe, expect, it } from "vitest";
+import { applyMessage, newRoom, publicView } from "./room";
+import { normalizeAnswer, telCurrent } from "./party3";
+import type { ClientMessage, GameSpec, RoomState } from "./types";
+
+let now = 1000;
+const ctx = { get now() { return now; }, rand: () => 0.5 };
+const send = (s: RoomState, id: string, msg: ClientMessage) => applyMessage(s, id, msg, ctx);
+
+function started(names: string[], spec: GameSpec): RoomState {
+  now = 1000;
+  let s = newRoom("ABCD", 0);
+  for (const n of names) s = send(s, n, { type: "join", playerId: n, name: n });
+  s = send(s, names[0], { type: "openEntry", sameGame: false });
+  s = send(s, names[0], { type: "toSelect" });
+  return send(s, names[0], { type: "selectGame", ...spec });
+}
+
+describe("以心伝心", () => {
+  it("hides answers until reveal and scores matching answers", () => {
+    let s = started(["a", "b", "c"], { game: "match", config: { mode: "solo", rounds: 3 } });
+    s = send(s, "a", { type: "matchAnswer", text: "リンゴ" });
+    expect(publicView(s, "b").game!.match!.answers.a).toBe("");
+    s = send(s, "b", { type: "matchAnswer", text: " りんご " });
+    s = send(s, "c", { type: "matchAnswer", text: "いちご" });
+    expect(s.game!.match!.revealed).toBe(true);
+    expect(s.game!.match!.scores).toEqual({ a: 1, b: 1, c: 0 });
+    s = send(s, "a", { type: "closeRound" });
+    expect(s.game!.result!.winners.sort()).toEqual(["a", "b"]);
+    expect(s.game!.result!.losers).toEqual(["c"]);
+    expect(normalizeAnswer("ＡＢＣ　リンゴ")).toBe("abcりんご");
+  });
+});
+
+describe("連打バトル", () => {
+  it("counts after a countdown, caps impossible counts, most taps wins", () => {
+    let s = started(["a", "b"], { game: "mash", config: { mode: "solo", seconds: 10 } });
+    expect(s.game!.mash!.startsAt).toBe(4000);
+    expect(s.game!.mash!.endsAt).toBe(14000);
+    s = send(s, "a", { type: "mashSubmit", count: 9999 });
+    s = send(s, "b", { type: "mashSubmit", count: 40 });
+    expect(s.game!.mash!.counts.a).toBe(250);
+    expect(s.game!.result!.winners).toEqual(["a"]);
+    expect(s.game!.result!.losers).toEqual(["b"]);
+  });
+});
+
+describe("ウソつき自己紹介", () => {
+  const w = (s: RoomState, id: string, lie = 1) => send(s, id, { type: "liarWrite", statements: ["x", "y", "z"], lie });
+  it("hides lies, scores voters and the speaker", () => {
+    let s = started(["a", "b", "c"], { game: "liar", config: { statements: 3 } });
+    expect(() => send(s, "a", { type: "liarWrite", statements: ["x", "", "z"], lie: 0 })).toThrow("3つとも");
+    s = w(s, "a");
+    expect(publicView(s, "b").game!.liar!.entries.a).toEqual({ statements: [], lie: -1 });
+    s = w(s, "b");
+    s = w(s, "c");
+    const l = s.game!.liar!;
+    expect(l.stage).toBe("vote");
+    const speaker = l.order[0];
+    const voters = ["a", "b", "c"].filter((x) => x !== speaker);
+    expect(publicView(s, voters[0]).game!.liar!.entries[speaker]!.lie).toBe(-1);
+    expect(publicView(s, voters[0]).game!.liar!.entries[speaker]!.statements).toHaveLength(3);
+    expect(() => send(s, speaker, { type: "liarVote", choice: 0 })).toThrow("自分");
+    s = send(s, voters[0], { type: "liarVote", choice: 1 }); // right
+    s = send(s, voters[1], { type: "liarVote", choice: 0 }); // fooled
+    expect(s.game!.liar!.stage).toBe("reveal");
+    expect(s.game!.liar!.scores[voters[0]]).toBe(1);
+    expect(s.game!.liar!.scores[speaker]).toBe(1);
+    s = send(s, "a", { type: "liarNext" });
+    expect(s.game!.liar!.index).toBe(1);
+    s = send(s, "a", { type: "closeRound" }); // reveal
+    s = send(s, "a", { type: "liarNext" });
+    s = send(s, "a", { type: "liarNext" }); // vote → reveal for the 3rd
+    s = send(s, "a", { type: "liarNext" }); // finish
+    expect(s.phase).toBe("result");
+  });
+
+  it("can start with only those who wrote", () => {
+    let s = started(["a", "b", "c"], { game: "liar", config: { statements: 3 } });
+    s = w(s, "a");
+    s = send(s, "b", { type: "closeRound" });
+    expect(s.game!.liar!.order).toEqual(["a"]);
+    expect(s.game!.liar!.stage).toBe("vote");
+  });
+});
+
+describe("お絵かき伝言ゲーム", () => {
+  it("alternates draw and guess, hides everything but the step before yours", () => {
+    let s = started(["a", "b", "c", "d"], { game: "tel", config: { seconds: 60 } });
+    const t = s.game!.tel!;
+    const [p0, p1, p2, p3] = t.order;
+    expect(publicView(s, p0).game!.tel!.topic).toBe(t.topic);
+    expect(publicView(s, p1).game!.tel!.topic).toBeNull();
+    s = send(s, p0, { type: "telSubmit", image: "data:image/png;base64,AA" });
+    expect(publicView(s, p1).game!.tel!.steps[0].image).toBe("data:image/png;base64,AA");
+    expect(publicView(s, p2).game!.tel!.steps[0].image).toBeNull();
+    expect(() => send(s, p2, { type: "telSubmit", word: "x" })).toThrow("番ではありません");
+    s = send(s, p1, { type: "telSubmit", word: "ぞう" });
+    s = send(s, p2, { type: "telSubmit", image: "data:image/png;base64,BB" });
+    s = send(s, p3, { type: "telSubmit", word: "マンモス" });
+    expect(telCurrent(s.game!.tel!)).toBeNull();
+    expect(s.phase).toBe("result");
+    expect(s.game!.result!.winners).toEqual([]);
+    expect(s.game!.tel!.steps.map((x) => x.kind)).toEqual(["draw", "guess", "draw", "guess"]);
+  });
+});
+
+describe("山手線・指スマ・ルーレット", () => {
+  it("山手線 shows a new topic each time and ends without winners", () => {
+    let s = started(["a", "b"], { game: "yamanote", config: {} });
+    const first = s.game!.yamanote!.topic;
+    expect(first).toBeTruthy();
+    s = send(s, "b", { type: "yamanoteNext" });
+    expect(s.game!.yamanote!.topic).not.toBe(first);
+    s = send(s, "a", { type: "closeRound" });
+    expect(s.game!.result!.losers).toEqual([]);
+  });
+
+  it("指スマ records the entered winners and losers", () => {
+    let s = started(["a", "b", "c"], { game: "yubi", config: {} });
+    expect(() => send(s, "a", { type: "yubiResult", winners: [], losers: [] })).toThrow();
+    s = send(s, "a", { type: "yubiResult", winners: ["a"], losers: ["c", "zz"] });
+    expect(s.game!.result!.winners).toEqual(["a"]);
+    expect(s.game!.result!.losers).toEqual(["c"]);
+    expect(s.game!.result!.penalties).toHaveLength(1);
+  });
+
+  it("ルーレット picks someone after a 5-second countdown and can't be spun during it", () => {
+    let s = started(["a", "b", "c"], { game: "roulette", config: {} });
+    s = send(s, "a", { type: "rouletteSpin", purpose: "乾杯の音頭" });
+    const spin = s.game!.roulette!.spins[0];
+    expect(spin.revealAt).toBe(now + 5000);
+    expect(["a", "b", "c"]).toContain(spin.playerId);
+    expect(() => send(s, "a", { type: "rouletteSpin", purpose: "x" })).toThrow("カウントダウン");
+    now += 5000;
+    s = send(s, "a", { type: "rouletteSpin", purpose: "" });
+    expect(s.game!.roulette!.spins[1].playerId).not.toBe(spin.playerId);
+    expect(s.game!.roulette!.spins[1].purpose).toBe("指名");
+  });
+});

@@ -11,6 +11,7 @@ import ShiritoriPlay from "./ShiritoriPlay";
 import Result from "./Result";
 import { BombPlay, NgPlay, SurveyPlay, WolfPlay } from "./PartyPlay";
 import { GesturePlay, KokonPlay, NumberPlay, QuizPlay } from "./PartyPlay2";
+import { LiarPlay, MashPlay, MatchPlay, RoulettePlay, TelPlay, YamanotePlay, YubiPlay } from "./PartyPlay3";
 
 export interface RoomProps {
   state: RoomState;
@@ -117,6 +118,27 @@ export default function RoomScreen({ code }: { code: string }) {
             break;
           case "quiz":
             body = <QuizPlay {...props} />;
+            break;
+          case "match":
+            body = <MatchPlay {...props} />;
+            break;
+          case "mash":
+            body = <MashPlay key={state.game.startedAt ?? 0} {...props} />;
+            break;
+          case "liar":
+            body = <LiarPlay {...props} />;
+            break;
+          case "tel":
+            body = <TelPlay {...props} />;
+            break;
+          case "yamanote":
+            body = <YamanotePlay {...props} />;
+            break;
+          case "yubi":
+            body = <YubiPlay key={state.game.startedAt ?? 0} {...props} />;
+            break;
+          case "roulette":
+            body = <RoulettePlay {...props} />;
             break;
           default:
             body = <TimingPlay key={state.game?.startedAt ?? 0} {...props} />;

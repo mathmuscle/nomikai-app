@@ -58,7 +58,34 @@ import {
   startNumber,
   startQuiz,
 } from "./party2";
-import type { ClientMessage, Game, GameSpec, Player, RoomState, Team } from "./types";
+import {
+  ANSWER_MAX,
+  LIAR_MIN,
+  MASH_MIN,
+  MATCH_MIN,
+  MAX_TAPS_PER_SEC,
+  normalizeAnswer,
+  pickTopic,
+  PURPOSE_MAX,
+  ROULETTE_COUNTDOWN_MS,
+  ROULETTE_MIN,
+  scoreLiarRound,
+  scoreMatchRound,
+  startLiar,
+  startMash,
+  startMatch,
+  startTel,
+  STATEMENT_MAX,
+  TEL_MIN,
+  telCurrent,
+  telKind,
+  YAMANOTE_MIN,
+  YUBI_MIN,
+  MATCH_ROUND_CHOICES,
+  MASH_SECOND_CHOICES,
+  TEL_SECOND_CHOICES,
+} from "./party3";
+import type { ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, Team } from "./types";
 import { MAX_PLAYERS, NAME_MAX } from "./types";
 
 export const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
@@ -443,6 +470,136 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "matchAnswer": {
+      const g = playing(s, "match");
+      const m = g.match!;
+      requireParticipant(g, playerId);
+      if (m.revealed) throw new RoomError("この問題は締め切りました");
+      const text = normalizeAnswer(msg.text);
+      if (!text) throw new RoomError("答えを入力してください");
+      m.answers[playerId] = text;
+      if (g.participants.every((id) => m.answers[id])) revealMatch(g);
+      return s;
+    }
+
+    case "matchNext": {
+      const g = playing(s, "match");
+      const m = g.match!;
+      requireParticipant(g, playerId);
+      if (!m.revealed) {
+        revealMatch(g);
+        return s;
+      }
+      if (m.index + 1 >= m.topics.length) {
+        finishRound(s, ctx);
+        return s;
+      }
+      m.index++;
+      m.answers = {};
+      m.revealed = false;
+      return s;
+    }
+
+    case "mashSubmit": {
+      const g = playing(s, "mash");
+      const m = g.mash!;
+      requireParticipant(g, playerId);
+      if (m.counts[playerId] !== undefined) return s;
+      const max = m.config.seconds * MAX_TAPS_PER_SEC;
+      m.counts[playerId] = Math.min(max, Math.max(0, Math.round(Number(msg.count)) || 0));
+      if (g.participants.every((id) => m.counts[id] !== undefined)) finishRound(s, ctx);
+      return s;
+    }
+
+    case "liarWrite": {
+      const g = playing(s, "liar");
+      const l = g.liar!;
+      requireParticipant(g, playerId);
+      if (l.stage !== "write") throw new RoomError("もう書き込みは締め切りました");
+      const statements = (Array.isArray(msg.statements) ? msg.statements : []).map((t) =>
+        Array.from(String(t ?? "").replace(/\s+/g, " ").trim()).slice(0, STATEMENT_MAX).join(""),
+      );
+      if (statements.length !== l.config.statements || statements.some((t) => !t)) throw new RoomError("3つとも書いてください");
+      const lie = Math.round(Number(msg.lie));
+      if (!(lie >= 0 && lie < statements.length)) throw new RoomError("どれがウソか選んでください");
+      l.entries[playerId] = { statements, lie };
+      if (g.participants.every((id) => l.entries[id])) startLiarVote(s, ctx);
+      return s;
+    }
+
+    case "liarVote": {
+      const g = playing(s, "liar");
+      const l = g.liar!;
+      requireParticipant(g, playerId);
+      if (l.stage !== "vote") throw new RoomError("今は投票できません");
+      const speaker = l.order[l.index];
+      if (playerId === speaker) throw new RoomError("自分の話には投票できません");
+      const choice = Math.round(Number(msg.choice));
+      if (!(choice >= 0 && choice < l.config.statements)) throw new RoomError("選び直してください");
+      l.votes[playerId] = choice;
+      if (g.participants.filter((id) => id !== speaker).every((id) => l.votes[id] !== undefined)) revealLiar(g);
+      return s;
+    }
+
+    case "liarNext": {
+      const g = playing(s, "liar");
+      requireParticipant(g, playerId);
+      advanceLiar(s, ctx);
+      return s;
+    }
+
+    case "telSubmit": {
+      const g = playing(s, "tel");
+      const t = g.tel!;
+      if (telCurrent(t) !== playerId) throw new RoomError("今はあなたの番ではありません");
+      const kind = telKind(t);
+      let image: string | null = null;
+      let word: string | null = null;
+      if (kind === "draw") {
+        image = typeof msg.image === "string" && msg.image.startsWith("data:image/") ? msg.image : null;
+        if (image && image.length > 200_000) throw new RoomError("絵のデータが大きすぎます");
+      } else {
+        word = Array.from((msg.word ?? "").replace(/\s+/g, " ").trim()).slice(0, ANSWER_MAX).join("") || null;
+      }
+      t.steps.push({ playerId, kind, image, word });
+      t.turnStartedAt = ctx.now;
+      if (!telCurrent(t)) finishRound(s, ctx);
+      return s;
+    }
+
+    case "yamanoteNext": {
+      const g = playing(s, "yamanote");
+      requireParticipant(g, playerId);
+      g.yamanote!.topic = pickTopic(ctx.rand, g.yamanote!.topic);
+      g.yamanote!.count++;
+      return s;
+    }
+
+    case "yubiResult": {
+      const g = playing(s, "yubi");
+      requireParticipant(g, playerId);
+      const winners = (Array.isArray(msg.winners) ? msg.winners : []).filter((id) => g.participants.includes(id));
+      const losers = (Array.isArray(msg.losers) ? msg.losers : []).filter((id) => g.participants.includes(id) && !winners.includes(id));
+      if (winners.length + losers.length === 0) throw new RoomError("勝った人か負けた人を選んでください");
+      g.yubi!.winners = [...new Set(winners)];
+      g.yubi!.losers = [...new Set(losers)];
+      finishRound(s, ctx);
+      return s;
+    }
+
+    case "rouletteSpin": {
+      const g = playing(s, "roulette");
+      const r = g.roulette!;
+      requireParticipant(g, playerId);
+      const last = r.spins[r.spins.length - 1];
+      if (last && ctx.now < last.revealAt) throw new RoomError("カウントダウン中です");
+      // Avoid picking the same person twice in a row when possible.
+      const pool = g.participants.length > 1 && last ? g.participants.filter((id) => id !== last.playerId) : g.participants;
+      const purpose = Array.from((msg.purpose ?? "").trim()).slice(0, PURPOSE_MAX).join("") || "指名";
+      r.spins.push({ playerId: pool[Math.floor(ctx.rand() * pool.length)], purpose, revealAt: ctx.now + ROULETTE_COUNTDOWN_MS });
+      return s;
+    }
+
     case "closeRound": {
       findPlayer(s, playerId);
       const g = s.game;
@@ -467,7 +624,21 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         return s;
       }
       if (g.kokon) g.kokon.loser = kokonTurn(g.kokon);
-      if (g.survey || g.number || g.kokon || g.gesture || g.quiz) {
+      if (g.liar && g.liar.stage !== "reveal") {
+        if (g.liar.stage === "write") startLiarVote(s, ctx);
+        else revealLiar(g);
+        return s;
+      }
+      if (g.tel) {
+        // Skip whoever is up (for example, a phone that went offline).
+        const t = g.tel;
+        const who = telCurrent(t);
+        if (who) t.steps.push({ playerId: who, kind: telKind(t), image: null, word: null });
+        t.turnStartedAt = ctx.now;
+        if (!telCurrent(t)) finishRound(s, ctx);
+        return s;
+      }
+      if (g.survey || g.number || g.kokon || g.gesture || g.quiz || g.match || g.mash || g.liar || g.yamanote || g.yubi || g.roulette) {
         finishRound(s, ctx);
         return s;
       }
@@ -549,6 +720,41 @@ function closeWolfVote(s: RoomState, ctx: Context) {
   finishRound(s, ctx);
 }
 
+function revealMatch(g: Game) {
+  const m = g.match!;
+  m.revealed = true;
+  scoreMatchRound(m);
+  m.history.push({ topic: m.topics[m.index], answers: { ...m.answers } });
+}
+
+function startLiarVote(s: RoomState, ctx: Context) {
+  const l = s.game!.liar!;
+  l.order = l.order.filter((id) => l.entries[id]);
+  if (l.order.length === 0) {
+    finishRound(s, ctx);
+    return;
+  }
+  l.stage = "vote";
+  l.index = 0;
+  l.votes = {};
+}
+
+function revealLiar(g: Game) {
+  const l = g.liar!;
+  l.stage = "reveal";
+  scoreLiarRound(l);
+}
+
+function advanceLiar(s: RoomState, ctx: Context) {
+  const l = s.game!.liar!;
+  if (l.stage === "write") return startLiarVote(s, ctx);
+  if (l.stage === "vote") return revealLiar(s.game!);
+  if (l.index + 1 >= l.order.length) return finishRound(s, ctx);
+  l.index++;
+  l.votes = {};
+  l.stage = "vote";
+}
+
 function revealQuiz(g: Game) {
   const q = g.quiz!;
   q.revealed = true;
@@ -576,6 +782,13 @@ function specOf(g: Game): GameSpec {
   if (g.kokon) return { game: "kokon", config: g.kokon.config };
   if (g.gesture) return { game: "gesture", config: g.gesture.config };
   if (g.quiz) return { game: "quiz", config: g.quiz.config };
+  if (g.match) return { game: "match", config: g.match.config };
+  if (g.mash) return { game: "mash", config: g.mash.config };
+  if (g.liar) return { game: "liar", config: g.liar.config };
+  if (g.tel) return { game: "tel", config: g.tel.config };
+  if (g.yamanote) return { game: "yamanote", config: {} };
+  if (g.yubi) return { game: "yubi", config: {} };
+  if (g.roulette) return { game: "roulette", config: {} };
   return { game: "timing", config: g.config };
 }
 
@@ -591,6 +804,13 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   kokon: KOKON_MIN,
   gesture: GESTURE_MIN,
   quiz: QUIZ_MIN,
+  match: MATCH_MIN,
+  mash: MASH_MIN,
+  liar: LIAR_MIN,
+  tel: TEL_MIN,
+  yamanote: YAMANOTE_MIN,
+  yubi: YUBI_MIN,
+  roulette: ROULETTE_MIN,
 };
 
 function buildGame(spec: GameSpec): Game {
@@ -640,6 +860,13 @@ function buildGame(spec: GameSpec): Game {
       type: "survey",
       survey: { config: { questions: choose(spec.config.questions, SURVEY_QUESTION_CHOICES, 3) }, questions: [], index: 0, votes: {}, revealed: false, history: [] },
     };
+  if (spec.game === "liar")
+    return { ...solo, type: "liar", liar: { config: { statements: 3 }, stage: "write", entries: {}, order: [], index: 0, votes: {}, scores: {} } };
+  if (spec.game === "tel")
+    return { ...solo, type: "tel", tel: { config: { seconds: choose(spec.config.seconds, TEL_SECOND_CHOICES, 60) }, topic: null, order: [], steps: [], turnStartedAt: 0 } };
+  if (spec.game === "yamanote") return { ...solo, type: "yamanote", yamanote: { config: {}, topic: "", count: 0 } };
+  if (spec.game === "yubi") return { ...solo, type: "yubi", yubi: { config: {}, winners: [], losers: [] } };
+  if (spec.game === "roulette") return { ...solo, type: "roulette", roulette: { config: {}, spins: [] } };
   if (spec.game === "number")
     return { ...solo, type: "number", number: { config: { minutes: choose(spec.config.minutes, NUMBER_MINUTE_CHOICES, 3) }, topic: "", numbers: {}, stage: "talk", talkEndsAt: 0, order: [] } };
   if (spec.game === "kokon")
@@ -652,6 +879,14 @@ function buildGame(spec: GameSpec): Game {
       type: "gesture",
       gesture: { config: { mode, seconds: choose(spec.config.seconds, GESTURE_SECOND_CHOICES, 60) }, order: [], turns: [], current: 0, stage: "ready", endsAt: 0, topic: null, deck: [] },
     };
+  if (spec.game === "match")
+    return {
+      ...withMode,
+      type: "match",
+      match: { config: { mode, rounds: choose(spec.config.rounds, MATCH_ROUND_CHOICES, 3) }, topics: [], index: 0, answers: {}, revealed: false, scores: {}, history: [] },
+    };
+  if (spec.game === "mash")
+    return { ...withMode, type: "mash", mash: { config: { mode, seconds: choose(spec.config.seconds, MASH_SECOND_CHOICES, 10) }, startsAt: 0, endsAt: 0, counts: {} } };
   if (spec.game === "quiz")
     return {
       ...withMode,
@@ -689,6 +924,11 @@ function startGame(s: RoomState, g: Game, ctx: Context) {
   if (g.kokon) g.kokon = startKokon(g.kokon.config, joined, ctx.now, ctx.rand);
   if (g.gesture) g.gesture = startGesture(g.gesture.config, joined, s.players, ctx.rand);
   if (g.quiz) g.quiz = startQuiz(g.quiz.config, joined, ctx.now, ctx.rand);
+  if (g.match) g.match = startMatch(g.match.config, joined, ctx.rand);
+  if (g.mash) g.mash = startMash(g.mash.config, ctx.now);
+  if (g.liar) g.liar = startLiar(joined, ctx.rand);
+  if (g.tel) g.tel = startTel(g.tel.config, joined, ctx.now, ctx.rand);
+  if (g.yamanote) g.yamanote = { config: {}, topic: pickTopic(ctx.rand), count: 1 };
   g.startedAt = ctx.now;
   s.game = g;
   s.pendingGame = null;
@@ -696,7 +936,11 @@ function startGame(s: RoomState, g: Game, ctx: Context) {
 }
 
 function judgeByScores(g: Game, s: RoomState) {
-  const scores = g.gesture ? gestureScores(g.gesture) : g.quiz!.scores;
+  const scores = g.gesture
+    ? gestureScores(g.gesture)
+    : g.mash
+      ? g.mash.counts
+      : (g.quiz ?? g.match ?? g.liar)!.scores;
   return g.config.mode === "team" ? judgeTeamScores(scores, g.participants, s.players) : judgeScores(scores, g.participants);
 }
 
@@ -725,8 +969,12 @@ function finishRound(s: RoomState, ctx: Context) {
               ? { rows: [], ...judgeNumber(g.number, g.participants) }
               : g.kokon
                 ? { rows: [], ...judgeKokon(g.kokon, g.participants) }
-                : g.gesture || g.quiz
+                : g.gesture || g.quiz || g.match || g.mash || g.liar
                   ? { rows: [], ...judgeByScores(g, s) }
+                  : g.yubi
+                    ? { rows: [], winners: g.yubi.winners, losers: g.yubi.losers }
+                    : g.tel || g.yamanote || g.roulette
+                      ? { rows: [], winners: [], losers: [] }
                   : judgeTiming(g.config, g.participants, g.records, g.targetSec ?? 0, s.players);
   const used: string[] = [];
   const penalties = judged.losers.map((id) => {
@@ -800,6 +1048,43 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     const ge = g.gesture;
     const actor = ge.order[ge.current];
     game = { ...g, gesture: { ...ge, deck: [], topic: playingNow && actor !== viewerId ? null : ge.topic } };
+  }
+  if (playingNow && g.match && !g.match.revealed) {
+    const answers: Record<string, string> = {};
+    for (const [id, a] of Object.entries(g.match.answers)) answers[id] = id === viewerId ? a : "";
+    game = { ...g, match: { ...g.match, answers } };
+  }
+  if (playingNow && g.liar) {
+    const l = g.liar;
+    const hidden = { statements: [] as string[], lie: -1 };
+    const entries: Record<string, LiarEntry | null> = {};
+    for (const [id, e] of Object.entries(l.entries)) {
+      if (!e || id === viewerId) entries[id] = e;
+      else if (l.stage === "write") entries[id] = hidden;
+      else {
+        const pos = l.order.indexOf(id);
+        if (pos < 0 || pos > l.index) entries[id] = hidden;
+        else if (pos === l.index && l.stage === "vote") entries[id] = { ...e, lie: -1 };
+        else entries[id] = e;
+      }
+    }
+    const votes: Record<string, number> = {};
+    for (const [id, v] of Object.entries(l.votes)) votes[id] = l.stage === "reveal" || id === viewerId ? v : -1;
+    game = { ...g, liar: { ...l, entries, votes } };
+  }
+  if (playingNow && g.tel) {
+    const t = g.tel;
+    const current = telCurrent(t);
+    const last = t.steps.length - 1;
+    game = {
+      ...g,
+      tel: {
+        ...t,
+        // The first drawer sees the topic; each player sees only the step just before theirs.
+        topic: t.steps.length === 0 && viewerId === current ? t.topic : null,
+        steps: t.steps.map((st, i) => (i === last && viewerId === current ? st : { ...st, image: null, word: null })),
+      },
+    };
   }
   if (playingNow && g.quiz) {
     const q = g.quiz;

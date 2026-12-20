@@ -8,6 +8,7 @@ import { NAME_MAX } from "../../shared/types";
 import { cleanName, joinedPlayers } from "../../shared/room";
 import { MINUTES_MAX, MINUTES_MIN } from "../../shared/shiritori";
 import { BOMB_TILE_CHOICES, NG_MINUTE_CHOICES, SURVEY_QUESTION_CHOICES, WOLF_MINUTE_CHOICES } from "../../shared/party";
+import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "../../shared/party3";
 import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QUIZ_QUESTION_CHOICES } from "../../shared/party2";
 import Stats from "./Stats";
 import { PlayerChip } from "./common";
@@ -286,6 +287,47 @@ function GameCard(props: {
         hint="全員のスマホに同じ4択が出ます。正解で1点、一番早く正解した人はさらに1点。"
         onStart={(questions, mode) => props.send({ type: "selectGame", game: "quiz", config: { questions, mode } })}
       />}
+      {open && game.id === "match" && <ModeChoiceSetup state={props.state} send={props.send}
+        label="問題数" choices={MATCH_ROUND_CHOICES} initial={3} suffix="問"
+        hint="お題に全員がこっそり答えます。同じ答えの人が1人いるごとに1点。"
+        onStart={(rounds, mode) => props.send({ type: "selectGame", game: "match", config: { rounds, mode } })}
+      />}
+      {open && game.id === "mash" && <ModeChoiceSetup state={props.state} send={props.send}
+        label="連打する時間" choices={MASH_SECOND_CHOICES} initial={10} suffix="秒"
+        hint="3秒のカウントダウンのあと、画面をひたすら連打。"
+        onStart={(seconds, mode) => props.send({ type: "selectGame", game: "mash", config: { seconds, mode } })}
+      />}
+      {open && game.id === "liar" && (
+        <SimpleSetup
+          hint="自分の話を3つ書いて、1つだけウソを混ぜます。1人ずつ発表して、みんなでウソを当てます。当てたら1点、だませた人数だけ話した人に1点。"
+          onStart={() => props.send({ type: "selectGame", game: "liar", config: { statements: 3 } })}
+        />
+      )}
+      {open && game.id === "tel" && (
+        <ChoiceSetup
+          label="1人が描く時間" choices={TEL_SECOND_CHOICES} initial={60} suffix="秒"
+          hint="1人目がお題を絵に、2人目はその絵を見て言葉に、3人目はその言葉を絵に…と全員で1回ずつ回します。勝ち負けなし。"
+          onStart={(seconds) => props.send({ type: "selectGame", game: "tel", config: { seconds } })}
+        />
+      )}
+      {open && game.id === "yamanote" && (
+        <SimpleSetup
+          hint="スマホはお題を出すだけです。手拍子に合わせて順番に答えて、詰まった人が負け。"
+          onStart={() => props.send({ type: "selectGame", game: "yamanote", config: {} })}
+        />
+      )}
+      {open && game.id === "yubi" && (
+        <SimpleSetup
+          hint="指スマはリアルで遊んで、終わったら勝った人・負けた人をスマホで入力します。"
+          onStart={() => props.send({ type: "selectGame", game: "yubi", config: {} })}
+        />
+      )}
+      {open && game.id === "roulette" && (
+        <SimpleSetup
+          hint="ボタンを押すと5秒カウントダウンして、参加している人から1人を指名します。"
+          onStart={() => props.send({ type: "selectGame", game: "roulette", config: {} })}
+        />
+      )}
       {open && game.id === "survey" && (
         <ChoiceSetup
           label="質問の数" choices={SURVEY_QUESTION_CHOICES} initial={3} suffix="問"
@@ -384,6 +426,17 @@ function ShiritoriSetup({ state, send }: { state: RoomProps["state"]; send: Room
         problem={mode === "team" ? teamProblem(state, 2) : null}
         onClick={() => send({ type: "selectGame", game: "shiritori", config: { mode, minutes } })}
       />
+    </div>
+  );
+}
+
+function SimpleSetup({ hint, onStart }: { hint: string; onStart: () => void }) {
+  return (
+    <div className="setup">
+      <p className="hint">{hint}</p>
+      <button className="btn primary big" onClick={onStart}>
+        このゲームで遊ぶ
+      </button>
     </div>
   );
 }
