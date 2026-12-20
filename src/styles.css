@@ -1921,3 +1921,199 @@ body:has(.tap-zone) .mute-btn {
 .chinchiro .ng-row .dice-row {
   flex: 1;
 }
+
+/* ---------- 時限爆弾リレー ---------- */
+.relay-bomb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px;
+}
+.relay-bomb.mine {
+  background: var(--coral);
+  animation: relay-shake 0.25s infinite alternate;
+}
+.relay-fuse {
+  font-family: var(--head);
+  font-size: 44px;
+  background: var(--ink);
+  color: var(--yellow);
+  border-radius: 999px;
+  width: 140px;
+  height: 140px;
+  display: grid;
+  place-items: center;
+  box-shadow: var(--shadow);
+}
+@keyframes relay-shake {
+  from { transform: rotate(-1.5deg); }
+  to { transform: rotate(1.5deg); }
+}
+
+/* ---------- ニョッキ / バナナ ---------- */
+.rules-card p {
+  margin: 4px 0;
+}
+.banana-word {
+  transition: transform 0.08s;
+}
+.banana-word.pulse {
+  transform: scale(1.04) rotate(-1deg);
+}
+
+/* ---------- 傾けバランス ---------- */
+.tilt-arena {
+  position: relative;
+  width: min(84vw, 360px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border: var(--border);
+  border-radius: 50%;
+  background: var(--yellow);
+  box-shadow: var(--shadow-lg);
+  touch-action: none;
+  overflow: hidden;
+}
+.tilt-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34%;
+  height: 34%;
+  transform: translate(-50%, -50%);
+  border: 3px dashed var(--ink);
+  border-radius: 50%;
+}
+.tilt-ball {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  border: var(--border);
+  border-radius: 50%;
+  background: var(--coral);
+  transform: translate(-50%, -50%);
+}
+.tilt-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--head);
+  font-size: 96px;
+}
+
+/* ---------- 色だまし ---------- */
+.stroop-card {
+  min-height: 150px;
+  display: grid;
+  place-items: center;
+  background: var(--paper-dark);
+}
+.stroop-word {
+  font-family: var(--head);
+  font-size: 72px;
+  line-height: 1.1;
+}
+.stroop-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.stroop-choice {
+  font-size: 22px;
+  min-height: 64px;
+}
+.center-text {
+  text-align: center;
+}
+
+/* ---------- 数字タッチ ---------- */
+.numtouch-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  touch-action: manipulation;
+}
+.numtouch-cell {
+  aspect-ratio: 1;
+  font-family: var(--head);
+  font-size: 26px;
+  border: var(--border);
+  background: #fffdf6;
+  box-shadow: 3px 3px 0 var(--ink);
+  color: var(--ink);
+  padding: 0;
+}
+.numtouch-cell:nth-child(3n) {
+  transform: rotate(-2deg);
+}
+.numtouch-cell:active {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+.numtouch-cell.done {
+  background: var(--mint);
+  color: rgba(30, 30, 36, 0.35);
+  box-shadow: none;
+  transform: translate(3px, 3px);
+}
+.numtouch-cell.miss {
+  background: var(--coral);
+}
+.numtouch-grid.waiting .numtouch-cell {
+  background: var(--paper-dark);
+}
+
+/* ---------- 自己評価ランキング / だいたい当て ---------- */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.topic-choice {
+  text-align: left;
+  line-height: 1.4;
+}
+.pick-row {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.pick-row .rank {
+  min-width: 3em;
+  font-family: var(--head);
+}
+.place-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.approx-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.approx-input input {
+  flex: 1;
+  min-width: 0;
+}
+.unit {
+  font-size: 0.45em;
+  margin-left: 4px;
+}
+.approx-input .unit {
+  font-size: 20px;
+}
+.unit {
+  font-family: var(--body);
+  font-weight: 800;
+}
+.unubore .rank {
+  white-space: nowrap;
+  min-width: 3.6em;
+}

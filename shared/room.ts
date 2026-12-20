@@ -45,6 +45,7 @@ import {
   judgeScores,
   judgeTeamScores,
   KOKON_MIN,
+  KOKON_TOPICS,
   KOKON_SECOND_CHOICES,
   kokonTurn,
   nextTopic,
@@ -140,6 +141,37 @@ import {
   settled,
   startChinchiro,
 } from "./chinchiro";
+import {
+  BANANA_MIN,
+  judgeNumTouch,
+  nextStroop,
+  NUMTOUCH_MIN,
+  revealStroop,
+  startNumTouch,
+  startStroop,
+  STROOP_MIN,
+  STROOP_QUESTION_CHOICES,
+  dealKing,
+  judgeTilt,
+  pickBananaWord,
+  startTiltPlay,
+  TILT_MIN,
+  APPROX_MIN,
+  APPROX_QUESTION_CHOICES,
+  KING_MIN,
+  NYOKKI_MIN,
+  passRelay,
+  RELAY_MIN,
+  rerollKing,
+  judgeUnubore,
+  rankUnubore,
+  revealApprox,
+  startApprox,
+  startUnubore,
+  UNUBORE_MIN,
+  unuboreOrder,
+  startRelay,
+} from "./party5";
 import type { ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, Team } from "./types";
 import { MAX_PLAYERS, NAME_MAX } from "./types";
 
@@ -681,6 +713,17 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (g.hilo && g.hilo.stage === "guess" && ctx.now >= g.hilo.endsAt) resolveHilo(g.hilo, null, ctx.rand);
       if (g.janken && g.janken.stage === "pick" && ctx.now >= g.janken.endsAt) resolveJanken(g.janken, ctx.rand);
       if (g.chicken && ctx.now >= g.chicken.bustAt) finishRound(s, ctx);
+      if (g.relay && ctx.now >= g.relay.explodesAt) finishRound(s, ctx);
+      if (g.tilt && g.tilt.stage === "play" && ctx.now >= g.tilt.endsAt) finishRound(s, ctx);
+      if (g.numtouch && ctx.now >= g.numtouch.endsAt) finishRound(s, ctx);
+      if (g.stroop) {
+        const st = g.stroop;
+        if (!st.revealed && ctx.now >= st.endsAt) revealStroop(st, ctx.now);
+        else if (st.revealed && ctx.now >= st.nextAt) {
+          if (st.index + 1 >= st.config.questions) finishRound(s, ctx);
+          else nextStroop(st, ctx.now, ctx.rand);
+        }
+      }
       return s;
     }
 
@@ -862,6 +905,184 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "kingReroll": {
+      const g = playing(s, "king");
+      const k = g.king!;
+      if (k.king !== playerId) throw new RoomError("命令を出せるのは王様だけです");
+      if (k.command) throw new RoomError("もう命令を出しました");
+      rerollKing(k, ctx.rand);
+      return s;
+    }
+
+    case "kingAnnounce": {
+      const g = playing(s, "king");
+      const k = g.king!;
+      if (k.king !== playerId) throw new RoomError("命令を出せるのは王様だけです");
+      k.command = k.draft;
+      return s;
+    }
+
+    case "kingNext": {
+      const g = playing(s, "king");
+      requireParticipant(g, playerId);
+      dealKing(g.king!, g.participants, ctx.rand);
+      return s;
+    }
+
+    case "relayPass": {
+      if (s.phase !== "playing") return s; // a late tap after the round ended
+      const g = playing(s, "relay");
+      const r = g.relay!;
+      if (ctx.now >= r.explodesAt) {
+        finishRound(s, ctx);
+        return s;
+      }
+      if (r.holder !== playerId) throw new RoomError("爆弾を持っていません");
+      passRelay(r);
+      r.topic = r.passes % 4 === 0 ? KOKON_TOPICS[Math.floor(ctx.rand() * KOKON_TOPICS.length)] : r.topic;
+      return s;
+    }
+
+    case "nyokkiResult": {
+      const g = playing(s, "nyokki");
+      requireParticipant(g, playerId);
+      const losers = [...new Set((Array.isArray(msg.losers) ? msg.losers : []).filter((id) => g.participants.includes(id)))];
+      if (losers.length === 0) throw new RoomError("負けた人を選んでください");
+      g.nyokki!.losers = losers;
+      finishRound(s, ctx);
+      return s;
+    }
+
+    case "unuboreTopic": {
+      const g = playing(s, "unubore");
+      const u = g.unubore!;
+      if (u.stage !== "topic") return s;
+      if (u.chooser !== playerId) throw new RoomError("お題を選ぶのは指名された人です");
+      const t = u.topicChoices[msg.index];
+      if (!t) throw new RoomError("お題を選び直してください");
+      u.topic = t;
+      u.stage = "vote";
+      return s;
+    }
+
+    case "unuboreSubmit": {
+      const g = playing(s, "unubore");
+      requireParticipant(g, playerId);
+      const u = g.unubore!;
+      if (u.stage !== "vote") throw new RoomError("今は投票できません");
+      const ranks = Array.isArray(msg.ranks) ? msg.ranks : [];
+      const ok =
+        ranks.length === u.picks &&
+        new Set(ranks).size === ranks.length &&
+        ranks.every((id) => g.participants.includes(id) && id !== playerId);
+      if (!ok) throw new RoomError(`自分以外から${u.picks}人を選んでください`);
+      const guess = Math.round(Number(msg.guess));
+      if (!(guess >= 1 && guess <= g.participants.length)) throw new RoomError("予想の順位を選んでください");
+      u.votes[playerId] = ranks;
+      u.guesses[playerId] = guess;
+      if (g.participants.every((id) => u.votes[id])) rankUnubore(u, g.participants);
+      return s;
+    }
+
+    case "unuboreReveal": {
+      const g = playing(s, "unubore");
+      requireParticipant(g, playerId);
+      const u = g.unubore!;
+      if (u.stage === "reveal" && u.revealed < g.participants.length) u.revealed++;
+      return s;
+    }
+
+    case "approxAnswer": {
+      const g = playing(s, "approx");
+      requireParticipant(g, playerId);
+      const a = g.approx!;
+      if (a.revealed) return s;
+      const v = Number(msg.value);
+      if (!Number.isFinite(v) || v < 0 || v > 1e12) throw new RoomError("数字を入れ直してください");
+      a.answers[playerId] = v;
+      if (g.participants.every((id) => a.answers[id] !== undefined)) revealApprox(a, g.participants);
+      return s;
+    }
+
+    case "approxNext": {
+      const g = playing(s, "approx");
+      requireParticipant(g, playerId);
+      const a = g.approx!;
+      if (!a.revealed) return s;
+      if (a.index + 1 >= a.items.length) finishRound(s, ctx);
+      else {
+        a.index++;
+        a.answers = {};
+        a.revealed = false;
+      }
+      return s;
+    }
+
+    case "tiltReady":
+    case "tiltGo": {
+      const g = playing(s, "tilt");
+      requireParticipant(g, playerId);
+      const t = g.tilt!;
+      if (t.stage !== "ready") return s;
+      if (!t.ready.includes(playerId)) t.ready.push(playerId);
+      if (msg.type === "tiltGo" || g.participants.every((id) => t.ready.includes(id))) startTiltPlay(t, ctx.now);
+      return s;
+    }
+
+    case "tiltFall": {
+      if (s.phase !== "playing") return s; // a late tap after the round ended
+      const g = playing(s, "tilt");
+      requireParticipant(g, playerId);
+      const t = g.tilt!;
+      if (t.stage !== "play" || ctx.now < t.startAt) return s;
+      if (t.falls.some((f) => f.id === playerId)) return s;
+      t.falls.push({ id: playerId, ms: Math.min(ctx.now, t.endsAt) - t.startAt });
+      if (ctx.now >= t.endsAt || t.falls.length >= g.participants.length - 1) finishRound(s, ctx);
+      return s;
+    }
+
+    case "stroopAnswer": {
+      if (s.phase !== "playing") return s; // a late tap after the round ended
+      const g = playing(s, "stroop");
+      requireParticipant(g, playerId);
+      const st = g.stroop!;
+      if (st.revealed || ctx.now < st.showAt || st.answers[playerId]) return s;
+      if (!st.q.choices.includes(msg.choice)) throw new RoomError("選び直してください");
+      st.answers[playerId] = { choice: msg.choice, ms: ctx.now - st.showAt };
+      if (g.participants.every((id) => st.answers[id])) revealStroop(st, ctx.now);
+      return s;
+    }
+
+    case "numtouchDone": {
+      if (s.phase !== "playing") return s; // a late tap after the round ended
+      const g = playing(s, "numtouch");
+      requireParticipant(g, playerId);
+      const n = g.numtouch!;
+      if (ctx.now < n.startAt || n.times[playerId] !== undefined) return s;
+      if (ctx.now <= n.endsAt) n.times[playerId] = ctx.now - n.startAt;
+      if (ctx.now > n.endsAt || g.participants.every((id) => n.times[id] !== undefined)) finishRound(s, ctx);
+      return s;
+    }
+
+    case "bananaNext": {
+      const g = playing(s, "banana");
+      requireParticipant(g, playerId);
+      const b = g.banana!;
+      b.word = pickBananaWord(b.word, ctx.rand);
+      b.round++;
+      return s;
+    }
+
+    case "bananaResult": {
+      const g = playing(s, "banana");
+      requireParticipant(g, playerId);
+      const losers = [...new Set((Array.isArray(msg.losers) ? msg.losers : []).filter((id) => g.participants.includes(id)))];
+      if (losers.length === 0) throw new RoomError("負けた人を選んでください");
+      g.banana!.losers = losers;
+      finishRound(s, ctx);
+      return s;
+    }
+
     case "numberTopic": {
       const g = playing(s, "number");
       requireParticipant(g, playerId);
@@ -955,7 +1176,15 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         finishRound(s, ctx);
         return s;
       }
-      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth) {
+      if (g.unubore && g.unubore.stage === "vote" && Object.keys(g.unubore.votes).length > 0) {
+        rankUnubore(g.unubore, g.participants);
+        return s;
+      }
+      if (g.approx && !g.approx.revealed) {
+        revealApprox(g.approx, g.participants);
+        return s;
+      }
+      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth || g.king || g.relay || g.nyokki || g.unubore || g.approx || g.tilt || g.banana || g.stroop || g.numtouch) {
         finishRound(s, ctx);
         return s;
       }
@@ -1119,6 +1348,15 @@ function specOf(g: Game): GameSpec {
   if (g.warai) return { game: "warai", config: {} };
   if (g.stealth) return { game: "stealth", config: {} };
   if (g.chinchiro) return { game: "chinchiro", config: {} };
+  if (g.king) return { game: "king", config: {} };
+  if (g.relay) return { game: "relay", config: {} };
+  if (g.nyokki) return { game: "nyokki", config: {} };
+  if (g.unubore) return { game: "unubore", config: {} };
+  if (g.approx) return { game: "approx", config: g.approx.config };
+  if (g.tilt) return { game: "tilt", config: {} };
+  if (g.banana) return { game: "banana", config: {} };
+  if (g.stroop) return { game: "stroop", config: g.stroop.config };
+  if (g.numtouch) return { game: "numtouch", config: {} };
   return { game: "timing", config: g.config };
 }
 
@@ -1150,6 +1388,15 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   warai: WARAI_MIN,
   stealth: STEALTH_MIN,
   chinchiro: CHINCHIRO_MIN,
+  king: KING_MIN,
+  relay: RELAY_MIN,
+  nyokki: NYOKKI_MIN,
+  unubore: UNUBORE_MIN,
+  approx: APPROX_MIN,
+  tilt: TILT_MIN,
+  banana: BANANA_MIN,
+  stroop: STROOP_MIN,
+  numtouch: NUMTOUCH_MIN,
 };
 
 function buildGame(spec: GameSpec): Game {
@@ -1209,6 +1456,15 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "hilo") return { ...solo, type: "hilo", hilo: startHilo([], 0, () => 0) };
   if (spec.game === "kuji") return { ...solo, type: "kuji", kuji: { config: fitKuji(spec.config, MAX_PLAYERS), deck: [], picks: {} } };
   if (spec.game === "janken") return { ...solo, type: "janken", janken: startJanken(spec.config, [], 0) };
+  if (spec.game === "stroop") return { ...solo, type: "stroop", stroop: startStroop(choose(spec.config.questions, STROOP_QUESTION_CHOICES, 5), [], 0, () => 0) };
+  if (spec.game === "numtouch") return { ...solo, type: "numtouch", numtouch: startNumTouch(0, () => 0) };
+  if (spec.game === "tilt") return { ...solo, type: "tilt", tilt: { stage: "ready", ready: [], startAt: 0, endsAt: 0, falls: [] } };
+  if (spec.game === "banana") return { ...solo, type: "banana", banana: { word: "バナナ", round: 1, losers: [] } };
+  if (spec.game === "king") return { ...solo, type: "king", king: { round: 0, king: "", numbers: {}, draft: "", command: null } };
+  if (spec.game === "relay") return { ...solo, type: "relay", relay: { order: [], holder: "", topic: "", passes: 0, startedAt: 0, explodesAt: 0 } };
+  if (spec.game === "nyokki") return { ...solo, type: "nyokki", nyokki: { losers: [] } };
+  if (spec.game === "unubore") return { ...solo, type: "unubore", unubore: startUnubore([], () => 0) };
+  if (spec.game === "approx") return { ...solo, type: "approx", approx: startApprox(choose(spec.config.questions, APPROX_QUESTION_CHOICES, 3), [], () => 0) };
   if (spec.game === "chinchiro")
     return { ...solo, type: "chinchiro", chinchiro: { parents: [], round: 0, stage: "bet", bets: {}, rolls: {}, scores: {}, history: [] } };
   if (spec.game === "warai") return { ...solo, type: "warai", warai: { order: [], index: 0, lines: [], laughs: {} } };
@@ -1285,6 +1541,13 @@ function startGame(s: RoomState, g: Game, ctx: Context) {
   if (g.chicken) g.chicken = startChicken(ctx.now, ctx.rand);
   if (g.warai) g.warai = startWarai(joined, ctx.rand);
   if (g.chinchiro) g.chinchiro = startChinchiro(joined, ctx.rand);
+  if (g.king) dealKing(g.king, joined, ctx.rand);
+  if (g.relay) g.relay = startRelay(joined, ctx.now, ctx.rand);
+  if (g.stroop) g.stroop = startStroop(g.stroop.config.questions, joined, ctx.now, ctx.rand);
+  if (g.numtouch) g.numtouch = startNumTouch(ctx.now, ctx.rand);
+  if (g.banana) g.banana = { word: pickBananaWord("", ctx.rand), round: 1, losers: [] };
+  if (g.unubore) g.unubore = startUnubore(joined, ctx.rand);
+  if (g.approx) g.approx = startApprox(g.approx.config.questions, joined, ctx.rand);
   if (g.pittari) g.pittari = startPittari(g.pittari.config, joined, (id) => findPlayer(s, id).team, ctx.rand);
   g.startedAt = ctx.now;
   s.game = g;
@@ -1338,6 +1601,24 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], ...judgePoker(g.poker, g.participants) }
                     : g.chicken
                     ? { rows: [], ...judgeChicken(g.chicken, g.participants) }
+                    : g.relay
+                    ? { rows: [], winners: g.participants.filter((id) => id !== g.relay!.holder), losers: [g.relay.holder] }
+                    : g.stroop
+                    ? { rows: [], ...judgeScores(g.stroop.scores, g.participants) }
+                    : g.numtouch
+                    ? { rows: [], ...judgeNumTouch(g.numtouch, g.participants) }
+                    : g.tilt
+                    ? { rows: [], ...judgeTilt(g.tilt, g.participants) }
+                    : g.banana
+                    ? { rows: [], winners: [], losers: g.banana.losers }
+                    : g.nyokki
+                    ? { rows: [], winners: [], losers: g.nyokki.losers }
+                    : g.unubore
+                    ? { rows: [], ...(g.unubore.stage === "reveal" ? judgeUnubore(g.unubore, g.participants) : { winners: [], losers: [] }) }
+                    : g.approx
+                    ? { rows: [], ...judgeScores(g.approx.scores, g.participants) }
+                    : g.king
+                    ? { rows: [], winners: [], losers: [] }
                     : g.chinchiro
                     ? { rows: [], ...judgeChinchiro(g.chinchiro, g.participants) }
                     : g.warai
@@ -1502,6 +1783,39 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
       return { ...gr, picks, decided: Object.keys(gr.picks) };
     });
     game = { ...game, pittari: { ...pt, groups } };
+  }
+  if (playingNow && g.king) {
+    const k = g.king;
+    const numbers: Record<string, number> = {};
+    if (viewerId && k.numbers[viewerId] !== undefined) numbers[viewerId] = k.numbers[viewerId];
+    game = { ...game, king: { ...k, numbers, draft: viewerId === k.king ? k.draft : "" } };
+  }
+  if (playingNow && g.stroop) {
+    const st = g.stroop;
+    const answers: Record<string, { choice: string; ms: number }> = {};
+    for (const [id, a] of Object.entries(st.answers)) answers[id] = st.revealed || id === viewerId ? a : { choice: "", ms: 0 };
+    game = { ...game, stroop: { ...st, answers } };
+  }
+  if (playingNow && g.relay) game = { ...game, relay: { ...g.relay, explodesAt: 0 } };
+  if (g.unubore) {
+    const u = g.unubore;
+    // Who voted for whom is never shown. Guesses and places only as each is announced.
+    const shown = new Set(u.stage === "reveal" ? unuboreOrder(u, g.participants).slice(0, state.phase === "playing" ? u.revealed : undefined) : []);
+    const pick = <T,>(m: Record<string, T>) => Object.fromEntries(Object.entries(m).filter(([id]) => shown.has(id) || id === viewerId));
+    game = {
+      ...game,
+      unubore: { ...u, votes: {}, guesses: pick(u.guesses), points: pick(u.points), lo: pick(u.lo), hi: pick(u.hi), decided: Object.keys(u.votes) },
+    };
+    if (u.stage === "reveal" && viewerId && !shown.has(viewerId)) {
+      const un = game.unubore!;
+      game = { ...game, unubore: { ...un, points: Object.fromEntries(Object.entries(un.points).filter(([id]) => id !== viewerId)), lo: Object.fromEntries(Object.entries(un.lo).filter(([id]) => id !== viewerId)), hi: Object.fromEntries(Object.entries(un.hi).filter(([id]) => id !== viewerId)) } };
+    }
+  }
+  if (g.approx) {
+    const a = g.approx;
+    const answers = a.revealed || state.phase !== "playing" ? a.answers : Object.fromEntries(Object.entries(a.answers).filter(([id]) => id === viewerId));
+    const items = a.items.map((it, i) => (i < a.index || (i === a.index && (a.revealed || state.phase !== "playing")) ? it : { ...it, answer: -1 }));
+    game = { ...game, approx: { ...a, answers, items, decided: Object.keys(a.answers) } };
   }
   if (playingNow && g.warai) {
     const w = g.warai;

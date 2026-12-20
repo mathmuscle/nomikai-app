@@ -11,7 +11,7 @@ import type { RoomState } from "../../shared/types";
 import { playCymbal, playDrumroll, playSuccess, playTap } from "../sound";
 
 /** Milliseconds left until `at`, updated often (for short countdowns). */
-function useMsLeft(at: number): number {
+export function useMsLeft(at: number): number {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 50);

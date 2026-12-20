@@ -12,7 +12,7 @@ export const HAND_LABEL: Record<Hand, string> = { rock: "グー", scissors: "チ
 export const KUJI_LABEL: Record<KujiCard, string> = { hit: "当たり", miss: "ハズレ", safe: "セーフ" };
 
 /** Sends roundTimeUp a little after the timer hits 0, then every few seconds until the server moves on. */
-function useTimeUp(left: number, active: boolean, send: RoomProps["send"]) {
+export function useTimeUp(left: number, active: boolean, send: RoomProps["send"]) {
   useEffect(() => {
     if (!active || left > 0) return;
     const first = window.setTimeout(() => send({ type: "roundTimeUp" }), 800);

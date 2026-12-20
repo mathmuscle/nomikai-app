@@ -68,6 +68,15 @@ export const GAMES: GameInfo[] = [
   { id: "warai", name: "笑ったら負け", description: "スマホに出る変なセリフを真顔で読み上げる。笑った人の負け", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: false, moods: ["hype", "talk"], available: true },
   { id: "stealth", name: "ステルス数字", description: "1〜10をこっそり選ぶ。誰とも被らない一番大きい数の人が勝ち", minMinutes: 1, maxMinutes: 1, minPlayers: 3, team: false, moods: ["brain", "hype"], available: true },
   { id: "chinchiro", name: "チンチロ", description: "サイコロ3個で親と子が勝負。賭け点を増やして一番稼いだ人の勝ち", minMinutes: 5, maxMinutes: 20, minPlayers: 2, team: false, moods: ["hype"], available: true },
+  { id: "king", name: "王様ゲーム", description: "番号は自分だけに見える。王様がスマホの命令を発表。飲めない人もできる軽い命令だけ", minMinutes: 3, maxMinutes: 20, minPlayers: 4, team: false, moods: ["talk", "hype"], available: true },
+  { id: "relay", name: "時限爆弾リレー", description: "お題に答えて爆弾をパス。いつ爆発するかは誰にもわからない", minMinutes: 1, maxMinutes: 3, minPlayers: 3, team: false, moods: ["hype", "talk"], available: true },
+  { id: "nyokki", name: "たけのこニョッキ", description: "数字を順番に言って手を上げる。かぶったら負け。スマホは結果を入力するだけ", minMinutes: 1, maxMinutes: 5, minPlayers: 4, team: false, moods: ["hype", "body"], available: true },
+  { id: "banana", name: "マジカルバナナ", description: "「〇〇といったら△△」と連想をつなぐ。スマホはお題とリズムを出すだけ", minMinutes: 1, maxMinutes: 10, minPlayers: 3, team: false, moods: ["talk", "hype"], available: true },
+  { id: "unubore", name: "自己評価ランキング", description: "お題で匿名ランキング投票。自分が何位か予想して、うぬぼれすぎた人の負け", minMinutes: 3, maxMinutes: 10, minPlayers: 4, team: false, moods: ["talk", "hype"], available: true },
+  { id: "approx", name: "だいたい当てクイズ", description: "「東京タワーの高さは？」に勘で数字を答える。一番遠い人の負け", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: false, moods: ["talk", "brain"], available: true },
+  { id: "tilt", name: "傾けバランス", description: "スマホを傾けてボールを円の中に。最初に落とした人の負け", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },
+  { id: "stroop", name: "色だまし", description: "文字と色が食い違う問題で、文字の「色」を早押し。酔うほど間違える", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype", "brain"], available: true },
+  { id: "numtouch", name: "数字タッチ", description: "バラバラの1〜20を順番にタッチ。全員同時に30秒ほどでタイム勝負", minMinutes: 1, maxMinutes: 1, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },
   { id: "roulette", name: "ルーレット指名", description: "5秒のカウントダウンで、次に話す人や乾杯の音頭をとる人を決める", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["talk", "hype"], available: true },
 ];
 

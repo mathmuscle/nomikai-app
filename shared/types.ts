@@ -16,7 +16,7 @@ export interface PlayerStats {
   losses: number;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro";
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch";
 
 export type Mode = "solo" | "team";
 
@@ -451,6 +451,119 @@ export interface ChinchiroState {
   history: ChinchiroRound[];
 }
 
+// ---- 王様ゲーム ----
+export interface KingState {
+  round: number;
+  king: string;
+  /** Everyone but the king gets a secret number. Phones see only their own. */
+  numbers: Record<string, number>;
+  /** The suggested command; only the king sees it until announced. */
+  draft: string;
+  /** The command the king announced this round. */
+  command: string | null;
+}
+
+// ---- 時限爆弾リレー ----
+export interface RelayState {
+  order: string[];
+  holder: string;
+  topic: string;
+  passes: number;
+  startedAt: number;
+  /** Hidden from phones until the result. */
+  explodesAt: number;
+}
+
+// ---- たけのこニョッキ ----
+export interface NyokkiState {
+  losers: string[];
+}
+
+// ---- 傾けバランス ----
+export interface TiltState {
+  /** ready: everyone taps 準備OK (and allows the tilt sensor). play: countdown then balancing. */
+  stage: "ready" | "play";
+  ready: string[];
+  startAt: number;
+  endsAt: number;
+  /** In falling order; ms = how long they held on. */
+  falls: { id: string; ms: number }[];
+}
+
+// ---- マジカルバナナ ----
+export interface BananaState {
+  word: string;
+  round: number;
+  losers: string[];
+}
+
+// ---- 色だまし ----
+export interface StroopQuestion {
+  /** Color ids: the word shown, the ink it's drawn in (the answer), and 4 buttons. */
+  word: string;
+  ink: string;
+  choices: string[];
+}
+export interface StroopState {
+  config: { questions: number };
+  index: number;
+  /** Phones show it from showAt. */
+  q: StroopQuestion;
+  showAt: number;
+  endsAt: number;
+  nextAt: number;
+  /** ms = time from showAt. Others' choices are hidden until revealed. */
+  answers: Record<string, { choice: string; ms: number }>;
+  revealed: boolean;
+  scores: Record<string, number>;
+}
+
+// ---- 数字タッチ ----
+export interface NumTouchState {
+  /** Same shuffled 1〜20 on every phone. */
+  layout: number[];
+  startAt: number;
+  endsAt: number;
+  /** ms from startAt to touching the last number. */
+  times: Record<string, number>;
+}
+
+// ---- 自己評価ランキング ----
+export interface UnuboreState {
+  /** topic: the chooser picks 1 of 3. vote: top picks + own place guess. reveal: announced from the bottom. */
+  stage: "topic" | "vote" | "reveal";
+  chooser: string;
+  topicChoices: string[];
+  topic: string;
+  /** How many places each person votes for (3, or 5 with 7+ players). */
+  picks: number;
+  /** voter → their top picks in order. Never shown. */
+  votes: Record<string, string[]>;
+  /** Own place guess (1 = top). Hidden until the reveal. */
+  guesses: Record<string, number>;
+  points: Record<string, number>;
+  /** Place range: tied players share lo〜hi. */
+  lo: Record<string, number>;
+  hi: Record<string, number>;
+  /** How many have been announced, lowest place first. */
+  revealed: number;
+  /** Phones only: who has voted. */
+  decided?: string[];
+}
+
+// ---- だいたい当てクイズ ----
+export interface ApproxState {
+  config: { questions: number };
+  /** The current answer is hidden (−1) until revealed. */
+  items: { q: string; unit: string; answer: number }[];
+  index: number;
+  answers: Record<string, number>;
+  revealed: boolean;
+  scores: Record<string, number>;
+  /** Phones only: who has answered. */
+  decided?: string[];
+}
+
 // ---- チキンレース ----
 export interface ChickenState {
   /** When the number starts climbing (after a 3-second countdown). */
@@ -534,6 +647,15 @@ export interface Game {
   warai?: WaraiState | null;
   stealth?: StealthState | null;
   chinchiro?: ChinchiroState | null;
+  king?: KingState | null;
+  relay?: RelayState | null;
+  nyokki?: NyokkiState | null;
+  unubore?: UnuboreState | null;
+  approx?: ApproxState | null;
+  tilt?: TiltState | null;
+  banana?: BananaState | null;
+  stroop?: StroopState | null;
+  numtouch?: NumTouchState | null;
   /** Resolved target seconds once the game starts. */
   targetSec: number | null;
   participants: string[];
@@ -571,7 +693,16 @@ export type GameSpec =
   | { game: "pittari"; config: PittariConfig }
   | { game: "warai"; config: Record<string, never> }
   | { game: "stealth"; config: Record<string, never> }
-  | { game: "chinchiro"; config: Record<string, never> };
+  | { game: "chinchiro"; config: Record<string, never> }
+  | { game: "king"; config: Record<string, never> }
+  | { game: "relay"; config: Record<string, never> }
+  | { game: "nyokki"; config: Record<string, never> }
+  | { game: "unubore"; config: Record<string, never> }
+  | { game: "approx"; config: { questions: number } }
+  | { game: "tilt"; config: Record<string, never> }
+  | { game: "banana"; config: Record<string, never> }
+  | { game: "stroop"; config: { questions: number } }
+  | { game: "numtouch"; config: Record<string, never> };
 
 export interface RoomSettings {
   /** When true, a loser may choose to drink instead of the penalty. */
@@ -660,6 +791,23 @@ export type ClientMessage =
   | { type: "chinchiroBet"; bet: number }
   | { type: "chinchiroRoll" }
   | { type: "chinchiroNext" }
+  | { type: "kingReroll" }
+  | { type: "kingAnnounce" }
+  | { type: "kingNext" }
+  | { type: "relayPass" }
+  | { type: "nyokkiResult"; losers: string[] }
+  | { type: "unuboreTopic"; index: number }
+  | { type: "unuboreSubmit"; ranks: string[]; guess: number }
+  | { type: "unuboreReveal" }
+  | { type: "approxAnswer"; value: number }
+  | { type: "approxNext" }
+  | { type: "tiltReady" }
+  | { type: "tiltGo" }
+  | { type: "tiltFall" }
+  | { type: "bananaNext" }
+  | { type: "stroopAnswer"; choice: string }
+  | { type: "numtouchDone" }
+  | { type: "bananaResult"; losers: string[] }
   /** Marks (or unmarks) someone who talked. */
   | { type: "pittariTalk"; target: string }
   | { type: "numberTopic"; index: number }

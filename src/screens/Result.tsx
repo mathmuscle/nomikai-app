@@ -9,6 +9,7 @@ import { ChinchiroResult } from "./ChinchiroPlay";
 import { HAND_LABEL, KUJI_LABEL, RankGroups } from "./PartyPlay4";
 import { chickenValue, kujiCardOf } from "../../shared/party4";
 import { useEffect } from "react";
+import { ApproxResult, NumTouchResult, RelayResult, StroopResult, TiltResult, UnuboreResult } from "./PartyPlay5";
 import { playCymbal, playDrumroll, playOut, playSuccess } from "../sound";
 
 const ROLL_MS = 1200;
@@ -95,6 +96,31 @@ export default function Result(props: RoomProps) {
         <StealthResult {...props} />
       ) : game.pittari ? (
         <PittariResult {...props} />
+      ) : game.king ? (
+        <p className="summary">王様ゲーム おつかれさま！（{game.king.round}ラウンド）</p>
+      ) : game.relay ? (
+        <>
+          <RelayResult {...props} />
+          <WinLose {...props} />
+        </>
+      ) : game.nyokki || game.banana ? (
+        <WinLose {...props} />
+      ) : game.unubore ? (
+        <UnuboreResult {...props} />
+      ) : game.approx ? (
+        <>
+          <ApproxResult {...props} />
+          <WinLose {...props} />
+        </>
+      ) : game.tilt ? (
+        <TiltResult {...props} />
+      ) : game.stroop ? (
+        <>
+          <StroopResult {...props} />
+          <WinLose {...props} />
+        </>
+      ) : game.numtouch ? (
+        <NumTouchResult {...props} />
       ) : (
         <TimingResult {...props} />
       )}

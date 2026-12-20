@@ -37,6 +37,15 @@ const TITLES: Record<GameSpec["game"], string> = {
   warai: "笑ったら負け",
   stealth: "ステルス数字",
   chinchiro: "チンチロ",
+  king: "王様ゲーム",
+  relay: "時限爆弾リレー",
+  nyokki: "たけのこニョッキ",
+  unubore: "自己評価ランキング",
+  approx: "だいたい当てクイズ",
+  tilt: "傾けバランス",
+  banana: "マジカルバナナ",
+  stroop: "色だまし",
+  numtouch: "数字タッチ",
 };
 
 export function gameTitle(spec: GameSpec): string {
@@ -95,6 +104,24 @@ export function gameSummary(spec: GameSpec): string {
       return "1〜10から1つ";
     case "pittari":
       return spec.config.mode === "team" ? "チーム戦" : "全員で協力";
+    case "king":
+      return "軽い命令だけ";
+    case "relay":
+      return "爆発は20〜60秒のどこか";
+    case "nyokki":
+      return "負けた人を入力";
+    case "banana":
+      return "お題とリズム";
+    case "unubore":
+      return "上位を匿名で投票";
+    case "approx":
+      return `${spec.config.questions}問`;
+    case "tilt":
+      return "最初に落とした人が負け";
+    case "stroop":
+      return `${spec.config.questions}問`;
+    case "numtouch":
+      return "1〜20を順番に";
     case "quiz":
       return `${spec.config.questions}問／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "timing":

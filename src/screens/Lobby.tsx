@@ -10,6 +10,7 @@ import { MINUTES_MAX, MINUTES_MIN } from "../../shared/shiritori";
 import { BOMB_TILE_CHOICES, NG_MINUTE_CHOICES, SURVEY_QUESTION_CHOICES, WOLF_MINUTE_CHOICES } from "../../shared/party";
 import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "../../shared/party3";
 import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QUIZ_QUESTION_CHOICES } from "../../shared/party2";
+import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
 import Stats from "./Stats";
 import { PlayerChip } from "./common";
 
@@ -364,6 +365,62 @@ function GameCard(props: {
         <SimpleSetup
           hint="全員が1〜10をこっそり1つ選びます。誰とも被らなかった中で一番大きい数の人が勝ち。ほかの人と被った人は負け（被りがなければ一番小さい数の人が負け）。"
           onStart={() => props.send({ type: "selectGame", game: "stealth", config: {} })}
+        />
+      )}
+      {open && game.id === "king" && (
+        <SimpleSetup
+          hint="王様を1人ランダムに決めて、ほかの人には自分だけに見える番号を配ります。王様はスマホに出る命令（飲めない人もできる軽いもの）を発表。勝ち負けはありません。"
+          onStart={() => props.send({ type: "selectGame", game: "king", config: {} })}
+        />
+      )}
+      {open && game.id === "relay" && (
+        <SimpleSetup
+          hint="爆弾を持っている人は、お題に合うものを1つ答えてボタンでパス。20〜60秒のどこかで爆発し、そのとき持っていた人の負け。"
+          onStart={() => props.send({ type: "selectGame", game: "relay", config: {} })}
+        />
+      )}
+      {open && game.id === "nyokki" && (
+        <SimpleSetup
+          hint="「1ニョッキ」「2ニョッキ」と順番に言って手を上げる。同時に言った人と最後に残った人が負け。スマホは負けた人を入力するだけです。"
+          onStart={() => props.send({ type: "selectGame", game: "nyokki", config: {} })}
+        />
+      )}
+      {open && game.id === "banana" && (
+        <SimpleSetup
+          hint="スマホに出るお題から「〇〇といったら△△」と連想をつなぐ。詰まった人が負け。リズム音も鳴らせます。"
+          onStart={() => props.send({ type: "selectGame", game: "banana", config: {} })}
+        />
+      )}
+      {open && game.id === "unubore" && (
+        <SimpleSetup
+          hint="指名された人がお題を3つから選び、全員が自分以外の上位3人（7人以上は5人）に匿名で投票。同時に自分が何位かを予想します。一番自分を高く見積もりすぎた人の負け、予想ぴったりの人の勝ち。"
+          onStart={() => props.send({ type: "selectGame", game: "unubore", config: {} })}
+        />
+      )}
+      {open && game.id === "approx" && (
+        <ChoiceSetup
+          label="問題の数" choices={APPROX_QUESTION_CHOICES} initial={3} suffix="問"
+          hint="「東京タワーの高さは？」のような数字の問題に、だいたいで答えます。一番近い人+1点、一番遠い人−1点。最後に一番点が低い人の負け。"
+          onStart={(questions) => props.send({ type: "selectGame", game: "approx", config: { questions } })}
+        />
+      )}
+      {open && game.id === "tilt" && (
+        <SimpleSetup
+          hint="スマホを傾けて、画面のボールを円の中に保つ。だんだん風が強くなります。最初に落とした人の負け。iPhoneは最初に傾きの許可が出ます。"
+          onStart={() => props.send({ type: "selectGame", game: "tilt", config: {} })}
+        />
+      )}
+      {open && game.id === "stroop" && (
+        <ChoiceSetup
+          label="問題の数" choices={STROOP_QUESTION_CHOICES} initial={5} suffix="問"
+          hint="「あお」が赤い字で出るなど、文字と色が食い違います。文字の「色」を早押しで答えよう。一番早い正解は2点、ほかの正解は1点。"
+          onStart={(questions) => props.send({ type: "selectGame", game: "stroop", config: { questions } })}
+        />
+      )}
+      {open && game.id === "numtouch" && (
+        <SimpleSetup
+          hint="バラバラに並んだ1〜20を順番にタッチ。全員同時にスタートして、一番速い人の勝ち、一番遅い人の負け。"
+          onStart={() => props.send({ type: "selectGame", game: "numtouch", config: {} })}
         />
       )}
       {open && game.id === "pittari" && <PittariSetup state={props.state} send={props.send} />}
