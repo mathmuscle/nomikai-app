@@ -2,7 +2,18 @@
 // and broadcasts the new state; keeping it pure makes it easy to test.
 
 import { judgeTiming, maxLosers, resolveTarget, TARGET_MAX } from "./timing";
-import { pickPenalty } from "./penalties";
+import { CUSTOM_MAX, DRINK_PENALTY, pickPenalty } from "./penalties";
+import {
+  chainDone,
+  currentDrawer,
+  judgeShiritori,
+  makeChains,
+  MIN_PLAYERS as SHIRITORI_MIN,
+  ROUND_CHOICES,
+  SECONDS_CHOICES,
+  toHiragana,
+  validWord,
+} from "./shiritori";
 import type { ClientMessage, Game, Player, RoomState, Team } from "./types";
 import { MAX_PLAYERS, NAME_MAX } from "./types";
 
@@ -110,24 +121,39 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     case "selectGame": {
       findPlayer(s, playerId);
       if (s.phase === "playing") throw new RoomError("ゲーム中です");
-      if (msg.game !== "timing") throw new RoomError("そのゲームはまだありません");
-      const c = msg.config;
-      const target = Number.isFinite(c.target) ? Math.round(c.target) : 0;
-      const game: Game = {
-        type: "timing",
-        config: {
-          target: target >= 1 && target <= TARGET_MAX ? target : 0,
-          loserCount: Math.max(1, Math.round(c.loserCount) || 1),
-          mode: c.mode === "team" ? "team" : "solo",
-        },
-        targetSec: null,
-        entries: {},
-        participants: [],
-        records: {},
-        result: null,
-        startedAt: null,
-      };
-      s.game = game;
+      const base = { targetSec: null, entries: {}, participants: [], records: {}, result: null, startedAt: null };
+      if (msg.game === "timing") {
+        const c = msg.config;
+        const target = Number.isFinite(c.target) ? Math.round(c.target) : 0;
+        s.game = {
+          ...base,
+          type: "timing",
+          config: {
+            target: target >= 1 && target <= TARGET_MAX ? target : 0,
+            loserCount: Math.max(1, Math.round(c.loserCount) || 1),
+            mode: c.mode === "team" ? "team" : "solo",
+          },
+          shiritori: null,
+        };
+      } else if (msg.game === "shiritori") {
+        const c = msg.config;
+        const mode = c.mode === "team" ? "team" : "solo";
+        s.game = {
+          ...base,
+          type: "shiritori",
+          config: { target: 0, loserCount: 1, mode },
+          shiritori: {
+            config: {
+              mode,
+              secondsPerTurn: SECONDS_CHOICES.includes(c.secondsPerTurn) ? c.secondsPerTurn : 60,
+              rounds: ROUND_CHOICES.includes(c.rounds) ? c.rounds : 1,
+            },
+            chains: [],
+          },
+        };
+      } else {
+        throw new RoomError("そのゲームはまだありません");
+      }
       s.phase = "entry";
       return s;
     }
@@ -147,16 +173,20 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const joined = Object.entries(g.entries)
         .filter(([id, c]) => c === "join" && present.has(id))
         .map(([id]) => id);
-      if (joined.length < 2) throw new RoomError("参加者が2人以上必要です");
+      const minPlayers = g.type === "shiritori" ? SHIRITORI_MIN : 2;
+      if (joined.length < minPlayers) throw new RoomError(`参加者が${minPlayers}人以上必要です`);
       if (g.config.mode === "team") {
         const teamOf = (id: string): Team | null => findPlayer(s, id).team;
         if (joined.some((id) => teamOf(id) === null)) throw new RoomError("チーム戦では、参加者全員がチームAかBに入ってください");
         if (!joined.some((id) => teamOf(id) === "A") || !joined.some((id) => teamOf(id) === "B"))
           throw new RoomError("チームAとチームBに1人以上ずつ必要です");
+        if (g.type === "shiritori" && ["A", "B"].some((t) => joined.filter((id) => teamOf(id) === t).length < 2))
+          throw new RoomError("絵しりとりのチーム戦は、各チーム2人以上必要です");
       }
       g.config.loserCount = Math.min(g.config.loserCount, maxLosers(joined.length));
       g.participants = joined;
-      g.targetSec = resolveTarget(g.config, ctx.rand);
+      g.targetSec = g.type === "timing" ? resolveTarget(g.config, ctx.rand) : null;
+      if (g.shiritori) g.shiritori.chains = makeChains(g.shiritori.config, joined, s.players, ctx.now, ctx.rand);
       g.records = {};
       g.result = null;
       g.startedAt = ctx.now;
@@ -166,7 +196,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
 
     case "timingSubmit": {
       const g = s.game;
-      if (s.phase !== "playing" || !g) throw new RoomError("ゲーム中ではありません");
+      if (s.phase !== "playing" || !g || g.type !== "timing") throw new RoomError("ゲーム中ではありません");
       if (!g.participants.includes(playerId)) throw new RoomError("このゲームには参加していません");
       if (g.records[playerId]) return s; // first record wins
       const ms = Math.round(Number(msg.elapsedMs));
@@ -176,9 +206,36 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "shiritoriSubmit": {
+      const g = s.game;
+      if (s.phase !== "playing" || !g?.shiritori) throw new RoomError("ゲーム中ではありません");
+      const chain = g.shiritori.chains.find((c) => currentDrawer(c) === playerId);
+      if (!chain) throw new RoomError("今はあなたの番ではありません");
+      const image = typeof msg.image === "string" && msg.image.startsWith("data:image/") ? msg.image : null;
+      if (image && image.length > 200_000) throw new RoomError("絵のデータが大きすぎます");
+      const rawWord = (msg.word ?? "").trim();
+      if (rawWord && !validWord(rawWord)) throw new RoomError("答えはひらがなかカタカナで入力してください");
+      const word = rawWord ? toHiragana(rawWord) : null;
+      chain.turns.push({ playerId, image, word, missed: !image || !word });
+      chain.turnStartedAt = ctx.now;
+      if (g.shiritori.chains.every(chainDone)) finishRound(s, ctx);
+      return s;
+    }
+
     case "closeRound": {
       findPlayer(s, playerId);
-      if (s.phase !== "playing" || !s.game) throw new RoomError("ゲーム中ではありません");
+      const g = s.game;
+      if (s.phase !== "playing" || !g) throw new RoomError("ゲーム中ではありません");
+      if (g.shiritori) {
+        // Skip whoever is drawing now (for example, a phone that went offline).
+        for (const chain of g.shiritori.chains) {
+          const drawer = currentDrawer(chain);
+          if (drawer) chain.turns.push({ playerId: drawer, image: null, word: null, missed: true });
+          chain.turnStartedAt = ctx.now;
+        }
+        if (g.shiritori.chains.every(chainDone)) finishRound(s, ctx);
+        return s;
+      }
       finishRound(s, ctx);
       return s;
     }
@@ -189,8 +246,26 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const pen = r.penalties.find((p) => p.playerId === playerId);
       if (!pen) throw new RoomError("あなたの罰ゲームはありません");
       if (pen.rerolled) throw new RoomError("引き直しは1回だけです");
-      pen.text = pickPenalty(s.settings.drinkMode, [pen.text], ctx.rand);
+      if (pen.kind !== "random") throw new RoomError("ランダムの罰ゲームだけ変更できます");
+      pen.text = pickPenalty([pen.text], ctx.rand);
       pen.rerolled = true;
+      return s;
+    }
+
+    case "penaltyDrink": {
+      const pen = myPenalty(s, playerId);
+      if (!s.settings.drinkMode) throw new RoomError("この部屋は「飲みなし」です");
+      pen.text = DRINK_PENALTY;
+      pen.kind = "drink";
+      return s;
+    }
+
+    case "penaltyCustom": {
+      const pen = myPenalty(s, playerId);
+      const text = Array.from((msg.text ?? "").replace(/\s+/g, " ").trim()).slice(0, CUSTOM_MAX).join("");
+      if (!text) throw new RoomError("罰ゲームの内容を入力してください");
+      pen.text = text;
+      pen.kind = "custom";
       return s;
     }
 
@@ -205,15 +280,25 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
   throw new RoomError("不明な操作です");
 }
 
+function myPenalty(s: RoomState, playerId: string) {
+  const r = s.game?.result;
+  if (s.phase !== "result" || !r) throw new RoomError("罰ゲームはありません");
+  const pen = r.penalties.find((p) => p.playerId === playerId);
+  if (!pen) throw new RoomError("あなたの罰ゲームはありません");
+  return pen;
+}
+
 /** Judges the round, assigns penalties and updates today's stats. */
 function finishRound(s: RoomState, ctx: Context) {
   const g = s.game!;
-  const judged = judgeTiming(g.config, g.participants, g.records, g.targetSec ?? 0, s.players);
+  const judged = g.shiritori
+    ? { rows: [], ...judgeShiritori(g.shiritori.chains, g.participants) }
+    : judgeTiming(g.config, g.participants, g.records, g.targetSec ?? 0, s.players);
   const used: string[] = [];
   const penalties = judged.losers.map((id) => {
-    const text = pickPenalty(s.settings.drinkMode, used, ctx.rand);
+    const text = pickPenalty(used, ctx.rand);
     used.push(text);
-    return { playerId: id, text, rerolled: false };
+    return { playerId: id, text, kind: "random" as const, rerolled: false };
   });
   g.result = { ...judged, penalties };
   for (const id of g.participants) {
@@ -224,4 +309,26 @@ function finishRound(s: RoomState, ctx: Context) {
   }
   s.gamesPlayed++;
   s.phase = "result";
+}
+
+/**
+ * What phones may see. During 絵しりとり, answers stay secret and only the latest drawing
+ * of each chain is sent (the next drawer needs it); everything is revealed in the result.
+ */
+export function publicView(state: RoomState): RoomState {
+  const g = state.game;
+  if (state.phase !== "playing" || !g?.shiritori) return state;
+  return {
+    ...state,
+    game: {
+      ...g,
+      shiritori: {
+        ...g.shiritori,
+        chains: g.shiritori.chains.map((c) => ({
+          ...c,
+          turns: c.turns.map((t, i) => ({ ...t, word: null, image: i === c.turns.length - 1 ? t.image : null })),
+        })),
+      },
+    },
+  };
 }

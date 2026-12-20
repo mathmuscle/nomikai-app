@@ -1,18 +1,46 @@
 import type { RoomProps } from "./RoomScreen";
 import { formatSec, nameOf } from "./common";
+import Penalties from "./Penalties";
+import type { BreakReason } from "../../shared/types";
 
-export default function Result({ state, me, send }: RoomProps) {
+const BREAK_LABEL: Record<BreakReason, string> = {
+  mismatch: "つながらない！",
+  n: "「ん」で終わり！",
+  missed: "描けなかった",
+};
+
+export default function Result(props: RoomProps) {
+  const { state, send } = props;
   const game = state.game!;
-  const r = game.result!;
-  const target = game.targetSec ?? 0;
-  const myPenalty = r.penalties.find((p) => p.playerId === me);
-  const teamOf = (id: string) => state.players.find((p) => p.id === id)?.team;
+
+  const again = () =>
+    game.shiritori
+      ? send({ type: "selectGame", game: "shiritori", config: game.shiritori.config })
+      : send({ type: "selectGame", game: "timing", config: game.config });
 
   return (
     <main className="page result">
       <h2 className="page-title tilt-banner">結果発表</h2>
-      <p className="summary">目標 {target} 秒</p>
+      {game.shiritori ? <ShiritoriResult {...props} /> : <TimingResult {...props} />}
+      <Penalties {...props} />
+      <button className="btn primary big" onClick={again}>
+        同じ設定でもう一回
+      </button>
+      <button className="btn" onClick={() => send({ type: "toLobby" })}>
+        ゲーム選び・成績に戻る
+      </button>
+    </main>
+  );
+}
 
+function TimingResult({ state, me }: RoomProps) {
+  const game = state.game!;
+  const r = game.result!;
+  const target = game.targetSec ?? 0;
+  const teamOf = (id: string) => state.players.find((p) => p.id === id)?.team;
+  return (
+    <>
+      <p className="summary">目標 {target} 秒</p>
       {r.teams && (
         <div className="team-results">
           {r.teams.map((t) => {
@@ -27,7 +55,6 @@ export default function Result({ state, me, send }: RoomProps) {
           })}
         </div>
       )}
-
       <ol className="ranking">
         {r.rows.map((row) => {
           const loser = r.losers.includes(row.playerId);
@@ -59,30 +86,56 @@ export default function Result({ state, me, send }: RoomProps) {
           );
         })}
       </ol>
+    </>
+  );
+}
 
-      {r.penalties.length > 0 && (
-        <section className="card penalties">
-          <h3 className="sticker-title tilt">罰ゲーム</h3>
-          {r.penalties.map((p) => (
-            <div key={p.playerId} className="penalty">
-              <strong>{nameOf(state, p.playerId)}</strong>
-              <span>{p.text}</span>
-            </div>
-          ))}
-          {myPenalty && !myPenalty.rerolled && (
-            <button className="btn small" onClick={() => send({ type: "reroll" })}>
-              別の罰ゲームにする（1回だけ）
-            </button>
-          )}
-        </section>
+function ShiritoriResult({ state, me }: RoomProps) {
+  const sh = state.game!.shiritori!;
+  const r = state.game!.result!;
+  const breakAt = (c: number, t: number) => r.breaks?.find((b) => b.chain === c && b.turn === t);
+  const allOk = (r.breaks ?? []).length === 0;
+
+  return (
+    <>
+      <p className="summary">{allOk ? "全部つながった！全員の勝ち" : "答え合わせ"}</p>
+      {r.teamLinks && (
+        <div className="team-results">
+          {r.teamLinks.map((t) => {
+            const won = r.winners.length > 0 && sh.chains.some((c) => c.team === t.team && r.winners.includes(c.order[0]));
+            return (
+              <div key={t.team} className={`card team-result team-${t.team} ${won ? "won" : "lost"}`}>
+                <div className="team-label">チーム{t.team}</div>
+                <div className="team-score">
+                  {t.ok}/{t.total} つながった
+                </div>
+                <div className="team-outcome">{won ? "勝ち！" : r.winners.length ? "負け" : "引き分け"}</div>
+              </div>
+            );
+          })}
+        </div>
       )}
-
-      <button className="btn primary big" onClick={() => send({ type: "selectGame", game: "timing", config: game.config })}>
-        同じ設定でもう一回
-      </button>
-      <button className="btn" onClick={() => send({ type: "toLobby" })}>
-        ゲーム選び・成績に戻る
-      </button>
-    </main>
+      {sh.chains.map((chain, c) => (
+        <section key={c} className="chain">
+          {chain.team && <h3 className={`sticker-title team-label-sticker team-${chain.team}`}>チーム{chain.team}</h3>}
+          <div className="chain-start">
+            スタート「<strong>{chain.startWord}</strong>」
+          </div>
+          {chain.turns.map((turn, t) => {
+            const br = breakAt(c, t);
+            return (
+              <div key={t} className={`chain-turn ${br ? "broken" : ""} ${turn.playerId === me ? "me" : ""}`}>
+                <div className="chain-img">{turn.image ? <img src={turn.image} alt={`${nameOf(state, turn.playerId)}の絵`} /> : <span>白紙</span>}</div>
+                <div className="chain-info">
+                  <span className="chain-name">{nameOf(state, turn.playerId)}</span>
+                  <strong className="chain-word">{turn.word ?? "（答えなし）"}</strong>
+                </div>
+                {br && <span className="mark lose">{BREAK_LABEL[br.reason]}</span>}
+              </div>
+            );
+          })}
+        </section>
+      ))}
+    </>
   );
 }

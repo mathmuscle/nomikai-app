@@ -927,3 +927,184 @@ input:focus {
   max-width: 90vw;
   text-align: center;
 }
+
+/* ---------- Penalty actions ---------- */
+.penalty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.custom-form {
+  width: 100%;
+}
+.custom-form input {
+  font-size: 16px;
+}
+
+/* ---------- 絵しりとり ---------- */
+.draw-turn {
+  gap: 14px;
+}
+.draw-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.timer {
+  font-family: var(--head);
+  font-size: 30px;
+  min-width: 64px;
+  text-align: center;
+  background: var(--mint);
+  border: var(--border);
+  box-shadow: var(--shadow);
+  border-radius: 999px;
+  padding: 2px 12px;
+}
+.timer.hurry {
+  background: var(--coral);
+  transform: rotate(-4deg);
+}
+.prompt {
+  margin: 0;
+  background: var(--yellow);
+  font-size: 17px;
+}
+.prompt strong {
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 22px;
+}
+.prev {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+.prev .sticker-title {
+  align-self: flex-start;
+}
+.prev img {
+  width: 180px;
+  height: 180px;
+  border: var(--border);
+}
+.canvas-wrap {
+  border: var(--border);
+  box-shadow: var(--shadow-lg);
+  background: #fffdf6;
+  aspect-ratio: 1;
+  width: 100%;
+}
+.canvas-wrap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.swatch {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: var(--border);
+  cursor: pointer;
+}
+.swatch.selected {
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--ink);
+}
+.now-drawing {
+  font-size: 18px;
+  margin: 0 0 10px;
+}
+.chain-card {
+  border-left: 12px solid var(--team);
+}
+.progress-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.progress-dots span {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #fffdf6;
+}
+.progress-dots span.done {
+  background: var(--ink);
+}
+.progress-dots span.now {
+  background: var(--coral);
+  animation: pulse 0.9s steps(2) infinite;
+}
+.chain {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.team-label-sticker.team-A,
+.team-label-sticker.team-B {
+  background: var(--team);
+  margin: 6px 0 0;
+  align-self: flex-start;
+}
+.chain-start {
+  align-self: flex-start;
+  background: var(--yellow);
+  border: var(--border);
+  padding: 4px 12px;
+  transform: rotate(-1.5deg);
+}
+.chain-turn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fffdf6;
+  border: var(--border);
+  box-shadow: var(--shadow);
+  padding: 8px;
+}
+.chain-turn.broken {
+  background: var(--pink);
+}
+.chain-turn.me {
+  outline: 3px dashed var(--ink);
+  outline-offset: 3px;
+}
+.chain-img {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border: 2px solid var(--ink);
+  display: grid;
+  place-items: center;
+  background: #fffdf6;
+  font-size: 13px;
+  color: var(--muted);
+}
+.chain-img img {
+  width: 100%;
+  height: 100%;
+}
+.chain-info {
+  display: flex;
+  flex-direction: column;
+}
+.chain-name {
+  font-size: 13px;
+}
+.chain-word {
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 22px;
+}

@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { applyMessage, newRoom, RoomError } from "../shared/room";
+import { applyMessage, newRoom, publicView, RoomError } from "../shared/room";
 import type { ClientMessage, RoomState, ServerMessage } from "../shared/types";
 
 interface Env {
@@ -152,7 +152,7 @@ export class Room extends DurableObject<Env> {
 
   /** The state with each player's live connection status filled in. */
   private view(closing?: WebSocket): RoomState {
-    const s = this.state!;
+    const s = publicView(this.state!);
     const online = new Set<string>();
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === closing || ws.readyState !== WebSocket.READY_STATE_OPEN) continue;

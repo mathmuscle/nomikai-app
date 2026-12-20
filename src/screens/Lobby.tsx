@@ -6,6 +6,7 @@ import { maxLosers, TARGET_MAX, TARGET_MIN } from "../../shared/timing";
 import type { Mode, Team } from "../../shared/types";
 import { NAME_MAX } from "../../shared/types";
 import { cleanName } from "../../shared/room";
+import { ROUND_CHOICES, SECONDS_CHOICES } from "../../shared/shiritori";
 import Stats from "./Stats";
 import { PlayerChip } from "./common";
 
@@ -48,9 +49,9 @@ export default function Lobby({ state, me, send }: RoomProps) {
                 checked={state.settings.drinkMode}
                 onChange={(e) => send({ type: "setSettings", settings: { drinkMode: e.target.checked } })}
               />
-              <span>罰ゲームに「飲む」を入れる</span>
+              <span>罰ゲームで「お酒を飲む」を選べる</span>
             </label>
-            <p className="hint">オフにすると、飲まない罰ゲームだけになります。</p>
+            <p className="hint">負けた人は、出た罰ゲームの代わりに「お酒を飲む」を選べます。オフにすると選べません。</p>
           </section>
         </>
       )}
@@ -231,6 +232,7 @@ function GameCard(props: {
         </div>
       </button>
       {open && game.id === "timing" && <TimingSetup playerCount={props.playerCount} send={props.send} />}
+      {open && game.id === "shiritori" && <ShiritoriSetup send={props.send} />}
     </div>
   );
 }
@@ -284,6 +286,55 @@ function TimingSetup({ playerCount, send }: { playerCount: number; send: RoomPro
           send({ type: "selectGame", game: "timing", config: { target: random ? 0 : target, loserCount, mode } })
         }
       >
+        このゲームで遊ぶ
+      </button>
+    </div>
+  );
+}
+
+function ShiritoriSetup({ send }: { send: RoomProps["send"] }) {
+  const [mode, setMode] = useState<Mode>("solo");
+  const [seconds, setSeconds] = useState(60);
+  const [rounds, setRounds] = useState(1);
+  return (
+    <div className="setup">
+      <div className="field">
+        <span>1人が描く時間</span>
+        <div className="row">
+          {SECONDS_CHOICES.map((s) => (
+            <button key={s} className={`btn small ${seconds === s ? "selected" : ""}`} onClick={() => setSeconds(s)}>
+              {s}秒
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="field">
+        <span>1人が描く回数</span>
+        <div className="row">
+          {ROUND_CHOICES.map((r) => (
+            <button key={r} className={`btn small ${rounds === r ? "selected" : ""}`} onClick={() => setRounds(r)}>
+              {r}回
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="field">
+        <span>対戦方法</span>
+        <div className="row">
+          <button className={`btn small ${mode === "solo" ? "selected" : ""}`} onClick={() => setMode("solo")}>
+            個人戦
+          </button>
+          <button className={`btn small ${mode === "team" ? "selected" : ""}`} onClick={() => setMode("team")}>
+            チーム戦
+          </button>
+        </div>
+      </div>
+      <p className="hint">
+        {mode === "solo"
+          ? "しりとりをつなげなかった人（最初の文字が違う・「ん」で終わる・描けなかった）が負け。"
+          : "チームごとに同時に描いて、たくさんつながったチームの勝ち。各チーム2人以上必要です。"}
+      </p>
+      <button className="btn primary big" onClick={() => send({ type: "selectGame", game: "shiritori", config: { mode, secondsPerTurn: seconds, rounds } })}>
         このゲームで遊ぶ
       </button>
     </div>

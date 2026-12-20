@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { applyMessage, newRoom, RoomError } from "./room";
+import { applyMessage, newRoom, publicView, RoomError } from "./room";
 import { judgeTiming, rankTiming, resolveTarget } from "./timing";
-import { DRINK_PENALTIES, SOBER_PENALTIES } from "./penalties";
+import { DRINK_PENALTY, PENALTIES } from "./penalties";
+import { connects, findBreaks, lastSound, toHiragana } from "./shiritori";
 import type { ClientMessage, RoomState, TimingConfig } from "./types";
 
 const ctx = { now: 1000, rand: () => 0.5 };
@@ -164,21 +165,115 @@ describe("penalties", () => {
     ]);
   }
 
-  it("never picks drinking penalties when drinking is off", () => {
-    for (let i = 0; i < 20; i++) {
-      const s = finished(false);
-      expect(SOBER_PENALTIES).toContain(s.game!.result!.penalties[0].text);
-    }
-    expect(DRINK_PENALTIES.every((p) => p.includes("ソフトドリンク"))).toBe(true);
+  it("picks from the list in the design doc", () => {
+    const pen = finished(true).game!.result!.penalties[0];
+    expect(PENALTIES).toContain(pen.text);
+    expect(pen.kind).toBe("random");
   });
 
-  it("lets the loser reroll once", () => {
+  it("lets the loser change it once", () => {
     let s = finished(false);
     const before = s.game!.result!.penalties[0].text;
     expect(() => applyMessage(s, "a", { type: "reroll" }, ctx)).toThrow(RoomError);
     s = applyMessage(s, "b", { type: "reroll" }, ctx);
     expect(s.game!.result!.penalties[0].text).not.toBe(before);
     expect(() => applyMessage(s, "b", { type: "reroll" }, ctx)).toThrow("1回だけ");
+  });
+
+  it("allows drinking only when drinking is on", () => {
+    expect(() => applyMessage(finished(false), "b", { type: "penaltyDrink" }, ctx)).toThrow("飲みなし");
+    const s = applyMessage(finished(true), "b", { type: "penaltyDrink" }, ctx);
+    expect(s.game!.result!.penalties[0]).toMatchObject({ text: DRINK_PENALTY, kind: "drink" });
+  });
+
+  it("lets the loser decide their own", () => {
+    const s = applyMessage(finished(false), "b", { type: "penaltyCustom", text: "  逆立ちする " }, ctx);
+    expect(s.game!.result!.penalties[0]).toMatchObject({ text: "逆立ちする", kind: "custom" });
+    expect(() => applyMessage(s, "b", { type: "penaltyCustom", text: " " }, ctx)).toThrow(RoomError);
+  });
+});
+
+describe("絵しりとり", () => {
+  const img = "data:image/png;base64,AAAA";
+  function startShiritori(names: string[], mode: "solo" | "team" = "solo") {
+    let s = roomWith(names);
+    if (mode === "team") names.forEach((n, i) => (s = applyMessage(s, n, { type: "setTeam", team: i % 2 ? "B" : "A" }, ctx)));
+    s = applyMessage(s, names[0], { type: "selectGame", game: "shiritori", config: { mode, secondsPerTurn: 60, rounds: 1 } }, ctx);
+    for (const n of names) s = applyMessage(s, n, { type: "entry", choice: "join" }, ctx);
+    return applyMessage(s, names[0], { type: "startGame" }, ctx);
+  }
+  const drawer = (s: RoomState, c = 0) => s.game!.shiritori!.chains[c].order[s.game!.shiritori!.chains[c].turns.length];
+
+  it("needs 4 people", () => {
+    expect(() => startShiritori(["a", "b", "c"])).toThrow("4人以上");
+  });
+
+  it("plays in order, hides answers, and judges breaks", () => {
+    let s = startShiritori(["a", "b", "c", "d"]);
+    const chain = s.game!.shiritori!.chains[0];
+    chain.startWord = "りんご";
+    const words = ["ゴリラ", "らっぱ", "めだか", "かばん"]; // らっぱ→めだか breaks, かばん ends in ん
+    for (const w of words) {
+      const who = drawer(s);
+      const other = s.players.find((p) => p.id !== who)!.id;
+      expect(() => applyMessage(s, other, { type: "shiritoriSubmit", image: img, word: "あ" }, ctx)).toThrow("あなたの番");
+      s = applyMessage(s, who, { type: "shiritoriSubmit", image: img, word: w }, ctx);
+      if (s.phase === "playing") {
+        const view = publicView(s).game!.shiritori!.chains[0].turns;
+        expect(view.every((t) => t.word === null)).toBe(true);
+        expect(view.slice(0, -1).every((t) => t.image === null)).toBe(true);
+        expect(view[view.length - 1].image).toBe(img);
+      }
+    }
+    expect(s.phase).toBe("result");
+    const r = s.game!.result!;
+    expect(r.breaks!.map((b) => [b.turn, b.reason])).toEqual([
+      [2, "mismatch"],
+      [3, "n"],
+    ]);
+    const order = s.game!.shiritori!.chains[0].order;
+    expect(r.losers.sort()).toEqual([order[2], order[3]].sort());
+    expect(r.winners.sort()).toEqual([order[0], order[1]].sort());
+    expect(publicView(s).game!.shiritori!.chains[0].turns[0].word).toBe("ごりら");
+  });
+
+  it("rejects non-kana answers", () => {
+    const s = startShiritori(["a", "b", "c", "d"]);
+    expect(() => applyMessage(s, drawer(s), { type: "shiritoriSubmit", image: img, word: "apple" }, ctx)).toThrow("ひらがな");
+  });
+
+  it("closing skips the current drawer as missed", () => {
+    let s = startShiritori(["a", "b", "c", "d"]);
+    const who = drawer(s);
+    s = applyMessage(s, "a", { type: "closeRound" }, ctx);
+    expect(s.game!.shiritori!.chains[0].turns[0]).toMatchObject({ playerId: who, missed: true });
+  });
+
+  it("team mode runs one chain per team and compares links", () => {
+    let s = startShiritori(["a", "b", "c", "d"], "team");
+    const chains = s.game!.shiritori!.chains;
+    expect(chains.map((c) => c.team)).toEqual(["A", "B"]);
+    chains.forEach((c) => (c.startWord = "りんご"));
+    // Team A connects both, team B breaks once.
+    const plan: Record<string, string[]> = { A: ["ごりら", "らくだ"], B: ["ごま", "いぬ"] };
+    for (let i = 0; i < 2; i++)
+      for (let c = 0; c < 2; c++) s = applyMessage(s, drawer(s, c), { type: "shiritoriSubmit", image: img, word: plan[chains[c].team!][i] }, ctx);
+    const r = s.game!.result!;
+    expect(r.teamLinks).toEqual([
+      { team: "A", ok: 2, total: 2 },
+      { team: "B", ok: 1, total: 2 },
+    ]);
+    expect(r.winners.sort()).toEqual(["a", "c"]);
+  });
+
+  it("kana helpers", () => {
+    expect(toHiragana("ゴリラ")).toBe("ごりら");
+    expect(lastSound("コーヒー")).toBe("ひ");
+    expect(lastSound("きしゃ")).toBe("や");
+    expect(connects("かば", "はと")).toBe(true);
+    expect(connects("りんご", "こま")).toBe(true);
+    expect(connects("りんご", "まり")).toBe(false);
+    expect(findBreaks([{ team: null, order: ["x"], startWord: "ねこ", turns: [{ playerId: "x", image: null, word: null, missed: true }], turnStartedAt: 0 }])[0].reason).toBe("missed");
   });
 });
 

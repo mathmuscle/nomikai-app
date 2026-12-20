@@ -7,6 +7,7 @@ import { NAME_MAX } from "../../shared/types";
 import Lobby from "./Lobby";
 import Entry from "./Entry";
 import TimingPlay from "./TimingPlay";
+import ShiritoriPlay from "./ShiritoriPlay";
 import Result from "./Result";
 
 export interface RoomProps {
@@ -77,7 +78,12 @@ export default function RoomScreen({ code }: { code: string }) {
         body = <Entry {...props} />;
         break;
       case "playing":
-        body = <TimingPlay key={state.game?.startedAt ?? 0} {...props} />;
+        body =
+          state.game?.type === "shiritori" ? (
+            <ShiritoriPlay {...props} />
+          ) : (
+            <TimingPlay key={state.game?.startedAt ?? 0} {...props} />
+          );
         break;
       case "result":
         body = <Result {...props} />;

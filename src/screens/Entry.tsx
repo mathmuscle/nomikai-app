@@ -1,5 +1,7 @@
 import type { RoomProps } from "./RoomScreen";
 import { PlayerChip } from "./common";
+import { MIN_PLAYERS as SHIRITORI_MIN } from "../../shared/shiritori";
+import type { Game } from "../../shared/types";
 
 export function timingSummary(config: { target: number; loserCount: number; mode: string }): string {
   const target = config.target ? `目標${config.target}秒` : "目標タイムはランダム";
@@ -7,16 +9,29 @@ export function timingSummary(config: { target: number; loserCount: number; mode
   return `${target}／${how}`;
 }
 
+export function gameTitle(game: Game): string {
+  return game.type === "shiritori" ? "絵しりとり" : "時間ぴったりゲーム";
+}
+
+export function gameSummary(game: Game): string {
+  if (game.shiritori) {
+    const c = game.shiritori.config;
+    return `1人${c.secondsPerTurn}秒・${c.rounds}周／${c.mode === "team" ? "チーム戦" : "個人戦"}`;
+  }
+  return timingSummary(game.config);
+}
+
 export default function Entry({ state, me, send }: RoomProps) {
   const game = state.game!;
   const mine = game.entries[me];
   const joined = state.players.filter((p) => game.entries[p.id] === "join");
   const team = game.config.mode === "team";
+  const min = game.type === "shiritori" ? SHIRITORI_MIN : 2;
 
   return (
     <main className="page entry">
-      <h2 className="page-title">時間ぴったりゲーム</h2>
-      <p className="summary">{timingSummary(game.config)}</p>
+      <h2 className="page-title">{gameTitle(game)}</h2>
+      <p className="summary">{gameSummary(game)}</p>
 
       <div className="entry-buttons">
         <button className={`btn big ${mine === "join" ? "primary" : ""}`} onClick={() => send({ type: "entry", choice: "join" })}>
@@ -40,8 +55,8 @@ export default function Entry({ state, me, send }: RoomProps) {
         {team && <p className="hint">チーム戦です。参加する人はロビーでチームAかBを選んでおいてください。</p>}
       </section>
 
-      <button className="btn primary big" onClick={() => send({ type: "startGame" })} disabled={joined.length < 2}>
-        {joined.length < 2 ? "参加者が2人以上必要です" : `${joined.length}人でスタート`}
+      <button className="btn primary big" onClick={() => send({ type: "startGame" })} disabled={joined.length < min}>
+        {joined.length < min ? `参加者が${min}人以上必要です` : `${joined.length}人でスタート`}
       </button>
       <button className="btn ghost" onClick={() => send({ type: "toLobby" })}>
         ゲーム選びに戻る
