@@ -1,9 +1,10 @@
 // Play screens for ドキドキ爆弾, ワードウルフ, NGワードゲーム and 匿名アンケート.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
 import { bombTurn, ngAlive } from "../../shared/party";
+import { playCymbal, playOut } from "../sound";
 
 /** Seconds left until `endsAt`, updated every half second. */
 export function useSecondsLeft(endsAt: number): number {
@@ -162,6 +163,14 @@ export function NgPlay({ state, me, send }: RoomProps) {
   const alive = ngAlive(n, g.participants).length;
   const isOut = (id: string) => n.out.some((o) => o.playerId === id);
 
+  // Everyone hears it when someone is called out.
+  const outCount = n.out.length;
+  const prevOut = useRef(outCount);
+  useEffect(() => {
+    if (outCount > prevOut.current) playOut();
+    prevOut.current = outCount;
+  }, [outCount]);
+
   return (
     <main className="page ngword">
       <div className="draw-head">
@@ -184,7 +193,7 @@ export function NgPlay({ state, me, send }: RoomProps) {
                   取り消す
                 </button>
               ) : (
-                <button className="btn small danger" onClick={() => send({ type: "ngOut", target: id })}>
+                <button className="btn small danger" data-sound="none" onClick={() => send({ type: "ngOut", target: id })}>
                   アウト
                 </button>
               )}
@@ -212,6 +221,10 @@ export function SurveyPlay({ state, me, send }: RoomProps) {
   const voted = Object.keys(v.votes).length;
   const last = v.history[v.history.length - 1];
   const isLast = v.index + 1 >= v.questions.length;
+
+  useEffect(() => {
+    if (v.revealed) playCymbal();
+  }, [v.revealed, v.index]);
 
   return (
     <main className="page survey">

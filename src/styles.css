@@ -1483,3 +1483,52 @@ input:focus {
 .team-assign-row .team-btn {
   min-width: 52px;
 }
+
+/* ---------- Sound on/off ---------- */
+.mute-btn {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  right: 10px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 10px 0 8px;
+  border: var(--border);
+  border-radius: 999px;
+  box-shadow: 3px 3px 0 var(--ink);
+  background: var(--mint);
+  font-family: var(--head);
+  font-size: 13px;
+  cursor: pointer;
+}
+.mute-btn.off {
+  background: var(--paper-dark);
+  color: var(--muted);
+}
+.mute-btn:active {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+.mute-note {
+  position: fixed;
+  top: calc(58px + env(safe-area-inset-top));
+  right: 10px;
+  z-index: 50;
+  max-width: 220px;
+  background: var(--yellow);
+  border: var(--border);
+  box-shadow: var(--shadow);
+  padding: 6px 10px;
+  font-size: 13px;
+  transform: rotate(-2deg);
+}
+/* Keep page content clear of the button. */
+.page {
+  padding-top: 60px;
+}
+/* 時間ぴったりゲーム: the whole screen is the tap target, so hide the button there. */
+body:has(.tap-zone) .mute-btn {
+  display: none;
+}

@@ -4,6 +4,24 @@ import Penalties from "./Penalties";
 import Stats from "./Stats";
 import { SurveyBars } from "./PartyPlay";
 import { QuizScores } from "./PartyPlay2";
+import { useEffect } from "react";
+import { playCymbal, playDrumroll, playOut, playSuccess } from "../sound";
+
+const ROLL_MS = 1200;
+
+/** Drum roll and ジャン! when the result appears, then a fanfare or a buzzer for this phone's player. */
+function useResultSound(gameKey: number | null, won: boolean, lost: boolean) {
+  useEffect(() => {
+    playDrumroll(ROLL_MS);
+    const timers = [
+      window.setTimeout(playCymbal, ROLL_MS),
+      window.setTimeout(() => (won ? playSuccess() : lost ? playOut() : undefined), ROLL_MS + 500),
+    ];
+    return () => timers.forEach((t) => window.clearTimeout(t));
+    // Only once per finished game.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameKey]);
+}
 import type { BreakReason } from "../../shared/types";
 
 const BREAK_LABEL: Record<BreakReason, string> = {
@@ -15,6 +33,7 @@ const BREAK_LABEL: Record<BreakReason, string> = {
 export default function Result(props: RoomProps) {
   const { state, me, send } = props;
   const game = state.game!;
+  useResultSound(game.startedAt, game.result!.winners.includes(me), game.result!.losers.includes(me));
 
   return (
     <main className="page result">

@@ -1,0 +1,188 @@
+// Pop sound effects made with the Web Audio API (no audio files), plus vibration and mute.
+//
+// iPhone notes: the AudioContext only starts after a user tap, so it is created/resumed on the
+// first pointerdown. iPhone Safari has no navigator.vibrate (calls are skipped safely), and with
+// the silent switch on, Web Audio stays silent too.
+
+const KEY = "nomikai:muted";
+const MASTER_VOLUME = 0.3;
+
+let ctx: AudioContext | null = null;
+let master: GainNode | null = null;
+let noise: AudioBuffer | null = null;
+let muted = readMuted();
+const listeners = new Set<(muted: boolean) => void>();
+
+function readMuted(): boolean {
+  try {
+    return localStorage.getItem(KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function isMuted(): boolean {
+  return muted;
+}
+
+export function setMuted(value: boolean) {
+  muted = value;
+  try {
+    localStorage.setItem(KEY, value ? "1" : "0");
+  } catch {}
+  listeners.forEach((fn) => fn(muted));
+  if (!muted) {
+    unlock();
+    playTap();
+  }
+}
+
+export function onMutedChange(fn: (muted: boolean) => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+/** Creates or resumes the AudioContext. Must run inside a user gesture on iOS. */
+export function unlock() {
+  try {
+    if (!ctx) {
+      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return;
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = MASTER_VOLUME;
+      master.connect(ctx.destination);
+    }
+    if (ctx.state === "suspended") void ctx.resume();
+  } catch {}
+}
+
+function ready(): AudioContext | null {
+  if (muted || !ctx || !master || ctx.state !== "running") return null;
+  return ctx;
+}
+
+export function vibrate(ms: number | number[]) {
+  if (muted) return;
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(ms);
+  } catch {}
+}
+
+/** One note with a quick attack and a smooth decay, so it pops instead of beeping. */
+function note(freq: number, start: number, length: number, type: OscillatorType = "sine", volume = 1, endFreq?: number) {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime + start;
+  const osc = c.createOscillator();
+  const gain = c.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t + length);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(volume, t + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+  osc.connect(gain).connect(master!);
+  osc.start(t);
+  osc.stop(t + length + 0.02);
+}
+
+function noiseBuffer(c: AudioContext): AudioBuffer {
+  if (!noise) {
+    noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  return noise;
+}
+
+/** A burst of filtered white noise (drum hits and the cymbal). */
+function hiss(start: number, length: number, volume: number, filterFreq: number, filterType: BiquadFilterType = "bandpass") {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime + start;
+  const src = c.createBufferSource();
+  src.buffer = noiseBuffer(c);
+  const filter = c.createBiquadFilter();
+  filter.type = filterType;
+  filter.frequency.value = filterFreq;
+  const gain = c.createGain();
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(volume, t + 0.005);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+  src.connect(filter).connect(gain).connect(master!);
+  src.start(t, Math.random() * 0.5);
+  src.stop(t + length + 0.02);
+}
+
+/** ポチッ: light tap for ordinary buttons. */
+export function playTap() {
+  note(1400, 0, 0.05, "sine", 0.6, 900);
+  vibrate(15);
+}
+
+/** ティロン♪: main actions such as starting or the next topic. */
+export function playConfirm() {
+  note(523, 0, 0.12, "triangle", 0.7);
+  note(784, 0.08, 0.22, "triangle", 0.7);
+  vibrate(20);
+}
+
+/** Fanfare for a right answer or a win: ド・ミ・ソ・ド. */
+export function playSuccess() {
+  [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.09, i === 3 ? 0.4 : 0.14, "triangle", 0.7));
+  vibrate([30, 40, 30]);
+}
+
+/** ブブッ: out, a penalty or a loss. */
+export function playOut() {
+  note(220, 0, 0.14, "sawtooth", 0.35, 180);
+  note(165, 0.17, 0.32, "sawtooth", 0.35, 110);
+  vibrate(100);
+}
+
+/** Drum roll before a result; call playCymbal() when it ends. */
+export function playDrumroll(durationMs: number) {
+  const hits = Math.max(1, Math.floor(durationMs / 45));
+  for (let i = 0; i < hits; i++) {
+    const swell = 0.25 + 0.5 * (i / hits);
+    hiss(i * 0.045, 0.06, swell, 1800);
+  }
+}
+
+/** ジャン!: noise splash plus a bright chord. */
+export function playCymbal() {
+  hiss(0, 0.9, 0.8, 6000, "highpass");
+  [523, 659, 784].forEach((f) => note(f, 0, 0.6, "triangle", 0.45));
+  vibrate(60);
+}
+
+/**
+ * Sounds for every button, set up once: primary buttons play playConfirm, others playTap.
+ * A button can choose with data-sound="none" | "confirm" | "success" | "out".
+ * Nothing plays inside the 時間ぴったりゲーム tap zone, so sound can't throw off anyone's timing.
+ */
+export function installButtonSounds() {
+  document.addEventListener(
+    "pointerdown",
+    () => {
+      unlock();
+    },
+    { capture: true },
+  );
+  document.addEventListener(
+    "click",
+    (e) => {
+      const target = e.target as HTMLElement | null;
+      const button = target?.closest("button");
+      if (!button || button.disabled || button.closest(".tap-zone") || button.classList.contains("mute-btn")) return;
+      const kind = button.dataset.sound ?? (button.classList.contains("primary") || button.classList.contains("go") ? "confirm" : "tap");
+      if (kind === "none") return;
+      if (kind === "confirm") playConfirm();
+      else if (kind === "success") playSuccess();
+      else if (kind === "out") playOut();
+      else playTap();
+    },
+    { capture: true },
+  );
+}

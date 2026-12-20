@@ -5,6 +5,7 @@ import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
 import { clock, useSecondsLeft, Watching } from "./PartyPlay";
 import { gestureScores, kokonTurn } from "../../shared/party2";
+import { playCymbal, playOut, playSuccess } from "../sound";
 import type { RoomState } from "../../shared/types";
 
 // ---------------- 価値観ナンバー ----------------
@@ -115,7 +116,7 @@ export function KokonPlay({ state, me, send }: RoomProps) {
           <button className="btn primary big huge" onClick={() => send({ type: "kokonOk" })}>
             言えた！次の人へ
           </button>
-          <button className={`btn big ${left === 0 ? "danger" : ""}`} onClick={() => send({ type: "kokonOut" })}>
+          <button className={`btn big ${left === 0 ? "danger" : ""}`} data-sound="out" onClick={() => send({ type: "kokonOut" })}>
             {left === 0 ? "時間切れ！アウト" : "言えなかった（アウト）"}
           </button>
         </>
@@ -196,7 +197,7 @@ export function GesturePlay({ state, me, send }: RoomProps) {
             <strong className="secret-word">{ge.topic}</strong>
           </div>
           <div className="gesture-btns">
-            <button className="btn primary big huge" onClick={() => send({ type: "gestureMark", result: "correct" })}>
+            <button className="btn primary big huge" data-sound="success" onClick={() => send({ type: "gestureMark", result: "correct" })}>
               正解！
             </button>
             <button className="btn big" onClick={() => send({ type: "gestureMark", result: "pass" })}>
@@ -248,6 +249,15 @@ export function QuizPlay({ state, me, send }: RoomProps) {
         .sort((a, b) => a[1].ms - b[1].ms)[0]
     : undefined;
   const isLast = q.index + 1 >= q.config.questions;
+
+  // When the answer is shown: a fanfare if you got it, a buzzer if you missed.
+  useEffect(() => {
+    if (!q.revealed) return;
+    if (!mine) playCymbal();
+    else if (mine.choice === qq.answer) playSuccess();
+    else playOut();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q.revealed, q.index]);
 
   return (
     <main className="page quiz">
