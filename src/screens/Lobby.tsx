@@ -6,7 +6,7 @@ import { maxLosers, TARGET_MAX, TARGET_MIN } from "../../shared/timing";
 import type { Mode, Team } from "../../shared/types";
 import { NAME_MAX } from "../../shared/types";
 import { cleanName, joinedPlayers } from "../../shared/room";
-import { ROUND_CHOICES, SECONDS_CHOICES } from "../../shared/shiritori";
+import { MINUTES_MAX, MINUTES_MIN } from "../../shared/shiritori";
 import { BOMB_TILE_CHOICES, NG_MINUTE_CHOICES, SURVEY_QUESTION_CHOICES, WOLF_MINUTE_CHOICES } from "../../shared/party";
 import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QUIZ_QUESTION_CHOICES } from "../../shared/party2";
 import Stats from "./Stats";
@@ -356,29 +356,12 @@ function TimingSetup({ playerCount, state, send }: { playerCount: number; state:
 
 function ShiritoriSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps["send"] }) {
   const [mode, setMode] = useState<Mode>("solo");
-  const [seconds, setSeconds] = useState(60);
-  const [rounds, setRounds] = useState(1);
+  const [minutes, setMinutes] = useState(3);
   return (
     <div className="setup">
       <div className="field">
-        <span>1人が描く時間</span>
-        <div className="row">
-          {SECONDS_CHOICES.map((s) => (
-            <button key={s} className={`btn small ${seconds === s ? "selected" : ""}`} onClick={() => setSeconds(s)}>
-              {s}秒
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="field">
-        <span>1人が描く回数</span>
-        <div className="row">
-          {ROUND_CHOICES.map((r) => (
-            <button key={r} className={`btn small ${rounds === r ? "selected" : ""}`} onClick={() => setRounds(r)}>
-              {r}回
-            </button>
-          ))}
-        </div>
+        <span>{mode === "team" ? "制限時間（チームごと）" : "制限時間（全員で）"}</span>
+        <Stepper value={minutes} min={MINUTES_MIN} max={MINUTES_MAX} onChange={setMinutes} suffix="分" />
       </div>
       <div className="field">
         <span>対戦方法</span>
@@ -393,13 +376,13 @@ function ShiritoriSetup({ state, send }: { state: RoomProps["state"]; send: Room
       </div>
       <p className="hint">
         {mode === "solo"
-          ? "しりとりをつなげなかった人（最初の文字が違う・「ん」で終わる・描けなかった）が負け。"
-          : "チームごとに同時に描いて、たくさんつながったチームの勝ち。各チーム2人以上必要です。"}
+          ? "時間がなくなるまで順番に描き続けます。描いたものの名前を書くと次の人へ。しりとりをつなげなかった人（最初の文字が違う・「ん」で終わる・白紙）が負け。"
+          : "チームごとに同時に、時間がなくなるまで順番に描き続けます。つながった枚数が多いチームの勝ち。各チーム2人以上必要です。"}
       </p>
       {mode === "team" && <TeamAssign state={state} send={send} />}
       <StartButton
         problem={mode === "team" ? teamProblem(state, 2) : null}
-        onClick={() => send({ type: "selectGame", game: "shiritori", config: { mode, secondsPerTurn: seconds, rounds } })}
+        onClick={() => send({ type: "selectGame", game: "shiritori", config: { mode, minutes } })}
       />
     </div>
   );

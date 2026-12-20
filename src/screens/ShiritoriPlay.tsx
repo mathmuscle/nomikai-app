@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf, PlayerChip } from "./common";
 import { currentDrawer, lastSound, validWord, WORD_MAX } from "../../shared/shiritori";
+import { clock, useSecondsLeft } from "./PartyPlay";
 
 const SIZE = 320;
 const COLORS = ["#1E1E24", "#FF6B4A", "#06D6A0", "#3FA7FF"];
@@ -9,6 +10,19 @@ const COLORS = ["#1E1E24", "#FF6B4A", "#06D6A0", "#3FA7FF"];
 export default function ShiritoriPlay({ state, me, send }: RoomProps) {
   const sh = state.game!.shiritori!;
   const myChainIndex = sh.chains.findIndex((c) => currentDrawer(c) === me);
+  const left = useSecondsLeft(sh.endsAt);
+
+  // When time is up, phones tell the server (it ignores this until its own clock agrees).
+  // The short wait lets the last drawer's final drawing arrive first.
+  useEffect(() => {
+    if (left > 0) return;
+    const first = window.setTimeout(() => send({ type: "shiritoriTimeUp" }), 2500);
+    const again = window.setInterval(() => send({ type: "shiritoriTimeUp" }), 4000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(again);
+    };
+  }, [left === 0, send]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (myChainIndex >= 0) {
     const chain = sh.chains[myChainIndex];
@@ -17,7 +31,7 @@ export default function ShiritoriPlay({ state, me, send }: RoomProps) {
         key={`${myChainIndex}-${chain.turns.length}`}
         prevImage={chain.turns.length ? chain.turns[chain.turns.length - 1].image : null}
         startWord={chain.turns.length ? null : chain.startWord}
-        seconds={sh.config.secondsPerTurn}
+        left={left}
         onSubmit={(image, word) => send({ type: "shiritoriSubmit", image, word })}
       />
     );
@@ -25,30 +39,31 @@ export default function ShiritoriPlay({ state, me, send }: RoomProps) {
 
   return (
     <main className="page waiting-shiritori">
-      <h2 className="page-title">絵しりとり</h2>
-      <p className="summary">描き終わったら、最後に答え合わせ</p>
+      <div className="draw-head">
+        <h2 className="page-title">絵しりとり</h2>
+        <span className={`timer wide ${left <= 30 ? "hurry" : ""}`}>{clock(left)}</span>
+      </div>
+      <p className="summary">{left > 0 ? "時間がなくなるまで描き続けよう。最後に答え合わせ" : "時間切れ！答え合わせ中…"}</p>
       {sh.chains.map((chain, i) => {
         const drawer = currentDrawer(chain);
         return (
           <section key={i} className={`card ${chain.team ? `team-${chain.team} chain-card` : ""}`}>
             {chain.team && <h3 className="sticker-title">チーム{chain.team}</h3>}
             <p className="now-drawing">
-              {drawer ? (
+              {drawer && left > 0 ? (
                 <>
-                  <strong>{nameOf(state, drawer)}</strong> さんが描いています
+                  <strong>{nameOf(state, drawer)}</strong> さんが{chain.turns.length + 1}枚目を描いています
                 </>
               ) : (
-                "描き終わりました。ほかのチームを待っています"
+                `${chain.turns.length}枚 描きました`
               )}
             </p>
             <div className="progress-dots">
-              {chain.order.map((id, j) => (
-                <span key={j} className={j < chain.turns.length ? "done" : j === chain.turns.length ? "now" : ""} />
+              {chain.turns.map((_, j) => (
+                <span key={j} className="done" />
               ))}
+              {left > 0 && <span className="now" />}
             </div>
-            <p className="hint">
-              {chain.turns.length}/{chain.order.length} 枚
-            </p>
           </section>
         );
       })}
@@ -68,10 +83,10 @@ export default function ShiritoriPlay({ state, me, send }: RoomProps) {
 function DrawTurn(props: {
   prevImage: string | null;
   startWord: string | null;
-  seconds: number;
+  left: number;
   onSubmit: (image: string, word: string) => void;
 }) {
-  const { prevImage, startWord, seconds, onSubmit } = props;
+  const { prevImage, startWord, left, onSubmit } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const last = useRef<{ x: number; y: number } | null>(null);
@@ -80,7 +95,6 @@ function DrawTurn(props: {
   const [color, setColor] = useState(COLORS[0]);
   const [eraser, setEraser] = useState(false);
   const [word, setWord] = useState("");
-  const [left, setLeft] = useState(seconds);
   const wordRef = useRef(word);
   wordRef.current = word;
 
@@ -97,19 +111,11 @@ function DrawTurn(props: {
     onSubmit(image, wordRef.current.trim());
   };
 
+  // When time runs out, a drawing that already has a name is sent so it still counts.
   useEffect(() => {
-    const started = Date.now();
-    const t = window.setInterval(() => {
-      const remain = Math.max(0, seconds - Math.floor((Date.now() - started) / 1000));
-      setLeft(remain);
-      if (remain === 0) {
-        window.clearInterval(t);
-        submit();
-      }
-    }, 250);
-    return () => window.clearInterval(t);
+    if (left === 0 && validWord(wordRef.current)) submit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seconds]);
+  }, [left === 0]);
 
   const point = (e: React.PointerEvent) => {
     const rect = canvasRef.current!.getBoundingClientRect();
@@ -158,7 +164,7 @@ function DrawTurn(props: {
     <main className="page draw-turn">
       <div className="draw-head">
         <h2 className="page-title">あなたの番！</h2>
-        <span className={`timer ${left <= 10 ? "hurry" : ""}`}>{left}</span>
+        <span className={`timer wide ${left <= 30 ? "hurry" : ""}`}>{clock(left)}</span>
       </div>
 
       {startWord ? (
@@ -207,14 +213,14 @@ function DrawTurn(props: {
       </div>
 
       <label className="field">
-        <span>描いたもの（ひらがな・カタカナ、みんなには最後まで秘密）</span>
+        <span>描いたものの名前（必須・ひらがなかカタカナ、みんなには最後まで秘密）</span>
         <input value={word} onChange={(e) => setWord(e.target.value)} maxLength={WORD_MAX} placeholder="例：ごりら" />
       </label>
       {word && !ok && <p className="error-text">ひらがなかカタカナで入力してください</p>}
       {ending === "ん" && <p className="error-text">「ん」で終わると負けです！</p>}
 
-      <button className="btn primary big" onClick={submit} disabled={!ok}>
-        描けた！次の人へ
+      <button className="btn primary big" onClick={submit} disabled={!ok || left === 0}>
+        {left === 0 ? "時間切れ" : ok ? "描けた！次の人へ" : "名前を書くと次へ進めます"}
       </button>
     </main>
   );

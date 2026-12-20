@@ -220,8 +220,10 @@ describe("絵しりとり", () => {
     if (mode === "team") names.forEach((n, i) => (s = applyMessage(s, n, { type: "setTeam", team: i % 2 ? "B" : "A" }, ctx)));
     s = applyMessage(s, names[0], { type: "openEntry", sameGame: false }, ctx);
     s = applyMessage(s, names[0], { type: "toSelect" }, ctx);
-    return applyMessage(s, names[0], { type: "selectGame", game: "shiritori", config: { mode, secondsPerTurn: 60, rounds: 1 } }, ctx);
+    return applyMessage(s, names[0], { type: "selectGame", game: "shiritori", config: { mode, minutes: 2 } }, ctx);
   }
+  const later = { ...ctx, now: ctx.now + 2 * 60_000 };
+  const timeUp = (s: RoomState) => applyMessage(s, "a", { type: "shiritoriTimeUp" }, later);
   const drawer = (s: RoomState, c = 0) => s.game!.shiritori!.chains[c].order[s.game!.shiritori!.chains[c].turns.length];
 
   it("needs 4 people", () => {
@@ -245,6 +247,10 @@ describe("絵しりとり", () => {
         expect(view[view.length - 1].image).toBe(img);
       }
     }
+    // Turns go round again until the time limit.
+    expect(s.phase).toBe("playing");
+    expect(applyMessage(s, "a", { type: "shiritoriTimeUp" }, ctx).phase).toBe("playing"); // too early: ignored
+    s = timeUp(s);
     expect(s.phase).toBe("result");
     const r = s.game!.result!;
     expect(r.breaks!.map((b) => [b.turn, b.reason])).toEqual([
@@ -257,9 +263,29 @@ describe("絵しりとり", () => {
     expect(publicView(s).game!.shiritori!.chains[0].turns[0].word).toBe("ごりら");
   });
 
-  it("rejects non-kana answers", () => {
+  it("rejects non-kana answers and requires a name", () => {
     const s = startShiritori(["a", "b", "c", "d"]);
     expect(() => applyMessage(s, drawer(s), { type: "shiritoriSubmit", image: img, word: "apple" }, ctx)).toThrow("ひらがな");
+    expect(() => applyMessage(s, drawer(s), { type: "shiritoriSubmit", image: img, word: " " }, ctx)).toThrow("名前");
+  });
+
+  it("uses one time limit for the whole chain, 1-10 minutes", () => {
+    let s = startShiritori(["a", "b", "c", "d"]);
+    expect(s.game!.shiritori!.endsAt).toBe(ctx.now + 2 * 60_000);
+    const order = s.game!.shiritori!.chains[0].order;
+    for (let i = 0; i < 5; i++) s = applyMessage(s, order[i % 4], { type: "shiritoriSubmit", image: img, word: "ごりら" }, ctx);
+    expect(s.game!.shiritori!.chains[0].turns[4].playerId).toBe(order[0]); // wrapped around
+    // A last drawing just after the limit still counts; a late one ends the game instead.
+    s = applyMessage(s, order[1], { type: "shiritoriSubmit", image: img, word: "らくだ" }, { ...ctx, now: later.now + 3000 });
+    expect(s.game!.shiritori!.chains[0].turns).toHaveLength(6);
+    s = applyMessage(s, order[2], { type: "shiritoriSubmit", image: img, word: "だるま" }, { ...ctx, now: later.now + 9000 });
+    expect(s.phase).toBe("result");
+    expect(s.game!.shiritori!.chains[0].turns).toHaveLength(6);
+    let t = roomWith(["a", "b", "c", "d"]);
+    t = applyMessage(t, "a", { type: "openEntry", sameGame: false }, ctx);
+    t = applyMessage(t, "a", { type: "toSelect" }, ctx);
+    t = applyMessage(t, "a", { type: "selectGame", game: "shiritori", config: { mode: "solo", minutes: 99 } }, ctx);
+    expect(t.game!.shiritori!.config.minutes).toBe(10);
   });
 
   it("closing skips the current drawer as missed", () => {
@@ -278,6 +304,7 @@ describe("絵しりとり", () => {
     const plan: Record<string, string[]> = { A: ["ごりら", "らくだ"], B: ["ごま", "いぬ"] };
     for (let i = 0; i < 2; i++)
       for (let c = 0; c < 2; c++) s = applyMessage(s, drawer(s, c), { type: "shiritoriSubmit", image: img, word: plan[chains[c].team!][i] }, ctx);
+    s = timeUp(s);
     const r = s.game!.result!;
     expect(r.teamLinks).toEqual([
       { team: "A", ok: 2, total: 2 },

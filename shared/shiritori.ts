@@ -4,8 +4,10 @@
 import type { Player, ShiritoriBreak, ShiritoriChain, ShiritoriConfig, Team } from "./types";
 
 export const MIN_PLAYERS = 4;
-export const SECONDS_CHOICES = [30, 60, 90];
-export const ROUND_CHOICES = [1, 2];
+export const MINUTES_MIN = 1;
+export const MINUTES_MAX = 10;
+/** A last drawing sent within this long after the time is up still counts. */
+export const GRACE_MS = 5000;
 export const WORD_MAX = 20;
 
 export const START_WORDS = ["しりとり", "りんご", "ねこ", "すいか", "たぬき", "さくら", "かめ", "うさぎ", "めがね", "とけい", "いちご", "からす"];
@@ -76,18 +78,12 @@ export function makeChains(
       : [{ team: null, ids: participants }];
   const start = START_WORDS[Math.floor(rand() * START_WORDS.length)];
   return groups.map(({ team, ids }) => {
-    const once = shuffle(ids, rand);
-    const order = Array.from({ length: config.rounds }, () => once).flat();
-    return { team, order, startWord: start, turns: [], turnStartedAt: now };
+    return { team, order: shuffle(ids, rand), startWord: start, turns: [], turnStartedAt: now };
   });
 }
 
 export function currentDrawer(chain: ShiritoriChain): string | null {
-  return chain.turns.length < chain.order.length ? chain.order[chain.turns.length] : null;
-}
-
-export function chainDone(chain: ShiritoriChain): boolean {
-  return chain.turns.length >= chain.order.length;
+  return chain.order.length ? chain.order[chain.turns.length % chain.order.length] : null;
 }
 
 /** Finds every break: a word that does not follow the previous one, a word ending in ん, or a missed turn. */
@@ -111,7 +107,7 @@ export function findBreaks(chains: ShiritoriChain[]): ShiritoriBreak[] {
 /**
  * Judges a finished game.
  * Solo: whoever broke the chain loses (wrong start sound, ending in ん, or no drawing); if nobody did, everyone wins.
- * Team: the team with more connected links wins, all its members win and the others lose.
+ * Team: the team with more connected drawings wins, all its members win and the others lose.
  */
 export function judgeShiritori(chains: ShiritoriChain[], participants: string[]) {
   const breaks = findBreaks(chains);
@@ -121,11 +117,11 @@ export function judgeShiritori(chains: ShiritoriChain[], participants: string[])
       ok: chain.turns.length - breaks.filter((b) => b.chain === c).length,
       total: chain.turns.length,
     }));
-    const rate = (x: { ok: number; total: number }) => (x.total ? x.ok / x.total : 0);
+    // Within the same time limit, the team that connected more drawings wins.
     const [a, b] = teamLinks;
     const members = (c: number) => [...new Set(chains[c].order)];
-    if (rate(a) === rate(b)) return { breaks, teamLinks, winners: [] as string[], losers: [] as string[] };
-    const win = rate(a) > rate(b) ? 0 : 1;
+    if (a.ok === b.ok) return { breaks, teamLinks, winners: [] as string[], losers: [] as string[] };
+    const win = a.ok > b.ok ? 0 : 1;
     return { breaks, teamLinks, winners: members(win), losers: members(1 - win) };
   }
   const losers = [...new Set(breaks.map((b) => chains[b.chain].turns[b.turn].playerId))];

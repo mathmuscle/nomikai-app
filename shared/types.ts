@@ -30,10 +30,8 @@ export interface TimingConfig {
 
 export interface ShiritoriConfig {
   mode: Mode;
-  /** Seconds each person has to draw. */
-  secondsPerTurn: number;
-  /** How many times each person draws. */
-  rounds: number;
+  /** Time limit for the whole chain (each team), 1-10 minutes. Players keep taking turns until it runs out. */
+  minutes: number;
 }
 
 export interface ShiritoriTurn {
@@ -48,7 +46,7 @@ export interface ShiritoriTurn {
 
 export interface ShiritoriChain {
   team: Team | null;
-  /** Drawing order (player ids, repeated for each round). */
+  /** Drawing order (player ids). It repeats until the time runs out. */
   order: string[];
   startWord: string;
   turns: ShiritoriTurn[];
@@ -59,6 +57,8 @@ export interface ShiritoriChain {
 export interface ShiritoriState {
   config: ShiritoriConfig;
   chains: ShiritoriChain[];
+  /** When the time limit ends (ms, server clock). */
+  endsAt: number;
 }
 
 export type BreakReason = "mismatch" | "n" | "missed";
@@ -321,6 +321,8 @@ export type ClientMessage =
   | { type: "timingSubmit"; elapsedMs: number }
   | { type: "closeRound" }
   | { type: "shiritoriSubmit"; image: string; word: string }
+  /** Sent by phones when the 絵しりとり timer has run out; ignored if it hasn't. */
+  | { type: "shiritoriTimeUp" }
   | { type: "bombOpen"; tile: number }
   | { type: "wolfStartVote" }
   | { type: "wolfVote"; target: string }

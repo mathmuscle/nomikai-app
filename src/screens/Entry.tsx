@@ -31,7 +31,7 @@ export function gameSummary(spec: GameSpec): string {
   switch (spec.game) {
     case "shiritori": {
       const c = spec.config;
-      return `1人${c.secondsPerTurn}秒・${c.rounds}回／${c.mode === "team" ? "チーム戦" : "個人戦"}`;
+      return `制限時間${c.minutes}分／${c.mode === "team" ? "チーム戦" : "個人戦"}`;
     }
     case "bomb":
       return `${spec.config.tiles}マス`;

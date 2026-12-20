@@ -4,13 +4,13 @@
 import { judgeTiming, maxLosers, resolveTarget, TARGET_MAX } from "./timing";
 import { CUSTOM_MAX, DRINK_PENALTY, pickPenalty } from "./penalties";
 import {
-  chainDone,
   currentDrawer,
+  GRACE_MS,
   judgeShiritori,
   makeChains,
   MIN_PLAYERS as SHIRITORI_MIN,
-  ROUND_CHOICES,
-  SECONDS_CHOICES,
+  MINUTES_MAX,
+  MINUTES_MIN,
   toHiragana,
   validWord,
 } from "./shiritori";
@@ -220,16 +220,28 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     case "shiritoriSubmit": {
       const g = s.game;
       if (s.phase !== "playing" || !g?.shiritori) throw new RoomError("ゲーム中ではありません");
+      if (ctx.now > g.shiritori.endsAt + GRACE_MS) {
+        finishRound(s, ctx); // too late: time is up, so this drawing doesn't count
+        return s;
+      }
       const chain = g.shiritori.chains.find((c) => currentDrawer(c) === playerId);
       if (!chain) throw new RoomError("今はあなたの番ではありません");
       const image = typeof msg.image === "string" && msg.image.startsWith("data:image/") ? msg.image : null;
       if (image && image.length > 200_000) throw new RoomError("絵のデータが大きすぎます");
       const rawWord = (msg.word ?? "").trim();
-      if (rawWord && !validWord(rawWord)) throw new RoomError("答えはひらがなかカタカナで入力してください");
-      const word = rawWord ? toHiragana(rawWord) : null;
-      chain.turns.push({ playerId, image, word, missed: !image || !word });
+      if (!rawWord) throw new RoomError("描いたものの名前を書いてください");
+      if (!validWord(rawWord)) throw new RoomError("答えはひらがなかカタカナで入力してください");
+      const word = toHiragana(rawWord);
+      chain.turns.push({ playerId, image, word, missed: !image });
       chain.turnStartedAt = ctx.now;
-      if (g.shiritori.chains.every(chainDone)) finishRound(s, ctx);
+      return s;
+    }
+
+    case "shiritoriTimeUp": {
+      const g = s.game;
+      // Several phones send this; only the first one after the time limit does anything.
+      if (s.phase !== "playing" || !g?.shiritori || ctx.now < g.shiritori.endsAt) return state;
+      finishRound(s, ctx);
       return s;
     }
 
@@ -460,13 +472,16 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         return s;
       }
       if (g.shiritori) {
+        if (ctx.now >= g.shiritori.endsAt) {
+          finishRound(s, ctx);
+          return s;
+        }
         // Skip whoever is drawing now (for example, a phone that went offline).
         for (const chain of g.shiritori.chains) {
           const drawer = currentDrawer(chain);
           if (drawer) chain.turns.push({ playerId: drawer, image: null, word: null, missed: true });
           chain.turnStartedAt = ctx.now;
         }
-        if (g.shiritori.chains.every(chainDone)) finishRound(s, ctx);
         return s;
       }
       finishRound(s, ctx);
@@ -604,10 +619,10 @@ function buildGame(spec: GameSpec): Game {
       shiritori: {
         config: {
           mode,
-          secondsPerTurn: SECONDS_CHOICES.includes(c.secondsPerTurn) ? c.secondsPerTurn : 60,
-          rounds: ROUND_CHOICES.includes(c.rounds) ? c.rounds : 1,
+          minutes: Math.min(MINUTES_MAX, Math.max(MINUTES_MIN, Math.round(Number(c.minutes)) || 3)),
         },
         chains: [],
+        endsAt: 0,
       },
     };
   }
@@ -662,7 +677,10 @@ function startGame(s: RoomState, g: Game, ctx: Context) {
   g.config.loserCount = Math.min(g.config.loserCount, maxLosers(joined.length));
   g.participants = joined;
   g.targetSec = g.type === "timing" ? resolveTarget(g.config, ctx.rand) : null;
-  if (g.shiritori) g.shiritori.chains = makeChains(g.shiritori.config, joined, s.players, ctx.now, ctx.rand);
+  if (g.shiritori) {
+    g.shiritori.chains = makeChains(g.shiritori.config, joined, s.players, ctx.now, ctx.rand);
+    g.shiritori.endsAt = ctx.now + g.shiritori.config.minutes * 60_000;
+  }
   if (g.bomb) g.bomb = startBomb(g.bomb.config, joined, ctx.rand);
   if (g.wordwolf) g.wordwolf = startWolf(g.wordwolf.config, joined, ctx.now, ctx.rand);
   if (g.ngword) g.ngword = startNg(g.ngword.config, joined, ctx.now, ctx.rand);
