@@ -14,7 +14,7 @@ import {
   toHiragana,
   validWord,
 } from "./shiritori";
-import type { ClientMessage, Game, Player, RoomState, Team } from "./types";
+import type { ClientMessage, Game, GameSpec, Player, RoomState, Team } from "./types";
 import { MAX_PLAYERS, NAME_MAX } from "./types";
 
 export const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
@@ -32,6 +32,8 @@ export function newRoom(code: string, now: number): RoomState {
     game: null,
     stats: {},
     gamesPlayed: 0,
+    entries: {},
+    pendingGame: null,
   };
 }
 
@@ -79,6 +81,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       }
       if (s.players.length >= MAX_PLAYERS) throw new RoomError(`この部屋は満員です（最大${MAX_PLAYERS}人）`);
       s.players.push({ id: playerId, name: uniqueName(s, playerId, name), team: null, connected: true, joinedAt: ctx.now });
+      s.entries[playerId] ??= "join";
       s.stats[playerId] ??= { played: 0, wins: 0, losses: 0 };
       return s;
     }
@@ -118,79 +121,41 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
-    case "selectGame": {
+    case "openEntry": {
       findPlayer(s, playerId);
       if (s.phase === "playing") throw new RoomError("ゲーム中です");
-      const base = { targetSec: null, entries: {}, participants: [], records: {}, result: null, startedAt: null };
-      if (msg.game === "timing") {
-        const c = msg.config;
-        const target = Number.isFinite(c.target) ? Math.round(c.target) : 0;
-        s.game = {
-          ...base,
-          type: "timing",
-          config: {
-            target: target >= 1 && target <= TARGET_MAX ? target : 0,
-            loserCount: Math.max(1, Math.round(c.loserCount) || 1),
-            mode: c.mode === "team" ? "team" : "solo",
-          },
-          shiritori: null,
-        };
-      } else if (msg.game === "shiritori") {
-        const c = msg.config;
-        const mode = c.mode === "team" ? "team" : "solo";
-        s.game = {
-          ...base,
-          type: "shiritori",
-          config: { target: 0, loserCount: 1, mode },
-          shiritori: {
-            config: {
-              mode,
-              secondsPerTurn: SECONDS_CHOICES.includes(c.secondsPerTurn) ? c.secondsPerTurn : 60,
-              rounds: ROUND_CHOICES.includes(c.rounds) ? c.rounds : 1,
-            },
-            chains: [],
-          },
-        };
-      } else {
-        throw new RoomError("そのゲームはまだありません");
-      }
+      s.pendingGame = msg.sameGame && s.game ? specOf(s.game) : null;
       s.phase = "entry";
       return s;
     }
 
     case "entry": {
       findPlayer(s, playerId);
-      if (s.phase !== "entry" || !s.game) throw new RoomError("参加を受け付けていません");
-      s.game.entries[playerId] = msg.choice === "watch" ? "watch" : "join";
+      if (s.phase !== "entry") throw new RoomError("参加を受け付けていません");
+      s.entries[playerId] = msg.choice === "watch" ? "watch" : "join";
+      return s;
+    }
+
+    case "toSelect": {
+      findPlayer(s, playerId);
+      if (s.phase !== "entry") throw new RoomError("参加を受け付けていません");
+      if (joinedPlayers(s).length < 2) throw new RoomError("参加者が2人以上必要です");
+      s.pendingGame = null;
+      s.phase = "select";
+      return s;
+    }
+
+    case "selectGame": {
+      findPlayer(s, playerId);
+      if (s.phase !== "select") throw new RoomError("今はゲームを選べません");
+      startGame(s, buildGame(msg), ctx);
       return s;
     }
 
     case "startGame": {
       findPlayer(s, playerId);
-      const g = s.game;
-      if (s.phase !== "entry" || !g) throw new RoomError("参加を受け付けていません");
-      const present = new Set(s.players.map((p) => p.id));
-      const joined = Object.entries(g.entries)
-        .filter(([id, c]) => c === "join" && present.has(id))
-        .map(([id]) => id);
-      const minPlayers = g.type === "shiritori" ? SHIRITORI_MIN : 2;
-      if (joined.length < minPlayers) throw new RoomError(`参加者が${minPlayers}人以上必要です`);
-      if (g.config.mode === "team") {
-        const teamOf = (id: string): Team | null => findPlayer(s, id).team;
-        if (joined.some((id) => teamOf(id) === null)) throw new RoomError("チーム戦では、参加者全員がチームAかBに入ってください");
-        if (!joined.some((id) => teamOf(id) === "A") || !joined.some((id) => teamOf(id) === "B"))
-          throw new RoomError("チームAとチームBに1人以上ずつ必要です");
-        if (g.type === "shiritori" && ["A", "B"].some((t) => joined.filter((id) => teamOf(id) === t).length < 2))
-          throw new RoomError("絵しりとりのチーム戦は、各チーム2人以上必要です");
-      }
-      g.config.loserCount = Math.min(g.config.loserCount, maxLosers(joined.length));
-      g.participants = joined;
-      g.targetSec = g.type === "timing" ? resolveTarget(g.config, ctx.rand) : null;
-      if (g.shiritori) g.shiritori.chains = makeChains(g.shiritori.config, joined, s.players, ctx.now, ctx.rand);
-      g.records = {};
-      g.result = null;
-      g.startedAt = ctx.now;
-      s.phase = "playing";
+      if (s.phase !== "entry" || !s.pendingGame) throw new RoomError("先にゲームを選んでください");
+      startGame(s, buildGame(s.pendingGame), ctx);
       return s;
     }
 
@@ -273,11 +238,79 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       findPlayer(s, playerId);
       if (s.phase === "playing") throw new RoomError("ゲーム中は戻れません。先に「締め切る」を押してください");
       s.phase = "lobby";
-      s.game = null;
+      s.pendingGame = null;
       return s;
     }
   }
   throw new RoomError("不明な操作です");
+}
+
+/** Players who chose to play in the current participation check. */
+export function joinedPlayers(s: RoomState): string[] {
+  return s.players.filter((p) => s.entries[p.id] !== "watch").map((p) => p.id);
+}
+
+function specOf(g: Game): GameSpec {
+  return g.shiritori ? { game: "shiritori", config: g.shiritori.config } : { game: "timing", config: g.config };
+}
+
+function buildGame(spec: GameSpec): Game {
+  const base = { targetSec: null, participants: [], records: {}, result: null, startedAt: null };
+  if (spec.game === "timing") {
+    const c = spec.config;
+    const target = Number.isFinite(c.target) ? Math.round(c.target) : 0;
+    return {
+      ...base,
+      type: "timing",
+      config: {
+        target: target >= 1 && target <= TARGET_MAX ? target : 0,
+        loserCount: Math.max(1, Math.round(c.loserCount) || 1),
+        mode: c.mode === "team" ? "team" : "solo",
+      },
+      shiritori: null,
+    };
+  }
+  if (spec.game === "shiritori") {
+    const c = spec.config;
+    const mode = c.mode === "team" ? "team" : "solo";
+    return {
+      ...base,
+      type: "shiritori",
+      config: { target: 0, loserCount: 1, mode },
+      shiritori: {
+        config: {
+          mode,
+          secondsPerTurn: SECONDS_CHOICES.includes(c.secondsPerTurn) ? c.secondsPerTurn : 60,
+          rounds: ROUND_CHOICES.includes(c.rounds) ? c.rounds : 1,
+        },
+        chains: [],
+      },
+    };
+  }
+  throw new RoomError("そのゲームはまだありません");
+}
+
+/** Checks the player count and teams, then starts the game with everyone who chose to play. */
+function startGame(s: RoomState, g: Game, ctx: Context) {
+  const joined = joinedPlayers(s);
+  const minPlayers = g.type === "shiritori" ? SHIRITORI_MIN : 2;
+  if (joined.length < minPlayers) throw new RoomError(`このゲームは参加者が${minPlayers}人以上必要です`);
+  if (g.config.mode === "team") {
+    const teamOf = (id: string): Team | null => findPlayer(s, id).team;
+    if (joined.some((id) => teamOf(id) === null)) throw new RoomError("チーム戦では、参加者全員がチームAかBに入ってください");
+    if (!joined.some((id) => teamOf(id) === "A") || !joined.some((id) => teamOf(id) === "B"))
+      throw new RoomError("チームAとチームBに1人以上ずつ必要です");
+    if (g.type === "shiritori" && ["A", "B"].some((t) => joined.filter((id) => teamOf(id) === t).length < 2))
+      throw new RoomError("絵しりとりのチーム戦は、各チーム2人以上必要です");
+  }
+  g.config.loserCount = Math.min(g.config.loserCount, maxLosers(joined.length));
+  g.participants = joined;
+  g.targetSec = g.type === "timing" ? resolveTarget(g.config, ctx.rand) : null;
+  if (g.shiritori) g.shiritori.chains = makeChains(g.shiritori.config, joined, s.players, ctx.now, ctx.rand);
+  g.startedAt = ctx.now;
+  s.game = g;
+  s.pendingGame = null;
+  s.phase = "playing";
 }
 
 function myPenalty(s: RoomState, playerId: string) {

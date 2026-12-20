@@ -1108,3 +1108,19 @@ input:focus {
   font-weight: 400;
   font-size: 22px;
 }
+
+.bottom-tabs .go {
+  background: var(--coral);
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 15px;
+}
+.bottom-tabs button.active:not(.go) {
+  background: var(--yellow);
+}
+.next-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--mint);
+}

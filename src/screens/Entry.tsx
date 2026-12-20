@@ -1,37 +1,44 @@
 import type { RoomProps } from "./RoomScreen";
 import { PlayerChip } from "./common";
+import { joinedPlayers } from "../../shared/room";
 import { MIN_PLAYERS as SHIRITORI_MIN } from "../../shared/shiritori";
-import type { Game } from "../../shared/types";
+import type { GameSpec, TimingConfig } from "../../shared/types";
 
-export function timingSummary(config: { target: number; loserCount: number; mode: string }): string {
+export function timingSummary(config: TimingConfig): string {
   const target = config.target ? `目標${config.target}秒` : "目標タイムはランダム";
   const how = config.mode === "team" ? "チーム戦" : `個人戦・負け${config.loserCount}人`;
   return `${target}／${how}`;
 }
 
-export function gameTitle(game: Game): string {
-  return game.type === "shiritori" ? "絵しりとり" : "時間ぴったりゲーム";
+export function gameTitle(spec: GameSpec): string {
+  return spec.game === "shiritori" ? "絵しりとり" : "時間ぴったりゲーム";
 }
 
-export function gameSummary(game: Game): string {
-  if (game.shiritori) {
-    const c = game.shiritori.config;
-    return `1人${c.secondsPerTurn}秒・${c.rounds}周／${c.mode === "team" ? "チーム戦" : "個人戦"}`;
+export function gameSummary(spec: GameSpec): string {
+  if (spec.game === "shiritori") {
+    const c = spec.config;
+    return `1人${c.secondsPerTurn}秒・${c.rounds}回／${c.mode === "team" ? "チーム戦" : "個人戦"}`;
   }
-  return timingSummary(game.config);
+  return timingSummary(spec.config);
 }
 
+/** 参加確認: everyone picks 参加 or 見学. Last round's choice is already selected. */
 export default function Entry({ state, me, send }: RoomProps) {
-  const game = state.game!;
-  const mine = game.entries[me];
-  const joined = state.players.filter((p) => game.entries[p.id] === "join");
-  const team = game.config.mode === "team";
-  const min = game.type === "shiritori" ? SHIRITORI_MIN : 2;
+  const pending = state.pendingGame;
+  const mine = state.entries[me] ?? "join";
+  const joined = joinedPlayers(state).length;
+  const min = pending?.game === "shiritori" ? SHIRITORI_MIN : 2;
 
   return (
     <main className="page entry">
-      <h2 className="page-title">{gameTitle(game)}</h2>
-      <p className="summary">{gameSummary(game)}</p>
+      <h2 className="page-title">参加確認</h2>
+      {pending ? (
+        <p className="summary">
+          {gameTitle(pending)}（{gameSummary(pending)}）をもう一回
+        </p>
+      ) : (
+        <p className="summary">次のゲームに参加する？</p>
+      )}
 
       <div className="entry-buttons">
         <button className={`btn big ${mine === "join" ? "primary" : ""}`} onClick={() => send({ type: "entry", choice: "join" })}>
@@ -44,22 +51,32 @@ export default function Entry({ state, me, send }: RoomProps) {
 
       <section className="card">
         <h3 className="sticker-title">
-          参加 <span className="count">{joined.length}人</span>
+          参加 <span className="count">{joined}人</span>
         </h3>
         <div className="chips">
-          {state.players.map((p) => {
-            const c = game.entries[p.id];
-            return <PlayerChip key={p.id} player={p} me={me} note={c === "join" ? "参加" : c === "watch" ? "見学" : "未回答"} />;
-          })}
+          {state.players.map((p) => (
+            <PlayerChip key={p.id} player={p} me={me} note={state.entries[p.id] === "watch" ? "見学" : "参加"} />
+          ))}
         </div>
-        {team && <p className="hint">チーム戦です。参加する人はロビーでチームAかBを選んでおいてください。</p>}
+        <p className="hint">前回の選択がそのまま入っています。変えたい人だけ押してください。</p>
       </section>
 
-      <button className="btn primary big" onClick={() => send({ type: "startGame" })} disabled={joined.length < min}>
-        {joined.length < min ? `参加者が${min}人以上必要です` : `${joined.length}人でスタート`}
-      </button>
+      {pending ? (
+        <>
+          <button className="btn primary big" onClick={() => send({ type: "startGame" })} disabled={joined < min}>
+            {joined < min ? `参加者が${min}人以上必要です` : `${joined}人でスタート`}
+          </button>
+          <button className="btn" onClick={() => send({ type: "toSelect" })} disabled={joined < 2}>
+            別のゲームにする
+          </button>
+        </>
+      ) : (
+        <button className="btn primary big" onClick={() => send({ type: "toSelect" })} disabled={joined < 2}>
+          {joined < 2 ? "参加者が2人以上必要です" : `${joined}人でゲームを選ぶ`}
+        </button>
+      )}
       <button className="btn ghost" onClick={() => send({ type: "toLobby" })}>
-        ゲーム選びに戻る
+        待合室に戻る
       </button>
     </main>
   );

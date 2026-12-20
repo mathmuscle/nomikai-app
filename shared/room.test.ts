@@ -19,9 +19,10 @@ function roomWith(names: string[]): RoomState {
 }
 
 function startTiming(s: RoomState, ids: string[], config: TimingConfig = { target: 10, loserCount: 1, mode: "solo" }) {
-  s = applyMessage(s, ids[0], { type: "selectGame", game: "timing", config }, ctx);
-  for (const id of ids) s = applyMessage(s, id, { type: "entry", choice: "join" }, ctx);
-  return applyMessage(s, ids[0], { type: "startGame" }, ctx);
+  s = applyMessage(s, ids[0], { type: "openEntry", sameGame: false }, ctx);
+  for (const p of s.players) s = applyMessage(s, p.id, { type: "entry", choice: ids.includes(p.id) ? "join" : "watch" }, ctx);
+  s = applyMessage(s, ids[0], { type: "toSelect" }, ctx);
+  return applyMessage(s, ids[0], { type: "selectGame", game: "timing", config }, ctx);
 }
 
 describe("joining", () => {
@@ -51,12 +52,38 @@ describe("joining", () => {
 });
 
 describe("timing game", () => {
-  it("needs two participants", () => {
+  it("needs two participants before choosing a game", () => {
     let s = roomWith(["a", "b"]);
-    s = applyMessage(s, "a", { type: "selectGame", game: "timing", config: { target: 5, loserCount: 1, mode: "solo" } }, ctx);
-    s = applyMessage(s, "a", { type: "entry", choice: "join" }, ctx);
+    s = applyMessage(s, "a", { type: "openEntry", sameGame: false }, ctx);
+    expect(s.entries).toEqual({ a: "join", b: "join" });
     s = applyMessage(s, "b", { type: "entry", choice: "watch" }, ctx);
-    expect(() => applyMessage(s, "a", { type: "startGame" }, ctx)).toThrow("2人以上");
+    expect(() => applyMessage(s, "a", { type: "toSelect" }, ctx)).toThrow("2人以上");
+  });
+
+  it("continuing the same game goes back to the participation check and keeps choices", () => {
+    let s = startTiming(roomWith(["a", "b", "c"]), ["a", "b"]);
+    s = run(s, [
+      ["a", { type: "timingSubmit", elapsedMs: 10000 }],
+      ["b", { type: "timingSubmit", elapsedMs: 9000 }],
+    ]);
+    s = applyMessage(s, "c", { type: "openEntry", sameGame: true }, ctx);
+    expect(s.phase).toBe("entry");
+    expect(s.pendingGame).toMatchObject({ game: "timing", config: { target: 10 } });
+    expect(s.entries.c).toBe("watch");
+    s = applyMessage(s, "c", { type: "entry", choice: "join" }, ctx);
+    s = applyMessage(s, "c", { type: "startGame" }, ctx);
+    expect(s.phase).toBe("playing");
+    expect(s.game!.participants.sort()).toEqual(["a", "b", "c"]);
+  });
+
+  it("choosing another game goes to game selection", () => {
+    let s = startTiming(roomWith(["a", "b"]), ["a", "b"]);
+    s = applyMessage(s, "a", { type: "closeRound" }, ctx);
+    s = applyMessage(s, "a", { type: "openEntry", sameGame: false }, ctx);
+    expect(s.pendingGame).toBeNull();
+    expect(() => applyMessage(s, "a", { type: "startGame" }, ctx)).toThrow("ゲームを選んで");
+    s = applyMessage(s, "a", { type: "toSelect" }, ctx);
+    expect(s.phase).toBe("select");
   });
 
   it("finishes when everyone records, ranks, and updates stats", () => {
@@ -78,14 +105,7 @@ describe("timing game", () => {
   });
 
   it("watchers are not counted", () => {
-    let s = roomWith(["a", "b", "c"]);
-    s = applyMessage(s, "a", { type: "selectGame", game: "timing", config: { target: 5, loserCount: 1, mode: "solo" } }, ctx);
-    s = run(s, [
-      ["a", { type: "entry", choice: "join" }],
-      ["b", { type: "entry", choice: "join" }],
-      ["c", { type: "entry", choice: "watch" }],
-      ["a", { type: "startGame" }],
-    ]);
+    let s = startTiming(roomWith(["a", "b", "c"]), ["a", "b"], { target: 5, loserCount: 1, mode: "solo" });
     expect(s.game!.participants).toEqual(["a", "b"]);
     expect(() => applyMessage(s, "c", { type: "timingSubmit", elapsedMs: 5000 }, ctx)).toThrow(RoomError);
     s = run(s, [
@@ -198,9 +218,9 @@ describe("絵しりとり", () => {
   function startShiritori(names: string[], mode: "solo" | "team" = "solo") {
     let s = roomWith(names);
     if (mode === "team") names.forEach((n, i) => (s = applyMessage(s, n, { type: "setTeam", team: i % 2 ? "B" : "A" }, ctx)));
-    s = applyMessage(s, names[0], { type: "selectGame", game: "shiritori", config: { mode, secondsPerTurn: 60, rounds: 1 } }, ctx);
-    for (const n of names) s = applyMessage(s, n, { type: "entry", choice: "join" }, ctx);
-    return applyMessage(s, names[0], { type: "startGame" }, ctx);
+    s = applyMessage(s, names[0], { type: "openEntry", sameGame: false }, ctx);
+    s = applyMessage(s, names[0], { type: "toSelect" }, ctx);
+    return applyMessage(s, names[0], { type: "selectGame", game: "shiritori", config: { mode, secondsPerTurn: 60, rounds: 1 } }, ctx);
   }
   const drawer = (s: RoomState, c = 0) => s.game!.shiritori!.chains[c].order[s.game!.shiritori!.chains[c].turns.length];
 

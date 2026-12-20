@@ -1,6 +1,7 @@
 import type { RoomProps } from "./RoomScreen";
 import { formatSec, nameOf } from "./common";
 import Penalties from "./Penalties";
+import Stats from "./Stats";
 import type { BreakReason } from "../../shared/types";
 
 const BREAK_LABEL: Record<BreakReason, string> = {
@@ -10,24 +11,27 @@ const BREAK_LABEL: Record<BreakReason, string> = {
 };
 
 export default function Result(props: RoomProps) {
-  const { state, send } = props;
+  const { state, me, send } = props;
   const game = state.game!;
-
-  const again = () =>
-    game.shiritori
-      ? send({ type: "selectGame", game: "shiritori", config: game.shiritori.config })
-      : send({ type: "selectGame", game: "timing", config: game.config });
 
   return (
     <main className="page result">
       <h2 className="page-title tilt-banner">結果発表</h2>
       {game.shiritori ? <ShiritoriResult {...props} /> : <TimingResult {...props} />}
       <Penalties {...props} />
-      <button className="btn primary big" onClick={again}>
-        同じ設定でもう一回
-      </button>
-      <button className="btn" onClick={() => send({ type: "toLobby" })}>
-        ゲーム選び・成績に戻る
+      <Stats state={state} me={me} />
+      <section className="card next-step">
+        <h3 className="sticker-title tilt">次はどうする？</h3>
+        <button className="btn primary big" onClick={() => send({ type: "openEntry", sameGame: true })}>
+          同じゲームを続ける
+        </button>
+        <button className="btn big" onClick={() => send({ type: "openEntry", sameGame: false })}>
+          別のゲームにする
+        </button>
+        <p className="hint">どちらも参加確認に進みます。</p>
+      </section>
+      <button className="btn ghost" onClick={() => send({ type: "toLobby" })}>
+        待合室に戻る
       </button>
     </main>
   );

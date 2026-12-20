@@ -4,7 +4,7 @@ import { getSavedName, saveName, useRoom } from "../useRoom";
 import { cleanName } from "../../shared/room";
 import type { ClientMessage, RoomState } from "../../shared/types";
 import { NAME_MAX } from "../../shared/types";
-import Lobby from "./Lobby";
+import Lobby, { GamePicker } from "./Lobby";
 import Entry from "./Entry";
 import TimingPlay from "./TimingPlay";
 import ShiritoriPlay from "./ShiritoriPlay";
@@ -76,6 +76,16 @@ export default function RoomScreen({ code }: { code: string }) {
         break;
       case "entry":
         body = <Entry {...props} />;
+        break;
+      case "select":
+        body = (
+          <main className="page">
+            <GamePicker {...props} />
+            <button className="btn ghost" onClick={() => send({ type: "openEntry", sameGame: false })}>
+              参加確認に戻る
+            </button>
+          </main>
+        );
         break;
       case "playing":
         body =

@@ -5,15 +5,16 @@ import { DURATIONS, MOODS, recommend, type Duration, type GameInfo, type Mood } 
 import { maxLosers, TARGET_MAX, TARGET_MIN } from "../../shared/timing";
 import type { Mode, Team } from "../../shared/types";
 import { NAME_MAX } from "../../shared/types";
-import { cleanName } from "../../shared/room";
+import { cleanName, joinedPlayers } from "../../shared/room";
 import { ROUND_CHOICES, SECONDS_CHOICES } from "../../shared/shiritori";
 import Stats from "./Stats";
 import { PlayerChip } from "./common";
 
-type LobbyTab = "games" | "members" | "stats";
+type LobbyTab = "members" | "stats";
 
+/** 待合室: invite people, set names and teams, then move on to the participation check. */
 export default function Lobby({ state, me, send }: RoomProps) {
-  const [tab, setTab] = useState<LobbyTab>(state.players.length <= 1 ? "members" : "games");
+  const [tab, setTab] = useState<LobbyTab>("members");
   const self = state.players.find((p) => p.id === me)!;
 
   return (
@@ -27,8 +28,6 @@ export default function Lobby({ state, me, send }: RoomProps) {
           {state.players.length}人
         </button>
       </header>
-
-      {tab === "games" && <GamePicker {...{ state, me, send }} />}
 
       {tab === "members" && (
         <>
@@ -61,7 +60,6 @@ export default function Lobby({ state, me, send }: RoomProps) {
       <nav className="bottom-tabs">
         {(
           [
-            ["games", "ゲーム"],
             ["members", "メンバー"],
             ["stats", "成績"],
           ] as [LobbyTab, string][]
@@ -70,6 +68,9 @@ export default function Lobby({ state, me, send }: RoomProps) {
             {label}
           </button>
         ))}
+        <button className="go" onClick={() => send({ type: "openEntry", sameGame: false })}>
+          ゲームを始める
+        </button>
       </nav>
     </main>
   );
@@ -151,15 +152,18 @@ function MyPanel({ name, team, send }: { name: string; team: Team | null; send: 
   );
 }
 
-function GamePicker({ state, send }: RoomProps) {
+/** ゲーム選び: recommends games for the people who chose to play. */
+export function GamePicker({ state, send }: RoomProps) {
   const [duration, setDuration] = useState<Duration>(3);
   const [mood, setMood] = useState<Mood | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const games = recommend(duration, state.players.length, mood);
+  const playing = joinedPlayers(state).length;
+  const games = recommend(duration, playing, mood);
 
   return (
     <section className="picker">
       <h2 className="page-title">何して遊ぶ？</h2>
+      <p className="summary">{playing}人で遊ぶ</p>
       <p className="label">遊べる時間</p>
       <div className="segmented">
         {DURATIONS.map((d) => (
@@ -190,7 +194,7 @@ function GamePicker({ state, send }: RoomProps) {
           recommended={i === 0 && g.available}
           open={selected === g.id}
           onOpen={() => setSelected(selected === g.id ? null : g.id)}
-          playerCount={state.players.length}
+          playerCount={playing}
           send={send}
         />
       ))}

@@ -118,14 +118,16 @@ export interface Game {
   shiritori: ShiritoriState | null;
   /** Resolved target seconds once the game starts. */
   targetSec: number | null;
-  entries: Record<string, EntryChoice>;
   participants: string[];
   records: Record<string, TimingRecord>;
   result: GameResult | null;
   startedAt: number | null;
 }
 
-export type Phase = "lobby" | "entry" | "playing" | "result";
+/** 待合室 → 参加確認 → ゲーム選び → ゲーム → 結果 (→ 参加確認 again). */
+export type Phase = "lobby" | "entry" | "select" | "playing" | "result";
+
+export type GameSpec = { game: "timing"; config: TimingConfig } | { game: "shiritori"; config: ShiritoriConfig };
 
 export interface RoomSettings {
   /** When true, a loser may choose to drink instead of the penalty. */
@@ -142,6 +144,10 @@ export interface RoomState {
   game: Game | null;
   stats: Record<string, PlayerStats>;
   gamesPlayed: number;
+  /** Who plays in the next game. Kept between rounds so people only change it when they want to. */
+  entries: Record<string, EntryChoice>;
+  /** Set when the group chose "同じゲームを続ける": starts right after the participation check. */
+  pendingGame: GameSpec | null;
 }
 
 // ---- Messages ----
@@ -154,7 +160,9 @@ export type ClientMessage =
   | { type: "setSettings"; settings: Partial<RoomSettings> }
   | { type: "selectGame"; game: "timing"; config: TimingConfig }
   | { type: "selectGame"; game: "shiritori"; config: ShiritoriConfig }
+  | { type: "openEntry"; sameGame: boolean }
   | { type: "entry"; choice: EntryChoice }
+  | { type: "toSelect" }
   | { type: "startGame" }
   | { type: "timingSubmit"; elapsedMs: number }
   | { type: "closeRound" }

@@ -72,6 +72,11 @@ export class Room extends DurableObject<Env> {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
       this.state = (await ctx.storage.get<RoomState>("state")) ?? null;
+      // Rooms saved before the participation-check flow existed.
+      if (this.state) {
+        this.state.entries ??= {};
+        this.state.pendingGame ??= null;
+      }
     });
   }
 
