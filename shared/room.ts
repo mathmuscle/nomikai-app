@@ -1503,6 +1503,15 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "abortGame": {
+      findPlayer(s, playerId);
+      if (s.phase !== "playing") throw new RoomError("ゲーム中ではありません");
+      s.game = null;
+      s.pendingGame = null;
+      s.phase = "entry";
+      return s;
+    }
+
     case "closeRound": {
       findPlayer(s, playerId);
       const g = s.game;

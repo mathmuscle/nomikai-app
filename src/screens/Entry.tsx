@@ -18,7 +18,7 @@ const TITLES: Record<GameSpec["game"], string> = {
   ngword: "NGワードゲーム",
   survey: "匿名アンケート",
   number: "価値観ナンバー",
-  kokon: "古今東西",
+  kokon: "古今東西（山手線ゲーム）",
   gesture: "ジェスチャー当て",
   quiz: "早押しクイズ",
   match: "以心伝心",

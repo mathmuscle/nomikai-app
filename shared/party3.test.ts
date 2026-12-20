@@ -124,6 +124,15 @@ describe("山手線・指スマ・ルーレット", () => {
     expect(s.game!.result!.winners).toEqual(["a", "c"]);
   });
 
+  it("abortGame goes back to entry without recording a result", () => {
+    let s = started(["a", "b"], { game: "yamanote", config: {} });
+    const before = s.gamesPlayed;
+    s = send(s, "b", { type: "abortGame" });
+    expect(s.phase).toBe("entry");
+    expect(s.game).toBeNull();
+    expect(s.gamesPlayed).toBe(before);
+  });
+
   it("指スマ records the entered winners and losers", () => {
     let s = started(["a", "b", "c"], { game: "yubi", config: {} });
     expect(() => send(s, "a", { type: "yubiResult", winners: [], losers: [] })).toThrow();

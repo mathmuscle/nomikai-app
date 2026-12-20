@@ -964,6 +964,7 @@ export type ClientMessage =
   | { type: "startGame" }
   | { type: "timingSubmit"; elapsedMs: number }
   | { type: "closeRound" }
+  | { type: "abortGame" }
   | { type: "shiritoriSubmit"; image: string; word: string }
   /** Sent by phones when the 絵しりとり timer has run out; ignored if it hasn't. */
   | { type: "shiritoriTimeUp" }

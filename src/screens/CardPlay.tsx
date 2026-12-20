@@ -214,7 +214,7 @@ export function NanaPlay({ state, me, send }: RoomProps) {
 export function NanaResult(props: RoomProps) {
   const n = props.state.game!.nana!;
   const order = nanaRanking(n);
-  return <Ranking state={props.state} me={props.me} order={order} label={(i) => (n.busted.includes(order[i]) ? "アウト" : i < n.finished.length ? "あがり" : "手札が残った")} />;
+  return <Ranking state={props.state} me={props.me} order={order} label={(i) => (n.busted.includes(order[i]) ? "アウト" : i < n.finished.length ? "あがり" : i === 0 ? "最後まで残った" : "手札が残った")} />;
 }
 
 // ---------------- ダウト ----------------

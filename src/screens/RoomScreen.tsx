@@ -260,6 +260,7 @@ export default function RoomScreen({ code }: { code: string }) {
       {status === "reconnecting" && <div className="banner">再接続中…</div>}
       {error && <div className="toast">{error}</div>}
       {body}
+      {inRoom && state?.phase === "playing" && <AbortBar onAbort={() => send({ type: "abortGame" })} />}
     </>
   );
 }
@@ -290,5 +291,31 @@ function NameForm({ initial, code, onSubmit }: { initial: string; code: string; 
         </button>
       </form>
     </main>
+  );
+}
+
+/** Stops the current game for everyone (a dead phone, or the group wants to stop). Two taps so it is not hit by accident. */
+function AbortBar({ onAbort }: { onAbort: () => void }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <div className="abort-bar" onPointerDown={(e) => e.stopPropagation()}>
+      {asking ? (
+        <div className="abort-ask card">
+          <p>ゲームを中断して、参加確認に戻りますか？（勝ち負けは記録されません）</p>
+          <div className="abort-buttons">
+            <button className="btn danger" onClick={onAbort}>
+              中断する
+            </button>
+            <button className="btn" onClick={() => setAsking(false)}>
+              続ける
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button className="btn ghost small" onClick={() => setAsking(true)}>
+          ゲームを中断
+        </button>
+      )}
+    </div>
   );
 }

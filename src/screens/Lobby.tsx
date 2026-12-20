@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import type { RoomProps } from "./RoomScreen";
 import { bestOf, DURATIONS, KINDS, recommend, type Duration, type GameInfo, type Kind } from "../games";
@@ -15,6 +15,7 @@ import { ATO_QUESTION_CHOICES } from "../../shared/party6";
 import { HOI_ROUND_CHOICES } from "../../shared/party7";
 import Stats from "./Stats";
 import { PlayerChip } from "./common";
+import { playCymbal, playDrumroll } from "../sound";
 
 type LobbyTab = "members" | "stats";
 
@@ -165,6 +166,34 @@ export function GamePicker({ state, send }: RoomProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const playing = joinedPlayers(state).length;
   const games = recommend(duration, playing, kind);
+  const [spinName, setSpinName] = useState<string | null>(null);
+  const spinning = useRef(false);
+
+  // おまかせ: names flash by like a roulette, then one game is picked and opened.
+  const omakase = () => {
+    const pool = games.filter((g) => g.available);
+    if (!pool.length || spinning.current) return;
+    spinning.current = true;
+    setSelected(null);
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    const total = 2200;
+    playDrumroll(total);
+    const started = Date.now();
+    const tick = () => {
+      const t = Date.now() - started;
+      if (t >= total) {
+        setSpinName(pick.name);
+        playCymbal();
+        spinning.current = false;
+        setSelected(pick.id);
+        window.setTimeout(() => document.getElementById(`game-${pick.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 600);
+        return;
+      }
+      setSpinName(pool[Math.floor(Math.random() * pool.length)].name);
+      window.setTimeout(tick, 60 + (t / total) * 200);
+    };
+    tick();
+  };
 
   return (
     <section className="picker">
@@ -190,6 +219,20 @@ export function GamePicker({ state, send }: RoomProps) {
         ))}
       </div>
       <p className="hint">{playing}人で遊べるゲームだけを、おすすめ人数に合うものから並べています。</p>
+
+      {games.some((g) => g.available) && (
+        <div className="omakase">
+          <button className="btn primary big" onClick={omakase}>
+            おまかせ（ルーレットで選ぶ）
+          </button>
+          {spinName && (
+            <div className="card omakase-card tilt">
+              <span className="sticker-title">次のゲームは…</span>
+              <strong>{spinName}</strong>
+            </div>
+          )}
+        </div>
+      )}
 
       {games.length === 0 && <p className="hint">この時間・人数・タイプで遊べるゲームはありません。</p>}
       {games.map((g, i) => (
@@ -222,6 +265,7 @@ function GameCard(props: {
   const { game, recommended, open, onOpen } = props;
   return (
     <div
+      id={`game-${game.id}`}
       className={`game-card ${recommended ? "hero" : `variant-${props.index % 3}`} ${game.available ? "" : "disabled"} ${open ? "open" : ""}`}
     >
       <button className="game-head" onClick={game.available ? onOpen : undefined} disabled={!game.available}>

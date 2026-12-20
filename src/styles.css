@@ -2731,3 +2731,40 @@ button.ng-row.pick {
   cursor: pointer;
   justify-content: space-between;
 }
+.abort-bar {
+  display: flex;
+  justify-content: center;
+  padding: 18px 16px calc(28px + env(safe-area-inset-bottom));
+}
+.abort-ask {
+  max-width: 420px;
+  width: 100%;
+  padding: 14px;
+  text-align: center;
+}
+.abort-ask p {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+.abort-buttons {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.omakase {
+  display: grid;
+  gap: 14px;
+  margin: 8px 0 18px;
+}
+.omakase-card {
+  padding: 22px 14px 16px;
+  text-align: center;
+  background: var(--yellow);
+  position: relative;
+}
+.omakase-card strong {
+  font-family: "Dela Gothic One", sans-serif;
+  font-size: 24px;
+  display: block;
+  margin-top: 6px;
+}
