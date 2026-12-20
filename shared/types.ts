@@ -16,7 +16,7 @@ export interface PlayerStats {
   losses: number;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch";
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory";
 
 export type Mode = "solo" | "team";
 
@@ -528,6 +528,67 @@ export interface NumTouchState {
   times: Record<string, number>;
 }
 
+// ---- スマホ積み木 ----
+export interface StackState {
+  order: string[];
+  /** Turn count; the holder is order[turn % order.length]. */
+  turn: number;
+  /** Bottom first. x and w are out of 100. */
+  blocks: { x: number; w: number; by: string; perfect?: boolean }[];
+  turnStartAt: number;
+  turnEndsAt: number;
+  /** One back-and-forth of the moving block, in ms. Shorter as the tower grows. */
+  periodMs: number;
+  collapsed: { id: string; x: number } | null;
+}
+
+// ---- スロット勝負 ----
+export interface SlotState {
+  /** Each player's finished spins (3 reels each). */
+  spins: Record<string, string[][]>;
+}
+
+// ---- だるまさんストップ ----
+export interface DarumaState {
+  startAt: number;
+  endsAt: number;
+  /** ms after startAt when the light flips; green first. */
+  switches: number[];
+  progress: Record<string, number>;
+  resets: Record<string, number>;
+  /** ms from startAt to reaching the goal. */
+  finished: Record<string, number>;
+}
+
+// ---- 後出しジャンケン ----
+export interface AtoState {
+  config: { questions: number };
+  index: number;
+  q: { hand: Hand; order: "win" | "lose" | "draw"; answer: Hand };
+  showAt: number;
+  endsAt: number;
+  nextAt: number;
+  answers: Record<string, { hand: Hand; ms: number }>;
+  revealed: boolean;
+  scores: Record<string, number>;
+}
+
+// ---- みんなで神経衰弱 ----
+export interface MemoryState {
+  /** Card faces. Phones only see faces that are up or taken. */
+  deck: string[];
+  /** card index → who took it. */
+  owner: Record<number, string>;
+  /** Up to 2 cards face up this turn. */
+  flipped: number[];
+  order: string[];
+  turn: number;
+  /** show: a miss is on screen until hideAt. */
+  stage: "pick" | "show";
+  hideAt: number;
+  turnEndsAt: number;
+}
+
 // ---- 自己評価ランキング ----
 export interface UnuboreState {
   /** topic: the chooser picks 1 of 3. vote: top picks + own place guess. reveal: announced from the bottom. */
@@ -656,6 +717,11 @@ export interface Game {
   banana?: BananaState | null;
   stroop?: StroopState | null;
   numtouch?: NumTouchState | null;
+  stack?: StackState | null;
+  slot?: SlotState | null;
+  daruma?: DarumaState | null;
+  ato?: AtoState | null;
+  memory?: MemoryState | null;
   /** Resolved target seconds once the game starts. */
   targetSec: number | null;
   participants: string[];
@@ -702,7 +768,12 @@ export type GameSpec =
   | { game: "tilt"; config: Record<string, never> }
   | { game: "banana"; config: Record<string, never> }
   | { game: "stroop"; config: { questions: number } }
-  | { game: "numtouch"; config: Record<string, never> };
+  | { game: "numtouch"; config: Record<string, never> }
+  | { game: "stack"; config: Record<string, never> }
+  | { game: "slot"; config: Record<string, never> }
+  | { game: "daruma"; config: Record<string, never> }
+  | { game: "ato"; config: { questions: number } }
+  | { game: "memory"; config: Record<string, never> };
 
 export interface RoomSettings {
   /** When true, a loser may choose to drink instead of the penalty. */
@@ -807,6 +878,12 @@ export type ClientMessage =
   | { type: "bananaNext" }
   | { type: "stroopAnswer"; choice: string }
   | { type: "numtouchDone" }
+  | { type: "stackDrop"; x: number }
+  | { type: "slotResult"; reels: string[] }
+  | { type: "darumaProgress"; progress: number; resets: number }
+  | { type: "darumaDone" }
+  | { type: "atoAnswer"; hand: Hand }
+  | { type: "memoryFlip"; index: number }
   | { type: "bananaResult"; losers: string[] }
   /** Marks (or unmarks) someone who talked. */
   | { type: "pittariTalk"; target: string }

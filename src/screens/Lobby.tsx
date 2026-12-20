@@ -11,6 +11,7 @@ import { BOMB_TILE_CHOICES, NG_MINUTE_CHOICES, SURVEY_QUESTION_CHOICES, WOLF_MIN
 import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "../../shared/party3";
 import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QUIZ_QUESTION_CHOICES } from "../../shared/party2";
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
+import { ATO_QUESTION_CHOICES } from "../../shared/party6";
 import Stats from "./Stats";
 import { PlayerChip } from "./common";
 
@@ -421,6 +422,37 @@ function GameCard(props: {
         <SimpleSetup
           hint="バラバラに並んだ1〜20を順番にタッチ。全員同時にスタートして、一番速い人の勝ち、一番遅い人の負け。"
           onStart={() => props.send({ type: "selectGame", game: "numtouch", config: {} })}
+        />
+      )}
+      {open && game.id === "stack" && (
+        <SimpleSetup
+          hint="順番に、左右に動くブロックをタップで落として積み上げます。はみ出した分は削れて細くなり、下の段から外して崩した人の負け。"
+          onStart={() => props.send({ type: "selectGame", game: "stack", config: {} })}
+        />
+      )}
+      {open && game.id === "slot" && (
+        <SimpleSetup
+          hint="自分のスマホでスロットを3回まわし、リールを1つずつ止めます。合計点が一番高い人の勝ち、一番低い人の負け。"
+          onStart={() => props.send({ type: "selectGame", game: "slot", config: {} })}
+        />
+      )}
+      {open && game.id === "daruma" && (
+        <SimpleSetup
+          hint="画面が緑の間だけ長押しで前に進み、赤になったらすぐ指を離す。赤で触っていたらスタートに戻されます。一番早くゴールした人の勝ち、一番遅れた人の負け。"
+          onStart={() => props.send({ type: "selectGame", game: "daruma", config: {} })}
+        />
+      )}
+      {open && game.id === "ato" && (
+        <ChoiceSetup
+          label="問題の数" choices={ATO_QUESTION_CHOICES} initial={5} suffix="問"
+          hint="「グー」と「勝て！」のように出るので、正しい手を早押し。一番早い正解は2点、ほかの正解は1点、まちがいは−1点。"
+          onStart={(questions) => props.send({ type: "selectGame", game: "ato", config: { questions } })}
+        />
+      )}
+      {open && game.id === "memory" && (
+        <SimpleSetup
+          hint="全員のスマホに同じカードが並びます。順番に2枚めくってペアを探し、そろったらもう1回。取ったペアが一番少ない人の負け。"
+          onStart={() => props.send({ type: "selectGame", game: "memory", config: {} })}
         />
       )}
       {open && game.id === "pittari" && <PittariSetup state={props.state} send={props.send} />}

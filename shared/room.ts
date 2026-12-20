@@ -142,6 +142,34 @@ import {
   startChinchiro,
 } from "./chinchiro";
 import {
+  ATO_MIN,
+  ATO_QUESTION_CHOICES,
+  DARUMA_GOAL,
+  DARUMA_MIN,
+  dropStack,
+  flipMemory,
+  judgeDaruma,
+  MEMORY_MIN,
+  MEMORY_TURN_MS,
+  memoryDone,
+  memoryPairs,
+  memoryTurn,
+  nextAto,
+  revealAto,
+  settleMemory,
+  SLOT_MIN,
+  SLOT_SPINS,
+  SLOT_SYMBOLS,
+  slotTotal,
+  STACK_MIN,
+  stackHolder,
+  stackX,
+  startAto,
+  startDaruma,
+  startMemory,
+  startStack,
+} from "./party6";
+import {
   BANANA_MIN,
   judgeNumTouch,
   nextStroop,
@@ -172,7 +200,7 @@ import {
   unuboreOrder,
   startRelay,
 } from "./party5";
-import type { ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, Team } from "./types";
+import type { AtoState, ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, Team } from "./types";
 import { MAX_PLAYERS, NAME_MAX } from "./types";
 
 export const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
@@ -716,6 +744,30 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (g.relay && ctx.now >= g.relay.explodesAt) finishRound(s, ctx);
       if (g.tilt && g.tilt.stage === "play" && ctx.now >= g.tilt.endsAt) finishRound(s, ctx);
       if (g.numtouch && ctx.now >= g.numtouch.endsAt) finishRound(s, ctx);
+      if (g.daruma && ctx.now >= g.daruma.endsAt) finishRound(s, ctx);
+      if (g.stack && !g.stack.collapsed && ctx.now >= g.stack.turnEndsAt) {
+        // Time's up: the block drops wherever it is.
+        const st = g.stack;
+        const top = st.blocks[st.blocks.length - 1];
+        if (dropStack(st, stackX(ctx.now - st.turnStartAt, top.w, st.periodMs), ctx.now)) finishRound(s, ctx);
+      }
+      if (g.memory) {
+        const m = g.memory;
+        if (m.stage === "show" && ctx.now >= m.hideAt) settleMemory(m, ctx.now);
+        else if (m.stage === "pick" && ctx.now >= m.turnEndsAt) {
+          m.flipped = [];
+          m.turn++;
+          m.turnEndsAt = ctx.now + MEMORY_TURN_MS;
+        }
+      }
+      if (g.ato) {
+        const a = g.ato;
+        if (!a.revealed && ctx.now >= a.endsAt) revealAto(a, ctx.now);
+        else if (a.revealed && ctx.now >= a.nextAt) {
+          if (a.index + 1 >= a.config.questions) finishRound(s, ctx);
+          else nextAto(a, ctx.now, ctx.rand);
+        }
+      }
       if (g.stroop) {
         const st = g.stroop;
         if (!st.revealed && ctx.now >= st.endsAt) revealStroop(st, ctx.now);
@@ -1064,6 +1116,79 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "stackDrop": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "stack");
+      const st = g.stack!;
+      if (st.collapsed) return s;
+      if (stackHolder(st) !== playerId) throw new RoomError("あなたの番ではありません");
+      if (ctx.now < st.turnStartAt) return s;
+      const x = Number(msg.x);
+      if (!Number.isFinite(x)) throw new RoomError("もう一度タップしてください");
+      if (dropStack(st, x, ctx.now)) finishRound(s, ctx);
+      return s;
+    }
+
+    case "slotResult": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "slot");
+      requireParticipant(g, playerId);
+      const sl = g.slot!;
+      const reels = Array.isArray(msg.reels) ? msg.reels : [];
+      if (reels.length !== 3 || !reels.every((r) => SLOT_SYMBOLS.includes(r))) throw new RoomError("もう一度回してください");
+      const mine = (sl.spins[playerId] ??= []);
+      if (mine.length >= SLOT_SPINS) return s;
+      mine.push(reels);
+      if (g.participants.every((id) => (sl.spins[id]?.length ?? 0) >= SLOT_SPINS)) finishRound(s, ctx);
+      return s;
+    }
+
+    case "darumaProgress":
+    case "darumaDone": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "daruma");
+      requireParticipant(g, playerId);
+      const d = g.daruma!;
+      if (ctx.now < d.startAt || d.finished[playerId] !== undefined) return s;
+      if (msg.type === "darumaDone") {
+        d.progress[playerId] = DARUMA_GOAL;
+        d.finished[playerId] = Math.min(ctx.now, d.endsAt) - d.startAt;
+      } else {
+        d.progress[playerId] = Math.max(0, Math.min(DARUMA_GOAL - 0.01, Number(msg.progress) || 0));
+        d.resets[playerId] = Math.max(0, Math.round(Number(msg.resets) || 0));
+      }
+      if (ctx.now >= d.endsAt || g.participants.every((id) => d.finished[id] !== undefined)) finishRound(s, ctx);
+      return s;
+    }
+
+    case "atoAnswer": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "ato");
+      requireParticipant(g, playerId);
+      const a = g.ato!;
+      if (a.revealed || ctx.now < a.showAt || a.answers[playerId]) return s;
+      if (!["rock", "scissors", "paper"].includes(msg.hand)) throw new RoomError("選び直してください");
+      a.answers[playerId] = { hand: msg.hand, ms: ctx.now - a.showAt };
+      if (g.participants.every((id) => a.answers[id])) revealAto(a, ctx.now);
+      return s;
+    }
+
+    case "memoryFlip": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "memory");
+      const m = g.memory!;
+      if (m.stage === "show") {
+        if (ctx.now < m.hideAt) return s;
+        settleMemory(m, ctx.now);
+      }
+      if (memoryTurn(m) !== playerId) throw new RoomError("あなたの番ではありません");
+      const i = Math.round(Number(msg.index));
+      if (!(i >= 0 && i < m.deck.length) || m.owner[i] !== undefined || m.flipped.includes(i)) return s;
+      flipMemory(m, i, ctx.now);
+      if (memoryDone(m)) finishRound(s, ctx);
+      return s;
+    }
+
     case "bananaNext": {
       const g = playing(s, "banana");
       requireParticipant(g, playerId);
@@ -1184,7 +1309,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         revealApprox(g.approx, g.participants);
         return s;
       }
-      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth || g.king || g.relay || g.nyokki || g.unubore || g.approx || g.tilt || g.banana || g.stroop || g.numtouch) {
+      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth || g.king || g.relay || g.nyokki || g.unubore || g.approx || g.tilt || g.banana || g.stroop || g.numtouch || g.stack || g.slot || g.daruma || g.ato || g.memory) {
         finishRound(s, ctx);
         return s;
       }
@@ -1357,6 +1482,11 @@ function specOf(g: Game): GameSpec {
   if (g.banana) return { game: "banana", config: {} };
   if (g.stroop) return { game: "stroop", config: g.stroop.config };
   if (g.numtouch) return { game: "numtouch", config: {} };
+  if (g.stack) return { game: "stack", config: {} };
+  if (g.slot) return { game: "slot", config: {} };
+  if (g.daruma) return { game: "daruma", config: {} };
+  if (g.ato) return { game: "ato", config: g.ato.config };
+  if (g.memory) return { game: "memory", config: {} };
   return { game: "timing", config: g.config };
 }
 
@@ -1397,6 +1527,11 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   banana: BANANA_MIN,
   stroop: STROOP_MIN,
   numtouch: NUMTOUCH_MIN,
+  stack: STACK_MIN,
+  slot: SLOT_MIN,
+  daruma: DARUMA_MIN,
+  ato: ATO_MIN,
+  memory: MEMORY_MIN,
 };
 
 function buildGame(spec: GameSpec): Game {
@@ -1456,6 +1591,11 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "hilo") return { ...solo, type: "hilo", hilo: startHilo([], 0, () => 0) };
   if (spec.game === "kuji") return { ...solo, type: "kuji", kuji: { config: fitKuji(spec.config, MAX_PLAYERS), deck: [], picks: {} } };
   if (spec.game === "janken") return { ...solo, type: "janken", janken: startJanken(spec.config, [], 0) };
+  if (spec.game === "stack") return { ...solo, type: "stack", stack: startStack([], 0, () => 0) };
+  if (spec.game === "slot") return { ...solo, type: "slot", slot: { spins: {} } };
+  if (spec.game === "daruma") return { ...solo, type: "daruma", daruma: startDaruma([], 0, () => 0) };
+  if (spec.game === "ato") return { ...solo, type: "ato", ato: startAto(choose(spec.config.questions, ATO_QUESTION_CHOICES, 5), [], 0, () => 0) };
+  if (spec.game === "memory") return { ...solo, type: "memory", memory: startMemory([], 0, () => 0) };
   if (spec.game === "stroop") return { ...solo, type: "stroop", stroop: startStroop(choose(spec.config.questions, STROOP_QUESTION_CHOICES, 5), [], 0, () => 0) };
   if (spec.game === "numtouch") return { ...solo, type: "numtouch", numtouch: startNumTouch(0, () => 0) };
   if (spec.game === "tilt") return { ...solo, type: "tilt", tilt: { stage: "ready", ready: [], startAt: 0, endsAt: 0, falls: [] } };
@@ -1543,6 +1683,11 @@ function startGame(s: RoomState, g: Game, ctx: Context) {
   if (g.chinchiro) g.chinchiro = startChinchiro(joined, ctx.rand);
   if (g.king) dealKing(g.king, joined, ctx.rand);
   if (g.relay) g.relay = startRelay(joined, ctx.now, ctx.rand);
+  if (g.stack) g.stack = startStack(joined, ctx.now, ctx.rand);
+  if (g.slot) g.slot = { spins: {} };
+  if (g.daruma) g.daruma = startDaruma(joined, ctx.now, ctx.rand);
+  if (g.ato) g.ato = startAto(g.ato.config.questions, joined, ctx.now, ctx.rand);
+  if (g.memory) g.memory = startMemory(joined, ctx.now, ctx.rand);
   if (g.stroop) g.stroop = startStroop(g.stroop.config.questions, joined, ctx.now, ctx.rand);
   if (g.numtouch) g.numtouch = startNumTouch(ctx.now, ctx.rand);
   if (g.banana) g.banana = { word: pickBananaWord("", ctx.rand), round: 1, losers: [] };
@@ -1603,6 +1748,16 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], ...judgeChicken(g.chicken, g.participants) }
                     : g.relay
                     ? { rows: [], winners: g.participants.filter((id) => id !== g.relay!.holder), losers: [g.relay.holder] }
+                    : g.stack
+                    ? { rows: [], winners: [], losers: g.stack.collapsed ? [g.stack.collapsed.id] : [] }
+                    : g.slot
+                    ? { rows: [], ...judgeScores(Object.fromEntries(g.participants.map((id) => [id, slotTotal(g.slot!.spins[id])])), g.participants) }
+                    : g.daruma
+                    ? { rows: [], ...judgeDaruma(g.daruma, g.participants) }
+                    : g.ato
+                    ? { rows: [], ...judgeScores(g.ato.scores, g.participants) }
+                    : g.memory
+                    ? { rows: [], ...judgeScores(memoryPairs(g.memory, g.participants), g.participants) }
                     : g.stroop
                     ? { rows: [], ...judgeScores(g.stroop.scores, g.participants) }
                     : g.numtouch
@@ -1789,6 +1944,16 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     const numbers: Record<string, number> = {};
     if (viewerId && k.numbers[viewerId] !== undefined) numbers[viewerId] = k.numbers[viewerId];
     game = { ...game, king: { ...k, numbers, draft: viewerId === k.king ? k.draft : "" } };
+  }
+  if (playingNow && g.memory) {
+    const m = g.memory;
+    game = { ...game, memory: { ...m, deck: m.deck.map((c, i) => (m.owner[i] !== undefined || m.flipped.includes(i) ? c : "")) } };
+  }
+  if (playingNow && g.ato) {
+    const a = g.ato;
+    const answers: AtoState["answers"] = {};
+    for (const [id, x] of Object.entries(a.answers)) answers[id] = a.revealed || id === viewerId ? x : { hand: "rock", ms: -1 };
+    game = { ...game, ato: { ...a, answers } };
   }
   if (playingNow && g.stroop) {
     const st = g.stroop;

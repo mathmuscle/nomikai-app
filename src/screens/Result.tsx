@@ -9,6 +9,7 @@ import { ChinchiroResult } from "./ChinchiroPlay";
 import { HAND_LABEL, KUJI_LABEL, RankGroups } from "./PartyPlay4";
 import { chickenValue, kujiCardOf } from "../../shared/party4";
 import { useEffect } from "react";
+import { AtoResult, DarumaResult, MemoryResult, SlotResult, StackResult } from "./PartyPlay6";
 import { ApproxResult, NumTouchResult, RelayResult, StroopResult, TiltResult, UnuboreResult } from "./PartyPlay5";
 import { playCymbal, playDrumroll, playOut, playSuccess } from "../sound";
 
@@ -117,6 +118,25 @@ export default function Result(props: RoomProps) {
       ) : game.stroop ? (
         <>
           <StroopResult {...props} />
+          <WinLose {...props} />
+        </>
+      ) : game.stack ? (
+        <>
+          <StackResult {...props} />
+          <WinLose {...props} />
+        </>
+      ) : game.slot ? (
+        <SlotResult {...props} />
+      ) : game.daruma ? (
+        <DarumaResult {...props} />
+      ) : game.ato ? (
+        <>
+          <AtoResult {...props} />
+          <WinLose {...props} />
+        </>
+      ) : game.memory ? (
+        <>
+          <MemoryResult {...props} />
           <WinLose {...props} />
         </>
       ) : game.numtouch ? (

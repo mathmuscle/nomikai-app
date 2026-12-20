@@ -14,6 +14,7 @@ import { GesturePlay, KokonPlay, NumberPlay, QuizPlay } from "./PartyPlay2";
 import { ChinchiroPlay } from "./ChinchiroPlay";
 import { ChickenPlay, HiloPlay, JankenPlay, KujiPlay, PittariPlay, PokerPlay, StealthPlay, WaraiPlay } from "./PartyPlay4";
 import { ApproxPlay, BananaPlay, KingPlay, NumTouchPlay, NyokkiPlay, RelayPlay, StroopPlay, TiltPlay, UnuborePlay } from "./PartyPlay5";
+import { AtoPlay, DarumaPlay, MemoryPlay, SlotPlay, StackPlay } from "./PartyPlay6";
 import { LiarPlay, MashPlay, MatchPlay, RoulettePlay, TelPlay, YamanotePlay, YubiPlay } from "./PartyPlay3";
 
 export interface RoomProps {
@@ -196,6 +197,21 @@ export default function RoomScreen({ code }: { code: string }) {
             break;
           case "numtouch":
             body = <NumTouchPlay key={state.game.startedAt ?? 0} {...props} />;
+            break;
+          case "stack":
+            body = <StackPlay {...props} />;
+            break;
+          case "slot":
+            body = <SlotPlay key={state.game.startedAt ?? 0} {...props} />;
+            break;
+          case "daruma":
+            body = <DarumaPlay key={state.game.startedAt ?? 0} {...props} />;
+            break;
+          case "ato":
+            body = <AtoPlay {...props} />;
+            break;
+          case "memory":
+            body = <MemoryPlay {...props} />;
             break;
           default:
             body = <TimingPlay key={state.game?.startedAt ?? 0} {...props} />;

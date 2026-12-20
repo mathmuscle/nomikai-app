@@ -46,6 +46,11 @@ const TITLES: Record<GameSpec["game"], string> = {
   banana: "マジカルバナナ",
   stroop: "色だまし",
   numtouch: "数字タッチ",
+  stack: "スマホ積み木",
+  slot: "スロット勝負",
+  daruma: "だるまさんストップ",
+  ato: "後出しジャンケン",
+  memory: "みんなで神経衰弱",
 };
 
 export function gameTitle(spec: GameSpec): string {
@@ -120,6 +125,16 @@ export function gameSummary(spec: GameSpec): string {
       return "最初に落とした人が負け";
     case "stroop":
       return `${spec.config.questions}問`;
+    case "stack":
+      return "崩した人が負け";
+    case "slot":
+      return "1人3回まわす";
+    case "daruma":
+      return "赤で触ったらスタートへ";
+    case "ato":
+      return `${spec.config.questions}問`;
+    case "memory":
+      return "ペアが一番少ない人が負け";
     case "numtouch":
       return "1〜20を順番に";
     case "quiz":
