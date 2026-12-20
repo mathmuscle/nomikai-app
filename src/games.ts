@@ -49,11 +49,11 @@ export const GAMES: GameInfo[] = [
   },
   { id: "wordwolf", name: "ワードウルフ", description: "1人だけ違うお題の人（ウルフ）を会話で探す", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: false, moods: ["talk", "brain"], available: true },
   { id: "ngword", name: "NGワードゲーム", description: "自分だけ知らないNGワード。言ったらアウト！", minMinutes: 5, maxMinutes: 30, minPlayers: 3, team: false, moods: ["talk", "hype"], available: true },
-  { id: "number", name: "価値観ナンバー", description: "秘密の数字を言葉で表して、全員で順番に並ぶ", minMinutes: 5, maxMinutes: 10, minPlayers: 3, team: false, moods: ["talk", "brain"], available: false },
+  { id: "number", name: "価値観ナンバー", description: "秘密の数字をお題に沿った言葉で表して、みんなで小さい順に並ぶ", minMinutes: 5, maxMinutes: 10, minPlayers: 3, team: false, moods: ["talk", "brain"], available: true },
   { id: "survey", name: "匿名アンケート", description: "「この中で一番〇〇なのは？」に匿名で投票。勝ち負けなし", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: false, moods: ["talk", "hype"], available: true },
-  { id: "quiz", name: "早押しクイズ", description: "スマホで早押し対決", minMinutes: 5, maxMinutes: 10, minPlayers: 2, team: true, moods: ["brain", "hype"], available: false },
-  { id: "kokon", name: "古今東西", description: "お題に沿って順番に答える。詰まったら負け", minMinutes: 3, maxMinutes: 5, minPlayers: 3, team: true, moods: ["talk", "brain"], available: false },
-  { id: "gesture", name: "ジェスチャー当て", description: "お題を体で表現して当ててもらう", minMinutes: 10, maxMinutes: 20, minPlayers: 4, team: true, moods: ["body", "hype"], available: false },
+  { id: "quiz", name: "早押しクイズ", description: "4択クイズを早押しで。正解で1点、一番早い正解は2点", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: true, moods: ["brain", "hype"], available: true },
+  { id: "kokon", name: "古今東西", description: "お題に沿って順番に答える。時間内に言えなかったら負け", minMinutes: 1, maxMinutes: 5, minPlayers: 3, team: false, moods: ["talk", "hype"], available: true },
+  { id: "gesture", name: "ジェスチャー当て", description: "お題を体だけで表現。時間内に何個当ててもらえるか", minMinutes: 5, maxMinutes: 20, minPlayers: 3, team: true, moods: ["body", "hype"], available: true },
   { id: "bomb", name: "ドキドキ爆弾", description: "順番にマスをめくる。爆弾を引いたら負け！", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype"], available: true },
 ];
 

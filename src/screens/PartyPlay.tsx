@@ -6,7 +6,7 @@ import { nameOf } from "./common";
 import { bombTurn, ngAlive } from "../../shared/party";
 
 /** Seconds left until `endsAt`, updated every half second. */
-function useSecondsLeft(endsAt: number): number {
+export function useSecondsLeft(endsAt: number): number {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 500);
@@ -15,11 +15,11 @@ function useSecondsLeft(endsAt: number): number {
   return Math.max(0, Math.ceil((endsAt - now) / 1000));
 }
 
-function clock(sec: number): string {
+export function clock(sec: number): string {
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 }
 
-function Watching() {
+export function Watching() {
   return <p className="watch-note">見学中です。みんなの様子を見守ろう。</p>;
 }
 

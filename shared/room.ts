@@ -36,6 +36,28 @@ import {
   WOLF_MIN,
   WOLF_MINUTE_CHOICES,
 } from "./party";
+import {
+  GESTURE_MIN,
+  GESTURE_SECOND_CHOICES,
+  gestureScores,
+  judgeKokon,
+  judgeNumber,
+  judgeScores,
+  judgeTeamScores,
+  KOKON_MIN,
+  KOKON_SECOND_CHOICES,
+  kokonTurn,
+  nextTopic,
+  NUMBER_MIN,
+  NUMBER_MINUTE_CHOICES,
+  QUIZ_MIN,
+  QUIZ_QUESTION_CHOICES,
+  scoreQuestion,
+  startGesture,
+  startKokon,
+  startNumber,
+  startQuiz,
+} from "./party2";
 import type { ClientMessage, Game, GameSpec, Player, RoomState, Team } from "./types";
 import { MAX_PLAYERS, NAME_MAX } from "./types";
 
@@ -295,6 +317,118 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "numberArrange": {
+      const g = playing(s, "number");
+      requireParticipant(g, playerId);
+      if (g.number!.stage === "talk") g.number!.stage = "arrange";
+      return s;
+    }
+
+    case "numberOrder": {
+      const g = playing(s, "number");
+      const n = g.number!;
+      requireParticipant(g, playerId);
+      if (n.stage !== "arrange") throw new RoomError("今は並べ替えできません");
+      const order = Array.isArray(msg.order) ? msg.order : [];
+      if (order.length !== g.participants.length || new Set(order).size !== order.length || !order.every((id) => g.participants.includes(id)))
+        throw new RoomError("並び順が正しくありません");
+      n.order = order;
+      return s;
+    }
+
+    case "numberSubmit": {
+      const g = playing(s, "number");
+      requireParticipant(g, playerId);
+      if (g.number!.stage !== "arrange") throw new RoomError("先に並べ替えに進んでください");
+      g.number!.stage = "done";
+      finishRound(s, ctx);
+      return s;
+    }
+
+    case "kokonOk": {
+      const g = playing(s, "kokon");
+      const k = g.kokon!;
+      requireParticipant(g, playerId);
+      k.count++;
+      k.turnEndsAt = ctx.now + k.config.seconds * 1000;
+      return s;
+    }
+
+    case "kokonOut": {
+      const g = playing(s, "kokon");
+      requireParticipant(g, playerId);
+      g.kokon!.loser = kokonTurn(g.kokon!);
+      finishRound(s, ctx);
+      return s;
+    }
+
+    case "gestureStart": {
+      const g = playing(s, "gesture");
+      const ge = g.gesture!;
+      if (ge.order[ge.current] !== playerId) throw new RoomError("今はあなたの番ではありません");
+      if (ge.stage !== "ready") return s;
+      ge.stage = "acting";
+      ge.endsAt = ctx.now + ge.config.seconds * 1000;
+      ge.turns.push({ playerId, correct: [], passed: [] });
+      ge.topic = nextTopic(ge);
+      return s;
+    }
+
+    case "gestureMark": {
+      const g = playing(s, "gesture");
+      const ge = g.gesture!;
+      if (ge.order[ge.current] !== playerId || ge.stage !== "acting") throw new RoomError("今はあなたの番ではありません");
+      const turn = ge.turns[ge.turns.length - 1];
+      if (ge.topic) (msg.result === "correct" ? turn.correct : turn.passed).push(ge.topic);
+      ge.topic = nextTopic(ge);
+      return s;
+    }
+
+    case "gestureEnd": {
+      const g = playing(s, "gesture");
+      const ge = g.gesture!;
+      requireParticipant(g, playerId);
+      // Skipping someone who hasn't started counts as a turn with no points.
+      if (ge.stage === "ready") ge.turns.push({ playerId: ge.order[ge.current], correct: [], passed: [] });
+      ge.current++;
+      ge.stage = "ready";
+      ge.topic = null;
+      if (ge.current >= ge.order.length) finishRound(s, ctx);
+      return s;
+    }
+
+    case "quizAnswer": {
+      const g = playing(s, "quiz");
+      const q = g.quiz!;
+      requireParticipant(g, playerId);
+      if (q.revealed) throw new RoomError("この問題は締め切りました");
+      if (q.answers[playerId]) return s; // first answer counts
+      const choice = Math.round(Number(msg.choice));
+      if (!(choice >= 0 && choice < q.questions[q.index].choices.length)) throw new RoomError("答えが正しくありません");
+      q.answers[playerId] = { choice, ms: Math.max(0, ctx.now - q.askedAt) };
+      if (g.participants.every((id) => q.answers[id])) revealQuiz(g);
+      return s;
+    }
+
+    case "quizNext": {
+      const g = playing(s, "quiz");
+      const q = g.quiz!;
+      requireParticipant(g, playerId);
+      if (!q.revealed) {
+        revealQuiz(g);
+        return s;
+      }
+      if (q.index + 1 >= q.questions.length) {
+        finishRound(s, ctx);
+        return s;
+      }
+      q.index++;
+      q.answers = {};
+      q.revealed = false;
+      q.askedAt = ctx.now;
+      return s;
+    }
+
     case "closeRound": {
       findPlayer(s, playerId);
       const g = s.game;
@@ -314,7 +448,12 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         else finishRound(s, ctx);
         return s;
       }
-      if (g.survey) {
+      if (g.number?.stage === "talk") {
+        g.number.stage = "arrange";
+        return s;
+      }
+      if (g.kokon) g.kokon.loser = kokonTurn(g.kokon);
+      if (g.survey || g.number || g.kokon || g.gesture || g.quiz) {
         finishRound(s, ctx);
         return s;
       }
@@ -393,6 +532,12 @@ function closeWolfVote(s: RoomState, ctx: Context) {
   finishRound(s, ctx);
 }
 
+function revealQuiz(g: Game) {
+  const q = g.quiz!;
+  q.revealed = true;
+  scoreQuestion(q);
+}
+
 function revealSurvey(g: Game) {
   const v = g.survey!;
   v.revealed = true;
@@ -410,6 +555,10 @@ function specOf(g: Game): GameSpec {
   if (g.wordwolf) return { game: "wordwolf", config: g.wordwolf.config };
   if (g.ngword) return { game: "ngword", config: g.ngword.config };
   if (g.survey) return { game: "survey", config: g.survey.config };
+  if (g.number) return { game: "number", config: g.number.config };
+  if (g.kokon) return { game: "kokon", config: g.kokon.config };
+  if (g.gesture) return { game: "gesture", config: g.gesture.config };
+  if (g.quiz) return { game: "quiz", config: g.quiz.config };
   return { game: "timing", config: g.config };
 }
 
@@ -421,6 +570,10 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   wordwolf: WOLF_MIN,
   ngword: NG_MIN,
   survey: SURVEY_MIN,
+  number: NUMBER_MIN,
+  kokon: KOKON_MIN,
+  gesture: GESTURE_MIN,
+  quiz: QUIZ_MIN,
 };
 
 function buildGame(spec: GameSpec): Game {
@@ -470,6 +623,24 @@ function buildGame(spec: GameSpec): Game {
       type: "survey",
       survey: { config: { questions: choose(spec.config.questions, SURVEY_QUESTION_CHOICES, 3) }, questions: [], index: 0, votes: {}, revealed: false, history: [] },
     };
+  if (spec.game === "number")
+    return { ...solo, type: "number", number: { config: { minutes: choose(spec.config.minutes, NUMBER_MINUTE_CHOICES, 3) }, topic: "", numbers: {}, stage: "talk", talkEndsAt: 0, order: [] } };
+  if (spec.game === "kokon")
+    return { ...solo, type: "kokon", kokon: { config: { seconds: choose(spec.config.seconds, KOKON_SECOND_CHOICES, 8) }, topic: "", order: [], count: 0, turnEndsAt: 0, loser: null } };
+  const mode = spec.config.mode === "team" ? ("team" as const) : ("solo" as const);
+  const withMode = { ...base, config: { target: 0, loserCount: 1, mode }, shiritori: null };
+  if (spec.game === "gesture")
+    return {
+      ...withMode,
+      type: "gesture",
+      gesture: { config: { mode, seconds: choose(spec.config.seconds, GESTURE_SECOND_CHOICES, 60) }, order: [], turns: [], current: 0, stage: "ready", endsAt: 0, topic: null, deck: [] },
+    };
+  if (spec.game === "quiz")
+    return {
+      ...withMode,
+      type: "quiz",
+      quiz: { config: { mode, questions: choose(spec.config.questions, QUIZ_QUESTION_CHOICES, 5) }, questions: [], index: 0, askedAt: 0, answers: {}, revealed: false, scores: {} },
+    };
   throw new RoomError("そのゲームはまだありません");
 }
 
@@ -494,10 +665,19 @@ function startGame(s: RoomState, g: Game, ctx: Context) {
   if (g.wordwolf) g.wordwolf = startWolf(g.wordwolf.config, joined, ctx.now, ctx.rand);
   if (g.ngword) g.ngword = startNg(g.ngword.config, joined, ctx.now, ctx.rand);
   if (g.survey) g.survey = startSurvey(g.survey.config, ctx.rand);
+  if (g.number) g.number = startNumber(g.number.config, joined, ctx.now, ctx.rand);
+  if (g.kokon) g.kokon = startKokon(g.kokon.config, joined, ctx.now, ctx.rand);
+  if (g.gesture) g.gesture = startGesture(g.gesture.config, joined, s.players, ctx.rand);
+  if (g.quiz) g.quiz = startQuiz(g.quiz.config, joined, ctx.now, ctx.rand);
   g.startedAt = ctx.now;
   s.game = g;
   s.pendingGame = null;
   s.phase = "playing";
+}
+
+function judgeByScores(g: Game, s: RoomState) {
+  const scores = g.gesture ? gestureScores(g.gesture) : g.quiz!.scores;
+  return g.config.mode === "team" ? judgeTeamScores(scores, g.participants, s.players) : judgeScores(scores, g.participants);
 }
 
 function myPenalty(s: RoomState, playerId: string) {
@@ -521,7 +701,13 @@ function finishRound(s: RoomState, ctx: Context) {
           ? { rows: [], ...judgeNg(g.ngword, g.participants) }
           : g.survey
             ? { rows: [], winners: [], losers: [] }
-            : judgeTiming(g.config, g.participants, g.records, g.targetSec ?? 0, s.players);
+            : g.number
+              ? { rows: [], ...judgeNumber(g.number, g.participants) }
+              : g.kokon
+                ? { rows: [], ...judgeKokon(g.kokon, g.participants) }
+                : g.gesture || g.quiz
+                  ? { rows: [], ...judgeByScores(g, s) }
+                  : judgeTiming(g.config, g.participants, g.records, g.targetSec ?? 0, s.players);
   const used: string[] = [];
   const penalties = judged.losers.map((id) => {
     const text = pickPenalty(used, ctx.rand);
@@ -585,6 +771,30 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     game = { ...g, ngword: { ...g.ngword, words } };
   }
   if (g.survey) game = { ...g, survey: { ...g.survey, votes: maskVotes(g.survey.votes, viewerId) } };
+  if (playingNow && g.number) {
+    const numbers: Record<string, number | null> = {};
+    for (const id of Object.keys(g.number.numbers)) numbers[id] = id === viewerId ? g.number.numbers[id] : null;
+    game = { ...g, number: { ...g.number, numbers } };
+  }
+  if (g.gesture) {
+    const ge = g.gesture;
+    const actor = ge.order[ge.current];
+    game = { ...g, gesture: { ...ge, deck: [], topic: playingNow && actor !== viewerId ? null : ge.topic } };
+  }
+  if (playingNow && g.quiz) {
+    const q = g.quiz;
+    const answers: typeof q.answers = {};
+    for (const [id, a] of Object.entries(q.answers)) answers[id] = q.revealed || id === viewerId ? a : { choice: -1, ms: a.ms };
+    game = {
+      ...g,
+      quiz: {
+        ...q,
+        // Only questions asked so far, and the answer only once revealed.
+        questions: q.questions.slice(0, q.index + 1).map((qq, i) => (i === q.index && !q.revealed ? { ...qq, answer: null } : qq)),
+        answers,
+      },
+    };
+  }
   return game === g ? state : { ...state, game };
 }
 

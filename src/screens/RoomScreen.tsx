@@ -10,6 +10,7 @@ import TimingPlay from "./TimingPlay";
 import ShiritoriPlay from "./ShiritoriPlay";
 import Result from "./Result";
 import { BombPlay, NgPlay, SurveyPlay, WolfPlay } from "./PartyPlay";
+import { GesturePlay, KokonPlay, NumberPlay, QuizPlay } from "./PartyPlay2";
 
 export interface RoomProps {
   state: RoomState;
@@ -104,6 +105,18 @@ export default function RoomScreen({ code }: { code: string }) {
             break;
           case "survey":
             body = <SurveyPlay {...props} />;
+            break;
+          case "number":
+            body = <NumberPlay key={state.game.startedAt ?? 0} {...props} />;
+            break;
+          case "kokon":
+            body = <KokonPlay {...props} />;
+            break;
+          case "gesture":
+            body = <GesturePlay {...props} />;
+            break;
+          case "quiz":
+            body = <QuizPlay {...props} />;
             break;
           default:
             body = <TimingPlay key={state.game?.startedAt ?? 0} {...props} />;

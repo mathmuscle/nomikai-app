@@ -16,7 +16,7 @@ export interface PlayerStats {
   losses: number;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey";
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz";
 
 export type Mode = "solo" | "team";
 
@@ -129,6 +129,80 @@ export interface SurveyState {
   history: { question: string; counts: Record<string, number> }[];
 }
 
+// ---- 価値観ナンバー ----
+export interface NumberConfig {
+  minutes: number;
+}
+export interface NumberState {
+  config: NumberConfig;
+  topic: string;
+  /** Each player's secret number (1-100). A phone sees only its own until the end. */
+  numbers: Record<string, number | null>;
+  stage: "talk" | "arrange" | "done";
+  talkEndsAt: number;
+  /** The order the group agreed on, smallest first. Anyone can edit it. */
+  order: string[];
+}
+
+// ---- 古今東西 ----
+export interface KokonConfig {
+  seconds: number;
+}
+export interface KokonState {
+  config: KokonConfig;
+  topic: string;
+  order: string[];
+  /** How many answers have been given; the current player is order[count % order.length]. */
+  count: number;
+  turnEndsAt: number;
+  loser: string | null;
+}
+
+// ---- ジェスチャー当て ----
+export interface GestureConfig {
+  mode: Mode;
+  seconds: number;
+}
+export interface GestureTurn {
+  playerId: string;
+  correct: string[];
+  passed: string[];
+}
+export interface GestureState {
+  config: GestureConfig;
+  order: string[];
+  turns: GestureTurn[];
+  /** Index into order of who is acting. */
+  current: number;
+  stage: "ready" | "acting";
+  endsAt: number;
+  /** The topic being acted now. Only the actor's phone sees it. */
+  topic: string | null;
+  deck: string[];
+}
+
+// ---- 早押しクイズ ----
+export interface QuizConfig {
+  mode: Mode;
+  questions: number;
+}
+export interface QuizQuestion {
+  q: string;
+  choices: string[];
+  /** Index of the right choice. Hidden until the question is revealed. */
+  answer: number | null;
+}
+export interface QuizState {
+  config: QuizConfig;
+  questions: QuizQuestion[];
+  index: number;
+  askedAt: number;
+  /** This question's answers: player → choice and time taken. Others' choices hidden until reveal. */
+  answers: Record<string, { choice: number; ms: number }>;
+  revealed: boolean;
+  scores: Record<string, number>;
+}
+
 export interface TimingRecord {
   elapsedMs: number;
 }
@@ -164,6 +238,8 @@ export interface GameResult {
   breaks?: ShiritoriBreak[];
   /** 絵しりとり (team): connected links per team. */
   teamLinks?: { team: Team; ok: number; total: number }[];
+  /** ジェスチャー当て / 早押しクイズ (team): average score per team. */
+  teamScores?: { team: Team; score: number }[];
   winners: string[];
   losers: string[];
   penalties: Penalty[];
@@ -180,6 +256,10 @@ export interface Game {
   wordwolf?: WolfState | null;
   ngword?: NgState | null;
   survey?: SurveyState | null;
+  number?: NumberState | null;
+  kokon?: KokonState | null;
+  gesture?: GestureState | null;
+  quiz?: QuizState | null;
   /** Resolved target seconds once the game starts. */
   targetSec: number | null;
   participants: string[];
@@ -197,7 +277,11 @@ export type GameSpec =
   | { game: "bomb"; config: BombConfig }
   | { game: "wordwolf"; config: WolfConfig }
   | { game: "ngword"; config: NgConfig }
-  | { game: "survey"; config: SurveyConfig };
+  | { game: "survey"; config: SurveyConfig }
+  | { game: "number"; config: NumberConfig }
+  | { game: "kokon"; config: KokonConfig }
+  | { game: "gesture"; config: GestureConfig }
+  | { game: "quiz"; config: QuizConfig };
 
 export interface RoomSettings {
   /** When true, a loser may choose to drink instead of the penalty. */
@@ -244,6 +328,16 @@ export type ClientMessage =
   | { type: "ngUndo"; target: string }
   | { type: "surveyVote"; target: string }
   | { type: "surveyNext" }
+  | { type: "numberArrange" }
+  | { type: "numberOrder"; order: string[] }
+  | { type: "numberSubmit" }
+  | { type: "kokonOk" }
+  | { type: "kokonOut" }
+  | { type: "gestureStart" }
+  | { type: "gestureMark"; result: "correct" | "pass" }
+  | { type: "gestureEnd" }
+  | { type: "quizAnswer"; choice: number }
+  | { type: "quizNext" }
   | { type: "reroll" }
   | { type: "penaltyDrink" }
   | { type: "penaltyCustom"; text: string }

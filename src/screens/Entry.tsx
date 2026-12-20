@@ -17,6 +17,10 @@ const TITLES: Record<GameSpec["game"], string> = {
   wordwolf: "ワードウルフ",
   ngword: "NGワードゲーム",
   survey: "匿名アンケート",
+  number: "価値観ナンバー",
+  kokon: "古今東西",
+  gesture: "ジェスチャー当て",
+  quiz: "早押しクイズ",
 };
 
 export function gameTitle(spec: GameSpec): string {
@@ -37,6 +41,14 @@ export function gameSummary(spec: GameSpec): string {
       return `制限時間${spec.config.minutes}分`;
     case "survey":
       return `質問${spec.config.questions}問`;
+    case "number":
+      return `話し合い${spec.config.minutes}分`;
+    case "kokon":
+      return `1人${spec.config.seconds}秒`;
+    case "gesture":
+      return `1人${spec.config.seconds}秒／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
+    case "quiz":
+      return `${spec.config.questions}問／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "timing":
       return timingSummary(spec.config);
   }

@@ -8,6 +8,7 @@ import { NAME_MAX } from "../../shared/types";
 import { cleanName, joinedPlayers } from "../../shared/room";
 import { ROUND_CHOICES, SECONDS_CHOICES } from "../../shared/shiritori";
 import { BOMB_TILE_CHOICES, NG_MINUTE_CHOICES, SURVEY_QUESTION_CHOICES, WOLF_MINUTE_CHOICES } from "../../shared/party";
+import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QUIZ_QUESTION_CHOICES } from "../../shared/party2";
 import Stats from "./Stats";
 import { PlayerChip } from "./common";
 
@@ -259,6 +260,30 @@ function GameCard(props: {
           onStart={(minutes) => props.send({ type: "selectGame", game: "ngword", config: { minutes } })}
         />
       )}
+      {open && game.id === "number" && (
+        <ChoiceSetup
+          label="話し合う時間" choices={NUMBER_MINUTE_CHOICES} initial={3} suffix="分"
+          hint="1〜100の秘密の数字が配られます。数字は言わずに、お題に沿ったたとえで伝え合って、小さい順に並びます。間違った位置の人が負け。"
+          onStart={(minutes) => props.send({ type: "selectGame", game: "number", config: { minutes } })}
+        />
+      )}
+      {open && game.id === "kokon" && (
+        <ChoiceSetup
+          label="1人の持ち時間" choices={KOKON_SECOND_CHOICES} initial={8} suffix="秒"
+          hint="お題に合うものを順番に口で答えます。言えたら誰かが「言えた」を押して次の人へ。詰まった人が負け。"
+          onStart={(seconds) => props.send({ type: "selectGame", game: "kokon", config: { seconds } })}
+        />
+      )}
+      {open && game.id === "gesture" && <ModeChoiceSetup
+        label="1人の持ち時間" choices={GESTURE_SECOND_CHOICES} initial={60} suffix="秒"
+        hint="演じる人のスマホにだけお題が出ます。声を出さずに体で表現して、当ててもらえたら「正解」。全員1回ずつ演じます。"
+        onStart={(seconds, mode) => props.send({ type: "selectGame", game: "gesture", config: { seconds, mode } })}
+      />}
+      {open && game.id === "quiz" && <ModeChoiceSetup
+        label="問題数" choices={QUIZ_QUESTION_CHOICES} initial={5} suffix="問"
+        hint="全員のスマホに同じ4択が出ます。正解で1点、一番早く正解した人はさらに1点。"
+        onStart={(questions, mode) => props.send({ type: "selectGame", game: "quiz", config: { questions, mode } })}
+      />}
       {open && game.id === "survey" && (
         <ChoiceSetup
           label="質問の数" choices={SURVEY_QUESTION_CHOICES} initial={3} suffix="問"
@@ -398,6 +423,51 @@ function ChoiceSetup(props: {
       </div>
       <p className="hint">{props.hint}</p>
       <button className="btn primary big" onClick={() => props.onStart(value)}>
+        このゲームで遊ぶ
+      </button>
+    </div>
+  );
+}
+
+function ModeChoiceSetup(props: {
+  label: string;
+  choices: number[];
+  initial: number;
+  suffix: string;
+  hint: string;
+  onStart: (value: number, mode: Mode) => void;
+}) {
+  const [value, setValue] = useState(props.initial);
+  const [mode, setMode] = useState<Mode>("solo");
+  return (
+    <div className="setup">
+      <div className="field">
+        <span>{props.label}</span>
+        <div className="row">
+          {props.choices.map((c) => (
+            <button key={c} className={`btn small ${value === c ? "selected" : ""}`} onClick={() => setValue(c)}>
+              {c}
+              {props.suffix}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="field">
+        <span>対戦方法</span>
+        <div className="row">
+          <button className={`btn small ${mode === "solo" ? "selected" : ""}`} onClick={() => setMode("solo")}>
+            個人戦
+          </button>
+          <button className={`btn small ${mode === "team" ? "selected" : ""}`} onClick={() => setMode("team")}>
+            チーム戦
+          </button>
+        </div>
+      </div>
+      <p className="hint">
+        {props.hint}
+        {mode === "team" ? "チーム戦はチームの平均点で勝負。" : "一番点が高い人の勝ち、一番低い人の負け。"}
+      </p>
+      <button className="btn primary big" onClick={() => props.onStart(value, mode)}>
         このゲームで遊ぶ
       </button>
     </div>

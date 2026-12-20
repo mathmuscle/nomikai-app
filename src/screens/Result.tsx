@@ -3,6 +3,7 @@ import { formatSec, nameOf } from "./common";
 import Penalties from "./Penalties";
 import Stats from "./Stats";
 import { SurveyBars } from "./PartyPlay";
+import { QuizScores } from "./PartyPlay2";
 import type { BreakReason } from "../../shared/types";
 
 const BREAK_LABEL: Record<BreakReason, string> = {
@@ -28,6 +29,14 @@ export default function Result(props: RoomProps) {
         <NgResult {...props} />
       ) : game.survey ? (
         <SurveyResult {...props} />
+      ) : game.number ? (
+        <NumberResult {...props} />
+      ) : game.kokon ? (
+        <KokonResult {...props} />
+      ) : game.gesture ? (
+        <GestureResult {...props} />
+      ) : game.quiz ? (
+        <QuizResult {...props} />
       ) : (
         <TimingResult {...props} />
       )}
@@ -261,6 +270,99 @@ function SurveyResult({ state }: RoomProps) {
           <SurveyBars state={state} counts={h.counts} />
         </section>
       ))}
+    </>
+  );
+}
+
+function TeamScores({ state }: RoomProps) {
+  const r = state.game!.result!;
+  if (!r.teamScores) return null;
+  const teamOf = (id: string) => state.players.find((p) => p.id === id)?.team;
+  return (
+    <div className="team-results">
+      {r.teamScores.map((t) => {
+        const won = r.winners.some((id) => teamOf(id) === t.team);
+        return (
+          <div key={t.team} className={`card team-result team-${t.team} ${won ? "won" : "lost"}`}>
+            <div className="team-label">チーム{t.team}</div>
+            <div className="team-score">平均 {t.score}点</div>
+            <div className="team-outcome">{won ? "勝ち！" : r.winners.length ? "負け" : "引き分け"}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function NumberResult(props: RoomProps) {
+  const { state } = props;
+  const n = state.game!.number!;
+  const r = state.game!.result!;
+  return (
+    <>
+      <p className="summary">{r.losers.length === 0 ? "全員ぴったり！全員の勝ち" : "答え合わせ（小さい順）"}</p>
+      <div className="card topic-card">
+        <span className="sticker-title tilt">お題</span>
+        <strong>{n.topic}</strong>
+      </div>
+      <ol className="order-list">
+        {n.order.map((id, i) => {
+          const wrong = r.losers.includes(id);
+          return (
+            <li key={id} className={`card order-row ${wrong ? "wrong" : "right"}`}>
+              <span className="order-no">{i + 1}</span>
+              <span className="who">{nameOf(state, id)}</span>
+              <span className="order-num">{n.numbers[id]}</span>
+              <span className={`mark ${wrong ? "lose" : "win"}`}>{wrong ? "ずれた" : "OK"}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </>
+  );
+}
+
+function KokonResult(props: RoomProps) {
+  const { state } = props;
+  const k = state.game!.kokon!;
+  return (
+    <>
+      <p className="summary">
+        「{k.topic}」で{k.count}個つながった
+      </p>
+      <p className="summary">{k.loser ? `${nameOf(state, k.loser)} さんが詰まった！` : "途中で終わりました"}</p>
+      <WinLose {...props} />
+    </>
+  );
+}
+
+function GestureResult(props: RoomProps) {
+  const { state } = props;
+  const ge = state.game!.gesture!;
+  return (
+    <>
+      <TeamScores {...props} />
+      {ge.turns.map((t) => (
+        <section key={t.playerId} className="card gesture-turn">
+          <h3 className="question-small">
+            {nameOf(state, t.playerId)}：正解{t.correct.length}個
+          </h3>
+          {t.correct.length > 0 && <p className="topic-list">正解：{t.correct.join("、")}</p>}
+          {t.passed.length > 0 && <p className="topic-list">パス：{t.passed.join("、")}</p>}
+        </section>
+      ))}
+      <WinLose {...props} />
+    </>
+  );
+}
+
+function QuizResult(props: RoomProps) {
+  return (
+    <>
+      <TeamScores {...props} />
+      <p className="summary">最終スコア</p>
+      <QuizScores state={props.state} me={props.me} />
+      <WinLose {...props} />
     </>
   );
 }
