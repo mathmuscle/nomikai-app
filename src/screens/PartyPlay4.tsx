@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
 import { useSecondsLeft, Watching } from "./PartyPlay";
-import { chickenValue, HANDS, PITTARI_MAX_PICK, POKER_SWAPS } from "../../shared/party4";
+import { chickenValue, HANDS, PITTARI_MAX_PICK, POKER_SWAPS, STEALTH_MAX_PICK } from "../../shared/party4";
 import type { Hand, KujiCard } from "../../shared/types";
 import { playCymbal, playOut, playSuccess, playTap } from "../sound";
 
@@ -548,6 +548,94 @@ export function PittariPlay({ state, me, send }: RoomProps) {
         </div>
       )}
       {last && !mine?.revealed && <p className="hint">前回：合計{last.sum}</p>}
+    </main>
+  );
+}
+
+// ---------------- 笑ったら負け ----------------
+
+export function WaraiPlay({ state, me, send }: RoomProps) {
+  const g = state.game!;
+  const w = g.warai!;
+  const reader = w.order[w.index];
+  const isReader = reader === me;
+  const line = w.lines[w.index];
+  const isLast = w.index + 1 >= w.order.length;
+  const playing = g.participants.includes(me);
+  return (
+    <main className="page warai">
+      <p className="label">
+        {w.index + 1}人目／全{w.order.length}人
+      </p>
+      <div className={`turn-banner ${isReader ? "mine" : ""}`}>{isReader ? "あなたが読む番！" : `${nameOf(state, reader)} さんが読みます`}</div>
+      {isReader ? (
+        <div className="card topic-card acting">
+          <span className="sticker-title tilt">真顔で読み上げて！</span>
+          <strong className="warai-line">{line}</strong>
+        </div>
+      ) : (
+        <div className="card hilo-card">
+          <span className="hilo-num small">笑ったら負け</span>
+          <span className="mash-label">{nameOf(state, reader)} さんのセリフを聞いて、こらえよう</span>
+        </div>
+      )}
+      <p className="label">笑った人をタップ（間違えたら −）</p>
+      <div className="ng-list">
+        {g.participants.map((id) => (
+          <div key={id} className={`card ng-row ${(w.laughs[id] ?? 0) > 0 ? "out" : ""}`}>
+            <span className="who">
+              {nameOf(state, id)}
+              {id === reader && <small className="note">（読む人）</small>}
+            </span>
+            <strong>{w.laughs[id] ?? 0}回</strong>
+            <button className="btn small" disabled={!playing || (w.laughs[id] ?? 0) === 0} onClick={() => send({ type: "waraiLaugh", target: id, delta: -1 })}>
+              −
+            </button>
+            <button className="btn small danger" disabled={!playing} data-sound="out" onClick={() => send({ type: "waraiLaugh", target: id, delta: 1 })}>
+              笑った
+            </button>
+          </div>
+        ))}
+      </div>
+      <button className="btn primary big" disabled={!playing} onClick={() => send({ type: "waraiNext" })}>
+        {isLast ? "結果を見る" : "次の人が読む"}
+      </button>
+      <p className="hint">一番たくさん笑った人の負け。一度も笑わなかった人の勝ち。読む人が笑ってもカウントします。</p>
+    </main>
+  );
+}
+
+// ---------------- ステルス数字 ----------------
+
+export function StealthPlay({ state, me, send }: RoomProps) {
+  const g = state.game!;
+  const st = g.stealth!;
+  const playing = g.participants.includes(me);
+  const mine = st.picks[me];
+  const decided = st.decided ?? [];
+  return (
+    <main className="page stealth">
+      <h2 className="page-title">ステルス数字</h2>
+      <div className="card rules-card">
+        <p>1〜{STEALTH_MAX_PICK}を1つこっそり選ぼう。<b>誰とも被らなかった中で一番大きい数</b>の人が勝ち。被った人は負け。</p>
+      </div>
+      {playing ? (
+        <div className="pittari-grid">
+          {Array.from({ length: STEALTH_MAX_PICK }, (_, i) => i + 1).map((n) => (
+            <button key={n} className={`btn big ${mine === n ? "selected" : ""}`} onClick={() => send({ type: "stealthPick", value: n })}>
+              {n}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <Watching />
+      )}
+      {mine !== undefined && <p className="hint">{mine}を選びました（全員が選ぶまで変えられます）。</p>}
+      <p className="hint">
+        選んだ人 {decided.length}/{g.participants.length}
+        {decided.length < g.participants.length &&
+          `（まだ：${g.participants.filter((id) => !decided.includes(id)).map((id) => nameOf(state, id)).join("、")}）`}
+      </p>
     </main>
   );
 }

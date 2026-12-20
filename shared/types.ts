@@ -16,7 +16,7 @@ export interface PlayerStats {
   losses: number;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari";
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth";
 
 export type Mode = "solo" | "team";
 
@@ -406,6 +406,25 @@ export interface PittariState {
   talkers: string[];
 }
 
+// ---- 笑ったら負け ----
+export interface WaraiState {
+  /** Reading order; everyone reads once. */
+  order: string[];
+  index: number;
+  /** Lines in the order they come up. Phones see only the reader's current line (to the reader). */
+  lines: string[];
+  /** How many times each player laughed. */
+  laughs: Record<string, number>;
+}
+
+// ---- ステルス数字 ----
+export interface StealthState {
+  /** Secret numbers (1〜10). Phones see only their own until the result. */
+  picks: Record<string, number>;
+  /** Phones only: who has chosen. */
+  decided?: string[];
+}
+
 // ---- チキンレース ----
 export interface ChickenState {
   /** When the number starts climbing (after a 3-second countdown). */
@@ -486,6 +505,8 @@ export interface Game {
   poker?: PokerState | null;
   chicken?: ChickenState | null;
   pittari?: PittariState | null;
+  warai?: WaraiState | null;
+  stealth?: StealthState | null;
   /** Resolved target seconds once the game starts. */
   targetSec: number | null;
   participants: string[];
@@ -520,7 +541,9 @@ export type GameSpec =
   | { game: "janken"; config: JankenConfig }
   | { game: "poker"; config: Record<string, never> }
   | { game: "chicken"; config: Record<string, never> }
-  | { game: "pittari"; config: PittariConfig };
+  | { game: "pittari"; config: PittariConfig }
+  | { game: "warai"; config: Record<string, never> }
+  | { game: "stealth"; config: Record<string, never> };
 
 export interface RoomSettings {
   /** When true, a loser may choose to drink instead of the penalty. */
@@ -602,6 +625,10 @@ export type ClientMessage =
   | { type: "pittariPick"; value: number }
   | { type: "pittariReveal" }
   | { type: "pittariRetry" }
+  /** 笑ったら負け: count one more laugh (delta 1) or take one back (delta -1). */
+  | { type: "waraiLaugh"; target: string; delta: 1 | -1 }
+  | { type: "waraiNext" }
+  | { type: "stealthPick"; value: number }
   /** Marks (or unmarks) someone who talked. */
   | { type: "pittariTalk"; target: string }
   | { type: "numberTopic"; index: number }

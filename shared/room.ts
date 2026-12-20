@@ -103,6 +103,12 @@ import {
   KUJI_MIN,
   nextHiloTurn,
   judgePittari,
+  judgeStealth,
+  judgeWarai,
+  startWarai,
+  STEALTH_MAX_PICK,
+  STEALTH_MIN,
+  WARAI_MIN,
   pittariGroupOf,
   retryPittari,
   revealPittari,
@@ -772,6 +778,34 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "waraiLaugh": {
+      const g = playing(s, "warai");
+      requireParticipant(g, playerId);
+      const w = g.warai!;
+      if (!g.participants.includes(msg.target)) throw new RoomError("選び直してください");
+      w.laughs[msg.target] = Math.max(0, (w.laughs[msg.target] ?? 0) + (msg.delta === -1 ? -1 : 1));
+      return s;
+    }
+
+    case "waraiNext": {
+      const g = playing(s, "warai");
+      requireParticipant(g, playerId);
+      const w = g.warai!;
+      w.index++;
+      if (w.index >= w.order.length) finishRound(s, ctx);
+      return s;
+    }
+
+    case "stealthPick": {
+      const g = playing(s, "stealth");
+      requireParticipant(g, playerId);
+      const v = Math.round(Number(msg.value));
+      if (!(v >= 1 && v <= STEALTH_MAX_PICK)) throw new RoomError(`1〜${STEALTH_MAX_PICK}から選んでください`);
+      g.stealth!.picks[playerId] = v;
+      if (g.participants.every((id) => g.stealth!.picks[id] !== undefined)) finishRound(s, ctx);
+      return s;
+    }
+
     case "numberTopic": {
       const g = playing(s, "number");
       requireParticipant(g, playerId);
@@ -841,7 +875,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         finishRound(s, ctx);
         return s;
       }
-      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari) {
+      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth) {
         finishRound(s, ctx);
         return s;
       }
@@ -1002,6 +1036,8 @@ function specOf(g: Game): GameSpec {
   if (g.poker) return { game: "poker", config: {} };
   if (g.chicken) return { game: "chicken", config: {} };
   if (g.pittari) return { game: "pittari", config: g.pittari.config };
+  if (g.warai) return { game: "warai", config: {} };
+  if (g.stealth) return { game: "stealth", config: {} };
   return { game: "timing", config: g.config };
 }
 
@@ -1030,6 +1066,8 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   poker: POKER_MIN,
   chicken: CHICKEN_MIN,
   pittari: PITTARI_MIN,
+  warai: WARAI_MIN,
+  stealth: STEALTH_MIN,
 };
 
 function buildGame(spec: GameSpec): Game {
@@ -1089,6 +1127,8 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "hilo") return { ...solo, type: "hilo", hilo: startHilo([], 0, () => 0) };
   if (spec.game === "kuji") return { ...solo, type: "kuji", kuji: { config: fitKuji(spec.config, MAX_PLAYERS), deck: [], picks: {} } };
   if (spec.game === "janken") return { ...solo, type: "janken", janken: startJanken(spec.config, [], 0) };
+  if (spec.game === "warai") return { ...solo, type: "warai", warai: { order: [], index: 0, lines: [], laughs: {} } };
+  if (spec.game === "stealth") return { ...solo, type: "stealth", stealth: { picks: {} } };
   if (spec.game === "chicken") return { ...solo, type: "chicken", chicken: { startsAt: 0, bustAt: 0, stops: {} } };
   if (spec.game === "poker") return { ...solo, type: "poker", poker: { cards: {}, swaps: {}, ready: [] } };
   if (spec.game === "number")
@@ -1159,6 +1199,7 @@ function startGame(s: RoomState, g: Game, ctx: Context) {
   if (g.janken) g.janken = startJanken(g.janken.config, joined, ctx.now);
   if (g.poker) g.poker = startPoker(joined, ctx.rand);
   if (g.chicken) g.chicken = startChicken(ctx.now, ctx.rand);
+  if (g.warai) g.warai = startWarai(joined, ctx.rand);
   if (g.pittari) g.pittari = startPittari(g.pittari.config, joined, (id) => findPlayer(s, id).team, ctx.rand);
   g.startedAt = ctx.now;
   s.game = g;
@@ -1212,6 +1253,10 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], ...judgePoker(g.poker, g.participants) }
                     : g.chicken
                     ? { rows: [], ...judgeChicken(g.chicken, g.participants) }
+                    : g.warai
+                    ? { rows: [], ...judgeWarai(g.warai, g.participants) }
+                    : g.stealth
+                    ? { rows: [], ...judgeStealth(g.stealth.picks, g.participants) }
                     : g.pittari
                     ? { rows: [], ...judgePittari(g.pittari) }
                     : g.yubi
@@ -1370,6 +1415,18 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
       return { ...gr, picks, decided: Object.keys(gr.picks) };
     });
     game = { ...game, pittari: { ...pt, groups } };
+  }
+  if (playingNow && g.warai) {
+    const w = g.warai;
+    const reader = w.order[w.index];
+    // Only the reader sees the line, and only the current one.
+    game = { ...game, warai: { ...w, lines: w.lines.map((l, i) => (i === w.index && reader === viewerId ? l : "")) } };
+  }
+  if (playingNow && g.stealth) {
+    const st = g.stealth;
+    const picks: Record<string, number> = {};
+    if (viewerId && st.picks[viewerId] !== undefined) picks[viewerId] = st.picks[viewerId];
+    game = { ...game, stealth: { picks, decided: Object.keys(st.picks) } };
   }
   if (playingNow && g.chicken) {
     // Nobody can tell whether the others have stopped.

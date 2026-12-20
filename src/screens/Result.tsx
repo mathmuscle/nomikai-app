@@ -83,6 +83,10 @@ export default function Result(props: RoomProps) {
         <PokerResult {...props} />
       ) : game.chicken ? (
         <ChickenResult {...props} />
+      ) : game.warai ? (
+        <WaraiResult {...props} />
+      ) : game.stealth ? (
+        <StealthResult {...props} />
       ) : game.pittari ? (
         <PittariResult {...props} />
       ) : (
@@ -639,5 +643,42 @@ function PittariResult(props: RoomProps) {
       {p.talkers.length > 0 && <p className="summary">話した人：{p.talkers.map((id) => nameOf(state, id)).join("、")}</p>}
       {(state.game!.result!.winners.length > 0 || state.game!.result!.losers.length > 0) && <WinLose {...props} />}
     </>
+  );
+}
+
+function WaraiResult(props: RoomProps) {
+  const w = props.state.game!.warai!;
+  return (
+    <>
+      <p className="summary">笑った回数</p>
+      <Scoreboard state={props.state} me={props.me} scores={w.laughs} unit="回" />
+      {props.state.game!.result!.losers.length === 0 ? <p className="summary">誰も笑わなかった！</p> : <WinLose {...props} />}
+    </>
+  );
+}
+
+function StealthResult(props: RoomProps) {
+  const { state, me } = props;
+  const st = state.game!.stealth!;
+  const r = state.game!.result!;
+  const ids = [...state.game!.participants].sort((a, b) => (st.picks[b] ?? 0) - (st.picks[a] ?? 0));
+  const count = (n: number) => ids.filter((id) => st.picks[id] === n).length;
+  return (
+    <ul className="ranking">
+      {ids.map((id) => {
+        const won = r.winners.includes(id);
+        const lost = r.losers.includes(id);
+        return (
+          <li key={id} className={`${won ? "winner" : ""} ${lost ? "loser" : ""} ${id === me ? "me" : ""}`}>
+            <span className="rank">{st.picks[id] ?? "-"}</span>
+            <span className="who">
+              {nameOf(state, id)} {count(st.picks[id]) > 1 && <small className="note">被った</small>}
+            </span>
+            {won && <span className="mark win">勝ち</span>}
+            {lost && <span className="mark lose">負け</span>}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

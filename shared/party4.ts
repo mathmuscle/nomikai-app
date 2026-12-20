@@ -1,6 +1,6 @@
 // Logic for ハイ＆ロー, くじ引き, ジャンケン大会 and インディアンポーカー.
 
-import type { ChickenState, Hand, HiloGuess, HiloState, PittariConfig, PittariGroup, PittariState, Team, JankenConfig, JankenState, KujiCard, KujiConfig, KujiState, PokerState } from "./types";
+import type { ChickenState, Hand, HiloGuess, HiloState, PittariConfig, PittariGroup, PittariState, Team, WaraiState, JankenConfig, JankenState, KujiCard, KujiConfig, KujiState, PokerState } from "./types";
 
 type Rand = () => number;
 
@@ -340,4 +340,82 @@ export function judgeChicken(c: ChickenState, players: string[]) {
   const worst = Math.min(...safe.map(val));
   const losers = safe.filter((id) => val(id) === worst);
   return losers.length === safe.length ? { winners: [], losers: [] } : { winners, losers };
+}
+
+// ---------------- 笑ったら負け ----------------
+
+export const WARAI_MIN = 3;
+
+export const WARAI_LINES = [
+  "わたくし、昨日から語尾が「ぴょん」になる病気にかかってしまったぴょん。",
+  "（低い声で）ワシは300年生きた、伝説のハムスターじゃ。",
+  "（全力のドヤ顔で）今日のこの瞬間のために、生まれてきました。",
+  "（アナウンサー風に）速報です。今、目の前の人のおでこが光りました。",
+  "（ささやき声で）冷蔵庫のプリン、食べたのは……わたしです。",
+  "（演歌風に）♪ おつまみ〜 枝豆〜 しょっぱい夜〜",
+  "（真剣に）この中に、宇宙人が一人だけいます。",
+  "（赤ちゃん言葉で）ぼく、もうおとななので、ビールのめまちゅ。",
+  "（武士風に）拙者、ハイボールを所望いたす。",
+  "（ロボット風に）ワタシハ、カラアゲガ、ダイスキデス。",
+  "（大げさに泣きながら）こんなに楽しい飲み会、初めてです……！",
+  "（王様風に）ひかえおろう！ 余はこの店の常連であるぞ！",
+  "（早口で）なまむぎなまごめなまたまご、となりの客はよく柿食う客だ。",
+  "（ニュース風に）本日の天気、ところにより、唐揚げが降るでしょう。",
+  "（キメ顔で）オレの瞳に、乾杯。",
+  "（おばあちゃん風に）最近の若いもんは、スマホばっかりじゃのう。",
+  "（ヒーロー風に）変身！ ……できませんでした。",
+  "（そっと）実はわたし、昨日、カニと目が合いました。",
+  "（実況風に）さあ、いま、箸が、枝豆に、伸びていくー！",
+  "（ミュージカル風に）♪ あぁ〜 お会計は〜 割り勘で〜",
+  "（ダンディに）ふっ……ウーロン茶で、酔えるのさ。",
+  "（全力の笑顔で）にらめっこしましょ、笑うと負けよ、あっぷっぷ。",
+  "（ヒソヒソ声で）となりの人、さっきからずっとこっちを見てる……。",
+  "（先生風に）はい、そこ！ 今笑いそうになったでしょ！",
+  "（CM風に）今なら、この枝豆が、なんと、もう一皿！",
+  "（悪役風に）フハハハ！ 最後の唐揚げはいただいた！",
+  "（アイドル風に）みんな〜！ 今日は来てくれてありがとう〜！",
+  "（ナレーション風に）この時、彼はまだ知らなかった。終電がもう出ていることを。",
+  "（落ち着いた声で）わたしの前世は、たぶん、焼き鳥のねぎまです。",
+  "（ロックに）イェーイ！ 乾杯ぃぃぃ！",
+  "（執事風に）お嬢様、お冷やをお持ちいたしました。",
+  "（真顔で）ぱおーん。",
+];
+
+export function startWarai(players: string[], rand: Rand): WaraiState {
+  const lines = shuffle(WARAI_LINES, rand);
+  return { order: shuffle(players, rand), index: 0, lines, laughs: Object.fromEntries(players.map((id) => [id, 0])) };
+}
+
+export function waraiReader(w: WaraiState): string | null {
+  return w.order[w.index] ?? null;
+}
+
+/** Whoever laughed most loses; anyone who never laughed wins (if somebody laughed). */
+export function judgeWarai(w: WaraiState, players: string[]) {
+  const max = Math.max(0, ...players.map((id) => w.laughs[id] ?? 0));
+  if (max === 0) return { winners: [], losers: [] };
+  return {
+    winners: players.filter((id) => (w.laughs[id] ?? 0) === 0),
+    losers: players.filter((id) => (w.laughs[id] ?? 0) === max),
+  };
+}
+
+// ---------------- ステルス数字 ----------------
+
+export const STEALTH_MIN = 3;
+export const STEALTH_MAX_PICK = 10;
+
+/**
+ * The biggest number nobody else picked wins. Anyone whose number was also picked by someone
+ * else loses. If nobody collided, the smallest number loses.
+ */
+export function judgeStealth(picks: Record<string, number>, players: string[]) {
+  const count = (n: number) => players.filter((id) => picks[id] === n).length;
+  const unique = players.filter((id) => picks[id] !== undefined && count(picks[id]) === 1);
+  const collided = players.filter((id) => !unique.includes(id));
+  const best = unique.length ? Math.max(...unique.map((id) => picks[id])) : null;
+  const winners = best === null ? [] : unique.filter((id) => picks[id] === best);
+  if (collided.length) return { winners, losers: collided };
+  const lo = Math.min(...unique.map((id) => picks[id]));
+  return { winners, losers: unique.filter((id) => picks[id] === lo) };
 }

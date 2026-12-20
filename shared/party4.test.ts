@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
-import { chickenValue, fitKuji, judgePoker, winningHands } from "./party4";
+import { chickenValue, fitKuji, judgePoker, judgeStealth, winningHands } from "./party4";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
 let now = 1000;
@@ -258,5 +258,45 @@ describe("チキンレース", () => {
     s = send(s, "b", { type: "chickenStop" });
     expect(s.game!.result!.winners).toEqual(["b"]);
     expect(s.game!.result!.losers).toEqual(["a"]);
+  });
+});
+
+describe("笑ったら負け", () => {
+  it("only the reader sees the line; most laughs loses; never laughed wins", () => {
+    let s = started(["a", "b", "c"], { game: "warai", config: {} });
+    const w = s.game!.warai!;
+    const reader = w.order[0];
+    const other = w.order[1];
+    expect(publicView(s, reader).game!.warai!.lines[0]).toBe(w.lines[0]);
+    expect(publicView(s, other).game!.warai!.lines[0]).toBe("");
+    s = send(s, "a", { type: "waraiLaugh", target: other, delta: 1 });
+    s = send(s, "a", { type: "waraiLaugh", target: other, delta: 1 });
+    s = send(s, "a", { type: "waraiLaugh", target: reader, delta: 1 });
+    s = send(s, "a", { type: "waraiLaugh", target: reader, delta: -1 });
+    s = send(s, "b", { type: "waraiNext" });
+    expect(publicView(s, other).game!.warai!.lines[1]).toBe(w.lines[1]);
+    s = send(s, "b", { type: "waraiNext" });
+    s = send(s, "b", { type: "waraiNext" });
+    expect(s.phase).toBe("result");
+    expect(s.game!.result!.losers).toEqual([other]);
+    expect(s.game!.result!.winners.sort()).toEqual(["a", "b", "c"].filter((id) => id !== other).sort());
+  });
+});
+
+describe("ステルス数字", () => {
+  it("hides picks; the biggest unique number wins; collided numbers lose", () => {
+    let s = started(["a", "b", "c", "d"], { game: "stealth", config: {} });
+    s = send(s, "a", { type: "stealthPick", value: 10 });
+    expect(publicView(s, "b").game!.stealth!.picks).toEqual({});
+    expect(publicView(s, "b").game!.stealth!.decided).toEqual(["a"]);
+    s = send(s, "b", { type: "stealthPick", value: 10 });
+    s = send(s, "c", { type: "stealthPick", value: 7 });
+    s = send(s, "d", { type: "stealthPick", value: 3 });
+    expect(s.game!.result!.winners).toEqual(["c"]);
+    expect(s.game!.result!.losers).toEqual(["a", "b"]);
+  });
+
+  it("when nobody collides, the smallest number loses", () => {
+    expect(judgeStealth({ a: 9, b: 4, c: 6 }, ["a", "b", "c"])).toEqual({ winners: ["a"], losers: ["b"] });
   });
 });

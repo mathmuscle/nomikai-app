@@ -348,6 +348,18 @@ function GameCard(props: {
           onStart={() => props.send({ type: "selectGame", game: "chicken", config: {} })}
         />
       )}
+      {open && game.id === "warai" && (
+        <SimpleSetup
+          hint="1人ずつ順番に、自分のスマホにだけ出る変なセリフを真顔で読み上げます。笑った人はみんなでタップ。一番たくさん笑った人の負け、一度も笑わなかった人の勝ち。"
+          onStart={() => props.send({ type: "selectGame", game: "warai", config: {} })}
+        />
+      )}
+      {open && game.id === "stealth" && (
+        <SimpleSetup
+          hint="全員が1〜10をこっそり1つ選びます。誰とも被らなかった中で一番大きい数の人が勝ち。ほかの人と被った人は負け（被りがなければ一番小さい数の人が負け）。"
+          onStart={() => props.send({ type: "selectGame", game: "stealth", config: {} })}
+        />
+      )}
       {open && game.id === "pittari" && <PittariSetup state={props.state} send={props.send} />}
       {open && game.id === "survey" && (
         <ChoiceSetup

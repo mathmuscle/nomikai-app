@@ -34,6 +34,8 @@ const TITLES: Record<GameSpec["game"], string> = {
   poker: "インディアンポーカー",
   chicken: "チキンレース",
   pittari: "ぴったり合計",
+  warai: "笑ったら負け",
+  stealth: "ステルス数字",
 };
 
 export function gameTitle(spec: GameSpec): string {
@@ -84,6 +86,10 @@ export function gameSummary(spec: GameSpec): string {
       return "交換は2回まで";
     case "chicken":
       return "上限は秘密";
+    case "warai":
+      return "全員1回ずつ読む";
+    case "stealth":
+      return "1〜10から1つ";
     case "pittari":
       return spec.config.mode === "team" ? "チーム戦" : "全員で協力";
     case "quiz":

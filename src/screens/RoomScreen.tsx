@@ -11,7 +11,7 @@ import ShiritoriPlay from "./ShiritoriPlay";
 import Result from "./Result";
 import { BombPlay, NgPlay, SurveyPlay, WolfPlay } from "./PartyPlay";
 import { GesturePlay, KokonPlay, NumberPlay, QuizPlay } from "./PartyPlay2";
-import { ChickenPlay, HiloPlay, JankenPlay, KujiPlay, PittariPlay, PokerPlay } from "./PartyPlay4";
+import { ChickenPlay, HiloPlay, JankenPlay, KujiPlay, PittariPlay, PokerPlay, StealthPlay, WaraiPlay } from "./PartyPlay4";
 import { LiarPlay, MashPlay, MatchPlay, RoulettePlay, TelPlay, YamanotePlay, YubiPlay } from "./PartyPlay3";
 
 export interface RoomProps {
@@ -152,6 +152,12 @@ export default function RoomScreen({ code }: { code: string }) {
             break;
           case "poker":
             body = <PokerPlay key={state.game.startedAt ?? 0} {...props} />;
+            break;
+          case "warai":
+            body = <WaraiPlay {...props} />;
+            break;
+          case "stealth":
+            body = <StealthPlay {...props} />;
             break;
           case "pittari":
             body = <PittariPlay {...props} />;
