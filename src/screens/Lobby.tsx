@@ -83,6 +83,19 @@ export default function Lobby({ state, me, send }: RoomProps) {
   );
 }
 
+/** A folded 招待QR for people who arrive after the games have started. */
+export function InviteToggle({ code }: { code: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="invite-toggle">
+      <button className="btn ghost" onClick={() => setOpen(!open)}>
+        {open ? "招待QRを閉じる" : "遅れて来た人を呼ぶ（招待QR）"}
+      </button>
+      {open && <Invite code={code} />}
+    </div>
+  );
+}
+
 function Invite({ code }: { code: string }) {
   const url = `${location.origin}/r/${code}`;
   const [qr, setQr] = useState<string>("");
@@ -248,6 +261,7 @@ export function GamePicker({ state, send }: RoomProps) {
           send={send}
         />
       ))}
+      <InviteToggle code={state.code} />
     </section>
   );
 }

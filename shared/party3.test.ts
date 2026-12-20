@@ -133,6 +133,23 @@ describe("山手線・指スマ・ルーレット", () => {
     expect(s.gamesPlayed).toBe(before);
   });
 
+  it("replaySame starts the same game at once when the players are unchanged", () => {
+    let s = started(["a", "b"], { game: "yubi", config: {} });
+    s = send(s, "a", { type: "yubiResult", winners: ["a"], losers: ["b"] });
+    s = send(s, "b", { type: "replaySame" });
+    expect(s.phase).toBe("playing");
+    expect(s.game!.type).toBe("yubi");
+  });
+
+  it("replaySame goes to entry when someone new has joined", () => {
+    let s = started(["a", "b"], { game: "yubi", config: {} });
+    s = send(s, "a", { type: "yubiResult", winners: ["a"], losers: ["b"] });
+    s = send(s, "c", { type: "join", playerId: "c", name: "c" });
+    s = send(s, "a", { type: "replaySame" });
+    expect(s.phase).toBe("entry");
+    expect(s.pendingGame?.game).toBe("yubi");
+  });
+
   it("指スマ records the entered winners and losers", () => {
     let s = started(["a", "b", "c"], { game: "yubi", config: {} });
     expect(() => send(s, "a", { type: "yubiResult", winners: [], losers: [] })).toThrow();

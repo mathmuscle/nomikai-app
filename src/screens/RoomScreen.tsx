@@ -18,6 +18,7 @@ import { BingoPlay, DefusePlay, HoiPlay, MaruPlay, MetsuPlay, SugoPlay } from ".
 import { BabaPlay, DaifugoPlay, DoubtPlay, NanaPlay } from "./CardPlay";
 import { AtoPlay, DarumaPlay, MemoryPlay, SlotPlay, StackPlay } from "./PartyPlay6";
 import { LiarPlay, MashPlay, MatchPlay, RoulettePlay, TelPlay, YamanotePlay, YubiPlay } from "./PartyPlay3";
+import { useWakeLock } from "../useWakeLock";
 
 export interface RoomProps {
   state: RoomState;
@@ -31,6 +32,7 @@ export default function RoomScreen({ code }: { code: string }) {
   const { state, status, error, send, playerId } = useRoom(code, joined ? name : "");
 
   const inRoom = state?.players.some((p) => p.id === playerId) ?? false;
+  useWakeLock(inRoom);
 
   if (status === "missing" || status === "expired") {
     return (

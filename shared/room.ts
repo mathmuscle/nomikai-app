@@ -1503,6 +1503,22 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "replaySame": {
+      findPlayer(s, playerId);
+      if (s.phase !== "result" || !s.game) throw new RoomError("結果画面ではありません");
+      const spec = specOf(s.game);
+      const before = [...s.game.participants].sort().join(",");
+      const now = [...joinedPlayers(s)].sort().join(",");
+      if (before === now) {
+        startGame(s, buildGame(spec), ctx);
+      } else {
+        // Someone joined or left: confirm who plays first.
+        s.pendingGame = spec;
+        s.phase = "entry";
+      }
+      return s;
+    }
+
     case "abortGame": {
       findPlayer(s, playerId);
       if (s.phase !== "playing") throw new RoomError("ゲーム中ではありません");

@@ -1,3 +1,4 @@
+import { InviteToggle } from "./Lobby";
 import type { RoomProps } from "./RoomScreen";
 import { formatSec, nameOf } from "./common";
 import Penalties from "./Penalties";
@@ -182,14 +183,18 @@ export default function Result(props: RoomProps) {
       <Stats state={state} me={me} />
       <section className="card next-step">
         <h3 className="sticker-title tilt">次はどうする？</h3>
-        <button className="btn primary big" onClick={() => send({ type: "openEntry", sameGame: true })}>
+        <button className="btn primary big" onClick={() => send({ type: "replaySame" })}>
           同じゲームを続ける
         </button>
         <button className="btn big" onClick={() => send({ type: "openEntry", sameGame: false })}>
           別のゲームにする
         </button>
-        <p className="hint">どちらも参加確認に進みます。</p>
+        <button className="btn ghost" onClick={() => send({ type: "openEntry", sameGame: true })}>
+          参加する人を変えて同じゲーム
+        </button>
+        <p className="hint">同じメンバーならすぐ次の回が始まります。人が増えたり減ったりしたときは参加確認に進みます。</p>
       </section>
+      <InviteToggle code={state.code} />
       <button className="btn ghost" onClick={() => send({ type: "toLobby" })}>
         待合室に戻る
       </button>

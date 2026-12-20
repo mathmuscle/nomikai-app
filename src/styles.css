@@ -2768,3 +2768,8 @@ button.ng-row.pick {
   display: block;
   margin-top: 6px;
 }
+.invite-toggle {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
