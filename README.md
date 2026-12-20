@@ -8,7 +8,8 @@
 npm install
 npm run dev      # http://localhost:5173 （同じWi-Fiのスマホからは表示される Network のURLで）
 npm test         # 部屋とゲームのロジックのテスト
-npm run deploy   # Cloudflareに公開（初回は npx wrangler login が必要）
+npm run deploy:all  # ビルドして、部屋の通信（Worker）と画面（Pages: nomikai-moriage.pages.dev）を両方公開
+                    # ※ npx wrangler deploy 単体は古いビルドを上げることがあるので使わない
 ```
 
 ## 構成

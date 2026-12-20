@@ -10,6 +10,7 @@
     "test": "vitest run",
     "deploy": "npm run build && wrangler deploy",
     "deploy:pages": "npm run build && wrangler pages deploy dist/client --project-name nomikai-moriage --branch main",
+    "deploy:all": "npm run build && wrangler deploy && wrangler pages deploy dist/client --project-name nomikai-moriage --branch main",
     "cf-typegen": "wrangler types"
   },
   "dependencies": {
