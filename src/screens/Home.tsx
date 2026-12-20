@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { navigate } from "../App";
 import { apiUrl } from "../api";
+import { getLastRoom } from "../useRoom";
 
 export default function Home() {
   const [busy, setBusy] = useState(false);
   const [joinCode, setJoinCode] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [lastRoom] = useState(getLastRoom);
 
   const create = async () => {
     setBusy(true);
@@ -37,6 +39,12 @@ export default function Home() {
         <span>アプリ</span>
       </h1>
       <p className="lead">全員のスマホで参加。飲めない人もみんなで楽しめるゲーム集。</p>
+
+      {lastRoom && (
+        <button className="btn big back-room" onClick={() => navigate(`/r/${lastRoom}`)}>
+          さっきの部屋（{lastRoom}）に戻る
+        </button>
+      )}
 
       <button className="btn primary big" onClick={create} disabled={busy}>
         {busy ? "作成中…" : "部屋を作る"}

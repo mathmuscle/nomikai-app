@@ -376,6 +376,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       findPlayer(s, playerId);
       if (s.phase === "playing") throw new RoomError("ゲーム中です");
       s.pendingGame = msg.sameGame && s.game ? specOf(s.game) : null;
+      benchOffline(s);
       s.phase = "entry";
       return s;
     }
@@ -1507,6 +1508,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       findPlayer(s, playerId);
       if (s.phase !== "result" || !s.game) throw new RoomError("結果画面ではありません");
       const spec = specOf(s.game);
+      benchOffline(s);
       const before = [...s.game.participants].sort().join(",");
       const now = [...joinedPlayers(s)].sort().join(",");
       if (before === now) {
@@ -1524,6 +1526,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (s.phase !== "playing") throw new RoomError("ゲーム中ではありません");
       s.game = null;
       s.pendingGame = null;
+      benchOffline(s);
       s.phase = "entry";
       return s;
     }
@@ -1762,6 +1765,11 @@ function revealSurvey(g: Game) {
 }
 
 /** Players who chose to play in the current participation check. */
+/** Players whose phone is not connected (went home, battery died) sit the next game out; they can tap 参加する again. */
+function benchOffline(s: RoomState) {
+  for (const p of s.players) if (!p.connected) s.entries[p.id] = "watch";
+}
+
 export function joinedPlayers(s: RoomState): string[] {
   return s.players.filter((p) => s.entries[p.id] !== "watch").map((p) => p.id);
 }

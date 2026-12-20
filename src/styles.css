@@ -2773,3 +2773,6 @@ button.ng-row.pick {
   gap: 12px;
   margin-top: 18px;
 }
+.back-room {
+  background: var(--mint);
+}

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { navigate } from "../App";
-import { getSavedName, saveName, useRoom } from "../useRoom";
+import { forgetLastRoom, getSavedName, saveLastRoom, saveName, useRoom } from "../useRoom";
 import { cleanName } from "../../shared/room";
 import type { ClientMessage, RoomState } from "../../shared/types";
 import { NAME_MAX } from "../../shared/types";
@@ -33,6 +33,12 @@ export default function RoomScreen({ code }: { code: string }) {
 
   const inRoom = state?.players.some((p) => p.id === playerId) ?? false;
   useWakeLock(inRoom);
+  useEffect(() => {
+    if (inRoom) saveLastRoom(code);
+  }, [inRoom, code]);
+  useEffect(() => {
+    if (status === "missing" || status === "expired") forgetLastRoom();
+  }, [status]);
 
   if (status === "missing" || status === "expired") {
     return (

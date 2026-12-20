@@ -14,6 +14,31 @@ export function getPlayerId(): string {
   return id;
 }
 
+const LAST_ROOM_KEY = "nomikai:lastRoom";
+const LAST_ROOM_MS = 24 * 60 * 60 * 1000;
+
+/** Remembers the room this phone is in, so the top page can offer 「さっきの部屋に戻る」. */
+export function saveLastRoom(code: string) {
+  try {
+    localStorage.setItem(LAST_ROOM_KEY, JSON.stringify({ code, at: Date.now() }));
+  } catch {}
+}
+
+export function getLastRoom(): string | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_ROOM_KEY) ?? "null") as { code: string; at: number } | null;
+    return v && Date.now() - v.at < LAST_ROOM_MS ? v.code : null;
+  } catch {
+    return null;
+  }
+}
+
+export function forgetLastRoom() {
+  try {
+    localStorage.removeItem(LAST_ROOM_KEY);
+  } catch {}
+}
+
 export function getSavedName(): string {
   return localStorage.getItem(NAME_KEY) ?? "";
 }

@@ -150,6 +150,16 @@ describe("山手線・指スマ・ルーレット", () => {
     expect(s.pendingGame?.game).toBe("yubi");
   });
 
+  it("players whose phone is offline sit the next game out", () => {
+    let s = started(["a", "b", "c"], { game: "yubi", config: {} });
+    s = send(s, "a", { type: "yubiResult", winners: ["a"], losers: ["b"] });
+    s.players.find((p) => p.id === "c")!.connected = false;
+    s = send(s, "a", { type: "replaySame" });
+    expect(s.phase).toBe("entry");
+    expect(s.entries.c).toBe("watch");
+    expect(s.entries.b).toBe("join");
+  });
+
   it("指スマ records the entered winners and losers", () => {
     let s = started(["a", "b", "c"], { game: "yubi", config: {} });
     expect(() => send(s, "a", { type: "yubiResult", winners: [], losers: [] })).toThrow();

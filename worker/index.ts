@@ -122,6 +122,9 @@ export class Room extends DurableObject<Env> {
     } catch {
       return;
     }
+    // Let the room logic see who is connected right now (offline players sit the next game out).
+    const online = this.onlineIds();
+    for (const p of this.state.players) p.connected = online.has(p.id);
     try {
       this.state = applyMessage(this.state, playerId, msg, { now: Date.now(), rand: Math.random });
     } catch (e) {
@@ -155,14 +158,19 @@ export class Room extends DurableObject<Env> {
     await this.ctx.storage.deleteAll();
   }
 
-  /** The state with each player's live connection status filled in. */
-  private view(viewerId: string, closing?: WebSocket): RoomState {
-    const s = publicView(this.state!, viewerId);
+  private onlineIds(closing?: WebSocket): Set<string> {
     const online = new Set<string>();
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === closing || ws.readyState !== WebSocket.READY_STATE_OPEN) continue;
       online.add((ws.deserializeAttachment() as Attachment).playerId);
     }
+    return online;
+  }
+
+  /** The state with each player's live connection status filled in. */
+  private view(viewerId: string, closing?: WebSocket): RoomState {
+    const s = publicView(this.state!, viewerId);
+    const online = this.onlineIds(closing);
     return { ...s, players: s.players.map((p) => ({ ...p, connected: online.has(p.id) })) };
   }
 

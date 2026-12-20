@@ -210,7 +210,7 @@ export default function Entry({ state, me, send }: RoomProps) {
             <PlayerChip key={p.id} player={p} me={me} note={state.entries[p.id] === "watch" ? "見学" : "参加"} />
           ))}
         </div>
-        <p className="hint">前回の選択がそのまま入っています。変えたい人だけ押してください。</p>
+        <p className="hint">前回の選択がそのまま入っています。変えたい人だけ押してください。接続が切れている人は見学になっています。</p>
       </section>
 
       {pending ? (
