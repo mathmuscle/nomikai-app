@@ -8,7 +8,7 @@ import { Scoreboard, useMsLeft } from "./PartyPlay3";
 import { useDue } from "./PartyPlay6";
 import DrawPad, { type DrawPadHandle } from "./DrawPad";
 import Illust from "./Illust";
-import { bingoCalled, bingoLines, bingoReach, DEFUSE_TRIES, METSU_DRAW_MS, metsuCorrect, SUGO_GOAL, SUGO_SQUARES, sugoTurn } from "../../shared/party7";
+import { BINGO_EMPTY_MS, BINGO_SKIP_MS, bingoCurrent, bingoLines, bingoReach, DEFUSE_TRIES, METSU_DRAW_MS, metsuCorrect, SUGO_GOAL, SUGO_SQUARES, sugoTurn } from "../../shared/party7";
 import type { HoiDir } from "../../shared/types";
 import { isMuted, playConfirm, playCymbal, playOut, playSuccess, playTap } from "../sound";
 
@@ -27,51 +27,111 @@ export function BingoPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const b = g.bingo!;
   const card = b.cards[me];
+  const marks = new Set(b.marks[me] ?? []);
+  const called = new Set(b.order.slice(0, b.called));
+  const toStart = useMsLeft(b.calledAt);
+  // Only the first number waits for a countdown; later ones show at once.
+  const shown = b.called > 1 || toStart === 0;
+  const current = bingoCurrent(b);
+  const waiting = b.waiting ?? 0;
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 200);
+    const t = window.setInterval(() => setNow(Date.now()), 500);
     return () => window.clearInterval(t);
   }, []);
-  const count = bingoCalled(b, now);
-  const called = new Set(b.order.slice(0, count));
-  const current = count > 0 ? b.order[count - 1] : null;
-  useDue(b.startAt + b.endCount * b.intervalMs, send);
+  const waited = now - b.calledAt;
 
-  const lines = card ? bingoLines(card, called) : 0;
-  const reach = card ? bingoReach(card, called) : false;
+  const lines = card ? bingoLines(card, marks) : 0;
+  const reach = card ? bingoReach(card, marks) : false;
+  const [flash, setFlash] = useState<"reach" | "bingo" | null>(null);
+
+  // Nobody holds the number: move on by itself.
   useEffect(() => {
-    if (current === null) return;
+    if (!shown || waiting > 0) return;
+    const t = window.setTimeout(() => send({ type: "bingoNext" }), BINGO_EMPTY_MS + Math.random() * 300);
+    return () => window.clearTimeout(t);
+  }, [shown, waiting, b.called, send]);
+
+  useEffect(() => {
+    if (!shown) return;
     speak(`${current}`);
     if (card?.includes(current)) playTap();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current]);
+  }, [b.called, shown]);
   useEffect(() => {
-    if (lines > 0) playCymbal();
-  }, [lines]);
+    if (lines > 0) {
+      setFlash("bingo");
+      playCymbal();
+      speak("ビンゴ！");
+    }
+  }, [lines > 0]);
+  useEffect(() => {
+    if (reach && lines === 0) {
+      setFlash("reach");
+      playSuccess();
+      speak("リーチ！");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reach]);
+  useEffect(() => {
+    if (!flash) return;
+    const t = window.setTimeout(() => setFlash(null), 2200);
+    return () => window.clearTimeout(t);
+  }, [flash]);
 
+  const mustMark = card?.includes(current) && !marks.has(current);
+  const done = Object.keys(b.bingoAt).sort((x, y) => b.bingoAt[x] - b.bingoAt[y]);
   return (
     <main className="page bingo">
+      {flash && <div className={`bingo-flash ${flash}`}>{flash === "bingo" ? "ビンゴ！" : "リーチ！"}</div>}
       <div className="draw-head">
-        <p className="label">{count} / {b.order.length} 個目</p>
+        <p className="label">{b.called}個目の数字</p>
         {lines > 0 ? <span className="mark win big-mark">ビンゴ！</span> : reach ? <span className="mark lose big-mark">リーチ！</span> : null}
       </div>
-      <div className="card bingo-call">
-        <span className="mash-label">{current === null ? "まもなく開始" : "いまの数字"}</span>
-        <span className="hilo-num">{current ?? "-"}</span>
+      <div className={`card bingo-call ${mustMark ? "mine" : ""}`}>
+        <span className="mash-label">{shown ? (mustMark ? "あなたのカードにあります！" : "いまの数字") : "まもなく開始"}</span>
+        <span className="hilo-num">{shown ? current : Math.ceil(toStart / 1000)}</span>
+        {shown && <small className="hint">{waiting > 0 ? `あと${waiting}人が空けるのを待っています` : "持っている人はいません。次の数字へ…"}</small>}
       </div>
       {card ? (
         <div className="bingo-card">
-          {card.map((n, i) => (
-            <div key={i} className={`bingo-cell ${n === 0 || called.has(n) ? "hit" : ""} ${n === current ? "now" : ""}`}>
-              {n === 0 ? "FREE" : n}
-            </div>
-          ))}
+          {card.map((n, i) => {
+            const hit = n === 0 || marks.has(n);
+            return (
+              <button
+                key={i}
+                className={`bingo-cell ${hit ? "hit" : ""} ${n === current && shown && !hit ? "now" : ""}`}
+                data-sound="none"
+                disabled={hit || !shown}
+                onClick={() => {
+                  if (!called.has(n)) {
+                    playOut();
+                    return;
+                  }
+                  playTap();
+                  send({ type: "bingoMark", index: i });
+                }}
+              >
+                {n === 0 ? "FREE" : n}
+              </button>
+            );
+          })}
         </div>
       ) : (
         <Watching />
       )}
-      <p className="hint">数字は自動で読み上げて、カードにも自動で穴が開きます。最後までビンゴできなかった人の負け。</p>
-      <p className="hint">これまで：{b.order.slice(0, count).slice(-12).join("・")}</p>
+      {(b.reaches?.length ?? 0) > 0 && <p className="summary">リーチ：{b.reaches!.map((id) => nameOf(state, id)).join("、")}</p>}
+      {done.length > 0 && <p className="summary">ビンゴ：{done.map((id) => nameOf(state, id)).join("、")}</p>}
+      <p className="hint">出た数字が自分のカードにあったらタップして空けよう。空けるべき人が全員空けたら次の数字が出ます。最下位が決まるまで続けます。</p>
+      <p className="hint">これまで：{b.order.slice(0, b.called).slice(-12).join("・")}</p>
+      {shown && waiting > 0 && waited >= BINGO_SKIP_MS && (
+        <button className="btn" onClick={() => send({ type: "bingoNext" })}>
+          待たずに次の数字へ
+        </button>
+      )}
+      <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
+        ここで終わる
+      </button>
     </main>
   );
 }
@@ -82,18 +142,15 @@ export function BingoResult({ state }: RoomProps) {
   const ids = [...state.game!.participants].sort((x, y) => (b.bingoAt[x] ?? 99) - (b.bingoAt[y] ?? 99));
   return (
     <ul className="ranking">
-      {ids.map((id) => {
-        const done = (b.bingoAt[id] ?? 99) <= b.endCount;
-        return (
-          <li key={id} className={`${r.winners.includes(id) ? "winner" : ""} ${r.losers.includes(id) ? "loser" : ""}`}>
-            <span className="who">
-              {nameOf(state, id)} <small className="note">{done ? `${b.bingoAt[id]}個目でビンゴ` : "ビンゴならず"}</small>
-            </span>
-            {r.winners.includes(id) && <span className="mark win">勝ち</span>}
-            {r.losers.includes(id) && <span className="mark lose">負け</span>}
-          </li>
-        );
-      })}
+      {ids.map((id) => (
+        <li key={id} className={`${r.winners.includes(id) ? "winner" : ""} ${r.losers.includes(id) ? "loser" : ""}`}>
+          <span className="who">
+            {nameOf(state, id)} <small className="note">{b.bingoAt[id] !== undefined ? `${b.bingoAt[id]}個目でビンゴ` : "ビンゴならず"}</small>
+          </span>
+          {r.winners.includes(id) && <span className="mark win">勝ち</span>}
+          {r.losers.includes(id) && <span className="mark lose">負け</span>}
+        </li>
+      ))}
     </ul>
   );
 }
@@ -107,50 +164,19 @@ export function MaruPlay({ state, me, send }: RoomProps) {
   const playing = g.participants.includes(me);
   const mine = m.answers[me];
   const left = Math.ceil(useMsLeft(m.endsAt) / 1000);
-  useDue(m.revealed ? 0 : m.endsAt, send);
-  useEffect(() => {
-    if (!m.revealed || !playing) return;
-    (m.answers[me] === item.a ? playSuccess : playOut)();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [m.revealed, m.index]);
-  const safe = g.participants.filter((id) => (m.miss[id] ?? 0) === 0).length;
+  useDue(m.endsAt, send);
 
   return (
     <main className="page maru">
       <div className="draw-head">
-        <p className="label">
-          {m.index + 1}問目・まだ1回も間違えていない人 {safe}人
-        </p>
-        <span className={`timer ${left <= 3 ? "hurry" : ""}`}>{m.revealed ? "-" : left}</span>
+        <p className="label">{m.index + 1}問目</p>
+        <span className={`timer ${left <= 3 ? "hurry" : ""}`}>{left}</span>
       </div>
       <div className="card topic-card">
         <span className="sticker-title tilt">○か×か？</span>
         <strong className="secret-word">{item.q}</strong>
       </div>
-      {m.revealed ? (
-        <>
-          <div className={`card maru-answer ${item.a ? "yes" : "no"}`}>
-            <span className="maru-mark">{item.a ? "○" : "×"}</span>
-            <span>{item.note}</span>
-          </div>
-          <ul className="ranking">
-            {g.participants.map((id) => {
-              const right = m.answers[id] === item.a;
-              return (
-                <li key={id} className={`${right ? "winner" : "loser"} ${id === me ? "me" : ""}`}>
-                  <span className="who">
-                    {nameOf(state, id)} <small className="note">{m.answers[id] === undefined ? "答えなし" : m.answers[id] ? "○" : "×"}</small>
-                  </span>
-                  <span className={`mark ${right ? "win" : "lose"}`}>間違い{m.miss[id] ?? 0}回</span>
-                </li>
-              );
-            })}
-          </ul>
-          <button className="btn primary big" onClick={() => send({ type: "maruNext" })}>
-            {safe === 0 || m.index + 1 >= m.items.length ? "結果を見る" : "次の問題"}
-          </button>
-        </>
-      ) : !playing ? (
+      {!playing ? (
         <Watching />
       ) : (
         <>
@@ -163,20 +189,53 @@ export function MaruPlay({ state, me, send }: RoomProps) {
             </button>
           </div>
           <p className="summary">
-            回答 {(m.decided ?? []).length} / {g.participants.length}人{mine !== undefined ? "（変更できます）" : ""}
+            回答 {(m.decided ?? []).length} / {g.participants.length}人{mine !== undefined ? "（全員そろうまで変更できます）" : ""}
           </p>
         </>
       )}
-      <p className="hint">間違えても脱落しません。全員が1回は間違えるまで（最大15問）続けて、間違いが一番少ない人の勝ち、一番多い人の負け。</p>
+      <p className="hint">正解は最後にまとめて発表します。全員そろうか時間切れで次の問題へ。間違えても脱落せず、全員が1回は間違えるまで（最大15問）続きます。</p>
+      <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
+        ここで終わって答え合わせ
+      </button>
     </main>
   );
 }
 
 export function MaruResult(props: RoomProps) {
+  const { state, me } = props;
+  const m = state.game!.maru!;
+  const ids = state.game!.participants;
   return (
     <>
       <p className="summary">間違えた数</p>
-      <Scoreboard state={props.state} me={props.me} scores={props.state.game!.maru!.miss} unit="問" />
+      <Scoreboard state={state} me={me} scores={m.miss} unit="問" />
+      {m.history.map((ans, i) => {
+        const it = m.items[i];
+        return (
+          <section key={i} className="card maru-review">
+            <div className="maru-review-head">
+              <span className={`maru-mark small ${it.a ? "yes" : "no"}`}>{it.a ? "○" : "×"}</span>
+              <div>
+                <strong>
+                  {i + 1}. {it.q}
+                </strong>
+                <small className="hint">{it.note}</small>
+              </div>
+            </div>
+            <div className="chips">
+              {ids.map((id) => {
+                const a = ans[id];
+                const ok = a === it.a;
+                return (
+                  <span key={id} className={`chip ${ok ? "ok" : "ng"} ${id === me ? "me" : ""}`}>
+                    {nameOf(state, id)} <small className="note">{a === undefined ? "なし" : a ? "○" : "×"}{ok ? " 正解" : " 不正解"}</small>
+                  </span>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
     </>
   );
 }

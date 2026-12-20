@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
-import { bingoAt, makeBingoCard, startDefuse } from "./party7";
+import { bingoCurrent, makeBingoCard, startDefuse } from "./party7";
 import { canPlayDaifugo, dropPairs, nanaPlayable, strength } from "./cards";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
@@ -19,36 +19,71 @@ function started(names: string[], spec: GameSpec): RoomState {
 const abcd = ["a", "b", "c", "d"];
 
 describe("5×5ビンゴ", () => {
-  it("cards have a free center and 24 numbers 1〜50; ends when one is left; last loses", () => {
+  it("players mark it themselves; the next number comes once everyone holding it has marked; ends when last place is decided", () => {
     const card = makeBingoCard(Math.random);
     expect(card[12]).toBe(0);
     expect(new Set(card).size).toBe(25);
     expect(card.every((n) => n >= 0 && n <= 50)).toBe(true);
-    expect(bingoAt(card, [card[0], card[6], card[18], card[24]])).toBe(4);
-    let s = started(abcd, { game: "bingo", config: {} });
+
+    let s = started(["a", "b", "c"], { game: "bingo", config: {} });
     const b = s.game!.bingo!;
+    // Fixed cards: a gets the top row first, then b; c never.
+    b.cards.a = [1, 2, 3, 4, 5, ...Array.from({ length: 20 }, (_, i) => (i === 7 ? 0 : 30 + i))];
+    b.cards.b = [6, 7, 8, 9, 10, ...Array.from({ length: 20 }, (_, i) => (i === 7 ? 0 : 50 - i))];
+    b.cards.c = [11, 12, 13, 14, 15, ...Array.from({ length: 20 }, (_, i) => (i === 7 ? 0 : 16 + i))];
+    b.cards.c[5] = 1; // c also holds 1
+    b.order = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 21];
     expect(Object.keys(publicView(s, "a").game!.bingo!.cards)).toEqual(["a"]);
-    now = b.startAt + b.endCount * b.intervalMs + 1;
-    s = send(s, "a", { type: "roundTimeUp" });
+    now = b.calledAt + 10;
+    expect(bingoCurrent(s.game!.bingo!)).toBe(1);
+    expect(() => send(s, "a", { type: "bingoMark", index: 1 })).toThrow(); // 2 not called yet
+    s = send(s, "a", { type: "bingoMark", index: 0 });
+    expect(s.game!.bingo!.called).toBe(1); // c still has to mark 1
+    expect(publicView(s, "a").game!.bingo!.waiting).toBe(1);
+    s = send(s, "c", { type: "bingoMark", index: 5 });
+    expect(s.game!.bingo!.called).toBe(2);
+    for (let i = 1; i < 5; i++) s = send(s, "a", { type: "bingoMark", index: i });
+    expect(s.game!.bingo!.bingoAt.a).toBe(5);
+    expect(publicView(s, "b").game!.bingo!.reaches).toEqual([]);
+    for (let i = 0; i < 5; i++) s = send(s, "b", { type: "bingoMark", index: i });
     expect(s.phase).toBe("result");
-    const worst = Math.max(...abcd.map((id) => b.bingoAt[id]));
-    expect(s.game!.result!.losers.every((id) => b.bingoAt[id] === worst)).toBe(true);
+    expect(s.game!.result!.winners).toEqual(["a"]);
+    expect(s.game!.result!.losers).toEqual(["c"]);
+  });
+
+  it("moves on by itself when nobody holds the number, and can be ended early", () => {
+    let s = started(["a", "b"], { game: "bingo", config: {} });
+    const b = s.game!.bingo!;
+    b.order = [99, ...b.order];
+    now = b.calledAt + 500;
+    s = send(s, "a", { type: "bingoNext" });
+    expect(s.game!.bingo!.called).toBe(1); // too soon
+    now = b.calledAt + 2000;
+    s = send(s, "a", { type: "bingoNext" });
+    expect(s.game!.bingo!.called).toBe(2);
+    s = send(s, "a", { type: "closeRound" });
+    expect(s.phase).toBe("result");
+    expect(s.game!.result!.losers).toEqual([]);
   });
 });
 
 describe("○×サバイバル", () => {
-  it("keeps going until everyone has missed once; fewest misses win", () => {
+  it("tells nobody right or wrong until the end; goes until everyone has missed once; fewest misses win", () => {
     let s = started(["a", "b"], { game: "maru", config: {} });
     for (let i = 0; i < 15 && s.phase === "playing"; i++) {
       const right = s.game!.maru!.items[s.game!.maru!.index].a;
-      expect(publicView(s, "a").game!.maru!.items[s.game!.maru!.index].note).toBe("");
       s = send(s, "a", { type: "maruAnswer", value: i === 2 ? !right : right }); // a misses once
-      s = send(s, "b", { type: "maruAnswer", value: i < 4 ? !right : right }); // b misses 4
-      s = send(s, "a", { type: "maruNext" });
+      const v = publicView(s, "b").game!.maru!;
+      expect(v.items[v.index].note).toBe("");
+      expect(v.miss).toEqual({});
+      expect(v.answers).toEqual({});
+      s = send(s, "b", { type: "maruAnswer", value: i < 4 ? !right : right }); // b misses from the start
     }
     expect(s.phase).toBe("result");
     expect(s.game!.result!.winners).toEqual(["a"]);
     expect(s.game!.maru!.miss).toEqual({ a: 1, b: 3 }); // ends once both have missed
+    expect(s.game!.maru!.history.length).toBe(3);
+    expect(publicView(s, "b").game!.maru!.history.length).toBe(3);
   });
 });
 

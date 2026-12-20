@@ -2650,3 +2650,76 @@ button.pcard {
 .doubt-result.truth {
   background: var(--pink);
 }
+.bingo-cell {
+  border: 0;
+  padding: 0;
+  color: var(--ink);
+  cursor: pointer;
+}
+.bingo-cell:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.bingo-call.mine {
+  background: var(--mint);
+}
+.bingo-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  font-family: var(--head);
+  font-size: 22vw;
+  pointer-events: none;
+  animation: bingo-pop 2.2s ease-out forwards;
+  -webkit-text-stroke: 3px var(--ink);
+}
+.bingo-flash.reach {
+  color: var(--yellow);
+}
+.bingo-flash.bingo {
+  color: var(--coral);
+  background: rgba(255, 248, 231, 0.6);
+}
+@keyframes bingo-pop {
+  0% { transform: scale(0.3) rotate(-8deg); opacity: 0; }
+  15% { transform: scale(1.1) rotate(-4deg); opacity: 1; }
+  25% { transform: scale(1) rotate(-4deg); }
+  85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.maru-review {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.maru-review-head {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.maru-review-head small {
+  display: block;
+}
+.maru-mark.small {
+  font-size: 30px;
+  border: var(--border);
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.maru-mark.yes {
+  background: var(--mint);
+}
+.maru-mark.no {
+  background: var(--coral);
+}
+.chip.ok {
+  background: var(--mint);
+}
+.chip.ng {
+  background: var(--pink);
+}

@@ -593,14 +593,17 @@ export interface MemoryState {
 export interface BingoState {
   /** 25 cells, 0 = free center. Phones see only their own card. */
   cards: Record<string, number[]>;
-  /** Call order; one number every intervalMs from startAt. */
+  /** Call order; the first `called` numbers have been called. */
   order: number[];
-  startAt: number;
-  intervalMs: number;
-  /** How many calls each card needs for a line. Hidden while playing. */
+  called: number;
+  calledAt: number;
+  /** Numbers each player has marked themselves. */
+  marks: Record<string, number[]>;
+  /** Call count when each player got their first line. */
   bingoAt: Record<string, number>;
-  /** The game ends after this many calls. */
-  endCount: number;
+  /** Phones only: how many still have to mark the current number, and who is one short of a line. */
+  waiting?: number;
+  reaches?: string[];
 }
 
 // ---- ○×サバイバル ----
@@ -610,7 +613,10 @@ export interface MaruState {
   answers: Record<string, boolean>;
   revealed: boolean;
   endsAt: number;
+  /** Hidden until the end, like the answers. */
   miss: Record<string, number>;
+  /** Everyone's answer to each question asked, shown only at the end. */
+  history: Record<string, boolean>[];
   decided?: string[];
 }
 
@@ -1029,8 +1035,9 @@ export type ClientMessage =
   | { type: "darumaDone" }
   | { type: "atoAnswer"; hand: Hand }
   | { type: "memoryFlip"; index: number }
+  | { type: "bingoMark"; index: number }
+  | { type: "bingoNext" }
   | { type: "maruAnswer"; value: boolean }
-  | { type: "maruNext" }
   | { type: "metsuImage"; image: string }
   | { type: "metsuGuess"; guesses: Record<string, string> }
   | { type: "sugoRoll" }

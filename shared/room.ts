@@ -143,23 +143,28 @@ import {
 } from "./chinchiro";
 import {
   BINGO_MIN,
-  bingoCalled,
+  BINGO_EMPTY_MS,
+  BINGO_SKIP_MS,
+  bingoCurrent,
+  bingoOver,
+  bingoWaiting,
+  markBingo,
+  nextBingo,
   DEFUSE_MIN,
   DEFUSE_TRIES,
   HOI_DIRS,
   HOI_MIN,
   HOI_ROUND_CHOICES,
+  bingoReach,
   judgeBingo,
   judgeMaru,
-  MARU_ANSWER_MS,
   MARU_MIN,
-  maruOver,
   METSU_MIN,
   metsuCorrect,
   nextHoi,
   nextSugo,
   revealHoi,
-  revealMaru,
+  closeMaruQuestion,
   rollSugo,
   shuffle,
   startBingo,
@@ -803,8 +808,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (g.tilt && g.tilt.stage === "play" && ctx.now >= g.tilt.endsAt) finishRound(s, ctx);
       if (g.numtouch && ctx.now >= g.numtouch.endsAt) finishRound(s, ctx);
       if (g.daruma && ctx.now >= g.daruma.endsAt) finishRound(s, ctx);
-      if (g.bingo && bingoCalled(g.bingo, ctx.now) >= g.bingo.endCount && ctx.now >= g.bingo.startAt + g.bingo.endCount * g.bingo.intervalMs) finishRound(s, ctx);
-      if (g.maru && !g.maru.revealed && ctx.now >= g.maru.endsAt) revealMaru(g.maru, g.participants);
+      if (g.maru && !g.maru.revealed && ctx.now >= g.maru.endsAt && closeMaruQuestion(g.maru, g.participants, ctx.now)) finishRound(s, ctx);
       if (g.metsu && g.metsu.stage === "draw" && ctx.now >= g.metsu.endsAt) {
         for (const id of g.participants) g.metsu.images[id] ??= "";
         g.metsu.stage = "guess";
@@ -1266,6 +1270,33 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "bingoMark": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "bingo");
+      requireParticipant(g, playerId);
+      const b = g.bingo!;
+      if (ctx.now < b.calledAt) return s;
+      const n = b.cards[playerId]?.[Math.round(Number(msg.index))];
+      if (!n) return s;
+      if (!b.order.slice(0, b.called).includes(n)) throw new RoomError("その数字はまだ出ていません");
+      markBingo(b, playerId, n);
+      if (bingoOver(b, g.participants)) finishRound(s, ctx);
+      else if (bingoWaiting(b, g.participants).length === 0) nextBingo(b, ctx.now);
+      return s;
+    }
+
+    case "bingoNext": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "bingo");
+      requireParticipant(g, playerId);
+      const b = g.bingo!;
+      const waiting = bingoWaiting(b, g.participants).length;
+      const since = ctx.now - b.calledAt;
+      // Moves on when nobody holds the number, or when someone hasn't marked for a long while.
+      if ((waiting === 0 && since >= BINGO_EMPTY_MS - 300) || since >= BINGO_SKIP_MS) nextBingo(b, ctx.now);
+      return s;
+    }
+
     case "maruAnswer": {
       if (s.phase !== "playing") return s;
       const g = playing(s, "maru");
@@ -1273,22 +1304,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const m = g.maru!;
       if (m.revealed) return s;
       m.answers[playerId] = !!msg.value;
-      if (g.participants.every((id) => m.answers[id] !== undefined)) revealMaru(m, g.participants);
-      return s;
-    }
-
-    case "maruNext": {
-      const g = playing(s, "maru");
-      requireParticipant(g, playerId);
-      const m = g.maru!;
-      if (!m.revealed) return s;
-      if (maruOver(m, g.participants)) finishRound(s, ctx);
-      else {
-        m.index++;
-        m.answers = {};
-        m.revealed = false;
-        m.endsAt = ctx.now + MARU_ANSWER_MS;
-      }
+      if (g.participants.every((id) => m.answers[id] !== undefined) && closeMaruQuestion(m, g.participants, ctx.now)) finishRound(s, ctx);
       return s;
     }
 
@@ -2277,13 +2293,24 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     Object.fromEntries(Object.entries(hands).map(([id, h]) => [id, id === viewerId ? h : h.map(() => "")]));
   if (playingNow && g.bingo) {
     const b = g.bingo;
-    game = { ...game, bingo: { ...b, cards: viewerId && b.cards[viewerId] ? { [viewerId]: b.cards[viewerId] } : {}, bingoAt: {} } };
+    const reaches = g.participants.filter((id) => b.bingoAt[id] === undefined && b.cards[id] && bingoReach(b.cards[id], new Set(b.marks[id])));
+    game = {
+      ...game,
+      bingo: {
+        ...b,
+        cards: viewerId && b.cards[viewerId] ? { [viewerId]: b.cards[viewerId] } : {},
+        marks: viewerId && b.marks[viewerId] ? { [viewerId]: b.marks[viewerId] } : {},
+        waiting: bingoWaiting(b, g.participants).length,
+        reaches,
+      },
+    };
   }
   if (playingNow && g.maru) {
+    // Nobody learns what was right, or who got what, until the end.
     const m = g.maru;
-    const items = m.items.map((it, i) => (i < m.index || (i === m.index && m.revealed) ? it : { ...it, a: false, note: "" }));
-    const answers = m.revealed ? m.answers : Object.fromEntries(Object.entries(m.answers).filter(([id]) => id === viewerId));
-    game = { ...game, maru: { ...m, items, answers, decided: Object.keys(m.answers) } };
+    const items = m.items.map((it) => ({ ...it, a: false, note: "" }));
+    const answers = Object.fromEntries(Object.entries(m.answers).filter(([id]) => id === viewerId));
+    game = { ...game, maru: { ...m, items, answers, miss: {}, history: [], decided: Object.keys(m.answers) } };
   }
   if (playingNow && g.metsu) {
     const m = g.metsu;

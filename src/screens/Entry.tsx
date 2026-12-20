@@ -136,7 +136,7 @@ export function gameSummary(spec: GameSpec): string {
     case "stroop":
       return `${spec.config.questions}問`;
     case "bingo":
-      return "数字は1〜50・真ん中フリー";
+      return "1〜50・最下位が決まるまで";
     case "maru":
       return "最大15問";
     case "metsu":

@@ -17,8 +17,11 @@ export function shuffle<T>(items: readonly T[], rand: Rand): T[] {
 
 export const BINGO_MIN = 2;
 export const BINGO_MAX_NUMBER = 50;
-export const BINGO_INTERVAL_MS = 3_500;
 export const BINGO_LEAD_MS = 3_000;
+/** With nobody holding the number, phones move on after this long. */
+export const BINGO_EMPTY_MS = 2_000;
+/** Anyone can skip players who haven't marked after this long. */
+export const BINGO_SKIP_MS = 15_000;
 
 const LINES: number[][] = [
   ...[0, 1, 2, 3, 4].map((r) => [0, 1, 2, 3, 4].map((c) => r * 5 + c)),
@@ -37,44 +40,59 @@ export function makeBingoCard(rand: Rand): number[] {
   return nums;
 }
 
-export function bingoLines(card: number[], called: Set<number>): number {
-  return LINES.filter((l) => l.every((i) => card[i] === 0 || called.has(card[i]))).length;
+export function bingoLines(card: number[], marked: Set<number>): number {
+  return LINES.filter((l) => l.every((i) => card[i] === 0 || marked.has(card[i]))).length;
 }
 
-/** Cells one short of a line. */
-export function bingoReach(card: number[], called: Set<number>): boolean {
-  return LINES.some((l) => l.filter((i) => !(card[i] === 0 || called.has(card[i]))).length === 1);
-}
-
-/** How many numbers must be called for this card to get a line. */
-export function bingoAt(card: number[], order: number[]): number {
-  const called = new Set<number>();
-  for (let k = 0; k < order.length; k++) {
-    called.add(order[k]);
-    if (bingoLines(card, called) > 0) return k + 1;
-  }
-  return order.length;
+/** One cell short of a line. */
+export function bingoReach(card: number[], marked: Set<number>): boolean {
+  return LINES.some((l) => l.filter((i) => !(card[i] === 0 || marked.has(card[i]))).length === 1);
 }
 
 export function startBingo(players: string[], now: number, rand: Rand): BingoState {
-  const order = shuffle(
-    Array.from({ length: BINGO_MAX_NUMBER }, (_, i) => i + 1),
-    rand,
-  );
-  const cards = Object.fromEntries(players.map((id) => [id, makeBingoCard(rand)]));
-  const at = Object.fromEntries(players.map((id) => [id, bingoAt(cards[id], order)]));
-  // The game ends once only one player (or nobody) is left without a bingo.
-  const sorted = Object.values(at).sort((a, b) => a - b);
-  const endCount = sorted.length >= 2 ? sorted[sorted.length - 2] : (sorted[0] ?? 1);
-  return { cards, order, startAt: now + BINGO_LEAD_MS, intervalMs: BINGO_INTERVAL_MS, bingoAt: at, endCount };
+  return {
+    cards: Object.fromEntries(players.map((id) => [id, makeBingoCard(rand)])),
+    order: shuffle(
+      Array.from({ length: BINGO_MAX_NUMBER }, (_, i) => i + 1),
+      rand,
+    ),
+    called: 1,
+    calledAt: now + BINGO_LEAD_MS,
+    marks: Object.fromEntries(players.map((id) => [id, []])),
+    bingoAt: {},
+  };
 }
 
-export function bingoCalled(b: BingoState, now: number): number {
-  if (now < b.startAt) return 0;
-  return Math.min(b.order.length, Math.floor((now - b.startAt) / b.intervalMs) + 1);
+export function bingoCurrent(b: BingoState): number {
+  return b.order[b.called - 1];
 }
 
-/** First bingo wins; whoever is left without one (or got it last) loses. */
+/** Players who hold the current number but haven't marked it yet. */
+export function bingoWaiting(b: BingoState, players: string[]): string[] {
+  const n = bingoCurrent(b);
+  return players.filter((id) => b.cards[id]?.includes(n) && !b.marks[id]?.includes(n));
+}
+
+/** Marks a called number on the player's card; records the call count when they first get a line. */
+export function markBingo(b: BingoState, id: string, n: number) {
+  if (b.marks[id].includes(n)) return;
+  b.marks[id].push(n);
+  if (b.bingoAt[id] === undefined && bingoLines(b.cards[id], new Set(b.marks[id])) > 0) b.bingoAt[id] = b.called;
+}
+
+export function nextBingo(b: BingoState, now: number) {
+  if (b.called < b.order.length) {
+    b.called++;
+    b.calledAt = now;
+  }
+}
+
+/** Over once only one player (or nobody) is still without a bingo. */
+export function bingoOver(b: BingoState, players: string[]): boolean {
+  return players.filter((id) => b.bingoAt[id] === undefined).length <= 1;
+}
+
+/** Earliest bingo wins; whoever is left without one (or got it last) loses. */
 export function judgeBingo(b: BingoState, players: string[]) {
   const at = (id: string) => b.bingoAt[id] ?? Infinity;
   const vals = players.map(at);
@@ -129,14 +147,23 @@ export function startMaru(players: string[], now: number, rand: Rand): MaruState
     revealed: false,
     endsAt: now + MARU_ANSWER_MS,
     miss: Object.fromEntries(players.map((id) => [id, 0])),
+    history: [],
   };
 }
 
-/** No answer counts as wrong. */
-export function revealMaru(m: MaruState, players: string[]) {
+/** Closes the current question without telling anyone. No answer counts as wrong. Returns true when the game is over. */
+export function closeMaruQuestion(m: MaruState, players: string[], now: number): boolean {
   const right = m.items[m.index].a;
   for (const id of players) if (m.answers[id] !== right) m.miss[id] = (m.miss[id] ?? 0) + 1;
-  m.revealed = true;
+  m.history.push({ ...m.answers });
+  if (maruOver(m, players)) {
+    m.revealed = true;
+    return true;
+  }
+  m.index++;
+  m.answers = {};
+  m.endsAt = now + MARU_ANSWER_MS;
+  return false;
 }
 
 export function maruOver(m: MaruState, players: string[]): boolean {
