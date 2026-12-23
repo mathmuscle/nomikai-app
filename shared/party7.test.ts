@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
-import { bingoCurrent, MARU_QUESTIONS, makeBingoCard, startDefuse } from "./party7";
+import { bingoCurrent, MARU_QUESTIONS, makeBingoCard, startDefuse, startSugo, SUGO_GOAL } from "./party7";
 import { babaActive, canPlayDaifugo, dropPairs, nanaPlayable, strength } from "./cards";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
@@ -135,6 +135,14 @@ describe("爆弾解除", () => {
 });
 
 describe("すごろく", () => {
+  it("each game gets its own board: 14 different tasks, the moving squares stay put", () => {
+    const a = startSugo(["a", "b"], Math.random).squares!;
+    expect(a).toHaveLength(SUGO_GOAL + 1);
+    expect([a[0], a[4], a[8], a[11], a[16], a[18]]).toEqual(["スタート", "2マス進む", "1回休み", "3マス戻る", "2マス戻る", "ゴール！"]);
+    expect(new Set(a).size).toBe(a.length);
+    expect(startSugo(["a", "b"], () => 0).squares).not.toEqual(startSugo(["a", "b"], () => 0.9).squares);
+  });
+
   it("rolls, does the task, and the last one not at the goal loses", () => {
     let s = started(["a", "b"], { game: "sugo", config: {} });
     for (let i = 0; i < 200 && s.phase === "playing"; i++) {

@@ -267,7 +267,12 @@ export function judgeMaru(m: MaruState, players: string[]) {
 
 export const METSU_MIN = 3;
 export const METSU_DRAW_MS = 25_000;
-export const METSU_TOPICS = ["家", "木", "魚", "傘", "太陽", "花", "車", "雪だるま", "ケーキ", "時計", "船", "ねこ"];
+/** Each needs a model drawing in Illust.tsx (type-checked there). */
+export const METSU_TOPICS = [
+  "家", "木", "魚", "傘", "太陽", "花", "車", "雪だるま", "ケーキ", "時計", "船", "ねこ",
+  "山", "月", "星", "りんご", "メガネ", "おにぎり", "きのこ", "ハート", "風船", "鍵", "ロケット", "カタツムリ",
+] as const;
+export type MetsuTopic = (typeof METSU_TOPICS)[number];
 
 export function startMetsu(players: string[], now: number, rand: Rand): MetsuState {
   const topics = shuffle(METSU_TOPICS, rand);
@@ -295,28 +300,72 @@ export function metsuCorrect(m: MetsuState, players: string[]): Record<string, n
 export const SUGO_MIN = 2;
 export const SUGO_GOAL = 18;
 
-/** Light tasks anyone can do, drinking or not. Some squares move you instead. */
-export const SUGO_SQUARES: string[] = [
-  "スタート",
+/** The board shape: null squares get a random task from SUGO_TASKS each game. */
+const SUGO_LAYOUT: (string | null)[] = [
+  "スタート", null, null, null, "2マス進む", null, null, null, "1回休み", null,
+  null, "3マス戻る", null, null, null, null, "2マス戻る", null, "ゴール！",
+];
+
+/** Light tasks anyone can do, drinking or not. Short, to fit a square. */
+export const SUGO_TASKS = [
   "右隣の人とハイタッチ",
   "10秒間変顔",
   "好きな食べ物を3つ言う",
-  "2マス進む",
   "左隣の人のいいところを1つ言う",
   "動物のモノマネ",
   "最近あった小さな幸せを話す",
-  "1回休み",
   "全員と握手",
   "子どもの頃の夢を発表",
-  "3マス戻る",
   "好きな芸能人を発表",
   "決めポーズで5秒止まる",
   "次の乾杯の音頭をとる",
   "早口言葉「生麦生米生卵」を3回",
-  "2マス戻る",
   "今日の感想を一言",
-  "ゴール！",
+  "全員とグータッチ",
+  "左隣の人とじゃんけん",
+  "右隣の人とにらめっこ",
+  "右隣の人をほめる",
+  "正面の人に手を振る",
+  "正面の人に投げキッス",
+  "全員に「ありがとう」と言う",
+  "いい声で「いらっしゃいませ」",
+  "ロボットの動きを10秒",
+  "エアギターを5秒",
+  "片足立ちで10秒",
+  "スクワットを3回",
+  "その場でくるっと1回転",
+  "好きな曲を1つ教える",
+  "好きなおつまみを発表",
+  "好きな季節を発表",
+  "今一番行きたい場所を発表",
+  "最近買ってよかったものを発表",
+  "最近の小さな失敗を話す",
+  "学生時代の部活を発表",
+  "今朝なにを食べたか言う",
+  "自分のいいところを1つ言う",
+  "自分を動物にたとえる",
+  "左隣の人を動物にたとえる",
+  "右隣の人にあだ名をつける",
+  "「あ」から始まる食べ物を3つ",
+  "赤いものを3つ言う",
+  "早口言葉「赤巻紙青巻紙黄巻紙」",
+  "にわとりの鳴きマネ",
+  "アイドル風に自己紹介",
+  "アナウンサー風に自己紹介",
+  "全員で「イェーイ！」と言う",
 ];
+
+export function makeSugoBoard(rand: Rand): string[] {
+  const tasks = shuffle(SUGO_TASKS, rand);
+  return SUGO_LAYOUT.map((sq) => sq ?? tasks.pop()!);
+}
+
+/** A room made before boards were random gets the first tasks in order. */
+const OLD_BOARD = SUGO_LAYOUT.map((sq, i) => sq ?? SUGO_TASKS[SUGO_LAYOUT.slice(0, i).filter((x) => x === null).length]);
+
+export function sugoSquares(s: SugoState): string[] {
+  return s.squares ?? OLD_BOARD;
+}
 
 export function squareMove(text: string): number {
   const m = text.match(/^(\d)マス(進む|戻る)$/);
@@ -325,7 +374,7 @@ export function squareMove(text: string): number {
 }
 
 export function startSugo(players: string[], rand: Rand): SugoState {
-  return { order: shuffle(players, rand), turn: 0, pos: Object.fromEntries(players.map((id) => [id, 0])), skip: {}, goals: [], last: null, stage: "roll" };
+  return { squares: makeSugoBoard(rand), order: shuffle(players, rand), turn: 0, pos: Object.fromEntries(players.map((id) => [id, 0])), skip: {}, goals: [], last: null, stage: "roll" };
 }
 
 export function sugoTurn(s: SugoState): string {
@@ -351,7 +400,7 @@ export function rollSugo(s: SugoState, rand: Rand) {
   const id = sugoTurn(s);
   const die = 1 + Math.floor(rand() * 6);
   let at = Math.min(SUGO_GOAL, s.pos[id] + die);
-  const square = SUGO_SQUARES[at];
+  const square = sugoSquares(s)[at];
   const move = squareMove(square);
   let moved: number | null = null;
   if (move) {
