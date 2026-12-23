@@ -34,7 +34,7 @@ describe("価値観ナンバー", () => {
     expect(() => send(s, "a", { type: "numberOrder", order: ["a", "b", "c"] })).toThrow("並べ替え");
     s = send(s, "b", { type: "numberArrange" });
     expect(() => send(s, "a", { type: "numberOrder", order: ["a", "a", "b"] })).toThrow();
-    const sorted = ["a", "b", "c"].sort((x, y) => nums[x]! - nums[y]!);
+    const sorted = ["a", "b", "c"].sort((x, y) => nums[y]! - nums[x]!);
     s = send(s, "a", { type: "numberOrder", order: sorted });
     s = send(s, "c", { type: "numberSubmit" });
     expect(s.phase).toBe("result");
@@ -46,7 +46,7 @@ describe("価値観ナンバー", () => {
     let s = started(["a", "b", "c"], { game: "number", config: { minutes: 5 } });
     s = send(s, "a", { type: "numberTopic", index: 0 });
     const nums = s.game!.number!.numbers;
-    const sorted = ["a", "b", "c"].sort((x, y) => nums[x]! - nums[y]!);
+    const sorted = ["a", "b", "c"].sort((x, y) => nums[y]! - nums[x]!);
     s = send(s, "a", { type: "numberArrange" });
     s = send(s, "a", { type: "numberOrder", order: [sorted[1], sorted[0], sorted[2]] });
     s = send(s, "a", { type: "numberSubmit" });

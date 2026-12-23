@@ -144,7 +144,7 @@ export interface NumberState {
   stage: "pick" | "talk" | "arrange" | "done";
   topicChoices?: string[];
   talkEndsAt: number;
-  /** The order the group agreed on, smallest first. Anyone can edit it. */
+  /** The order the group agreed on, largest first. Anyone can edit it. */
   order: string[];
 }
 

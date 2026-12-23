@@ -77,9 +77,9 @@ export function NumberPlay({ state, me, send }: RoomProps) {
   };
   return (
     <main className="page number">
-      <h2 className="page-title">小さい順に並べよう</h2>
+      <h2 className="page-title">大きい順に並べよう</h2>
       {topicCard}
-      <p className="label">小さい（1）</p>
+      <p className="label">大きい（100）</p>
       <ol className="order-list">
         {n.order.map((id, i) => (
           <li key={id} className={`card order-row ${id === me ? "me" : ""}`}>
@@ -101,7 +101,7 @@ export function NumberPlay({ state, me, send }: RoomProps) {
           </li>
         ))}
       </ol>
-      <p className="label">大きい（100）</p>
+      <p className="label">小さい（1）</p>
       <p className="hint">誰のスマホからでも並べ替えられます。みんなで話して決めよう。</p>
       <button className="btn primary big" onClick={() => send({ type: "numberSubmit" })}>
         この順番で決定

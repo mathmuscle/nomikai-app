@@ -105,7 +105,7 @@ export function pickNumberTopic(n: NumberState, index: number, now: number) {
 
 /** Players standing in the wrong place lose; a perfect line means everyone wins. */
 export function judgeNumber(n: NumberState, players: string[]) {
-  const right = [...players].sort((a, b) => (n.numbers[a] ?? 0) - (n.numbers[b] ?? 0));
+  const right = [...players].sort((a, b) => (n.numbers[b] ?? 0) - (n.numbers[a] ?? 0));
   const wrong = players.filter((id) => n.order.indexOf(id) !== right.indexOf(id));
   if (wrong.length === 0) return { winners: [...players], losers: [] };
   return { winners: players.filter((id) => !wrong.includes(id)), losers: wrong };
