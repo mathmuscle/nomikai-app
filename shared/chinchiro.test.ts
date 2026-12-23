@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom } from "./room";
 import { allReady } from "./testing";
-import { handOf, payout, strength } from "./chinchiro";
+import { handOf, payout, rollingIds, stageOnScreen, strength } from "./chinchiro";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
 let now = 1000;
@@ -43,48 +43,76 @@ describe("チンチロ", () => {
     expect(s4.game!.chinchiro!.parents).toHaveLength(4);
   });
 
-  it("parent's strong hand takes everything at once; ヒフミ pays everyone double", () => {
+  /** 4 players, everyone has bet: kids[0] 1点, kids[1] 2点, kids[2] 3点. */
+  function betsIn() {
     let s = started(["a", "b", "c", "d"], { game: "chinchiro", config: {} });
-    const c = () => s.game!.chinchiro!;
-    const parent = c().parents[0];
+    const parent = s.game!.chinchiro!.parents[0];
     const kids = ["a", "b", "c", "d"].filter((id) => id !== parent);
     expect(() => send(s, parent, { type: "chinchiroBet", bet: 3 })).toThrow();
     kids.forEach((id, i) => (s = send(s, id, { type: "chinchiroBet", bet: i + 1 })));
+    return { s, parent, kids };
+  }
+  function roll(s: RoomState, id: string, ...dice: number[]) {
+    queue = dice;
+    return send(s, id, { type: "chinchiroRoll" });
+  }
+
+  it("children roll first; the parent cannot roll until every child is done", () => {
+    let { s, parent, kids } = betsIn();
+    const c = () => s.game!.chinchiro!;
+    expect(c().stage).toBe("children");
+    expect(() => send(s, parent, { type: "chinchiroRoll" })).toThrow();
+    s = roll(s, kids[0], 2, 2, 4);
+    expect(() => send(s, kids[0], { type: "chinchiroRoll" })).toThrow();
+    s = roll(s, kids[1], 5, 5, 3);
+    s = roll(s, kids[2], 1, 3, 6); // 役なし: rolls again
+    expect(c().stage).toBe("children");
+    s = roll(s, kids[2], 1, 2, 3);
     expect(c().stage).toBe("parent");
-    queue = [4, 5, 6]; // シゴロ ×2
-    s = send(s, parent, { type: "chinchiroRoll" });
-    expect(c().stage).toBe("settle");
-    expect(c().scores[parent]).toBe((1 + 2 + 3) * 2);
-    expect(c().scores[kids[2]]).toBe(-6);
-    s = send(s, parent, { type: "chinchiroNext" });
-    const p2 = c().parents[1];
-    const k2 = ["a", "b", "c", "d"].filter((id) => id !== p2);
-    k2.forEach((id) => (s = send(s, id, { type: "chinchiroBet", bet: 5 })));
-    const before = { ...c().scores };
-    queue = [1, 2, 3]; // ヒフミ: parent pays double to everyone
-    s = send(s, p2, { type: "chinchiroRoll" });
-    expect(c().scores[p2] - before[p2]).toBe(-30);
-    for (const id of k2) expect(c().scores[id] - before[id]).toBe(10);
+    expect(() => send(s, kids[0], { type: "chinchiroRoll" })).toThrow();
   });
 
-  it("otherwise the children roll and compare one on one; up to 3 rolls", () => {
+  it("the parent's last roll settles against each child one on one", () => {
+    let { s, parent, kids } = betsIn();
+    const c = () => s.game!.chinchiro!;
+    s = roll(s, kids[0], 3, 3, 3); // ゾロ目 ×3
+    s = roll(s, kids[1], 2, 2, 4); // draw
+    s = roll(s, kids[2], 1, 2, 3); // ヒフミ: loses ×2
+    s = roll(s, parent, 1, 3, 6); // 役なし: rolls again
+    expect(c().stage).toBe("parent");
+    s = roll(s, parent, 5, 5, 4);
+    expect(c().stage).toBe("settle");
+    expect(c().scores).toEqual({ [parent]: 3, [kids[0]]: 3, [kids[1]]: 0, [kids[2]]: -6 });
+  });
+
+  it("a child's stronger hand beats the parent's シゴロ", () => {
+    let { s, parent, kids } = betsIn();
+    s = roll(s, kids[0], 1, 1, 1); // ピンゾロ ×5
+    s = roll(s, kids[1], 4, 5, 6); // draw
+    s = roll(s, kids[2], 2, 2, 6);
+    s = roll(s, parent, 6, 5, 4);
+    expect(s.game!.chinchiro!.scores).toEqual({ [parent]: 1, [kids[0]]: 5, [kids[1]]: 0, [kids[2]]: -6 });
+  });
+
+  it("the parent's ヒフミ pays double, or the child's own multiplier when bigger", () => {
+    let { s, parent, kids } = betsIn();
+    s = roll(s, kids[0], 1, 1, 1);
+    s = roll(s, kids[1], 2, 2, 4);
+    s = roll(s, kids[2], 3, 2, 1); // draw
+    s = roll(s, parent, 1, 2, 3);
+    expect(s.game!.chinchiro!.scores).toEqual({ [parent]: -9, [kids[0]]: 5, [kids[1]]: 4, [kids[2]]: 0 });
+  });
+
+  it("skipping quiet phones also goes bets, children, parent", () => {
     let s = started(["a", "b", "c"], { game: "chinchiro", config: {} });
     const c = () => s.game!.chinchiro!;
-    const parent = c().parents[0];
-    const [x, y] = ["a", "b", "c"].filter((id) => id !== parent);
-    s = send(s, x, { type: "chinchiroBet", bet: 4 });
-    s = send(s, y, { type: "chinchiroBet", bet: 2 });
-    queue = [1, 3, 6, 2, 2, 4]; // 役なし, then 4の目
-    s = send(s, parent, { type: "chinchiroRoll" });
-    expect(c().stage).toBe("parent");
-    s = send(s, parent, { type: "chinchiroRoll" });
-    expect(c().stage).toBe("children");
-    queue = [5, 5, 3, 3, 3, 3]; // x: 3の目 (lose ×1), y: 3のゾロ目 (win ×3)
-    s = send(s, x, { type: "chinchiroRoll" });
-    expect(() => send(s, x, { type: "chinchiroRoll" })).toThrow();
-    s = send(s, y, { type: "chinchiroRoll" });
-    expect(c().stage).toBe("settle");
-    expect(c().scores).toEqual({ [parent]: 4 - 6, [x]: -4, [y]: 6 });
+    const stages = [c().stage];
+    for (let i = 0; i < 3; i++) {
+      s = send(s, "a", { type: "closeRound" });
+      stages.push(c().stage);
+    }
+    expect(stages).toEqual(["bet", "children", "parent", "settle"]);
+    expect(Object.keys(c().history[0].rolls)).toHaveLength(3);
   });
 
   it("most points wins, fewest loses, ties all lose", () => {
@@ -95,5 +123,23 @@ describe("チンチロ", () => {
     s = send(s, "a", { type: "chinchiroNext" });
     expect(s.game!.result!.winners).toEqual(["a"]);
     expect(s.game!.result!.losers).toEqual(["b"]);
+  });
+});
+
+describe("チンチロの振る演出", () => {
+  const base = { parents: ["p", "a"], round: 0, bets: {}, scores: {}, history: [] };
+  it("dice roll on screen until that throw has landed", () => {
+    const c = { ...base, stage: "children" as const, rolls: { a: [[1, 3, 6], [2, 2, 5]], b: [[1, 1, 4]] } };
+    expect(rollingIds(c, { round: 0, counts: { a: 1, b: 1 } })).toEqual(["a"]);
+    expect(rollingIds(c, { round: 0, counts: { a: 2, b: 1 } })).toEqual([]);
+    // What landed last round doesn't count for this one.
+    expect(rollingIds({ ...c, round: 1 }, { round: 0, counts: { a: 2, b: 1 } })).toEqual(["a", "b"]);
+  });
+  it("the screen waits for rolling dice before it moves on", () => {
+    const c = { ...base, stage: "parent" as const, rolls: {} };
+    expect(stageOnScreen(c, ["a"])).toBe("children");
+    expect(stageOnScreen(c, [])).toBe("parent");
+    expect(stageOnScreen({ ...c, stage: "settle" }, ["p"])).toBe("parent");
+    expect(stageOnScreen({ ...c, stage: "settle" }, [])).toBe("settle");
   });
 });

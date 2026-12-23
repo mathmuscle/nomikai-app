@@ -1922,6 +1922,171 @@ body:has(.tap-zone) .mute-btn {
   flex: 1;
 }
 
+/* Dice thrown into a bowl. ROLL_MS in Dice.tsx matches the longest of these. */
+.bowl {
+  position: relative;
+  width: 230px;
+  height: 230px;
+  border: var(--border);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffdf6 0 52%, var(--coral) 52% 54%, #fffdf6 54% 60%, var(--ink) 60% 61%, var(--mint) 61%);
+  box-shadow: var(--shadow);
+}
+.bowl.rolling {
+  animation: bowl-shake 0.12s 0.3s 9 alternate;
+}
+.bowl-label {
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 24px;
+}
+.cube-throw {
+  --size: 34px;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  perspective: 500px;
+  animation: dice-hop 1.5s linear both;
+}
+.bowl .cube-throw {
+  --size: 54px;
+  position: absolute;
+  left: calc(50% - var(--size) / 2);
+  top: calc(50% - var(--size) / 2);
+  transform: translate(var(--x), var(--y)) rotate(var(--tilt));
+  animation-name: dice-drop;
+}
+.cube-throw.t0 {
+  --x: -34px;
+  --y: -26px;
+  --tilt: -14deg;
+  --fx: -60px;
+  --fy: 34px;
+}
+.cube-throw.t1 {
+  --x: 36px;
+  --y: -20px;
+  --tilt: 18deg;
+  --fx: 48px;
+  --fy: 46px;
+  animation-delay: 0.1s;
+}
+.cube-throw.t2 {
+  --x: 2px;
+  --y: 40px;
+  --tilt: 6deg;
+  --fx: 8px;
+  --fy: -62px;
+  animation-delay: 0.2s;
+}
+.cube {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  animation: dice-tumble 1.5s cubic-bezier(0.15, 0.6, 0.35, 1) both;
+}
+.t1 .cube {
+  animation-name: dice-tumble-back;
+  animation-delay: 0.1s;
+}
+.t2 .cube {
+  animation-delay: 0.2s;
+}
+.face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.face .die {
+  width: 100%;
+  height: 100%;
+  padding: 12%;
+  box-shadow: none;
+}
+.f1 {
+  transform: translateZ(calc(var(--size) / 2));
+}
+.f6 {
+  transform: rotateY(180deg) translateZ(calc(var(--size) / 2));
+}
+.f3 {
+  transform: rotateY(90deg) translateZ(calc(var(--size) / 2));
+}
+.f4 {
+  transform: rotateY(-90deg) translateZ(calc(var(--size) / 2));
+}
+.f2 {
+  transform: rotateX(90deg) translateZ(calc(var(--size) / 2));
+}
+.f5 {
+  transform: rotateX(-90deg) translateZ(calc(var(--size) / 2));
+}
+@keyframes dice-tumble {
+  from {
+    transform: rotateX(calc(var(--rx) + 1080deg)) rotateY(calc(var(--ry) - 810deg));
+  }
+}
+@keyframes dice-tumble-back {
+  from {
+    transform: rotateX(calc(var(--rx) - 990deg)) rotateY(calc(var(--ry) + 900deg));
+  }
+}
+/* Falls from above (big), bounces off the far side, then settles. */
+@keyframes dice-drop {
+  0% {
+    transform: translate(0, -170px) rotate(0) scale(1.9);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  25% {
+    transform: translate(var(--fx), var(--fy)) rotate(120deg) scale(1);
+  }
+  40% {
+    transform: translate(calc(var(--fx) * -0.8), calc(var(--fy) * 0.5)) rotate(210deg) scale(1.3);
+  }
+  55% {
+    transform: translate(calc(var(--fx) * -0.5), calc(var(--fy) * -0.9)) rotate(290deg) scale(1);
+  }
+  70% {
+    transform: translate(calc(var(--x) * 0.6), calc(var(--y) * 1.3)) rotate(335deg) scale(1.12);
+  }
+  85%,
+  100% {
+    transform: translate(var(--x), var(--y)) rotate(calc(360deg + var(--tilt))) scale(1);
+  }
+}
+@keyframes dice-hop {
+  0%,
+  30%,
+  55%,
+  75%,
+  100% {
+    transform: translateY(0);
+  }
+  15% {
+    transform: translateY(-14px);
+  }
+  43% {
+    transform: translateY(-8px);
+  }
+  65% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes bowl-shake {
+  from {
+    transform: rotate(-1deg);
+  }
+  to {
+    transform: rotate(1deg) translateY(2px);
+  }
+}
+
 /* ---------- 時限爆弾リレー ---------- */
 .relay-bomb {
   display: flex;

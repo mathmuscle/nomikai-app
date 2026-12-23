@@ -188,6 +188,17 @@ export function playCymbal() {
   vibrate(60);
 }
 
+/** コロコロ: three dice bouncing in a bowl, faster and softer until they stop. */
+export function playDice() {
+  for (let i = 0, at = 0.25; at < 1.5; i++) {
+    const vol = 0.7 * (1 - at / 1.8);
+    hiss(at, 0.03, vol, 3200);
+    note(1500 + ((i * 370) % 900), at, 0.04, "triangle", vol * 0.35);
+    at += Math.max(0.05, 0.15 - i * 0.008) * (i % 3 === 0 ? 0.6 : 1);
+  }
+  vibrate([0, 200, 40, 60, 30, 60, 20]);
+}
+
 /**
  * Sounds for every button, set up once: primary buttons play playConfirm, others playTap.
  * A button can choose with data-sound="none" | "confirm" | "success" | "out".

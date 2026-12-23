@@ -443,8 +443,8 @@ export interface ChinchiroState {
   /** Who is the parent in each round (everyone once; twice round with 2〜3 players). */
   parents: string[];
   round: number;
-  /** bet: children set bets. parent: parent rolls. children: children roll. settle: points moved. */
-  stage: "bet" | "parent" | "children" | "settle";
+  /** bet: children set bets. children: children roll. parent: parent rolls last. settle: points moved. */
+  stage: "bet" | "children" | "parent" | "settle";
   bets: Record<string, number>;
   /** Each player's rolls this round (up to 3, until a hand comes up). */
   rolls: Record<string, number[][]>;
