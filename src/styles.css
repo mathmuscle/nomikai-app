@@ -3863,6 +3863,17 @@ body:has(.page.doubt) #root {
   gap: 12px;
   background: var(--paper-dark);
 }
+.page.doubt em {
+  margin-left: 4px;
+  padding: 0 6px;
+  border: 2px solid var(--ink);
+  background: #fffdf6;
+  font-size: 12px;
+  font-style: normal;
+}
+.page.doubt em.last {
+  background: var(--pink);
+}
 .doubt-stage p {
   margin: 0;
   display: grid;
@@ -3940,6 +3951,14 @@ body:has(.page.doubt) #root {
   min-height: 0;
   padding: 2px 8px;
   line-height: 1.25;
+}
+.doubt-choice {
+  display: grid;
+  grid-template-columns: 1fr 104px;
+  gap: 10px;
+}
+.doubt-btn.pass:not(:disabled) {
+  background: #fffdf6;
 }
 .doubt-btn small {
   display: block;
@@ -4036,6 +4055,17 @@ body:has(.page.doubt) .abort-bar {
 body:has(.page.doubt) .abort-bar .btn.ghost {
   padding: 2px 12px;
   font-size: 13px;
+}
+@media (max-width: 359px) {
+  .doubt-mine p {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .page.doubt em {
+    margin-left: 0;
+    padding: 0 3px;
+    font-size: 11px;
+  }
 }
 /* Very short screens: leave more of it to the hand. */
 @media (max-height: 500px) {

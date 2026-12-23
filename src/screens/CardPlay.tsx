@@ -19,6 +19,7 @@ import {
   DOUBT_OPEN_MS,
   DOUBT_SCENE_MS,
   DOUBT_WINDOW_MS,
+  doubtLap,
   doubtNext,
   doubtTurn,
   JOKER,
@@ -523,10 +524,10 @@ export function DoubtPlay({ state, me, send }: RoomProps) {
   const last = d.lastDoubt;
   const turn = doubtTurn(d);
   const joined = g.participants.includes(me);
-  const mine = turn === me && !d.play && !showing && !d.winner;
+  const mine = turn === me && !d.play && !showing && !d.over;
   const who = (id: string) => (id === me ? "あなた" : `${nameOf(state, id)} さん`);
   const windowLeft = useDoubtLeft(d.play !== null);
-  useDue(d.play ? d.windowEndsAt : d.winner ? d.showUntil : 0, send);
+  useDue(d.play ? d.windowEndsAt : d.over ? d.showUntil : 0, send);
 
   // The hands as they were before the call, so the counts don't give the answer away early.
   const before = useRef(d.hands);
@@ -573,7 +574,11 @@ export function DoubtPlay({ state, me, send }: RoomProps) {
         ? `あなたの番！「${rankLabel(d.expect)}」を出して`
         : `${who(turn)}が「${rankLabel(d.expect)}」を出す番`;
 
-  const whenMine = !next || d.winner ? "" : next.away === 0 ? "このあとすぐ" : next.away === 1 ? "次" : `${next.away}人あと`;
+  const lap = doubtLap(d);
+  const lastLap = lap === d.laps;
+  const lapTag = <em className={lastLap ? "last" : ""}>{lastLap ? "最後の1周" : `${lap}／${d.laps}周目`}</em>;
+  const turnsLeft = d.laps * d.order.length - d.turn;
+  const whenMine = !next || d.over ? "" : next.away >= turnsLeft ? "もうありません" : next.away === 0 ? "このあとすぐ" : next.away === 1 ? "次" : `${next.away}人あと`;
 
   return (
     <main className="page doubt">
@@ -624,9 +629,9 @@ export function DoubtPlay({ state, me, send }: RoomProps) {
 
       {/* One slot for whatever this phone can do now, always in the same place. */}
       {showing ? (
-        <div className={`doubt-next ${turn === me && !d.winner ? "me" : ""}`}>
-          {d.winner ? (
-            <strong>{scene === "open" ? `${who(d.winner)}の手札がなくなった！` : "結果は…"}</strong>
+        <div className={`doubt-next ${turn === me && !d.over ? "me" : ""}`}>
+          {d.over ? (
+            <strong>{scene !== "open" ? "結果は…" : d.winner ? `${who(d.winner)}の手札がなくなった！` : "これで終了！手札が一番少ない人の勝ち"}</strong>
           ) : (
             <>
               <strong>
@@ -637,7 +642,9 @@ export function DoubtPlay({ state, me, send }: RoomProps) {
           )}
         </div>
       ) : !joined ? (
-        <div className="doubt-next">見学中です</div>
+        <div className="doubt-next">
+          <span>見学中です {lapTag}</span>
+        </div>
       ) : mine ? (
         <button className="btn primary big doubt-btn" disabled={sel.length === 0} onClick={() => send({ type: "doubtPlay", cards: sel })}>
           {sel.length === 0 ? "手札から1〜4枚選んでね" : `「${rankLabel(d.expect)}」として${sel.length}枚出す`}
@@ -646,25 +653,33 @@ export function DoubtPlay({ state, me, send }: RoomProps) {
       ) : d.play?.id === me ? (
         <div className="doubt-next">
           <strong>ダウトされるかな…（{windowLeft}）</strong>
-          <span>だれも言わなければ、次の人の番</span>
+          <span>スルーした人 {d.passed.length}／{d.order.length - 1}</span>
         </div>
       ) : (
-        <button className="btn primary big doubt-btn" data-sound="none" disabled={!canCall} onClick={() => send({ type: "doubtCall" })}>
-          {canCall ? `ダウト！（${windowLeft}）` : "ダウト！"}
-          {!d.play && <small>カードが出たら押せます</small>}
-        </button>
+        <div className="doubt-choice">
+          <button className="btn primary big doubt-btn" data-sound="none" disabled={!canCall} onClick={() => send({ type: "doubtCall" })}>
+            {canCall ? `ダウト！（${windowLeft}）` : "ダウト！"}
+            {!d.play && <small>カードが出たら押せます</small>}
+          </button>
+          <button className="btn big doubt-btn pass" disabled={!canCall || d.passed.includes(me)} onClick={() => send({ type: "doubtPass" })}>
+            スルー
+            {d.play && <small>{d.passed.includes(me) ? "みんな待ち" : "全員で次へ"}</small>}
+          </button>
+        </div>
       )}
 
       {joined && (
         <section className="doubt-mine">
           <p>
-            <strong>手札{hand.length}枚</strong>
+            <strong>
+              手札{hand.length}枚 {lapTag}
+            </strong>
             <span>
               {mine
                 ? real > 0
                   ? `ミント色が本物の「${rankLabel(d.expect)}」`
                   : `「${rankLabel(d.expect)}」はなし。ウソで出そう！`
-                : whenMine && `あなたの番は${whenMine}「${rankLabel(next!.rank)}」`}
+                : whenMine && `あなたの番は${whenMine}${next!.away < turnsLeft ? `「${rankLabel(next!.rank)}」` : ""}`}
             </span>
           </p>
           <FitHand hand={hand} sel={sel} real={mine ? d.expect : null} onTap={mine ? toggle : undefined} />

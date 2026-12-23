@@ -920,9 +920,9 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       }
       if (g.doubt && g.doubt.play && ctx.now >= g.doubt.windowEndsAt) {
         passDoubtWindow(g.doubt);
-        if (g.doubt.winner) finishRound(s, ctx);
-      } else if (g.doubt?.winner && ctx.now >= g.doubt.showUntil) {
-        // Won on a failed ダウト: the cards are shown before the result.
+        if (g.doubt.over) finishRound(s, ctx);
+      } else if (g.doubt?.over && ctx.now >= g.doubt.showUntil) {
+        // Ended on a ダウト: the cards are shown before the result.
         finishRound(s, ctx);
       }
       if (g.stack && dropLateStack(g.stack, ctx.now)) finishRound(s, ctx);
@@ -1608,13 +1608,13 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const d = g.doubt!;
       if (d.play && ctx.now >= d.windowEndsAt) {
         passDoubtWindow(d);
-        if (d.winner) {
+        if (d.over) {
           finishRound(s, ctx);
           return s;
         }
       }
       if (d.play) throw new RoomError("ダウトの受付中です");
-      if (d.winner || ctx.now < (d.showUntil ?? 0)) throw new RoomError("ダウトの結果を発表中です");
+      if (d.over || ctx.now < d.showUntil) throw new RoomError("ダウトの結果を発表中です");
       if (doubtTurn(d) !== playerId) throw new RoomError("あなたの番ではありません");
       const cards = Array.isArray(msg.cards) ? [...new Set(msg.cards)] : [];
       if (cards.length < 1 || cards.length > 4 || !cards.every((c) => d.hands[playerId].includes(c))) throw new RoomError("1〜4枚選んでください");
@@ -1629,6 +1629,19 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const d = g.doubt!;
       if (!d.play || ctx.now >= d.windowEndsAt || d.play.id === playerId) return s;
       callDoubt(d, playerId, ctx.now);
+      return s;
+    }
+
+    case "doubtPass": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "doubt");
+      requireParticipant(g, playerId);
+      const d = g.doubt!;
+      if (!d.play || d.play.id === playerId || d.passed.includes(playerId)) return s;
+      d.passed.push(playerId);
+      if (d.passed.length < d.order.length - 1) return s;
+      passDoubtWindow(d);
+      if (d.over) finishRound(s, ctx);
       return s;
     }
 
@@ -1863,10 +1876,16 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
   throw new RoomError("不明な操作です");
 }
 
-/** The doubt winner, or none; whoever holds the most cards loses. */
+/** Fewest cards wins and most cards loses (nobody loses on a full tie). Stopped halfway, nobody wins. */
 function doubtJudge(d: NonNullable<Game["doubt"]>, players: string[]) {
-  const max = Math.max(...players.map((id) => d.hands[id]?.length ?? 0));
-  return { winners: d.winner ? [d.winner] : [], losers: players.filter((id) => id !== d.winner && (d.hands[id]?.length ?? 0) === max) };
+  const left = (id: string) => d.hands[id]?.length ?? 0;
+  const counts = players.map(left);
+  const max = Math.max(...counts);
+  const min = Math.min(...counts);
+  return {
+    winners: d.over ? players.filter((id) => left(id) === min) : [],
+    losers: d.over && max === min ? [] : players.filter((id) => left(id) === max),
+  };
 }
 
 function playing(s: RoomState, type: Game["type"]): Game {
