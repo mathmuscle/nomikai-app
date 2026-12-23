@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { applyMessage, newRoom } from "./room";
+import type { ClientMessage, RoomState } from "./types";
+
+const ctx = { now: 1000, rand: () => 0.5 };
+const send = (s: RoomState, id: string, msg: ClientMessage) => applyMessage(s, id, msg, ctx);
+
+function choosing(names: string[]): RoomState {
+  let s = newRoom("ABCD", 0);
+  for (const n of names) s = send(s, n, { type: "join", playerId: n, name: n });
+  s = send(s, names[0], { type: "openEntry", sameGame: false });
+  return s;
+}
+function chosen(names: string[], watchers: string[] = []): RoomState {
+  let s = choosing(names);
+  for (const w of watchers) s = send(s, w, { type: "entry", choice: "watch" });
+  s = send(s, names[0], { type: "toSelect" });
+  return send(s, names[0], { type: "selectGame", game: "ngword", config: { minutes: 10 } });
+}
+const ok = (s: RoomState, ...ids: string[]) => ids.reduce((r, id) => send(r, id, { type: "readyOk" }), s);
+const offline = (s: RoomState, id: string) => {
+  const t = structuredClone(s);
+  t.players.find((p) => p.id === id)!.connected = false;
+  return t;
+};
+
+describe("準備OK", () => {
+  it("starts only after every participant is OK, and timers run from then", () => {
+    let s = chosen(["a", "b", "c", "w"], ["w"]);
+    expect(s.phase).toBe("ready");
+    expect(s.pendingGame).toEqual({ game: "ngword", config: { minutes: 10 } });
+    s = ok(s, "a", "b", "a");
+    expect(s.phase).toBe("ready");
+    expect(s.ready!.ok).toEqual(["a", "b"]);
+    s = applyMessage(s, "c", { type: "readyOk" }, { ...ctx, now: 50_000 });
+    expect(s.phase).toBe("playing");
+    expect(s.game!.participants).toEqual(["a", "b", "c"]);
+    expect(s.game!.ngword!.endsAt).toBe(50_000 + 10 * 60_000);
+    expect(s.ready).toBeNull();
+    expect(ok(s, "c").phase).toBe("playing");
+  });
+
+  it("watchers can't tap OK, and late arrivals wait for the next game", () => {
+    let s = chosen(["a", "b", "c", "w"], ["w"]);
+    expect(() => ok(s, "w")).toThrow("見学");
+    s = send(s, "late", { type: "join", playerId: "late", name: "late" });
+    s = ok(s, "a", "b", "c");
+    expect(s.phase).toBe("playing");
+    expect(s.game!.participants).toEqual(["a", "b", "c"]);
+  });
+
+  it("can go ahead without phones that are offline, but not without people who are here", () => {
+    let s = ok(chosen(["a", "b", "c", "d"]), "a", "b");
+    s = offline(s, "d");
+    expect(() => send(s, "a", { type: "readySkip" })).toThrow("まだ準備OK");
+    s = send(ok(s, "c"), "a", { type: "readySkip" });
+    expect(s.phase).toBe("playing");
+    expect(s.game!.participants).toEqual(["a", "b", "c"]);
+    expect(s.entries.d).toBe("watch");
+  });
+
+  it("won't skip offline people when too few would be left", () => {
+    const s = offline(ok(chosen(["a", "b", "c"]), "a", "b"), "c");
+    expect(() => send(s, "a", { type: "readySkip" })).toThrow("3人以上");
+  });
+
+  it("can go back to choosing a game, and OKs don't carry over", () => {
+    let s = ok(chosen(["a", "b", "c"]), "a", "b");
+    s = send(s, "c", { type: "toSelect" });
+    expect(s.phase).toBe("select");
+    expect(s.ready).toBeNull();
+    s = send(s, "a", { type: "selectGame", game: "yubi", config: {} });
+    expect(s.ready!.ok).toEqual([]);
+  });
+});

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView, RoomError } from "./room";
+import { allReady } from "./testing";
 import { judgeTiming, rankTiming, resolveTarget } from "./timing";
 import { DRINK_PENALTY, PENALTIES, penaltyText } from "./penalties";
 import { connects, findBreaks, lastSound, toHiragana } from "./shiritori";
@@ -22,7 +23,7 @@ function startTiming(s: RoomState, ids: string[], config: TimingConfig = { targe
   s = applyMessage(s, ids[0], { type: "openEntry", sameGame: false }, ctx);
   for (const p of s.players) s = applyMessage(s, p.id, { type: "entry", choice: ids.includes(p.id) ? "join" : "watch" }, ctx);
   s = applyMessage(s, ids[0], { type: "toSelect" }, ctx);
-  return applyMessage(s, ids[0], { type: "selectGame", game: "timing", config }, ctx);
+  return allReady(applyMessage(s, ids[0], { type: "selectGame", game: "timing", config }, ctx), ctx);
 }
 
 describe("joining", () => {
@@ -71,7 +72,7 @@ describe("timing game", () => {
     expect(s.pendingGame).toMatchObject({ game: "timing", config: { target: 10 } });
     expect(s.entries.c).toBe("watch");
     s = applyMessage(s, "c", { type: "entry", choice: "join" }, ctx);
-    s = applyMessage(s, "c", { type: "startGame" }, ctx);
+    s = allReady(applyMessage(s, "c", { type: "startGame" }, ctx), ctx);
     expect(s.phase).toBe("playing");
     expect(s.game!.participants.sort()).toEqual(["a", "b", "c"]);
   });
@@ -225,7 +226,7 @@ describe("絵しりとり", () => {
     if (mode === "team") names.forEach((n, i) => (s = applyMessage(s, n, { type: "setTeam", team: i % 2 ? "B" : "A" }, ctx)));
     s = applyMessage(s, names[0], { type: "openEntry", sameGame: false }, ctx);
     s = applyMessage(s, names[0], { type: "toSelect" }, ctx);
-    return applyMessage(s, names[0], { type: "selectGame", game: "shiritori", config: { mode, minutes: 2 } }, ctx);
+    return allReady(applyMessage(s, names[0], { type: "selectGame", game: "shiritori", config: { mode, minutes: 2 } }, ctx), ctx);
   }
   const later = { ...ctx, now: ctx.now + 2 * 60_000 };
   const timeUp = (s: RoomState) => applyMessage(s, "a", { type: "shiritoriTimeUp" }, later);
@@ -289,7 +290,7 @@ describe("絵しりとり", () => {
     let t = roomWith(["a", "b", "c", "d"]);
     t = applyMessage(t, "a", { type: "openEntry", sameGame: false }, ctx);
     t = applyMessage(t, "a", { type: "toSelect" }, ctx);
-    t = applyMessage(t, "a", { type: "selectGame", game: "shiritori", config: { mode: "solo", minutes: 99 } }, ctx);
+    t = allReady(applyMessage(t, "a", { type: "selectGame", game: "shiritori", config: { mode: "solo", minutes: 99 } }, ctx), ctx);
     expect(t.game!.shiritori!.config.minutes).toBe(10);
   });
 
@@ -360,7 +361,7 @@ describe("team setup from the game screen", () => {
     expect(s.players.find((p) => p.id === "e")!.team).toBeNull();
     const teams = ["a", "b", "c", "d"].map((id) => s.players.find((p) => p.id === id)!.team);
     expect(teams.filter((t) => t === "A")).toHaveLength(2);
-    s = applyMessage(s, "a", { type: "selectGame", game: "timing", config: { target: 10, loserCount: 1, mode: "team" } }, ctx);
+    s = allReady(applyMessage(s, "a", { type: "selectGame", game: "timing", config: { target: 10, loserCount: 1, mode: "team" } }, ctx), ctx);
     expect(s.phase).toBe("playing");
   });
 });

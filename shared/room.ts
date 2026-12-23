@@ -283,6 +283,7 @@ export function newRoom(code: string, now: number): RoomState {
     gamesPlayed: 0,
     entries: {},
     pendingGame: null,
+    ready: null,
   };
 }
 
@@ -346,14 +347,14 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     case "setTeam": {
       findPlayer(s, playerId);
       const p = findPlayer(s, msg.playerId ?? playerId);
-      if (s.phase === "playing") throw new RoomError("ゲーム中はチームを変えられません");
+      if (s.phase === "playing" || s.phase === "ready") throw new RoomError("ゲーム中はチームを変えられません");
       p.team = msg.team === "A" || msg.team === "B" ? msg.team : null;
       return s;
     }
 
     case "shuffleTeams": {
       findPlayer(s, playerId);
-      if (s.phase === "playing") throw new RoomError("ゲーム中はチームを変えられません");
+      if (s.phase === "playing" || s.phase === "ready") throw new RoomError("ゲーム中はチームを変えられません");
       // Only the people playing next are split; in the lobby that is everyone not watching.
       const ids = joinedPlayers(s);
       for (let i = ids.length - 1; i > 0; i--) {
@@ -376,6 +377,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       findPlayer(s, playerId);
       if (s.phase === "playing") throw new RoomError("ゲーム中です");
       s.pendingGame = msg.sameGame && s.game ? specOf(s.game) : null;
+      s.ready = null;
       benchOffline(s);
       s.phase = "entry";
       return s;
@@ -390,9 +392,10 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
 
     case "toSelect": {
       findPlayer(s, playerId);
-      if (s.phase !== "entry") throw new RoomError("参加を受け付けていません");
+      if (s.phase !== "entry" && s.phase !== "ready") throw new RoomError("参加を受け付けていません");
       if (joinedPlayers(s).length < 2) throw new RoomError("参加者が2人以上必要です");
       s.pendingGame = null;
+      s.ready = null;
       s.phase = "select";
       return s;
     }
@@ -400,14 +403,36 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     case "selectGame": {
       findPlayer(s, playerId);
       if (s.phase !== "select") throw new RoomError("今はゲームを選べません");
-      startGame(s, buildGame(msg), ctx);
+      askReady(s, buildGame(msg));
       return s;
     }
 
     case "startGame": {
       findPlayer(s, playerId);
       if (s.phase !== "entry" || !s.pendingGame) throw new RoomError("先にゲームを選んでください");
-      startGame(s, buildGame(s.pendingGame), ctx);
+      askReady(s, buildGame(s.pendingGame));
+      return s;
+    }
+
+    case "readyOk": {
+      findPlayer(s, playerId);
+      if (s.phase !== "ready" || !s.ready || !s.pendingGame) return s; // a late tap after the game started
+      if (!s.ready.participants.includes(playerId)) throw new RoomError("今回は見学です");
+      if (!s.ready.ok.includes(playerId)) s.ready.ok.push(playerId);
+      if (s.ready.participants.every((id) => s.ready!.ok.includes(id))) {
+        startGame(s, buildGame(s.pendingGame), s.ready.participants, ctx);
+      }
+      return s;
+    }
+
+    case "readySkip": {
+      findPlayer(s, playerId);
+      if (s.phase !== "ready" || !s.ready || !s.pendingGame) return s; // someone else tapped it first
+      const { participants, ok } = s.ready;
+      const missing = participants.filter((id) => !ok.includes(id));
+      if (missing.some((id) => findPlayer(s, id).connected)) throw new RoomError("まだ準備OKを押していない人がいます");
+      for (const id of missing) s.entries[id] = "watch";
+      startGame(s, buildGame(s.pendingGame), participants.filter((id) => ok.includes(id)), ctx);
       return s;
     }
 
@@ -1512,7 +1537,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const before = [...s.game.participants].sort().join(",");
       const now = [...joinedPlayers(s)].sort().join(",");
       if (before === now) {
-        startGame(s, buildGame(spec), ctx);
+        startGame(s, buildGame(spec), joinedPlayers(s), ctx);
       } else {
         // Someone joined or left: confirm who plays first.
         s.pendingGame = spec;
@@ -1684,6 +1709,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (s.phase === "playing") throw new RoomError("ゲーム中は戻れません。先に「締め切る」を押してください");
       s.phase = "lobby";
       s.pendingGame = null;
+      s.ready = null;
       return s;
     }
   }
@@ -1998,9 +2024,8 @@ function buildGame(spec: GameSpec): Game {
   throw new RoomError("そのゲームはまだありません");
 }
 
-/** Checks the player count and teams, then starts the game with everyone who chose to play. */
-function startGame(s: RoomState, g: Game, ctx: Context) {
-  const joined = joinedPlayers(s);
+/** Throws when this game can't be played with these people (too few, or teams not set). */
+function checkPlayers(s: RoomState, g: Game, joined: string[]) {
   const minPlayers = MIN_PLAYERS_BY_GAME[g.type] ?? 2;
   if (joined.length < minPlayers) throw new RoomError(`このゲームは参加者が${minPlayers}人以上必要です`);
   if (g.config.mode === "team") {
@@ -2011,6 +2036,19 @@ function startGame(s: RoomState, g: Game, ctx: Context) {
     if ((g.type === "shiritori" || g.type === "pittari") && ["A", "B"].some((t) => joined.filter((id) => teamOf(id) === t).length < 2))
       throw new RoomError("このゲームのチーム戦は、各チーム2人以上必要です");
   }
+}
+
+/** Shows the rules of the chosen game and waits for everyone who chose to play to tap 準備OK. */
+function askReady(s: RoomState, g: Game) {
+  const participants = joinedPlayers(s);
+  checkPlayers(s, g, participants);
+  s.pendingGame = specOf(g);
+  s.ready = { participants, ok: [] };
+  s.phase = "ready";
+}
+
+function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
+  checkPlayers(s, g, joined);
   g.config.loserCount = Math.min(g.config.loserCount, maxLosers(joined.length));
   g.participants = joined;
   g.targetSec = g.type === "timing" ? resolveTarget(g.config, ctx.rand) : null;
@@ -2064,6 +2102,7 @@ function startGame(s: RoomState, g: Game, ctx: Context) {
   g.startedAt = ctx.now;
   s.game = g;
   s.pendingGame = null;
+  s.ready = null;
   s.phase = "playing";
 }
 

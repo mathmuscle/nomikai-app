@@ -76,6 +76,7 @@ export class Room extends DurableObject<Env> {
       if (this.state) {
         this.state.entries ??= {};
         this.state.pendingGame ??= null;
+        this.state.ready ??= null;
       }
     });
   }

@@ -13,6 +13,7 @@ import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QU
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
 import { HOI_ROUND_CHOICES } from "../../shared/party7";
+import { jankenRules, kujiRules, pittariRules, RULES, scoreRule, shiritoriRules, TIMING_TEAM_RULE } from "../rules";
 import Stats from "./Stats";
 import { PlayerChip } from "./common";
 import { playCymbal, playDrumroll } from "../sound";
@@ -309,92 +310,92 @@ function GameCard(props: {
       {open && game.id === "bomb" && (
         <ChoiceSetup
           label="マスの数" choices={BOMB_TILE_CHOICES} initial={16} suffix="マス"
-          hint="順番にマスを1つずつめくります。爆弾を引いた人が負け。"
+          hint={RULES.bomb}
           onStart={(tiles) => props.send({ type: "selectGame", game: "bomb", config: { tiles } })}
         />
       )}
       {open && game.id === "wordwolf" && (
         <ChoiceSetup
           label="話し合う時間" choices={WOLF_MINUTE_CHOICES} initial={3} suffix="分"
-          hint="お題について話して、1人だけ違うお題の人（ウルフ）を投票で当てます。7人以上ならウルフは2人。"
+          hint={RULES.wordwolf}
           onStart={(talkMinutes) => props.send({ type: "selectGame", game: "wordwolf", config: { talkMinutes } })}
         />
       )}
       {open && game.id === "ngword" && (
         <ChoiceSetup
           label="制限時間" choices={NG_MINUTE_CHOICES} initial={10} suffix="分"
-          hint="自分以外のNGワードが見えます。普通に話して、相手に言わせよう。言った人を見つけたら「アウト」を押します。"
+          hint={RULES.ngword}
           onStart={(minutes) => props.send({ type: "selectGame", game: "ngword", config: { minutes } })}
         />
       )}
       {open && game.id === "number" && (
         <ChoiceSetup
           label="話し合う時間" choices={NUMBER_MINUTE_CHOICES} initial={3} suffix="分"
-          hint="1〜100の秘密の数字が配られます。お題は3つから選べます。数字は言わずに、お題に沿ったたとえで伝え合って、小さい順に並びます。間違った位置の人が負け。"
+          hint={RULES.number}
           onStart={(minutes) => props.send({ type: "selectGame", game: "number", config: { minutes } })}
         />
       )}
       {open && game.id === "kokon" && (
         <ChoiceSetup
           label="1人の持ち時間" choices={KOKON_SECOND_CHOICES} initial={8} suffix="秒"
-          hint="お題に合うものを順番に口で答えます。言えたら誰かが「言えた」を押して次の人へ。詰まった人が負け。"
+          hint={RULES.kokon}
           onStart={(seconds) => props.send({ type: "selectGame", game: "kokon", config: { seconds } })}
         />
       )}
       {open && game.id === "gesture" && <ModeChoiceSetup state={props.state} send={props.send}
         label="1人の持ち時間" choices={GESTURE_SECOND_CHOICES} initial={60} suffix="秒"
-        hint="演じる人のスマホにだけお題が出ます。声を出さずに体で表現して、当ててもらえたら「正解」。全員1回ずつ演じます。"
+        hint={RULES.gesture}
         onStart={(seconds, mode) => props.send({ type: "selectGame", game: "gesture", config: { seconds, mode } })}
       />}
       {open && game.id === "quiz" && <ModeChoiceSetup state={props.state} send={props.send}
         label="問題数" choices={QUIZ_QUESTION_CHOICES} initial={5} suffix="問"
-        hint="全員のスマホに同じ4択が出ます。正解で1点、一番早く正解した人はさらに1点。"
+        hint={RULES.quiz}
         onStart={(questions, mode) => props.send({ type: "selectGame", game: "quiz", config: { questions, mode } })}
       />}
       {open && game.id === "match" && <ModeChoiceSetup state={props.state} send={props.send}
         label="問題数" choices={MATCH_ROUND_CHOICES} initial={3} suffix="問"
-        hint="お題に全員がこっそり答えます。同じ答えの人が1人いるごとに1点。"
+        hint={RULES.match}
         onStart={(rounds, mode) => props.send({ type: "selectGame", game: "match", config: { rounds, mode } })}
       />}
       {open && game.id === "mash" && <ModeChoiceSetup state={props.state} send={props.send}
         label="連打する時間" choices={MASH_SECOND_CHOICES} initial={10} suffix="秒"
-        hint="3秒のカウントダウンのあと、画面をひたすら連打。"
+        hint={RULES.mash}
         onStart={(seconds, mode) => props.send({ type: "selectGame", game: "mash", config: { seconds, mode } })}
       />}
       {open && game.id === "liar" && (
         <SimpleSetup
-          hint="自分の話を3つ書いて、1つだけウソを混ぜます。1人ずつ発表して、みんなでウソを当てます。当てたら1点、だませた人数だけ話した人に1点。"
+          hint={RULES.liar}
           onStart={() => props.send({ type: "selectGame", game: "liar", config: { statements: 3 } })}
         />
       )}
       {open && game.id === "tel" && (
         <ChoiceSetup
           label="1人が描く時間" choices={TEL_SECOND_CHOICES} initial={60} suffix="秒"
-          hint="1人目がお題を絵に、2人目はその絵を見て言葉に、3人目はその言葉を絵に…と全員で1回ずつ回します。勝ち負けなし。"
+          hint={RULES.tel}
           onStart={(seconds) => props.send({ type: "selectGame", game: "tel", config: { seconds } })}
         />
       )}
       {open && game.id === "yamanote" && (
         <SimpleSetup
-          hint="スマホはお題を出すだけです。手拍子に合わせて順番に答えて、詰まった人が負け。終わったら負けた人を選びます。"
+          hint={RULES.yamanote}
           onStart={() => props.send({ type: "selectGame", game: "yamanote", config: {} })}
         />
       )}
       {open && game.id === "yubi" && (
         <SimpleSetup
-          hint="指スマはリアルで遊んで、終わったら勝った人・負けた人をスマホで入力します。"
+          hint={RULES.yubi}
           onStart={() => props.send({ type: "selectGame", game: "yubi", config: {} })}
         />
       )}
       {open && game.id === "roulette" && (
         <SimpleSetup
-          hint="ボタンを押すと5秒カウントダウンして、参加している人から1人を指名します。"
+          hint={RULES.roulette}
           onStart={() => props.send({ type: "selectGame", game: "roulette", config: {} })}
         />
       )}
       {open && game.id === "hilo" && (
         <SimpleSetup
-          hint="順番に、前の人の数字（1〜13）より次の数字が上か下かを15秒以内に選びます。前と同じ数字は出ません。外れた人は脱落。最後まで残った人の勝ち、最初に脱落した人の負け。"
+          hint={RULES.hilo}
           onStart={() => props.send({ type: "selectGame", game: "hilo", config: {} })}
         />
       )}
@@ -402,179 +403,179 @@ function GameCard(props: {
       {open && game.id === "janken" && <JankenSetup send={props.send} />}
       {open && game.id === "poker" && (
         <SimpleSetup
-          hint="全員に1〜13の数字が配られます。自分の数字だけ見えないので、スマホをおでこに当ててみんなに見せます。みんなの反応を見て、数字の交換は2回まで。全員で勝負して、一番大きい人の勝ち、一番小さい人の負け。"
+          hint={RULES.poker}
           onStart={() => props.send({ type: "selectGame", game: "poker", config: {} })}
         />
       )}
       {open && game.id === "chicken" && (
         <SimpleSetup
-          hint="画面の数字がどんどん増えていきます。好きなところでタップしてストップ。ほかの人が止めたかは分かりません。一番大きい数で止めた人の勝ち。でも隠れた上限を超えた時点で止めていない人は全員アウト。"
+          hint={RULES.chicken}
           onStart={() => props.send({ type: "selectGame", game: "chicken", config: {} })}
         />
       )}
       {open && game.id === "chinchiro" && (
         <SimpleSetup
-          hint="全員0点スタート（マイナスあり）。親はランダムな順番で全員1回ずつ（2〜3人なら2周）。子が1〜10点を賭けて、親が先にサイコロ3個を振ります（役が出るまで3回まで）。ピンゾロ5倍・ゾロ目3倍・シゴロ2倍は親の総取り、ヒフミは親の総負け。それ以外は子も振って親と1対1で勝負。最後に一番点が多い人の勝ち、一番少ない人の負け。"
+          hint={RULES.chinchiro}
           onStart={() => props.send({ type: "selectGame", game: "chinchiro", config: {} })}
         />
       )}
       {open && game.id === "warai" && (
         <SimpleSetup
-          hint="1人ずつ順番に、自分のスマホにだけ出る変なセリフを真顔で読み上げます。笑った人はみんなでタップ。一番たくさん笑った人の負け、一度も笑わなかった人の勝ち。"
+          hint={RULES.warai}
           onStart={() => props.send({ type: "selectGame", game: "warai", config: {} })}
         />
       )}
       {open && game.id === "stealth" && (
         <SimpleSetup
-          hint="全員が1〜10をこっそり1つ選びます。誰とも被らなかった中で一番大きい数の人が勝ち。ほかの人と被った人は負け（被りがなければ一番小さい数の人が負け）。"
+          hint={RULES.stealth}
           onStart={() => props.send({ type: "selectGame", game: "stealth", config: {} })}
         />
       )}
       {open && game.id === "king" && (
         <SimpleSetup
-          hint="王様を1人ランダムに決めて、ほかの人には自分だけに見える番号を配ります。王様はスマホに出る命令（飲めない人もできる軽いもの）を発表。勝ち負けはありません。"
+          hint={RULES.king}
           onStart={() => props.send({ type: "selectGame", game: "king", config: {} })}
         />
       )}
       {open && game.id === "relay" && (
         <SimpleSetup
-          hint="爆弾を持っている人は、お題に合うものを1つ答えてボタンでパス。20〜60秒のどこかで爆発し、そのとき持っていた人の負け。"
+          hint={RULES.relay}
           onStart={() => props.send({ type: "selectGame", game: "relay", config: {} })}
         />
       )}
       {open && game.id === "nyokki" && (
         <SimpleSetup
-          hint="「1ニョッキ」「2ニョッキ」と順番に言って手を上げる。同時に言った人と最後に残った人が負け。スマホは負けた人を入力するだけです。"
+          hint={RULES.nyokki}
           onStart={() => props.send({ type: "selectGame", game: "nyokki", config: {} })}
         />
       )}
       {open && game.id === "banana" && (
         <SimpleSetup
-          hint="スマホに出るお題から「〇〇といったら△△」と連想をつなぐ。詰まった人が負け。リズム音も鳴らせます。"
+          hint={RULES.banana}
           onStart={() => props.send({ type: "selectGame", game: "banana", config: {} })}
         />
       )}
       {open && game.id === "unubore" && (
         <SimpleSetup
-          hint="指名された人がお題を3つから選び、全員が自分以外の上位3人（7人以上は5人）に匿名で投票。同時に自分が何位かを予想します。一番自分を高く見積もりすぎた人の負け、予想ぴったりの人の勝ち。"
+          hint={RULES.unubore}
           onStart={() => props.send({ type: "selectGame", game: "unubore", config: {} })}
         />
       )}
       {open && game.id === "approx" && (
         <ChoiceSetup
           label="問題の数" choices={APPROX_QUESTION_CHOICES} initial={3} suffix="問"
-          hint="「東京タワーの高さは？」のような数字の問題に、だいたいで答えます。一番近い人+1点、一番遠い人−1点。最後に一番点が低い人の負け。"
+          hint={RULES.approx}
           onStart={(questions) => props.send({ type: "selectGame", game: "approx", config: { questions } })}
         />
       )}
       {open && game.id === "tilt" && (
         <SimpleSetup
-          hint="スマホを傾けて、画面のボールを円の中に保つ。だんだん風が強くなります。最初に落とした人の負け。iPhoneは最初に傾きの許可が出ます。"
+          hint={RULES.tilt}
           onStart={() => props.send({ type: "selectGame", game: "tilt", config: {} })}
         />
       )}
       {open && game.id === "stroop" && (
         <ChoiceSetup
           label="問題の数" choices={STROOP_QUESTION_CHOICES} initial={5} suffix="問"
-          hint="「あお」が赤い字で出るなど、文字と色が食い違います。文字の「色」を早押しで答えよう。一番早い正解は2点、ほかの正解は1点。"
+          hint={RULES.stroop}
           onStart={(questions) => props.send({ type: "selectGame", game: "stroop", config: { questions } })}
         />
       )}
       {open && game.id === "numtouch" && (
         <SimpleSetup
-          hint="バラバラに並んだ1〜20を順番にタッチ。全員同時にスタートして、一番速い人の勝ち、一番遅い人の負け。"
+          hint={RULES.numtouch}
           onStart={() => props.send({ type: "selectGame", game: "numtouch", config: {} })}
         />
       )}
       {open && game.id === "bingo" && (
         <SimpleSetup
-          hint="全員に5×5のカード（真ん中はフリー、数字は1〜50）。数字は自動で読み上げます。自分のカードにあったらタップして空け、空けるべき人が全員空けたら次の数字へ。最下位が決まるまで続けて、最初にビンゴした人の勝ち、最後までビンゴできなかった人の負け。途中で終わることもできます。"
+          hint={RULES.bingo}
           onStart={() => props.send({ type: "selectGame", game: "bingo", config: {} })}
         />
       )}
       {open && game.id === "maru" && (
         <SimpleSetup
-          hint="○か×かの問題に全員で答えます。正解は問題ごとには出さず、最後に全問の答えと全員の回答をまとめて発表。間違えても脱落せず、全員が1回は間違えるまで（最大15問）続けて、間違いが一番少ない人の勝ち、一番多い人の負け。"
+          hint={RULES.maru}
           onStart={() => props.send({ type: "selectGame", game: "maru", config: {} })}
         />
       )}
       {open && game.id === "metsu" && (
         <SimpleSetup
-          hint="自分のスマホにだけお題と見本のイラストが出ます。見本を覚えたら目を閉じて25秒で描いて、みんなで何の絵か当て合います。一番当ててもらえなかった人の負け。"
+          hint={RULES.metsu}
           onStart={() => props.send({ type: "selectGame", game: "metsu", config: {} })}
         />
       )}
       {open && game.id === "sugo" && (
         <SimpleSetup
-          hint="順番にサイコロを振って進み、止まったマスの軽いお題（ハイタッチ・変顔など）をやります。最初にゴールした人の勝ち、最後まで残った人の負け。"
+          hint={RULES.sugo}
           onStart={() => props.send({ type: "selectGame", game: "sugo", config: {} })}
         />
       )}
       {open && game.id === "defuse" && (
         <SimpleSetup
-          hint="1人ずつ違うヒント（「2桁目は奇数」など）が配られます。口で伝え合って、3分以内に4けたの解除コードを当てよう。チャンスは3回。成功なら全員の勝ち、失敗なら全員の負け。"
+          hint={RULES.defuse}
           onStart={() => props.send({ type: "selectGame", game: "defuse", config: {} })}
         />
       )}
       {open && game.id === "hoi" && (
         <ChoiceSetup
           label="回数" choices={HOI_ROUND_CHOICES} initial={5} suffix="回"
-          hint="「ホイ！」で上下左右の矢印が出たら、すばやく違う方向へスワイプ。同じ方向を向いたり間に合わなかったらアウト。アウトが一番多い人の負け。"
+          hint={RULES.hoi}
           onStart={(rounds) => props.send({ type: "selectGame", game: "hoi", config: { rounds } })}
         />
       )}
       {open && game.id === "baba" && (
         <SimpleSetup
-          hint="手札は自分のスマホにだけ表示。順番に隣の人の手札から1枚引き、同じ数字の2枚は自動で捨てます。最初にあがった人の勝ち、最後にジョーカーを持っていた人の負け。（3〜8人）"
+          hint={RULES.baba}
           onStart={() => props.send({ type: "selectGame", game: "baba", config: {} })}
         />
       )}
       {open && game.id === "nana" && (
         <SimpleSetup
-          hint="7は最初から場に並びます。場のカードのとなりの数字を順番に出していき、パスは3回まで。最初にあがった人の勝ち、最後まで手札が残った人の負け。（3〜8人）"
+          hint={RULES.nana}
           onStart={() => props.send({ type: "selectGame", game: "nana", config: {} })}
         />
       )}
       {open && game.id === "doubt" && (
         <SimpleSetup
-          hint="A→2→…→Kの順に1〜4枚を裏向きで出します。ウソをついてもOK。怪しいと思ったら6秒以内に「ダウト！」。最初に手札がなくなった人の勝ち、一番多く残った人の負け。（3〜8人）"
+          hint={RULES.doubt}
           onStart={() => props.send({ type: "selectGame", game: "doubt", config: {} })}
         />
       )}
       {open && game.id === "daifugo" && (
         <SimpleSetup
-          hint="ローカルルールなしの基本ルール。3が一番弱く2が一番強い。場と同じ枚数でより強いカードを出し、全員パスで場が流れます。最初にあがった人の勝ち（大富豪）、最後の人の負け（大貧民）。（3〜6人）"
+          hint={RULES.daifugo}
           onStart={() => props.send({ type: "selectGame", game: "daifugo", config: {} })}
         />
       )}
       {open && game.id === "stack" && (
         <SimpleSetup
-          hint="順番に、左右に動くブロックをタップで落として積み上げます。はみ出した分は削れて細くなり、下の段から外して崩した人の負け。"
+          hint={RULES.stack}
           onStart={() => props.send({ type: "selectGame", game: "stack", config: {} })}
         />
       )}
       {open && game.id === "slot" && (
         <SimpleSetup
-          hint="自分のスマホでスロットを3回まわし、リールを1つずつ止めます。合計点が一番高い人の勝ち、一番低い人の負け。"
+          hint={RULES.slot}
           onStart={() => props.send({ type: "selectGame", game: "slot", config: {} })}
         />
       )}
       {open && game.id === "daruma" && (
         <SimpleSetup
-          hint="画面が緑の間だけ長押しで前に進み、赤になったらすぐ指を離す。赤で触っていたらスタートに戻されます。一番早くゴールした人の勝ち、一番遅れた人の負け。"
+          hint={RULES.daruma}
           onStart={() => props.send({ type: "selectGame", game: "daruma", config: {} })}
         />
       )}
       {open && game.id === "ato" && (
         <ChoiceSetup
           label="問題の数" choices={ATO_QUESTION_CHOICES} initial={5} suffix="問"
-          hint="「グー」と「勝て！」のように出るので、正しい手を早押し。一番早い正解は2点、ほかの正解は1点、まちがいは−1点。"
+          hint={RULES.ato}
           onStart={(questions) => props.send({ type: "selectGame", game: "ato", config: { questions } })}
         />
       )}
       {open && game.id === "memory" && (
         <SimpleSetup
-          hint="全員のスマホに同じカードが並びます。順番に2枚めくってペアを探し、そろったらもう1回。取ったペアが一番少ない人の負け。"
+          hint={RULES.memory}
           onStart={() => props.send({ type: "selectGame", game: "memory", config: {} })}
         />
       )}
@@ -582,7 +583,7 @@ function GameCard(props: {
       {open && game.id === "survey" && (
         <ChoiceSetup
           label="質問の数" choices={SURVEY_QUESTION_CHOICES} initial={3} suffix="問"
-          hint="誰が誰に投票したかは誰にも見えません。勝ち負けと罰ゲームはなしです。"
+          hint={RULES.survey}
           onStart={(questions) => props.send({ type: "selectGame", game: "survey", config: { questions } })}
         />
       )}
@@ -632,7 +633,7 @@ function TimingSetup({ playerCount, state, send }: { playerCount: number; state:
         </div>
       ) : (
         <>
-          <p className="hint">チームの平均で、目標から遠いチームが全員負けです。</p>
+          <p className="hint">{TIMING_TEAM_RULE}</p>
           <TeamAssign state={state} send={send} />
         </>
       )}
@@ -667,11 +668,7 @@ function ShiritoriSetup({ state, send }: { state: RoomProps["state"]; send: Room
           </button>
         </div>
       </div>
-      <p className="hint">
-        {mode === "solo"
-          ? "時間がなくなるまで順番に描き続けます。描いたものの名前を書くと次の人へ。しりとりをつなげなかった人（最初の文字が違う・「ん」で終わる・白紙）が負け。"
-          : "チームごとに同時に、時間がなくなるまで順番に描き続けます。つながった枚数が多いチームの勝ち。各チーム2人以上必要です。"}
-      </p>
+      <p className="hint">{shiritoriRules(mode)}</p>
       {mode === "team" && <TeamAssign state={state} send={send} />}
       <StartButton
         problem={mode === "team" ? teamProblem(state, 2) : null}
@@ -697,9 +694,7 @@ function KujiSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps
         <span>ハズレ（負け・罰ゲーム）</span>
         <Stepper value={misses} min={0} max={players} onChange={setMisses} suffix="枚" />
       </div>
-      <p className="hint">
-        参加者{players}人なので、残り{Math.max(0, safe)}枚はセーフ。人数分のくじが並ぶので、早い者勝ちで1枚選びます。結果は本人にしか見えず、全員引いたら発表。
-      </p>
+      <p className="hint">{kujiRules(hits, misses, players)}</p>
       <StartButton problem={problem} onClick={() => send({ type: "selectGame", game: "kuji", config: { hits, misses } })} />
     </div>
   );
@@ -720,10 +715,7 @@ function PittariSetup({ state, send }: { state: RoomProps["state"]; send: RoomPr
           </button>
         </div>
       </div>
-      <p className="hint">
-        目標の数字が出ます。話したら負け！相談なしで1〜10をこっそり選び、全員選んだら「結果を見る」。合計がぴったりになるまで何回でも繰り返します。
-        {mode === "team" ? "チームごとに別の目標で同時にスタート。少ない回数でそろえたチームの勝ち。各チーム2人以上。" : "全員で協力。話した人だけ負けです。"}
-      </p>
+      <p className="hint">{pittariRules(mode)}</p>
       {mode === "team" && <TeamAssign state={state} send={send} />}
       <StartButton problem={mode === "team" ? teamProblem(state, 2) : null} onClick={() => send({ type: "selectGame", game: "pittari", config: { mode } })} />
     </div>
@@ -748,14 +740,7 @@ function JankenSetup({ send }: { send: RoomProps["send"] }) {
           </button>
         </div>
       </div>
-      <p className="hint">
-        {rule === "win"
-          ? "全員が10秒以内に手を選んで一斉にジャンケン。勝った人だけ残り、最後の1人が勝ち。最初に抜けた人が負け。"
-          : rule === "lose"
-            ? "全員が10秒以内に手を選んで一斉にジャンケン。負けた人だけ残り、最後の1人が負け。"
-            : "全員で一斉にジャンケンしたあと、勝ったグループと負けたグループが同時にそれぞれ続けて、全員の順位が決まるまで勝負します。1位が勝ち、最下位が負け。"}
-        3種類の手が出たり全員同じ手だったりしたらあいこで、やり直しです。
-      </p>
+      <p className="hint">{jankenRules(rule)}</p>
       <button className="btn primary big" onClick={() => send({ type: "selectGame", game: "janken", config: { rule } })}>
         このゲームで遊ぶ
       </button>
@@ -842,7 +827,7 @@ function ModeChoiceSetup(props: {
       </div>
       <p className="hint">
         {props.hint}
-        {mode === "team" ? "チーム戦はチームの平均点で勝負。" : "一番点が高い人の勝ち、一番低い人の負け。"}
+        {scoreRule(mode)}
       </p>
       {mode === "team" && <TeamAssign state={props.state} send={props.send} />}
       <StartButton problem={mode === "team" ? teamProblem(props.state, 1) : null} onClick={() => props.onStart(value, mode)} />
