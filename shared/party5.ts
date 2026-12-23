@@ -2,7 +2,7 @@
 
 import { SURVEY_QUESTIONS } from "./party";
 import { KOKON_TOPICS } from "./party2";
-import type { ApproxState, KingState, NumTouchState, RelayState, StroopQuestion, StroopState, TiltState, UnuboreState } from "./types";
+import type { ApproxState, KingState, NumTouchState, RelayState, RoomState, StroopQuestion, StroopState, TiltPos, TiltState, UnuboreState } from "./types";
 
 type Rand = () => number;
 
@@ -332,6 +332,37 @@ export function startTiltPlay(t: TiltState, now: number) {
   t.stage = "play";
   t.startAt = now + TILT_COUNTDOWN_MS;
   t.endsAt = t.startAt + TILT_LIMIT_MS;
+}
+
+/** The circle stays full size for a moment, then shrinks steadily until the time limit. */
+export const TILT_SHRINK_FROM_MS = 5_000;
+export const TILT_MIN_RADIUS = 0.3;
+
+/** How far from the center the ball may go before it falls (1 = the full-size circle). */
+export function tiltRadius(elapsedMs: number): number {
+  const k = Math.min(1, Math.max(0, (elapsedMs - TILT_SHRINK_FROM_MS) / (TILT_LIMIT_MS - TILT_SHRINK_FROM_MS)));
+  return 1 - k * (1 - TILT_MIN_RADIUS);
+}
+
+export function tiltWind(elapsedMs: number): number {
+  return 0.15 + Math.max(0, elapsedMs / 1000) * 0.03;
+}
+
+/** Still balancing: in the round and hasn't dropped the ball. */
+export function tiltStanding(t: TiltState, players: string[]): string[] {
+  return players.filter((id) => !t.falls.some((f) => f.id === id));
+}
+
+/** Who gets to see `from`'s ball: everyone who isn't balancing themselves. Null when it shouldn't be passed on. */
+export function relayTilt(s: RoomState, from: string, msg: TiltPos): { to: string[]; pos: TiltPos } | null {
+  const g = s.game;
+  if (s.phase !== "playing" || !g?.tilt || g.tilt.stage !== "play") return null;
+  const standing = tiltStanding(g.tilt, g.participants);
+  if (!standing.includes(from)) return null;
+  const { x, y, wind } = msg;
+  if (![x, y, wind].every((n) => Number.isFinite(n))) return null;
+  const clamp = (n: number) => Math.max(-1, Math.min(1, n));
+  return { to: s.players.map((p) => p.id).filter((id) => !standing.includes(id)), pos: { x: clamp(x), y: clamp(y), wind } };
 }
 
 /** First to drop the ball loses; whoever is still holding on wins. Nobody fell: no result. */

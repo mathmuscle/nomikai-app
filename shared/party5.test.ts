@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
-import { APPROX_QUESTIONS, KING_COMMANDS, makeStroopQuestion } from "./party5";
+import { APPROX_QUESTIONS, KING_COMMANDS, makeStroopQuestion, relayTilt, TILT_LIMIT_MS, TILT_MIN_RADIUS, tiltRadius } from "./party5";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
 let now = 1000;
@@ -192,6 +192,35 @@ describe("傾けバランス", () => {
     expect(s.phase).toBe("result");
     expect(s.game!.result!.losers).toEqual(["c"]);
     expect(s.game!.result!.winners.sort()).toEqual(["a", "b"]);
+  });
+});
+
+describe("傾けバランス: 観戦と円の大きさ", () => {
+  it("shows a ball only to those who aren't balancing, and only while its owner still is", () => {
+    let s = started(["a", "b", "c", "d"], { game: "tilt", config: {} });
+    const pos = { x: 0.5, y: -3, wind: 1 };
+    expect(relayTilt(s, "a", pos)).toBeNull(); // not started yet
+    s = send(s, "a", { type: "tiltGo" });
+    now = s.game!.tilt!.startAt + 1000;
+    expect(relayTilt(s, "a", pos)!.to).toEqual([]);
+    s = send(s, "b", { type: "tiltFall" });
+    s = send(s, "late", { type: "join", playerId: "late", name: "late" });
+    expect(relayTilt(s, "a", pos)).toEqual({ to: ["b", "late"], pos: { x: 0.5, y: -1, wind: 1 } });
+    expect(relayTilt(s, "b", pos)).toBeNull();
+    expect(relayTilt(s, "late", pos)).toBeNull();
+    expect(relayTilt(s, "a", { ...pos, x: "1" as unknown as number })).toBeNull();
+    s = send(s, "c", { type: "tiltFall" });
+    s = send(s, "d", { type: "tiltFall" });
+    expect(s.phase).toBe("result");
+    expect(relayTilt(s, "a", pos)).toBeNull();
+  });
+
+  it("shrinks the circle from full size to the minimum by the time limit", () => {
+    expect(tiltRadius(-1000)).toBe(1);
+    expect(tiltRadius(5000)).toBe(1);
+    expect(tiltRadius(30_000)).toBeLessThan(tiltRadius(20_000));
+    expect(tiltRadius(TILT_LIMIT_MS)).toBeCloseTo(TILT_MIN_RADIUS);
+    expect(tiltRadius(TILT_LIMIT_MS + 9999)).toBeCloseTo(TILT_MIN_RADIUS);
   });
 });
 

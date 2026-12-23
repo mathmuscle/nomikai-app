@@ -488,6 +488,12 @@ export interface NyokkiState {
 }
 
 // ---- 傾けバランス ----
+/** Ball position (the edge of the full-size circle is 1) and the direction the wind blows toward, in radians. */
+export interface TiltPos {
+  x: number;
+  y: number;
+  wind: number;
+}
 export interface TiltState {
   /** ready: everyone taps 準備OK (and allows the tilt sensor). play: countdown then balancing. */
   stage: "ready" | "play";
@@ -1122,6 +1128,8 @@ export type ClientMessage =
   | { type: "tiltReady" }
   | { type: "tiltGo" }
   | { type: "tiltFall" }
+  /** Where the ball is, for those watching. Passed straight on by the server, never stored. */
+  | ({ type: "tiltPos" } & TiltPos)
   | { type: "bananaNext" }
   | { type: "stroopAnswer"; choice: string }
   | { type: "numtouchDone"; misses: number }
@@ -1171,6 +1179,7 @@ export type ClientMessage =
 
 export type ServerMessage =
   | { type: "state"; state: RoomState }
+  | ({ type: "tiltPos"; id: string } & TiltPos)
   | { type: "error"; message: string };
 
 export const MAX_PLAYERS = 12;

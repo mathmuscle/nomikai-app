@@ -7,7 +7,9 @@ import { nameOf } from "./common";
 import { Watching } from "./PartyPlay";
 import { Scoreboard, useMsLeft } from "./PartyPlay3";
 import { useTimeUp } from "./PartyPlay4";
-import { NUMTOUCH_COUNT, NUMTOUCH_MISS_MS, STROOP_COLORS } from "../../shared/party5";
+import { NUMTOUCH_COUNT, NUMTOUCH_MISS_MS, STROOP_COLORS, tiltRadius, tiltStanding, tiltWind } from "../../shared/party5";
+import type { TiltPos } from "../../shared/types";
+import { tiltLive } from "../tiltLive";
 import { playCymbal, playOut, playSuccess, playTap } from "../sound";
 
 const colorOf = (id: string) => STROOP_COLORS.find((c) => c.id === id);
@@ -542,6 +544,7 @@ export function TiltPlay({ state, me, send }: RoomProps) {
   const toStart = useMsLeft(t.startAt);
   const left = Math.ceil(useMsLeft(t.endsAt) / 1000);
   const fell = t.falls.find((f) => f.id === me);
+  const standing = tiltStanding(t, g.participants);
   useTimeUp(left, t.stage === "play" && toStart === 0, send);
 
   if (t.stage === "ready") {
@@ -549,7 +552,7 @@ export function TiltPlay({ state, me, send }: RoomProps) {
     return (
       <main className="page tilt-game">
         <h2 className="page-title">傾けバランス</h2>
-        <p className="hint">スマホを平らに持って、傾けてボールを円の中に保とう。だんだん風が強くなります。最初に落とした人の負け、最後まで残った人の勝ち。</p>
+        <p className="hint">スマホを平らに持って、傾けてボールを円の中に保とう。風は矢印の方向から吹いてきて、だんだん強くなり、円もだんだん狭くなります。最初に落とした人の負け、最後まで残った人の勝ち。</p>
         {playing ? (
           <button
             className={`btn big ${ready ? "selected" : "primary"}`}
@@ -580,15 +583,26 @@ export function TiltPlay({ state, me, send }: RoomProps) {
         <h2 className="page-title">傾けバランス</h2>
         <span className="timer">{toStart > 0 ? "--" : left}</span>
       </div>
-      {!playing ? (
-        <Watching />
-      ) : fell ? (
-        <div className="card hilo-card">
-          <span className="mash-label">落ちた！</span>
-          <span className="hilo-num small">{(fell.ms / 1000).toFixed(1)}秒</span>
-        </div>
+      {playing && !fell ? (
+        <TiltArena
+          startAt={t.startAt}
+          countdown={toStart}
+          watched={state.players.some((p) => p.connected && !standing.includes(p.id))}
+          onMove={(pos) => send({ type: "tiltPos", ...pos })}
+          onFall={() => send({ type: "tiltFall" })}
+        />
       ) : (
-        <TiltArena startAt={t.startAt} countdown={toStart} onFall={() => send({ type: "tiltFall" })} />
+        <>
+          {fell ? (
+            <div className="card tilt-fell">
+              <span className="mash-label">落ちた！</span>
+              <span className="hilo-num small">{(fell.ms / 1000).toFixed(1)}秒</span>
+            </div>
+          ) : (
+            <Watching />
+          )}
+          <TiltWatch state={state} ids={standing} startAt={t.startAt} />
+        </>
       )}
       <ul className="ranking">
         {g.participants.map((id) => {
@@ -605,9 +619,116 @@ export function TiltPlay({ state, me, send }: RoomProps) {
   );
 }
 
-/** The ball. Tilt (or a finger drag where there's no sensor) pushes it; wind grows stronger over time. */
-function TiltArena({ startAt, countdown, onFall }: { startAt: number; countdown: number; onFall: () => void }) {
-  const ballRef = useRef<HTMLDivElement>(null);
+/** The 8 directions the wind can come from, clockwise from the right (y points down). */
+const WIND_FROM = ["右", "右下", "下", "左下", "左", "左上", "上", "右上"];
+
+function windText(wind: number, elapsed: number): string {
+  const from = Math.round((wind + Math.PI) / (Math.PI / 4));
+  const w = tiltWind(elapsed);
+  return `${WIND_FROM[((from % 8) + 8) % 8]}から${w < 0.6 ? "弱い" : w < 1.2 ? "強い" : "猛烈な"}風`;
+}
+
+function paintTilt(el: HTMLElement, pos: TiltPos, elapsed: number) {
+  const set = (k: string, v: number) => el.style.setProperty(k, v.toFixed(4));
+  set("--px", pos.x);
+  set("--py", pos.y);
+  set("--r", tiltRadius(elapsed));
+  set("--wind", pos.wind);
+  set("--gust", Math.min(1, tiltWind(elapsed) / 2));
+}
+
+/** What's drawn: the shrinking circle, the wind blowing across it and the ball. paintTilt moves it all. */
+function TiltDisc() {
+  return (
+    <>
+      <div className="tilt-arena">
+        <div className="tilt-zone" />
+        <div className="tilt-wind">
+          {[18, 38, 62, 82].map((top, i) => (
+            <i key={top} style={{ top: `${top}%`, animationDelay: `${-0.35 * i}s` }} />
+          ))}
+        </div>
+        <div className="tilt-center" />
+        <div className="tilt-ball" />
+      </div>
+      <div className="tilt-from">
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <path d="M4 14h14V5l18 15-18 15v-9H4z" />
+        </svg>
+      </div>
+    </>
+  );
+}
+
+/** Everyone still balancing, live, for those who have dropped the ball or sat out. */
+function TiltWatch({ state, ids, startAt }: { state: RoomProps["state"]; ids: string[]; startAt: number }) {
+  const els = useRef(new Map<string, HTMLDivElement>());
+  useEffect(() => {
+    tiltLive.clear(); // nothing left over from the last game
+    const shown = new Map<string, { x: number; y: number }>();
+    let raf = 0;
+    let last = performance.now();
+    const step = (ts: number) => {
+      const k = 1 - Math.exp(-(ts - last) / 80); // glide between the positions received
+      last = ts;
+      for (const [id, el] of els.current) {
+        const live = tiltLive.get(id);
+        el.classList.toggle("waiting", !live);
+        if (live) {
+          const p = shown.get(id) ?? { x: live.x, y: live.y };
+          p.x += (live.x - p.x) * k;
+          p.y += (live.y - p.y) * k;
+          shown.set(id, p);
+          paintTilt(el, { ...p, wind: live.wind }, Date.now() - startAt);
+        } else paintTilt(el, { x: 0, y: 0, wind: 0 }, Date.now() - startAt);
+      }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [startAt]);
+  if (ids.length === 0) return null;
+  return (
+    <>
+      <p className="summary">残り{ids.length}人の様子</p>
+      <div className={`tilt-watch ${ids.length === 1 ? "one" : ""}`}>
+        {ids.map((id) => (
+          <div key={id} className="card tilt-mini">
+            <div
+              className="tilt-stage"
+              ref={(el) => {
+                if (el) els.current.set(id, el);
+                else els.current.delete(id);
+              }}
+            >
+              <TiltDisc />
+            </div>
+            <span className="who">{nameOf(state, id)}</span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+const TILT_SEND_MS = 125;
+
+/** The ball. Tilt (or a finger drag where there's no sensor) pushes it; wind grows stronger and the circle shrinks over time. */
+function TiltArena({
+  startAt,
+  countdown,
+  watched,
+  onMove,
+  onFall,
+}: {
+  startAt: number;
+  countdown: number;
+  /** Someone is watching, so the ball's position needs sending. */
+  watched: boolean;
+  onMove: (pos: TiltPos) => void;
+  onFall: () => void;
+}) {
+  const windRef = useRef<HTMLParagraphElement>(null);
   const arenaRef = useRef<HTMLDivElement>(null);
   const tilt = useRef<{ x: number; y: number } | null>(null);
   const base = useRef<{ x: number; y: number } | null>(null);
@@ -615,6 +736,8 @@ function TiltArena({ startAt, countdown, onFall }: { startAt: number; countdown:
   const [sensor, setSensor] = useState(true);
   const fallRef = useRef(onFall);
   fallRef.current = onFall;
+  const moveRef = useRef<((pos: TiltPos) => void) | null>(null);
+  moveRef.current = watched ? onMove : null;
 
   useEffect(() => {
     const onTilt = (e: DeviceOrientationEvent) => {
@@ -634,15 +757,16 @@ function TiltArena({ startAt, countdown, onFall }: { startAt: number; countdown:
     let last = performance.now();
     const p = { x: 0, y: 0 };
     const v = { x: 0, y: 0 };
-    const wind = { x: 0, y: 0, angle: Math.random() * Math.PI * 2 };
+    const wind = { angle: Math.random() * Math.PI * 2 };
     let done = false;
+    let sentAt = 0;
     const step = (ts: number) => {
       const dt = Math.min(0.05, (ts - last) / 1000);
       last = ts;
       const now = Date.now();
       if (now >= startAt && !done) {
         if (base.current === null && tilt.current) base.current = { ...tilt.current };
-        const elapsed = (now - startAt) / 1000;
+        const elapsed = now - startAt;
         let ax = 0;
         let ay = 0;
         if (tilt.current && base.current) {
@@ -653,24 +777,27 @@ function TiltArena({ startAt, countdown, onFall }: { startAt: number; countdown:
           ay = drag.current.y;
         }
         wind.angle += (Math.random() - 0.5) * 1.5 * dt;
-        const strength = 0.15 + elapsed * 0.03;
+        const strength = tiltWind(elapsed);
         ax += Math.cos(wind.angle) * strength;
         ay += Math.sin(wind.angle) * strength;
         v.x = (v.x + ax * dt * 2.2) * (1 - 0.6 * dt);
         v.y = (v.y + ay * dt * 2.2) * (1 - 0.6 * dt);
         p.x += v.x * dt;
         p.y += v.y * dt;
-        if (Math.hypot(p.x, p.y) > 1) {
+        if (Math.hypot(p.x, p.y) > tiltRadius(elapsed)) {
           done = true;
           playOut();
           fallRef.current();
+        } else if (moveRef.current && ts - sentAt >= TILT_SEND_MS) {
+          sentAt = ts;
+          const round = (n: number) => Math.round(n * 1000) / 1000;
+          moveRef.current({ x: round(p.x), y: round(p.y), wind: round(wind.angle) });
         }
       }
-      const el = ballRef.current;
-      const arena = arenaRef.current;
-      if (el && arena) {
-        const room = arena.clientWidth / 2 - el.clientWidth / 2;
-        el.style.transform = `translate(-50%, -50%) translate(${p.x * room}px, ${p.y * room}px)`;
+      if (arenaRef.current) paintTilt(arenaRef.current, { ...p, wind: wind.angle }, now - startAt);
+      if (windRef.current) {
+        const text = windText(wind.angle, now - startAt);
+        if (windRef.current.textContent !== text) windRef.current.textContent = text;
       }
       raf = requestAnimationFrame(step);
     };
@@ -688,15 +815,15 @@ function TiltArena({ startAt, countdown, onFall }: { startAt: number; countdown:
     <>
       <div
         ref={arenaRef}
-        className="tilt-arena"
+        className="tilt-stage"
         onPointerDown={onPointer}
         onPointerMove={onPointer}
         onPointerUp={() => (drag.current = { x: 0, y: 0 })}
       >
-        <div className="tilt-center" />
-        <div ref={ballRef} className="tilt-ball" />
+        <TiltDisc />
         {countdown > 0 && <span className="tilt-count">{Math.ceil(countdown / 1000)}</span>}
       </div>
+      <p ref={windRef} className="tilt-wind-text" />
       <p className="hint">{sensor ? "スマホを傾けてボールを円の中に保とう" : "傾きセンサーが使えないので、指を置いた方向にボールが転がります"}</p>
     </>
   );
