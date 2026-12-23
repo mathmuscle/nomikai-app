@@ -953,6 +953,138 @@ input:focus {
 .draw-turn {
   gap: 14px;
 }
+/* The whole turn fits on one screen and the page is pinned, so drawing can't scroll or shift it. */
+body:has(.shiritori-turn) {
+  position: fixed;
+  inset: 0;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+body:has(.shiritori-turn) #root {
+  height: 100%;
+}
+.page.shiritori-turn {
+  height: 100%;
+  gap: 10px;
+  padding-top: calc(10px + env(safe-area-inset-top));
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+}
+/* One row with the fixed sound button, which sits in the top right corner. */
+.shiritori-turn .draw-head {
+  flex: none;
+  height: 40px;
+  padding-right: 82px;
+}
+.shiritori-turn .page-title,
+.shiritori-turn .timer {
+  font-size: min(20px, 5.2vw);
+  white-space: nowrap;
+}
+.turn-prompt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+}
+.turn-prompt.start {
+  background: var(--yellow);
+}
+.turn-prompt > div {
+  flex: 1;
+  min-width: 0;
+}
+.turn-prompt p {
+  margin: 0 0 4px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.turn-prompt.start p {
+  font-size: 15px;
+}
+.turn-prompt strong {
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 18px;
+}
+.turn-prompt label span {
+  display: block;
+  font-size: 12px;
+  white-space: nowrap; /* one line, so a warning never moves the canvas */
+}
+.turn-prompt input {
+  width: 100%;
+  height: 40px;
+  padding: 4px 10px;
+  font-size: 16px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.turn-prompt img,
+.turn-prompt .no-image {
+  flex: none;
+  width: clamp(112px, 20dvh, 150px);
+  aspect-ratio: 1;
+  margin: 0;
+  border: var(--border);
+}
+.turn-prompt .no-image {
+  display: grid;
+  place-items: center;
+}
+.shiritori-turn .tools {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+.shiritori-turn .swatch {
+  flex: none;
+  width: min(36px, 9.6vw);
+  height: min(36px, 9.6vw);
+}
+.shiritori-turn .tools .btn {
+  padding: 6px;
+  font-size: min(13px, 3.6vw);
+  white-space: nowrap;
+}
+/* The canvas is the biggest square that fits in the space left over. */
+.canvas-space {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+.canvas-space .canvas-wrap {
+  width: min(100cqw, 100cqh);
+}
+.turn-actions {
+  display: flex;
+  gap: 12px;
+}
+.turn-actions .btn {
+  flex: none;
+  width: 104px;
+  padding: 6px;
+  line-height: 1.25;
+}
+.turn-actions .btn.selected {
+  background: var(--yellow);
+  color: var(--ink);
+}
+.turn-actions .btn small {
+  display: block;
+  font-size: 11px;
+}
+.turn-actions .btn.big {
+  flex: 1;
+  width: auto;
+  min-height: 56px;
+  font-size: 17px;
+}
 .draw-head {
   display: flex;
   justify-content: space-between;
@@ -1084,6 +1216,10 @@ input:focus {
 }
 .chain-turn.broken {
   background: var(--pink);
+}
+.chain-turn.passed {
+  background: var(--paper-dark);
+  box-shadow: none;
 }
 .chain-turn.me {
   outline: 3px dashed var(--ink);

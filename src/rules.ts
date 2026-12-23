@@ -61,8 +61,8 @@ export function scoreRule(mode: Mode): string {
 
 export function shiritoriRules(mode: Mode): string {
   return mode === "solo"
-    ? "時間がなくなるまで順番に描き続けます。描いたものの名前を書くと次の人へ。しりとりをつなげなかった人（最初の文字が違う・「ん」で終わる・白紙）が負け。"
-    : "チームごとに同時に、時間がなくなるまで順番に描き続けます。つながった枚数が多いチームの勝ち。各チーム2人以上必要です。";
+    ? "時間がなくなるまで順番に描き続けます。描いたものの名前を書くと次の人へ。しりとりをつなげなかった人（最初の文字が違う・「ん」で終わる・白紙）が負け。描けないときは1人1回だけパスできます。"
+    : "チームごとに同時に、時間がなくなるまで順番に描き続けます。つながった枚数が多いチームの勝ち。描けないときは1人1回だけパスできます。各チーム2人以上必要です。";
 }
 
 export function kujiRules(hits: number, misses: number, players: number): string {

@@ -42,6 +42,8 @@ export interface ShiritoriTurn {
   word: string | null;
   /** True when the drawer ran out of time or was skipped. */
   missed: boolean;
+  /** True when the drawer used their one pass. The turn holds no drawing and is never a break. */
+  passed?: boolean;
 }
 
 export interface ShiritoriChain {
@@ -1036,6 +1038,7 @@ export type ClientMessage =
   | { type: "abortGame" }
   | { type: "replaySame" }
   | { type: "shiritoriSubmit"; image: string; word: string }
+  | { type: "shiritoriPass" }
   /** Sent by phones when the 絵しりとり timer has run out; ignored if it hasn't. */
   | { type: "shiritoriTimeUp" }
   | { type: "bombOpen"; tile: number }
