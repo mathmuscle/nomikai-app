@@ -458,7 +458,7 @@ function NumberResult(props: RoomProps) {
   const r = state.game!.result!;
   return (
     <>
-      <p className="summary">{r.losers.length === 0 ? "全員ぴったり！全員の勝ち" : "答え合わせ（小さい順）"}</p>
+      <p className="summary">{r.losers.length === 0 ? "全員ぴったり！全員の勝ち" : "答え合わせ（大きい順）"}</p>
       <div className="card topic-card">
         <span className="sticker-title tilt">お題</span>
         <strong>{n.topic}</strong>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
-import { judgeScores, kokonTurn, QUIZ_BANK, QUIZ_COUNTDOWN_MS } from "./party2";
+import { judgeScores, kokonTurn, NUMBER_TOPICS, QUIZ_BANK, QUIZ_COUNTDOWN_MS } from "./party2";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
 let now = 1000;
@@ -18,6 +18,12 @@ function started(names: string[], spec: GameSpec, teams?: Record<string, "A" | "
 }
 
 describe("価値観ナンバー", () => {
+  it("has 80 different topics, each saying what 1 and 100 mean", () => {
+    expect(NUMBER_TOPICS).toHaveLength(80);
+    expect(new Set(NUMBER_TOPICS.map((t) => t.split("（")[0])).size).toBe(80);
+    for (const t of NUMBER_TOPICS) expect(t).toMatch(/^[^（]+（1=[^、]+、100=[^）]+）$/);
+  });
+
   it("hides others' numbers, and a perfect line means everyone wins", () => {
     let s = started(["a", "b", "c"], { game: "number", config: { minutes: 3 } });
     expect(s.game!.number!.stage).toBe("pick");
@@ -34,7 +40,7 @@ describe("価値観ナンバー", () => {
     expect(() => send(s, "a", { type: "numberOrder", order: ["a", "b", "c"] })).toThrow("並べ替え");
     s = send(s, "b", { type: "numberArrange" });
     expect(() => send(s, "a", { type: "numberOrder", order: ["a", "a", "b"] })).toThrow();
-    const sorted = ["a", "b", "c"].sort((x, y) => nums[x]! - nums[y]!);
+    const sorted = ["a", "b", "c"].sort((x, y) => nums[y]! - nums[x]!);
     s = send(s, "a", { type: "numberOrder", order: sorted });
     s = send(s, "c", { type: "numberSubmit" });
     expect(s.phase).toBe("result");
@@ -46,7 +52,7 @@ describe("価値観ナンバー", () => {
     let s = started(["a", "b", "c"], { game: "number", config: { minutes: 5 } });
     s = send(s, "a", { type: "numberTopic", index: 0 });
     const nums = s.game!.number!.numbers;
-    const sorted = ["a", "b", "c"].sort((x, y) => nums[x]! - nums[y]!);
+    const sorted = ["a", "b", "c"].sort((x, y) => nums[y]! - nums[x]!);
     s = send(s, "a", { type: "numberArrange" });
     s = send(s, "a", { type: "numberOrder", order: [sorted[1], sorted[0], sorted[2]] });
     s = send(s, "a", { type: "numberSubmit" });
