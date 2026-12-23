@@ -2487,16 +2487,18 @@ body:has(.tap-zone) .mute-btn {
 }
 .memory-grid {
   display: grid;
-  gap: 8px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
 }
 .memory-card {
-  aspect-ratio: 3 / 4;
-  border: var(--border);
-  box-shadow: 3px 3px 0 var(--ink);
+  height: 56px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 var(--ink);
   background: var(--coral)
     repeating-linear-gradient(45deg, transparent 0 6px, rgba(30, 30, 36, 0.18) 6px 8px);
   font-family: var(--head);
-  font-size: 28px;
+  font-size: 18px;
   color: var(--ink);
   display: flex;
   flex-direction: column;
@@ -2507,12 +2509,16 @@ body:has(.tap-zone) .mute-btn {
 .memory-card.up {
   background: #fffdf6;
 }
+.memory-card.red {
+  color: #d62839;
+}
 .memory-card.taken {
-  background: var(--mint);
+  background: #b9f3e1;
   box-shadow: none;
-  transform: translate(3px, 3px);
+  transform: translate(2px, 2px);
 }
 .memory-card small {
+  color: var(--ink);
   font-family: var(--body);
   font-size: 10px;
   max-width: 100%;

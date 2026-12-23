@@ -576,7 +576,7 @@ export interface AtoState {
 
 // ---- みんなで神経衰弱 ----
 export interface MemoryState {
-  /** Card faces. Phones only see faces that are up or taken. */
+  /** Cards like "S1" (see cards.ts). Phones only see faces that are up or taken; the rest are "". */
   deck: string[];
   /** card index → who took it. */
   owner: Record<number, string>;

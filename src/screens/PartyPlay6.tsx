@@ -19,6 +19,7 @@ import {
   stackHolder,
   stackX,
 } from "../../shared/party6";
+import { rankLabel, rankOf, SUIT_MARK, suitOf } from "../../shared/cards";
 import type { Hand } from "../../shared/types";
 import { playConfirm, playCymbal, playOut, playSuccess, playTap } from "../sound";
 
@@ -466,7 +467,6 @@ export function MemoryPlay({ state, me, send }: RoomProps) {
   useEffect(() => {
     if (m.stage === "show") playOut();
   }, [m.stage]);
-  const cols = m.deck.length > 16 ? 6 : 4;
 
   return (
     <main className="page memory">
@@ -474,14 +474,15 @@ export function MemoryPlay({ state, me, send }: RoomProps) {
         <div className={`turn-banner ${turn === me ? "mine" : ""}`}>{turn === me ? "あなたの番！2枚めくる" : `${nameOf(state, turn)} さんの番`}</div>
         <span className={`timer ${left <= 5 ? "hurry" : ""}`}>{m.stage === "show" ? "-" : left}</span>
       </div>
-      <div className="memory-grid" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
+      <div className="memory-grid">
         {m.deck.map((c, i) => {
           const owner = m.owner[i];
           const up = owner !== undefined || m.flipped.includes(i);
+          const red = suitOf(c) === "H" || suitOf(c) === "D";
           return (
             <button
               key={i}
-              className={`memory-card ${up ? "up" : ""} ${owner !== undefined ? "taken" : ""}`}
+              className={`memory-card ${up ? "up" : ""} ${red ? "red" : ""} ${owner !== undefined ? "taken" : ""}`}
               disabled={!mine || up}
               data-sound="none"
               onClick={() => {
@@ -489,13 +490,18 @@ export function MemoryPlay({ state, me, send }: RoomProps) {
                 send({ type: "memoryFlip", index: i });
               }}
             >
-              {up ? c : ""}
+              {up && (
+                <span>
+                  {SUIT_MARK[suitOf(c)]}
+                  {rankLabel(rankOf(c))}
+                </span>
+              )}
               {owner !== undefined && <small>{nameOf(state, owner)}</small>}
             </button>
           );
         })}
       </div>
-      <p className="hint">そろったらもう1回めくれます。外れたら次の人へ。取ったペアが一番少ない人の負け。</p>
+      <p className="hint">同じ数字の2枚でペア。そろったらもう1回めくれます。外れたら次の人へ。取ったペアが一番少ない人の負け。</p>
       <Scoreboard state={state} me={me} scores={memoryPairs(m, g.participants)} unit="組" />
     </main>
   );
