@@ -50,7 +50,7 @@ export function multOf(h: Hand3): number {
   return h.kind === "pinzoro" ? 5 : h.kind === "zorome" ? 3 : h.kind === "shigoro" ? 2 : 1;
 }
 
-/** Strength for comparing two hands. Same strength is a draw. */
+/** Strength for comparing two hands. The parent wins when they are the same. */
 export function strength(h: Hand3): number {
   switch (h.kind) {
     case "pinzoro":
@@ -105,13 +105,14 @@ export function childrenOf(c: ChinchiroState, players: string[]): string[] {
   return players.filter((id) => id !== parentOf(c));
 }
 
-/** After the parent's roll: a strong hand or ヒフミ settles at once; otherwise the children roll. */
+/** After a child's roll: once every child is done, the parent rolls last. */
+export function afterChildRoll(c: ChinchiroState, players: string[]) {
+  if (childrenOf(c, players).every((id) => settled(c.rolls[id] ?? []))) c.stage = "parent";
+}
+
+/** After the parent's roll: once the parent is done, the round settles. */
 export function afterParentRoll(c: ChinchiroState, players: string[]) {
-  const parent = parentOf(c);
-  if (!settled(c.rolls[parent] ?? [])) return;
-  const h = finalHand(c.rolls[parent]);
-  if (h.kind === "pinzoro" || h.kind === "zorome" || h.kind === "shigoro" || h.kind === "hifumi") settle(c, players);
-  else c.stage = "children";
+  if (settled(c.rolls[parentOf(c)] ?? [])) settle(c, players);
 }
 
 /** Moves points for the round: parent against each child, one on one. */
@@ -119,18 +120,12 @@ export function settle(c: ChinchiroState, players: string[]) {
   const parent = parentOf(c);
   const ph = finalHand(c.rolls[parent] ?? []);
   const deltas: Record<string, number> = Object.fromEntries(players.map((id) => [id, 0]));
-  const instant = ph.kind === "pinzoro" || ph.kind === "zorome" || ph.kind === "shigoro" || ph.kind === "hifumi";
   for (const child of childrenOf(c, players)) {
     const bet = c.bets[child] ?? BET_MIN;
-    let amount = 0; // positive: child wins
-    if (ph.kind === "hifumi") amount = bet * 2;
-    else if (instant) amount = -bet * multOf(ph);
-    else {
-      const ch = finalHand(c.rolls[child] ?? []);
-      const diff = strength(ch) - strength(ph);
-      if (diff > 0) amount = payout(bet, ch, ph);
-      else if (diff < 0) amount = -payout(bet, ph, ch);
-    }
+    const ch = finalHand(c.rolls[child] ?? []);
+    const diff = strength(ch) - strength(ph);
+    // Positive: the child wins. The same hand goes to the parent.
+    const amount = diff > 0 ? payout(bet, ch, ph) : -payout(bet, ph, ch);
     deltas[child] += amount;
     deltas[parent] -= amount;
   }
@@ -155,4 +150,22 @@ export function judgeChinchiro(c: ChinchiroState, players: string[]) {
   const lo = Math.min(...pts);
   if (hi === lo) return { winners: [], losers: [] };
   return { winners: players.filter((id) => c.scores[id] === hi), losers: players.filter((id) => c.scores[id] === lo) };
+}
+
+/** How many throws of each player have finished rolling on this phone's screen. */
+export interface LandedRolls {
+  round: number;
+  counts: Record<string, number>;
+}
+
+/** Players whose newest throw is still rolling on this phone's screen. */
+export function rollingIds(c: ChinchiroState, landed: LandedRolls): string[] {
+  const counts = landed.round === c.round ? landed.counts : {};
+  return Object.keys(c.rolls).filter((id) => c.rolls[id].length > (counts[id] ?? 0));
+}
+
+/** The stage to draw: the screen moves on only after the dice stop, so nothing is given away early. */
+export function stageOnScreen(c: ChinchiroState, rolling: string[]): ChinchiroState["stage"] {
+  if (c.stage === "bet" || rolling.length === 0) return c.stage;
+  return rolling.some((id) => id !== parentOf(c)) ? "children" : "parent";
 }

@@ -128,6 +128,7 @@ import {
   startPoker,
 } from "./party4";
 import {
+  afterChildRoll,
   afterParentRoll,
   BET_MAX,
   BET_MIN,
@@ -1041,7 +1042,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const bet = Math.round(Number(msg.bet));
       if (!(bet >= BET_MIN && bet <= BET_MAX)) throw new RoomError(`賭け点は${BET_MIN}〜${BET_MAX}点です`);
       c.bets[playerId] = bet;
-      if (childrenOf(c, g.participants).every((id) => c.bets[id] !== undefined)) c.stage = "parent";
+      if (childrenOf(c, g.participants).every((id) => c.bets[id] !== undefined)) c.stage = "children";
       return s;
     }
 
@@ -1059,7 +1060,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         const mine = (c.rolls[playerId] ??= []);
         if (settled(mine)) throw new RoomError("もう振り終わりました");
         mine.push(rollDice(ctx.rand));
-        if (childrenOf(c, g.participants).every((id) => settled(c.rolls[id] ?? []))) settle(c, g.participants);
+        afterChildRoll(c, g.participants);
         return s;
       }
       throw new RoomError("今はあなたが振る番ではありません");
@@ -1604,7 +1605,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         const kids = childrenOf(c, g.participants);
         if (c.stage === "bet") {
           for (const id of kids) c.bets[id] ??= BET_MIN;
-          c.stage = "parent";
+          c.stage = "children";
         } else if (c.stage === "parent") {
           const r = (c.rolls[parentOf(c)] ??= []);
           while (!settled(r)) r.push(rollDice(ctx.rand));
@@ -1614,7 +1615,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
             const r = (c.rolls[id] ??= []);
             while (!settled(r)) r.push(rollDice(ctx.rand));
           }
-          settle(c, g.participants);
+          afterChildRoll(c, g.participants);
         }
         return s;
       }

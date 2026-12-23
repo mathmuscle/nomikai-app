@@ -4,43 +4,18 @@ import { useEffect } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
 import { Watching } from "./PartyPlay";
-import { BET_MAX, BET_MIN, childrenOf, finalHand, handLabel, MAX_ROLLS, parentOf, settled } from "../../shared/chinchiro";
+import { DiceBowl, DiceRow, useRollingDice } from "./Dice";
+import { BET_MAX, BET_MIN, childrenOf, finalHand, MAX_ROLLS, parentOf, settled, stageOnScreen, strength } from "../../shared/chinchiro";
 import type { ChinchiroState, RoomState } from "../../shared/types";
-import { playCymbal, playOut, playSuccess } from "../sound";
+import { playOut, playSuccess } from "../sound";
 
-const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-
-function Die({ n }: { n: number }) {
-  return (
-    <span className={`die ${n === 1 ? "one" : ""}`} aria-label={String(n)}>
-      {Array.from({ length: 9 }, (_, i) => (
-        <i key={i} className={PIPS[n]?.includes(i) ? "pip" : ""} />
-      ))}
-    </span>
-  );
-}
-
-export function DiceRow({ rolls }: { rolls: number[][] | undefined }) {
-  if (!rolls?.length) return <span className="note">まだ</span>;
-  const last = rolls[rolls.length - 1];
-  return (
-    <span className="dice-row">
-      {last.map((n, i) => (
-        <Die key={i} n={n} />
-      ))}
-      <b className="hand-label">{handLabel(finalHand(rolls))}</b>
-      {rolls.length > 1 && <small className="note">{rolls.length}投目</small>}
-    </span>
-  );
-}
-
-export function ChinchiroScores({ state, me, c }: { state: RoomState; me: string; c: ChinchiroState }) {
-  const ids = Object.keys(c.scores).sort((a, b) => c.scores[b] - c.scores[a]);
+export function ChinchiroScores({ state, me, scores }: { state: RoomState; me: string; scores: ChinchiroState["scores"] }) {
+  const ids = Object.keys(scores).sort((a, b) => scores[b] - scores[a]);
   return (
     <div className="chips">
       {ids.map((id) => (
         <span key={id} className={`chip ${id === me ? "me" : ""}`}>
-          {nameOf(state, id)} <small className="note">{c.scores[id] > 0 ? `+${c.scores[id]}` : c.scores[id]}点</small>
+          {nameOf(state, id)} <small className="note">{scores[id] > 0 ? `+${scores[id]}` : scores[id]}点</small>
         </span>
       ))}
     </div>
@@ -57,24 +32,33 @@ export function ChinchiroPlay({ state, me, send }: RoomProps) {
   const myRolls = c.rolls[me] ?? [];
   const last = c.history[c.history.length - 1];
   const isLast = c.round + 1 >= c.parents.length;
-  const rollCount = Object.values(c.rolls).reduce((n, r) => n + r.length, 0);
+  const rolling = useRollingDice(c);
+  const stage = stageOnScreen(c, rolling);
+  const isRolling = (id: string) => rolling.includes(id);
+  // Points already moved on the server: hold them back until the dice stop.
+  const scores =
+    c.stage === "settle" && stage !== "settle" && last
+      ? Object.fromEntries(Object.entries(c.scores).map(([id, n]) => [id, n - (last.deltas[id] ?? 0)]))
+      : c.scores;
 
   useEffect(() => {
-    if (rollCount > 0) playCymbal();
-  }, [rollCount]);
-  useEffect(() => {
-    if (c.stage !== "settle" || !last) return;
+    if (stage !== "settle" || !last) return;
     const d = last.deltas[me] ?? 0;
     if (d > 0) playSuccess();
     else if (d < 0) playOut();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c.stage, c.round]);
+  }, [stage, c.round]);
 
-  const rollButton = (
+  const rollButton = isRolling(me) ? (
+    <button className="btn primary big huge" disabled>
+      コロコロ…
+    </button>
+  ) : (
     <button className="btn primary big huge" data-sound="none" onClick={() => send({ type: "chinchiroRoll" })}>
       サイコロを振る（{myRolls.length + 1}/{MAX_ROLLS}投目）
     </button>
   );
+  const iRollNow = playing && !isParent && (isRolling(me) || !settled(myRolls));
 
   return (
     <main className="page chinchiro">
@@ -82,9 +66,9 @@ export function ChinchiroPlay({ state, me, send }: RoomProps) {
         {c.round + 1}回目／全{c.parents.length}回
       </p>
       <div className={`turn-banner ${isParent ? "mine" : ""}`}>{isParent ? "あなたが親！" : `親：${nameOf(state, parent)} さん`}</div>
-      <ChinchiroScores state={state} me={me} c={c} />
+      <ChinchiroScores state={state} me={me} scores={scores} />
 
-      {c.stage === "bet" && (
+      {stage === "bet" && (
         <>
           {!playing ? (
             <Watching />
@@ -110,39 +94,49 @@ export function ChinchiroPlay({ state, me, send }: RoomProps) {
         </>
       )}
 
-      {c.stage === "parent" && (
+      {stage === "children" && (
         <>
-          <div className="card dice-card">
-            <span className="mash-label">親 {nameOf(state, parent)} さん</span>
-            <DiceRow rolls={c.rolls[parent]} />
-          </div>
-          {isParent ? rollButton : <p className="watch-note">親がサイコロを振っています。</p>}
-          <p className="hint">親がピンゾロ・ゾロ目・シゴロなら親の総取り、ヒフミなら親の総負け。それ以外は子が振ります。</p>
+          {playing && !isParent && (
+            <div className="card dice-card">
+              <span className="mash-label">あなた</span>
+              <DiceBowl rolls={c.rolls[me]} rolling={isRolling(me)} />
+            </div>
+          )}
+          {iRollNow && rollButton}
+          <p className="watch-note">
+            {isParent
+              ? "子のみんなが振っています。全員終わったら、最後にあなたが振ります。"
+              : iRollNow
+                ? "子が全員振り終わったら、最後に親が振ります。"
+                : "ほかの子が振り終わるのを待っています。最後に親が振ります。"}
+          </p>
         </>
       )}
 
-      {c.stage === "children" && (
+      {stage === "parent" && (
         <>
           <div className="card dice-card">
             <span className="mash-label">親 {nameOf(state, parent)} さん</span>
-            <DiceRow rolls={c.rolls[parent]} />
+            <DiceBowl rolls={c.rolls[parent]} rolling={isRolling(parent)} />
           </div>
-          {playing && !isParent && !settled(myRolls) && rollButton}
-          {playing && !isParent && settled(myRolls) && <p className="watch-note">振り終わりました。みんなを待っています。</p>}
-          <div className="ng-list">
-            {kids.map((id) => (
-              <div key={id} className={`card ng-row ${id === me ? "me" : ""}`}>
-                <span className="who">
-                  {nameOf(state, id)} <small className="note">{c.bets[id]}点</small>
-                </span>
-                <DiceRow rolls={c.rolls[id]} />
-              </div>
-            ))}
-          </div>
+          {isParent ? rollButton : <p className="watch-note">最後に親がサイコロを振ります。</p>}
         </>
       )}
 
-      {c.stage === "settle" && last && (
+      {(stage === "children" || stage === "parent") && (
+        <div className="ng-list">
+          {kids.map((id) => (
+            <div key={id} className={`card ng-row ${id === me ? "me" : ""}`}>
+              <span className="who">
+                {nameOf(state, id)} <small className="note">{c.bets[id]}点</small>
+              </span>
+              <DiceRow rolls={c.rolls[id]} rolling={isRolling(id)} />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {stage === "settle" && last && (
         <>
           <div className="card dice-card">
             <span className="mash-label">親 {nameOf(state, parent)} さん</span>
@@ -154,13 +148,15 @@ export function ChinchiroPlay({ state, me, send }: RoomProps) {
           <div className="ng-list">
             {kids.map((id) => {
               const d = last.deltas[id] ?? 0;
+              const same = strength(finalHand(last.rolls[id])) === strength(finalHand(last.rolls[parent]));
               return (
                 <div key={id} className={`card ng-row ${d > 0 ? "won" : d < 0 ? "out" : ""}`}>
                   <span className="who">
                     {nameOf(state, id)} <small className="note">{last.bets[id]}点賭け</small>
                   </span>
-                  {last.rolls[id] ? <DiceRow rolls={last.rolls[id]} /> : <span className="note">振らずに決着</span>}
-                  <strong>{d > 0 ? `+${d}` : d === 0 ? "引き分け" : d}</strong>
+                  <DiceRow rolls={last.rolls[id]} />
+                  <strong>{d > 0 ? `+${d}` : d}</strong>
+                  {same && <small className="note">同じ役なので親の勝ち</small>}
                 </div>
               );
             })}
@@ -179,7 +175,7 @@ export function ChinchiroResult({ state, me }: { state: RoomState; me: string })
   return (
     <>
       <p className="summary">最終得点（{c.history.length}回勝負）</p>
-      <ChinchiroScores state={state} me={me} c={c} />
+      <ChinchiroScores state={state} me={me} scores={c.scores} />
     </>
   );
 }
