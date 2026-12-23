@@ -2794,7 +2794,7 @@ body:has(.page.mash) #root {
   gap: 6px;
 }
 .memory-card {
-  height: 56px;
+  height: 52px;
   border: 2px solid var(--ink);
   border-radius: 6px;
   box-shadow: 2px 2px 0 var(--ink);

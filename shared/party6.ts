@@ -280,10 +280,10 @@ export const MEMORY_MIN = 2;
 export const MEMORY_TURN_MS = 20_000;
 export const MEMORY_SHOW_MS = 1_600;
 
-/** Always 48 playing cards: a full deck without the kings. Any two of the same rank are a pair. */
+/** Always a full deck of 52. Any two of the same rank are a pair. */
 export function startMemory(players: string[], now: number, rand: Rand): MemoryState {
   return {
-    deck: shuffle(fullDeck().filter((c) => rankOf(c) <= 12), rand),
+    deck: shuffle(fullDeck(), rand),
     owner: {},
     flipped: [],
     order: shuffle(players, rand),
