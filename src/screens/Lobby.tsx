@@ -12,7 +12,7 @@ import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "..
 import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QUIZ_QUESTION_CHOICES } from "../../shared/party2";
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
-import { HOI_ROUND_CHOICES } from "../../shared/party7";
+import { HOI_ROUND_CHOICES } from "../../shared/hoi";
 import { jankenRules, kujiRules, pittariRules, RULES, scoreRule, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
 import Stats from "./Stats";
 import { PlayerChip } from "./common";
@@ -520,7 +520,7 @@ function GameCard(props: {
       )}
       {open && game.id === "hoi" && (
         <ChoiceSetup
-          label="回数" choices={HOI_ROUND_CHOICES} initial={5} suffix="回"
+          label="指す人の交代" choices={HOI_ROUND_CHOICES} initial={4} suffix="人分"
           hint={RULES.hoi}
           onStart={(rounds) => props.send({ type: "selectGame", game: "hoi", config: { rounds } })}
         />
