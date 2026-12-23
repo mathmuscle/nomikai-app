@@ -195,12 +195,12 @@ describe("後出しジャンケン", () => {
 });
 
 describe("みんなで神経衰弱", () => {
-  it("always lays out 48 different playing cards, A to Q in four suits", () => {
+  it("always lays out a full deck of 52 different playing cards", () => {
     for (const names of [["a", "b"], ["a", "b", "c", "d", "e", "f", "g", "h"]]) {
       const deck = started(names, { game: "memory", config: {} }).game!.memory!.deck;
-      expect(deck).toHaveLength(48);
-      expect(new Set(deck).size).toBe(48);
-      expect(deck.filter((c) => /^[SHDC]([1-9]|1[0-2])$/.test(c))).toHaveLength(48);
+      expect(deck).toHaveLength(52);
+      expect(new Set(deck).size).toBe(52);
+      expect(deck.filter((c) => /^[SHDC]([1-9]|1[0-3])$/.test(c))).toHaveLength(52);
     }
   });
 
