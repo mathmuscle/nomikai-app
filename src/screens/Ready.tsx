@@ -9,7 +9,9 @@ export default function Ready({ state, me, send }: RoomProps) {
   const spec = state.pendingGame;
   const ready = state.ready;
   // The phone that chose the game was scrolled down the game list; show the rules from the top.
-  useEffect(() => window.scrollTo(0, 0), []);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
   if (!spec || !ready) return null;
 
   const players = state.players.filter((p) => ready.participants.includes(p.id));
