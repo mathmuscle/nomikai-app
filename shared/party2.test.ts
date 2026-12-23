@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
-import { judgeScores, kokonTurn, QUIZ_BANK } from "./party2";
+import { judgeScores, kokonTurn, QUIZ_BANK, QUIZ_COUNTDOWN_MS } from "./party2";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
 let now = 1000;
@@ -135,6 +135,29 @@ describe("早押しクイズ", () => {
     s = send(s, "a", { type: "closeRound" });
     expect(s.game!.result!.winners).toEqual(["b"]);
     expect(s.game!.result!.losers).toEqual(["c"]);
+  });
+
+  it("counts down 3 seconds before the next question", () => {
+    now = 1000;
+    let s = started(["a", "b"], { game: "quiz", config: { mode: "solo", questions: 5 } });
+    expect(s.game!.quiz!.askedAt).toBe(1000); // the first question has no countdown
+    s = send(s, "a", { type: "quizNext" }); // show the answer
+    now = 10000;
+    s = send(s, "a", { type: "quizNext" });
+    expect(QUIZ_COUNTDOWN_MS).toBe(3000);
+    expect(s.game!.quiz!.askedAt).toBe(13000);
+
+    // During the countdown nobody can answer, and a second tap on 次の問題へ does nothing.
+    now = 12999;
+    expect(() => send(s, "a", { type: "quizAnswer", choice: 0 })).toThrow();
+    s = send(s, "b", { type: "quizNext" });
+    expect(s.game!.quiz!.index).toBe(1);
+    expect(s.game!.quiz!.revealed).toBe(false);
+
+    // The answer time is measured from the end of the countdown.
+    now = 14500;
+    s = send(s, "a", { type: "quizAnswer", choice: 0 });
+    expect(s.game!.quiz!.answers.a.ms).toBe(1500);
   });
 
   it("everyone tied means no winners or losers; every question has 4 different choices", () => {

@@ -52,6 +52,7 @@ import {
   NUMBER_MIN,
   NUMBER_MINUTE_CHOICES,
   QUIZ_MIN,
+  QUIZ_COUNTDOWN_MS,
   QUIZ_QUESTION_CHOICES,
   scoreQuestion,
   startGesture,
@@ -664,6 +665,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const q = g.quiz!;
       requireParticipant(g, playerId);
       if (q.revealed) throw new RoomError("この問題は締め切りました");
+      if (ctx.now < q.askedAt) throw new RoomError("まだ始まっていません");
       if (q.answers[playerId]) return s; // first answer counts
       const choice = Math.round(Number(msg.choice));
       if (!(choice >= 0 && choice < q.questions[q.index].choices.length)) throw new RoomError("答えが正しくありません");
@@ -676,6 +678,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const g = playing(s, "quiz");
       const q = g.quiz!;
       requireParticipant(g, playerId);
+      if (ctx.now < q.askedAt) return s; // someone else already tapped 次の問題へ
       if (!q.revealed) {
         revealQuiz(g);
         return s;
@@ -687,7 +690,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       q.index++;
       q.answers = {};
       q.revealed = false;
-      q.askedAt = ctx.now;
+      q.askedAt = ctx.now + QUIZ_COUNTDOWN_MS;
       return s;
     }
 
