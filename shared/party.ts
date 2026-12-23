@@ -45,44 +45,49 @@ export function judgeBomb(b: BombState) {
 export const WOLF_MIN = 3;
 export const WOLF_MINUTE_CHOICES = [2, 3, 5];
 
-/** Pairs of similar topics, written in kana so a caught wolf can type a guess. */
-export const WOLF_PAIRS: [string, string][] = [
-  ["うどん", "そば"],
-  ["ラーメン", "つけめん"],
-  ["コーヒー", "こうちゃ"],
-  ["ビール", "ハイボール"],
-  ["いぬ", "ねこ"],
-  ["すし", "やきにく"],
-  ["カレー", "シチュー"],
-  ["なつやすみ", "ふゆやすみ"],
-  ["ディズニーランド", "ユニバ"],
-  ["コンビニ", "スーパー"],
-  ["うみ", "プール"],
-  ["サッカー", "バスケ"],
-  ["きのこのやま", "たけのこのさと"],
-  ["からあげ", "とんかつ"],
-  ["マクドナルド", "モスバーガー"],
-  ["インスタ", "ティックトック"],
-  ["おんせん", "サウナ"],
-  ["カラオケ", "ボウリング"],
-  ["パン", "ごはん"],
-  ["いちご", "さくらんぼ"],
-  ["バレンタイン", "クリスマス"],
-  ["ひこうき", "しんかんせん"],
-  ["えいが", "ドラマ"],
-  ["やきとり", "おでん"],
-  ["ゆうえんち", "どうぶつえん"],
-  ["ラブレター", "ねんがじょう"],
-  ["たこやき", "おこのみやき"],
-  ["アイス", "かきごおり"],
-  ["にちようび", "どようび"],
-  ["キャンプ", "バーベキュー"],
+/**
+ * Each group holds different kinds of things that share one trait (in the comment), so the talk
+ * overlaps but your own word doesn't give the other away. A game uses any two words of a group;
+ * avoid obvious counterparts (いぬ/ねこ) and words with a common second name, since a caught wolf
+ * has to type the citizens' word in kana.
+ */
+export const WOLF_GROUPS: string[][] = [
+  ["こたつ", "おんせん", "みそしる"], // あたたまる
+  ["びょういん", "ゆうえんち", "くうこう"], // 並ぶ・待つ
+  ["ジェットコースター", "こくはく", "ちゅうしゃ"], // 直前がドキドキ
+  ["はなび", "せみ", "かみなり"], // 夏・音が大きい
+  ["コーヒー", "シャワー", "ラジオたいそう"], // 朝・目が覚める
+  ["わたあめ", "ひつじ", "まくら"], // ふわふわ
+  ["ガチャ", "おみくじ", "ふくぶくろ"], // 何が出るか楽しみ
+  ["おとしだま", "ボーナス", "ラブレター"], // もらうとうれしい
+  ["そつぎょうしき", "しつれん", "たまねぎ"], // 涙が出る
+  ["にんにく", "なっとう", "くつした"], // におう
+  ["しゅうでん", "ラーメン", "ホラーえいが"], // 夜遅く
+  ["かきごおり", "プール", "せんぷうき"], // 夏・涼しい
+  ["ゴキブリ", "おばけ", "へび"], // 出たら逃げる
+  ["ダイエット", "にっき", "えいかいわ"], // 三日坊主
+  ["トマト", "ポスト", "しょうぼうしゃ"], // 赤い
+  ["バナナ", "ひよこ", "カレー"], // 黄色い
+  ["かんらんしゃ", "ひこうき", "スカイツリー"], // 高い・景色がいい
+  ["もち", "チーズ", "ガム"], // のびる
+  ["かさ", "さいふ", "しゅくだい"], // 忘れると困る
+  ["パンダ", "ピアノ", "オセロ"], // 白と黒
+  ["ビール", "シャンプー", "はみがき"], // 泡が出る
+  ["けっこんしき", "めんせつ", "せいじんしき"], // きちんとした服
+  ["シャボンだま", "ちょうちょ", "ふうせん"], // ふわっと飛ぶ
+  ["はなみ", "うんどうかい", "キャンプ"], // 外・天気が大事
+  ["じゅぎょう", "しんかんせん", "びよういん"], // 座っていると眠くなる
+  ["へそくり", "うわき", "すっぴん"], // バレたくない
+  ["ふつかよい", "まんいんでんしゃ", "マラソン"], // つらい
+  ["とうふ", "ゆきだるま", "ソフトクリーム"], // 白くて冷たい
+  ["いびき", "あかちゃん", "こうじ"], // うるさくて眠れない
+  ["つめ", "ケーキ", "スイカ"], // 切る
 ];
 
 export function startWolf(config: WolfConfig, players: string[], now: number, rand: Rand): WolfState {
   const talkMinutes = choose(config.talkMinutes, WOLF_MINUTE_CHOICES, 3);
-  const pair = WOLF_PAIRS[Math.floor(rand() * WOLF_PAIRS.length)];
-  const [majorityWord, minorityWord] = rand() < 0.5 ? pair : [pair[1], pair[0]];
+  const group = WOLF_GROUPS[Math.floor(rand() * WOLF_GROUPS.length)];
+  const [majorityWord, minorityWord] = shuffle(group, rand);
   const wolves = shuffle(players, rand).slice(0, players.length >= 7 ? 2 : 1);
   const words: Record<string, string> = {};
   for (const id of players) words[id] = wolves.includes(id) ? minorityWord : majorityWord;
