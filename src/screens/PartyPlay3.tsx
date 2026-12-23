@@ -170,11 +170,10 @@ export function MashPlay({ state, me, send }: RoomProps) {
           </>
         )}
       </div>
-      {toEnd === 0 && (
-        <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
-          集計を締め切る
-        </button>
-      )}
+      {/* Always takes up its space, so nothing moves when it appears. */}
+      <button className="btn ghost" style={{ visibility: toEnd === 0 ? "visible" : "hidden" }} onClick={() => send({ type: "closeRound" })}>
+        集計を締め切る
+      </button>
     </main>
   );
 }

@@ -183,7 +183,7 @@ export function UmigamePlay({ state, me, send }: RoomProps) {
   const waitingForEgg = laying !== null && race.phase !== "land";
   const card = laying ? laying.value : u.deck[0];
   const cardsLeft = u.deck.length + (laying ? 1 : 0);
-  const eggsOf = (id: string) => eggTotal(u.eggs[id]) - (waitingForEgg && laying.owner === id ? laying.value : 0);
+  const myEggs = eggTotal(u.eggs[me]) - (waitingForEgg && laying.owner === me ? laying.value : 0);
 
   const place = (turtle: string) => {
     const ride = moving && at !== null ? carried.indexOf(turtle) : -1;
@@ -215,8 +215,12 @@ export function UmigamePlay({ state, me, send }: RoomProps) {
           <span key={id} className={`umi-score ${id === me ? "me" : ""} ${id === turn && !over ? "now" : ""}`}>
             <i style={{ background: shellOf(u, id) }} />
             <span className="umi-name">{nameOf(state, id)}</span>
-            <Egg />
-            <b>{eggsOf(id)}</b>
+            {id === me && (
+              <>
+                <Egg />
+                <b>{myEggs}</b>
+              </>
+            )}
           </span>
         ))}
       </div>
@@ -262,7 +266,7 @@ export function UmigamePlay({ state, me, send }: RoomProps) {
         ))}
         {last && race.phase === "land" && (last.bust || laying) && (
           <div className={`umi-pop ${last.bust ? "bust" : ""}`} role="status">
-            {last.bust ? "失敗！いかだへ" : `${nameOf(state, laying!.owner)} さん +${laying!.value}個！`}
+            {last.bust ? "失敗！いかだへ" : laying!.owner === me ? `あなたに +${laying!.value}個！` : `${nameOf(state, laying!.owner)} さんがゲット！`}
           </div>
         )}
       </div>

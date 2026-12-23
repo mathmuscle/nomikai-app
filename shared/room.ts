@@ -6,7 +6,9 @@ import { CUSTOM_MAX, DRINK_PENALTY, penaltyText, pickPenalty } from "./penalties
 import {
   currentDrawer,
   GRACE_MS,
+  hasPassed,
   judgeShiritori,
+  lastDrawing,
   makeChains,
   MIN_PLAYERS as SHIRITORI_MIN,
   MINUTES_MAX,
@@ -66,7 +68,6 @@ import {
   LIAR_MIN,
   MASH_MIN,
   MATCH_MIN,
-  MAX_TAPS_PER_SEC,
   normalizeAnswer,
   pickTopic,
   PURPOSE_MAX,
@@ -490,6 +491,17 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "shiritoriPass": {
+      const g = playing(s, "shiritori");
+      if (ctx.now >= g.shiritori!.endsAt) return state; // time is up: nothing left to pass
+      const chain = g.shiritori!.chains.find((c) => currentDrawer(c) === playerId);
+      if (!chain) throw new RoomError("今はあなたの番ではありません");
+      if (hasPassed(chain, playerId)) throw new RoomError("パスは1人1回までです");
+      chain.turns.push({ playerId, image: null, word: null, missed: false, passed: true });
+      chain.turnStartedAt = ctx.now;
+      return s;
+    }
+
     case "shiritoriTimeUp": {
       const g = s.game;
       // Several phones send this; only the first one after the time limit does anything.
@@ -733,8 +745,8 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const m = g.mash!;
       requireParticipant(g, playerId);
       if (m.counts[playerId] !== undefined) return s;
-      const max = m.config.seconds * MAX_TAPS_PER_SEC;
-      m.counts[playerId] = Math.min(max, Math.max(0, Math.round(Number(msg.count)) || 0));
+      const count = Math.round(Number(msg.count));
+      m.counts[playerId] = Number.isFinite(count) ? Math.max(0, count) : 0;
       if (g.participants.every((id) => m.counts[id] !== undefined)) finishRound(s, ctx);
       return s;
     }
@@ -2329,17 +2341,18 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
       ...g,
       shiritori: {
         ...g.shiritori,
-        chains: g.shiritori.chains.map((c) => ({
-          ...c,
-          turns: c.turns.map((t, i) => ({ ...t, word: null, image: i === c.turns.length - 1 ? t.image : null })),
-        })),
+        chains: g.shiritori.chains.map((c) => {
+          const shown = lastDrawing(c);
+          return { ...c, turns: c.turns.map((t) => ({ ...t, word: null, image: t === shown ? t.image : null })) };
+        }),
       },
     };
   }
   if (playingNow && g.umigame) {
-    // Only the next egg card is face up. The last nest is always 7.
+    // Only the next egg card is face up (the last nest is always 7), and each phone sees only its own eggs.
     const u = g.umigame;
-    game = { ...g, umigame: { ...u, deck: u.deck.map((v, i) => (i === 0 ? v : i === u.deck.length - 1 ? LAST_NEST : 0)) } };
+    const eggs = viewerId && u.eggs[viewerId] ? { [viewerId]: u.eggs[viewerId] } : {};
+    game = { ...g, umigame: { ...u, eggs, deck: u.deck.map((v, i) => (i === 0 ? v : i === u.deck.length - 1 ? LAST_NEST : 0)) } };
   }
   if (playingNow && g.bomb) game = { ...g, bomb: { ...g.bomb, bomb: null } };
   if (playingNow && g.wordwolf) {

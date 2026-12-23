@@ -166,6 +166,17 @@ describe("ウミガメの島 in a room", () => {
     expect(spaceOf(s.game!.umigame!.board, "0-0")).toBe(3);
   });
 
+  it("shows each phone only its own eggs until the result", () => {
+    let s = allReady(select(4, "short"), ctx);
+    s.game!.umigame!.eggs = { p0: [4], p1: [2, 3], p2: [], p3: [] };
+    expect(publicView(s, "p1").game!.umigame!.eggs).toEqual({ p1: [2, 3] });
+    expect(publicView(s, "watcher").game!.umigame!.eggs).toEqual({});
+    while (!umigameOver(s.game!.umigame!)) s = send(s, "p0", { type: "umigameAuto", step: s.game!.umigame!.step });
+    expect(Object.keys(publicView(s, "p1").game!.umigame!.eggs)).toEqual(["p1"]);
+    s = send(s, "p0", { type: "umigameFinish" });
+    expect(Object.keys(publicView(s, "p1").game!.umigame!.eggs)).toHaveLength(4);
+  });
+
   it("shows only the next egg card, and goes to the result after the last nest", () => {
     let s = allReady(select(4, "short"), ctx);
     const deck = s.game!.umigame!.deck;

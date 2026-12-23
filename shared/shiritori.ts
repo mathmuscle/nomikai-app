@@ -1,7 +1,7 @@
 // 絵しりとり: each person draws something that starts with the last sound of the previous
 // drawing's answer, seeing only the previous drawing. Answers are revealed at the end.
 
-import type { Player, ShiritoriBreak, ShiritoriChain, ShiritoriConfig, Team } from "./types";
+import type { Player, ShiritoriBreak, ShiritoriChain, ShiritoriConfig, ShiritoriTurn, Team } from "./types";
 
 export const MIN_PLAYERS = 4;
 export const MINUTES_MIN = 1;
@@ -86,12 +86,28 @@ export function currentDrawer(chain: ShiritoriChain): string | null {
   return chain.order.length ? chain.order[chain.turns.length % chain.order.length] : null;
 }
 
+/** Everyone may pass once per game. */
+export function hasPassed(chain: ShiritoriChain, playerId: string): boolean {
+  return chain.turns.some((t) => t.passed && t.playerId === playerId);
+}
+
+/** The turns that were not passed. */
+export function drawnTurns(chain: ShiritoriChain): ShiritoriTurn[] {
+  return chain.turns.filter((t) => !t.passed);
+}
+
+/** The turn the current drawer has to follow (passes are skipped over), or null at the start. */
+export function lastDrawing(chain: ShiritoriChain): ShiritoriTurn | null {
+  return drawnTurns(chain).at(-1) ?? null;
+}
+
 /** Finds every break: a word that does not follow the previous one, a word ending in ん, or a missed turn. */
 export function findBreaks(chains: ShiritoriChain[]): ShiritoriBreak[] {
   const breaks: ShiritoriBreak[] = [];
   chains.forEach((chain, c) => {
     let prev = chain.startWord;
     chain.turns.forEach((turn, t) => {
+      if (turn.passed) return;
       if (turn.missed || !turn.word) {
         breaks.push({ chain: c, turn: t, reason: "missed" });
         return; // the next drawer is judged against the last real word
@@ -112,11 +128,10 @@ export function findBreaks(chains: ShiritoriChain[]): ShiritoriBreak[] {
 export function judgeShiritori(chains: ShiritoriChain[], participants: string[]) {
   const breaks = findBreaks(chains);
   if (chains.length === 2 && chains.every((c) => c.team)) {
-    const teamLinks = chains.map((chain, c) => ({
-      team: chain.team as Team,
-      ok: chain.turns.length - breaks.filter((b) => b.chain === c).length,
-      total: chain.turns.length,
-    }));
+    const teamLinks = chains.map((chain, c) => {
+      const total = drawnTurns(chain).length;
+      return { team: chain.team as Team, ok: total - breaks.filter((b) => b.chain === c).length, total };
+    });
     // Within the same time limit, the team that connected more drawings wins.
     const [a, b] = teamLinks;
     const members = (c: number) => [...new Set(chains[c].order)];
