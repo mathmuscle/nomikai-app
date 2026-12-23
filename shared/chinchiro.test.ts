@@ -76,31 +76,31 @@ describe("チンチロ", () => {
     let { s, parent, kids } = betsIn();
     const c = () => s.game!.chinchiro!;
     s = roll(s, kids[0], 3, 3, 3); // ゾロ目 ×3
-    s = roll(s, kids[1], 2, 2, 4); // draw
+    s = roll(s, kids[1], 2, 2, 4); // same hand: the parent wins
     s = roll(s, kids[2], 1, 2, 3); // ヒフミ: loses ×2
     s = roll(s, parent, 1, 3, 6); // 役なし: rolls again
     expect(c().stage).toBe("parent");
     s = roll(s, parent, 5, 5, 4);
     expect(c().stage).toBe("settle");
-    expect(c().scores).toEqual({ [parent]: 3, [kids[0]]: 3, [kids[1]]: 0, [kids[2]]: -6 });
+    expect(c().scores).toEqual({ [parent]: 5, [kids[0]]: 3, [kids[1]]: -2, [kids[2]]: -6 });
   });
 
   it("a child's stronger hand beats the parent's シゴロ", () => {
     let { s, parent, kids } = betsIn();
     s = roll(s, kids[0], 1, 1, 1); // ピンゾロ ×5
-    s = roll(s, kids[1], 4, 5, 6); // draw
+    s = roll(s, kids[1], 4, 5, 6); // same hand: the parent wins ×2
     s = roll(s, kids[2], 2, 2, 6);
     s = roll(s, parent, 6, 5, 4);
-    expect(s.game!.chinchiro!.scores).toEqual({ [parent]: 1, [kids[0]]: 5, [kids[1]]: 0, [kids[2]]: -6 });
+    expect(s.game!.chinchiro!.scores).toEqual({ [parent]: 5, [kids[0]]: 5, [kids[1]]: -4, [kids[2]]: -6 });
   });
 
   it("the parent's ヒフミ pays double, or the child's own multiplier when bigger", () => {
     let { s, parent, kids } = betsIn();
     s = roll(s, kids[0], 1, 1, 1);
     s = roll(s, kids[1], 2, 2, 4);
-    s = roll(s, kids[2], 3, 2, 1); // draw
+    s = roll(s, kids[2], 3, 2, 1); // same hand: the parent wins, and ヒフミ pays double
     s = roll(s, parent, 1, 2, 3);
-    expect(s.game!.chinchiro!.scores).toEqual({ [parent]: -9, [kids[0]]: 5, [kids[1]]: 4, [kids[2]]: 0 });
+    expect(s.game!.chinchiro!.scores).toEqual({ [parent]: -3, [kids[0]]: 5, [kids[1]]: 4, [kids[2]]: -6 });
   });
 
   it("skipping quiet phones also goes bets, children, parent", () => {

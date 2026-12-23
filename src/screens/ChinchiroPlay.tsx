@@ -5,7 +5,7 @@ import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
 import { Watching } from "./PartyPlay";
 import { DiceBowl, DiceRow, useRollingDice } from "./Dice";
-import { BET_MAX, BET_MIN, childrenOf, MAX_ROLLS, parentOf, settled, stageOnScreen } from "../../shared/chinchiro";
+import { BET_MAX, BET_MIN, childrenOf, finalHand, MAX_ROLLS, parentOf, settled, stageOnScreen, strength } from "../../shared/chinchiro";
 import type { ChinchiroState, RoomState } from "../../shared/types";
 import { playOut, playSuccess } from "../sound";
 
@@ -148,13 +148,15 @@ export function ChinchiroPlay({ state, me, send }: RoomProps) {
           <div className="ng-list">
             {kids.map((id) => {
               const d = last.deltas[id] ?? 0;
+              const same = strength(finalHand(last.rolls[id])) === strength(finalHand(last.rolls[parent]));
               return (
                 <div key={id} className={`card ng-row ${d > 0 ? "won" : d < 0 ? "out" : ""}`}>
                   <span className="who">
                     {nameOf(state, id)} <small className="note">{last.bets[id]}点賭け</small>
                   </span>
                   <DiceRow rolls={last.rolls[id]} />
-                  <strong>{d > 0 ? `+${d}` : d === 0 ? "引き分け" : d}</strong>
+                  <strong>{d > 0 ? `+${d}` : d}</strong>
+                  {same && <small className="note">同じ役なので親の勝ち</small>}
                 </div>
               );
             })}

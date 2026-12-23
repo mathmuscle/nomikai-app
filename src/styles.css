@@ -1921,6 +1921,9 @@ body:has(.tap-zone) .mute-btn {
 .chinchiro .ng-row .dice-row {
   flex: 1;
 }
+.chinchiro .ng-row > .note {
+  flex: 1 0 100%;
+}
 
 /* Dice thrown into a bowl. ROLL_MS in Dice.tsx matches the longest of these. */
 .bowl {

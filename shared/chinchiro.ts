@@ -50,7 +50,7 @@ export function multOf(h: Hand3): number {
   return h.kind === "pinzoro" ? 5 : h.kind === "zorome" ? 3 : h.kind === "shigoro" ? 2 : 1;
 }
 
-/** Strength for comparing two hands. Same strength is a draw. */
+/** Strength for comparing two hands. The parent wins when they are the same. */
 export function strength(h: Hand3): number {
   switch (h.kind) {
     case "pinzoro":
@@ -122,11 +122,10 @@ export function settle(c: ChinchiroState, players: string[]) {
   const deltas: Record<string, number> = Object.fromEntries(players.map((id) => [id, 0]));
   for (const child of childrenOf(c, players)) {
     const bet = c.bets[child] ?? BET_MIN;
-    let amount = 0; // positive: child wins
     const ch = finalHand(c.rolls[child] ?? []);
     const diff = strength(ch) - strength(ph);
-    if (diff > 0) amount = payout(bet, ch, ph);
-    else if (diff < 0) amount = -payout(bet, ph, ch);
+    // Positive: the child wins. The same hand goes to the parent.
+    const amount = diff > 0 ? payout(bet, ch, ph) : -payout(bet, ph, ch);
     deltas[child] += amount;
     deltas[parent] -= amount;
   }
