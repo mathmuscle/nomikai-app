@@ -921,6 +921,9 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (g.doubt && g.doubt.play && ctx.now >= g.doubt.windowEndsAt) {
         passDoubtWindow(g.doubt);
         if (g.doubt.winner) finishRound(s, ctx);
+      } else if (g.doubt?.winner && ctx.now >= g.doubt.showUntil) {
+        // Won on a failed ダウト: the cards are shown before the result.
+        finishRound(s, ctx);
       }
       if (g.stack && dropLateStack(g.stack, ctx.now)) finishRound(s, ctx);
       if (g.stackRace) {
@@ -1611,6 +1614,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         }
       }
       if (d.play) throw new RoomError("ダウトの受付中です");
+      if (d.winner || ctx.now < (d.showUntil ?? 0)) throw new RoomError("ダウトの結果を発表中です");
       if (doubtTurn(d) !== playerId) throw new RoomError("あなたの番ではありません");
       const cards = Array.isArray(msg.cards) ? [...new Set(msg.cards)] : [];
       if (cards.length < 1 || cards.length > 4 || !cards.every((c) => d.hands[playerId].includes(c))) throw new RoomError("1〜4枚選んでください");
@@ -1624,8 +1628,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       requireParticipant(g, playerId);
       const d = g.doubt!;
       if (!d.play || ctx.now >= d.windowEndsAt || d.play.id === playerId) return s;
-      callDoubt(d, playerId);
-      if (d.winner) finishRound(s, ctx);
+      callDoubt(d, playerId, ctx.now);
       return s;
     }
 
