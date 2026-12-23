@@ -1,4 +1,5 @@
 // Logic for スマホ積み木, スロット勝負, だるまさんストップ, 後出しジャンケン and みんなで神経衰弱.
+import { fullDeck, rankOf } from "./cards";
 
 import type { AtoState, DarumaState, Hand, MemoryState, StackState } from "./types";
 
@@ -223,14 +224,11 @@ export function nextAto(a: AtoState, now: number, rand: Rand) {
 export const MEMORY_MIN = 2;
 export const MEMORY_TURN_MS = 20_000;
 export const MEMORY_SHOW_MS = 1_600;
-export const MEMORY_SYMBOLS = ["犬", "猫", "鳥", "魚", "花", "星", "月", "山", "海", "雪", "火", "木"];
 
-/** 8 pairs for up to 6 players, 12 pairs for more. */
+/** Always 48 playing cards: a full deck without the kings. Any two of the same rank are a pair. */
 export function startMemory(players: string[], now: number, rand: Rand): MemoryState {
-  const pairs = players.length <= 6 ? 8 : 12;
-  const symbols = shuffle(MEMORY_SYMBOLS, rand).slice(0, pairs);
   return {
-    deck: shuffle([...symbols, ...symbols], rand),
+    deck: shuffle(fullDeck().filter((c) => rankOf(c) <= 12), rand),
     owner: {},
     flipped: [],
     order: shuffle(players, rand),
@@ -258,7 +256,7 @@ export function flipMemory(m: MemoryState, index: number, now: number) {
   m.flipped.push(index);
   if (m.flipped.length < 2) return;
   const [a, b] = m.flipped;
-  if (m.deck[a] === m.deck[b]) {
+  if (rankOf(m.deck[a]) === rankOf(m.deck[b])) {
     const who = memoryTurn(m);
     m.owner[a] = who;
     m.owner[b] = who;

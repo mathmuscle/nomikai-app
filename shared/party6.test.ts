@@ -98,15 +98,24 @@ describe("後出しジャンケン", () => {
 });
 
 describe("みんなで神経衰弱", () => {
+  it("always lays out 48 different playing cards, A to Q in four suits", () => {
+    for (const names of [["a", "b"], ["a", "b", "c", "d", "e", "f", "g", "h"]]) {
+      const deck = started(names, { game: "memory", config: {} }).game!.memory!.deck;
+      expect(deck).toHaveLength(48);
+      expect(new Set(deck).size).toBe(48);
+      expect(deck.filter((c) => /^[SHDC]([1-9]|1[0-2])$/.test(c))).toHaveLength(48);
+    }
+  });
+
   it("hides faces; a match goes again; a miss passes the turn; fewest pairs loses", () => {
     let s = started(["a", "b"], { game: "memory", config: {} });
     const m = s.game!.memory!;
-    m.deck = ["犬", "猫", "犬", "猫"];
+    m.deck = ["S1", "H12", "D1", "C12"];
     m.order = ["a", "b"];
     expect(publicView(s, "a").game!.memory!.deck).toEqual(["", "", "", ""]);
     expect(() => send(s, "b", { type: "memoryFlip", index: 0 })).toThrow();
     s = send(s, "a", { type: "memoryFlip", index: 0 });
-    expect(publicView(s, "b").game!.memory!.deck).toEqual(["犬", "", "", ""]);
+    expect(publicView(s, "b").game!.memory!.deck).toEqual(["S1", "", "", ""]);
     s = send(s, "a", { type: "memoryFlip", index: 1 }); // miss
     expect(s.game!.memory!.stage).toBe("show");
     now += 2000;

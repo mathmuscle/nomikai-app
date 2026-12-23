@@ -16,20 +16,15 @@ import {
   NANA_PASSES,
   nanaPlayable,
   nanaRanking,
+  rankLabel,
   rankOf,
   sortHand,
   strength,
+  SUIT_MARK,
   suitOf,
   SUITS,
 } from "../../shared/cards";
 import { playCymbal, playOut, playSuccess, playTap } from "../sound";
-
-const SUIT_MARK: Record<string, string> = { S: "♠", H: "♥", D: "♦", C: "♣" };
-const RANK_LABEL = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
-
-export function rankLabel(r: number) {
-  return RANK_LABEL[r] ?? "";
-}
 
 export function Card({ c, onClick, selected, dim, small }: { c: string; onClick?: () => void; selected?: boolean; dim?: boolean; small?: boolean }) {
   const back = c === "";
