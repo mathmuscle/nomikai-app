@@ -6,6 +6,7 @@ import type { ClientMessage, RoomState } from "../../shared/types";
 import { NAME_MAX } from "../../shared/types";
 import Lobby, { GamePicker } from "./Lobby";
 import Entry from "./Entry";
+import Ready from "./Ready";
 import TimingPlay from "./TimingPlay";
 import ShiritoriPlay from "./ShiritoriPlay";
 import Result from "./Result";
@@ -103,6 +104,9 @@ export default function RoomScreen({ code }: { code: string }) {
             </button>
           </main>
         );
+        break;
+      case "ready":
+        body = <Ready {...props} />;
         break;
       case "playing":
         switch (state.game?.type) {

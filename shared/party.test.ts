@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
+import { allReady } from "./testing";
 import { bombTurn, tallyWolf } from "./party";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
@@ -11,7 +12,7 @@ function started(names: string[], spec: GameSpec): RoomState {
   for (const n of names) s = send(s, n, { type: "join", playerId: n, name: n });
   s = send(s, names[0], { type: "openEntry", sameGame: false });
   s = send(s, names[0], { type: "toSelect" });
-  return send(s, names[0], { type: "selectGame", ...spec });
+  return allReady(send(s, names[0], { type: "selectGame", ...spec }), ctx);
 }
 
 describe("ドキドキ爆弾", () => {
@@ -170,7 +171,7 @@ describe("匿名アンケート", () => {
     s = send(s, "a", { type: "closeRound" });
     s = send(s, "a", { type: "openEntry", sameGame: true });
     expect(s.pendingGame).toEqual({ game: "survey", config: { questions: 5 } });
-    s = send(s, "a", { type: "startGame" });
+    s = allReady(send(s, "a", { type: "startGame" }), ctx);
     expect(s.game!.survey!.questions).toHaveLength(5);
   });
 });

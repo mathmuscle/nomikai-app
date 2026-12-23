@@ -16,4 +16,5 @@ npm run deploy:all  # ビルドして、部屋の通信（Worker）と画面（P
 
 - `worker/index.ts` … API と、部屋ごとの Durable Object（WebSocketで全員をつなぐ）
 - `shared/` … 部屋とゲームのロジック（ブラウザとWorkerで共通・テストあり）
+- 流れ … 待合室 → 参加確認 → ゲーム選び → ルール確認・全員の準備OK → ゲーム → 結果
 - `src/` … 画面（React）

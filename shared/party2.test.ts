@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
+import { allReady } from "./testing";
 import { judgeScores, kokonTurn, QUIZ_BANK } from "./party2";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
@@ -13,7 +14,7 @@ function started(names: string[], spec: GameSpec, teams?: Record<string, "A" | "
   if (teams) for (const [id, t] of Object.entries(teams)) s = send(s, id, { type: "setTeam", team: t });
   s = send(s, names[0], { type: "openEntry", sameGame: false });
   s = send(s, names[0], { type: "toSelect" });
-  return send(s, names[0], { type: "selectGame", ...spec });
+  return allReady(send(s, names[0], { type: "selectGame", ...spec }), ctx);
 }
 
 describe("価値観ナンバー", () => {

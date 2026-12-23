@@ -872,8 +872,16 @@ export interface Game {
   startedAt: number | null;
 }
 
-/** 待合室 → 参加確認 → ゲーム選び → ゲーム → 結果 (→ 参加確認 again). */
-export type Phase = "lobby" | "entry" | "select" | "playing" | "result";
+/** 待合室 → 参加確認 → ゲーム選び → 準備OK → ゲーム → 結果 (→ 参加確認 again). */
+export type Phase = "lobby" | "entry" | "select" | "ready" | "playing" | "result";
+
+/** 準備OK: the rules are on screen and the game starts once every participant has tapped OK. */
+export interface ReadyState {
+  /** Who plays. Fixed when the game is chosen; people who join the room later wait for the next game. */
+  participants: string[];
+  /** Participants who have tapped 準備OK. */
+  ok: string[];
+}
 
 export type GameSpec =
   | { game: "timing"; config: TimingConfig }
@@ -944,8 +952,10 @@ export interface RoomState {
   gamesPlayed: number;
   /** Who plays in the next game. Kept between rounds so people only change it when they want to. */
   entries: Record<string, EntryChoice>;
-  /** Set when the group chose "同じゲームを続ける": starts right after the participation check. */
+  /** The next game: set while waiting for 準備OK, and in the participation check when the group chose "同じゲームを続ける". */
   pendingGame: GameSpec | null;
+  /** Set only while phase is "ready". */
+  ready: ReadyState | null;
 }
 
 // ---- Messages ----
@@ -962,6 +972,9 @@ export type ClientMessage =
   | { type: "entry"; choice: EntryChoice }
   | { type: "toSelect" }
   | { type: "startGame" }
+  | { type: "readyOk" }
+  /** Starts without the people whose phones are offline, once everyone else is OK. */
+  | { type: "readySkip" }
   | { type: "timingSubmit"; elapsedMs: number }
   | { type: "closeRound" }
   | { type: "abortGame" }

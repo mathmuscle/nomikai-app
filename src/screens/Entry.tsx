@@ -216,7 +216,7 @@ export default function Entry({ state, me, send }: RoomProps) {
       {pending ? (
         <>
           <button className="btn primary big" onClick={() => send({ type: "startGame" })} disabled={joined < min}>
-            {joined < min ? `参加者が${min}人以上必要です` : `${joined}人でスタート`}
+            {joined < min ? `参加者が${min}人以上必要です` : `${joined}人でルール確認へ`}
           </button>
           <button className="btn" onClick={() => send({ type: "toSelect" })} disabled={joined < 2}>
             別のゲームにする

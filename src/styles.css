@@ -2776,3 +2776,36 @@ button.ng-row.pick {
 .back-room {
   background: var(--mint);
 }
+
+/* ---------- 準備OK ---------- */
+.ready-rules {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 8px;
+}
+.ready-rules li::marker {
+  color: var(--coral);
+}
+.ready-chip {
+  display: inline-flex;
+}
+.ready-chip.ok .chip {
+  background: var(--mint);
+}
+/* Stays on screen however long the rules are. */
+.ready-bar {
+  position: sticky;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  display: grid;
+  gap: 10px;
+}
+.ready-wait {
+  margin: 0;
+  padding: 14px;
+  text-align: center;
+  background: var(--yellow);
+  border: var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
