@@ -532,6 +532,8 @@ export interface NumTouchState {
 // ---- スマホ積み木 ----
 export interface StackConfig {
   mode: Mode;
+  /** チーム戦 only. true: each team builds its own tower and the higher one wins. false: one tower, teams alternating. */
+  race?: boolean;
 }
 export interface StackState {
   order: string[];
@@ -546,6 +548,10 @@ export interface StackState {
   /** One back-and-forth of the moving block, in ms. Shorter as the tower grows. */
   periodMs: number;
   collapsed: { id: string; x: number } | null;
+}
+/** チーム戦 with a tower per team: both build at the same time. */
+export interface StackRaceState {
+  towers: { team: Team; tower: StackState }[];
 }
 
 // ---- スロット勝負 ----
@@ -855,6 +861,7 @@ export interface Game {
   stroop?: StroopState | null;
   numtouch?: NumTouchState | null;
   stack?: StackState | null;
+  stackRace?: StackRaceState | null;
   slot?: SlotState | null;
   daruma?: DarumaState | null;
   ato?: AtoState | null;

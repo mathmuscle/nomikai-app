@@ -155,7 +155,7 @@ export default function Result(props: RoomProps) {
         <DoubtResult {...props} />
       ) : game.daifugo ? (
         <DaifugoResult {...props} />
-      ) : game.stack ? (
+      ) : game.stack || game.stackRace ? (
         <>
           <StackResult {...props} />
           <WinLose {...props} />

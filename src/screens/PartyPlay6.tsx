@@ -16,11 +16,12 @@ import {
   SLOT_SYMBOLS,
   slotScore,
   slotTotal,
+  stackHeight,
   stackHolder,
   stackTeamOf,
   stackX,
 } from "../../shared/party6";
-import type { Hand } from "../../shared/types";
+import type { Hand, StackState, Team } from "../../shared/types";
 import { playConfirm, playCymbal, playOut, playSuccess, playTap } from "../sound";
 
 /** Sends roundTimeUp shortly after `due`, then every 2 seconds while it stays due. */
@@ -42,25 +43,12 @@ export function useDue(due: number, send: RoomProps["send"]) {
 
 const STACK_SHOWN = 9;
 
-export function StackPlay({ state, me, send }: RoomProps) {
-  const g = state.game!;
-  const st = g.stack!;
-  const holder = stackHolder(st);
-  const mine = holder === me;
-  const team = stackTeamOf(st, holder);
-  const myTeam = stackTeamOf(st, me);
+/** One tower with its moving block. `onDrop` is set only on the phone of whoever's turn it is. */
+function StackArena(props: { state: RoomProps["state"]; tower: StackState; teamOf: (id: string) => Team | null; onDrop?: (x: number) => void; small?: boolean }) {
+  const { state, tower: st, teamOf, onDrop, small } = props;
   const top = st.blocks[st.blocks.length - 1];
   const movingRef = useRef<HTMLDivElement>(null);
   const [sentTurn, setSentTurn] = useState(-1);
-  const left = Math.ceil(useMsLeft(st.turnEndsAt) / 1000);
-  useDue(st.turnEndsAt, send);
-
-  const height = st.blocks.length;
-  useEffect(() => {
-    if (height <= 1) return;
-    (st.blocks[height - 1].perfect ? playSuccess : playTap)();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [height]);
 
   useEffect(() => {
     let raf = 0;
@@ -74,43 +62,69 @@ export function StackPlay({ state, me, send }: RoomProps) {
   }, [st.turnStartAt, top.w, st.periodMs]);
 
   const drop = () => {
-    if (!mine || sentTurn === st.turn || Date.now() < st.turnStartAt) return;
+    if (!onDrop || sentTurn === st.turn || Date.now() < st.turnStartAt) return;
     setSentTurn(st.turn);
-    send({ type: "stackDrop", x: stackX(Date.now() - st.turnStartAt, top.w, st.periodMs) });
+    onDrop(stackX(Date.now() - st.turnStartAt, top.w, st.periodMs));
   };
 
   const shown = st.blocks.slice(-STACK_SHOWN);
-  const blockTeam = (id: string) => {
-    const t = stackTeamOf(st, id);
+  const teamClass = (id: string) => {
+    const t = teamOf(id);
     return t ? `team-${t}` : "";
   };
   return (
+    <button className={`stack-arena ${onDrop ? "mine" : ""}`} data-sound="none" onPointerDown={drop} disabled={!onDrop}>
+      {!st.collapsed && <div ref={movingRef} className="stack-block moving" style={{ width: `${top.w}%`, bottom: `${shown.length * 34}px` }} />}
+      {shown.map((b, i) => (
+        <div key={st.blocks.length - shown.length + i} className={`stack-block ${b.perfect ? "perfect" : ""} ${teamClass(b.by)}`} style={{ left: `${b.x}%`, width: `${b.w}%`, bottom: `${i * 34}px` }}>
+          {b.by && !small && <span>{nameOf(state, b.by)}</span>}
+        </div>
+      ))}
+    </button>
+  );
+}
+
+/** A sound each time this tower grows. */
+function useStackSound(st: StackState | undefined) {
+  const height = st?.blocks.length ?? 0;
+  useEffect(() => {
+    if (!st || height <= 1) return;
+    (st.blocks[height - 1].perfect ? playSuccess : playTap)();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [height]);
+}
+
+export function StackPlay(props: RoomProps) {
+  return props.state.game!.stackRace ? <StackRacePlay {...props} /> : <StackOnePlay {...props} />;
+}
+
+function StackOnePlay({ state, me, send }: RoomProps) {
+  const st = state.game!.stack!;
+  const holder = stackHolder(st);
+  const mine = holder === me;
+  const team = stackTeamOf(st, holder);
+  const myTeam = stackTeamOf(st, me);
+  const left = Math.ceil(useMsLeft(st.turnEndsAt) / 1000);
+  useDue(st.turnEndsAt, send);
+  useStackSound(st);
+
+  return (
     <main className="page stack-game">
       <div className="draw-head">
-        <p className="label">{height - 1}段目まで</p>
+        <p className="label">{stackHeight(st)}段目まで</p>
         <span className={`timer ${left <= 3 ? "hurry" : ""}`}>{left}</span>
       </div>
       <div className={`turn-banner ${mine ? "mine" : ""}`}>
         {team && <span className={`team-dot team-${team}`}>{team}</span>}
         {mine ? "あなたの番！タップで落とす" : `${nameOf(state, holder)} さんの番`}
       </div>
-      <button className={`stack-arena ${mine ? "mine" : ""}`} data-sound="none" onPointerDown={drop} disabled={!mine}>
-        <div ref={movingRef} className="stack-block moving" style={{ width: `${top.w}%`, bottom: `${shown.length * 34}px` }} />
-        {shown.map((b, i) => (
-          <div key={st.blocks.length - shown.length + i} className={`stack-block ${b.perfect ? "perfect" : ""} ${blockTeam(b.by)}`} style={{ left: `${b.x}%`, width: `${b.w}%`, bottom: `${i * 34}px` }}>
-            {b.by && <span>{nameOf(state, b.by)}</span>}
-          </div>
-        ))}
-      </button>
+      <StackArena state={state} tower={st} teamOf={(id) => stackTeamOf(st, id)} onDrop={mine ? (x) => send({ type: "stackDrop", x }) : undefined} />
       <p className="hint">はみ出した分は削れて細くなります。ぴったり重ねると削れません。下の段から外したら崩れて{st.teams ? "チーム全員の" : ""}負け。</p>
       {st.teams ? (
         <>
           <p className="hint">AとBが交互に積みます。</p>
           {st.teams.map((t) => (
-            <p key={t.team} className="hint">
-              <span className={`team-dot team-${t.team}`}>{t.team}</span> {t.members.map((id) => nameOf(state, id)).join(" → ")}
-              {t.team === myTeam ? "（あなたのチーム）" : ""}
-            </p>
+            <StackMembers key={t.team} state={state} team={t.team} members={t.members} mine={t.team === myTeam} />
           ))}
         </>
       ) : (
@@ -120,13 +134,81 @@ export function StackPlay({ state, me, send }: RoomProps) {
   );
 }
 
+function StackMembers({ state, team, members, mine }: { state: RoomProps["state"]; team: Team; members: string[]; mine: boolean }) {
+  return (
+    <p className="hint">
+      <span className={`team-dot team-${team}`}>{team}</span> {members.map((id) => nameOf(state, id)).join(" → ")}
+      {mine ? "（あなたのチーム）" : ""}
+    </p>
+  );
+}
+
+/** Both teams build at once. Your own tower comes first and larger; people watching see both the same size. */
+function StackRacePlay({ state, me, send }: RoomProps) {
+  const { towers } = state.game!.stackRace!;
+  const own = towers.find((t) => t.tower.order.includes(me));
+  const shown = own ? [own, ...towers.filter((t) => t !== own)] : towers;
+  const standing = towers.filter((t) => !t.tower.collapsed);
+  useDue(Math.min(...standing.map((t) => t.tower.turnEndsAt)), send);
+  useStackSound(own?.tower);
+  const mine = !!own && !own.tower.collapsed && stackHolder(own.tower) === me;
+  const left = Math.ceil(useMsLeft((own && !own.tower.collapsed ? own : standing[0]).tower.turnEndsAt) / 1000);
+
+  const banner = !own
+    ? "高く積んだチームの勝ち"
+    : own.tower.collapsed
+      ? "崩れた！相手チームを待っています"
+      : mine
+        ? "あなたの番！タップで落とす"
+        : `${nameOf(state, stackHolder(own.tower))} さんの番`;
+  return (
+    <main className="page stack-game">
+      <div className="draw-head">
+        <p className="label">{own ? `あなたはチーム${own.team}` : "観戦中"}</p>
+        <span className={`timer ${left <= 3 ? "hurry" : ""}`}>{left}</span>
+      </div>
+      <div className={`turn-banner ${mine ? "mine" : ""}`}>{banner}</div>
+      <div className={`stack-race ${own ? "own" : ""}`}>
+        {shown.map(({ team, tower }) => (
+          <div key={team}>
+            <p className="stack-race-head">
+              <span className={`team-dot team-${team}`}>{team}</span> {stackHeight(tower)}段{tower.collapsed ? "で崩れた" : ""}
+            </p>
+            <StackArena
+              state={state}
+              tower={tower}
+              teamOf={() => team}
+              small={!!own && own.team !== team}
+              onDrop={mine && own.team === team ? (x) => send({ type: "stackDrop", x }) : undefined}
+            />
+          </div>
+        ))}
+      </div>
+      <p className="hint">はみ出した分は削れて細くなります。ぴったり重ねると削れません。崩れるまでに高く積んだチームの勝ち。</p>
+      {shown.map(({ team, tower }) => (
+        <StackMembers key={team} state={state} team={team} members={tower.order} mine={own?.team === team} />
+      ))}
+    </main>
+  );
+}
+
 export function StackResult({ state }: RoomProps) {
-  const st = state.game!.stack!;
+  const { stack: st, stackRace: race, result } = state.game!;
+  if (race) {
+    const winner = race.towers.find((t) => result!.winners.includes(t.tower.order[0]));
+    return (
+      <>
+        <p className="summary">{race.towers.map((t) => `チーム${t.team} ${stackHeight(t.tower)}段`).join("、")}</p>
+        <p className="summary">{winner ? `チーム${winner.team}の勝ち！` : "引き分け"}</p>
+      </>
+    );
+  }
+  if (!st) return null;
   const lost = st.collapsed && stackTeamOf(st, st.collapsed.id);
   return (
     <>
       <p className="summary">
-        {st.collapsed ? `${nameOf(state, st.collapsed.id)} さんが崩した！` : "崩れずに終わりました"}（{st.blocks.length - 1}段）
+        {st.collapsed ? `${nameOf(state, st.collapsed.id)} さんが崩した！` : "崩れずに終わりました"}（{stackHeight(st)}段）
       </p>
       {lost && <p className="summary">チーム{lost === "A" ? "B" : "A"}の勝ち！</p>}
     </>

@@ -1,5 +1,5 @@
 // Rules text, shown both in a game's settings and on the 準備OK screen before it starts.
-import type { GameSpec, JankenConfig, Mode } from "../shared/types";
+import type { GameSpec, JankenConfig, Mode, StackConfig } from "../shared/types";
 
 type FixedRules = Exclude<GameSpec["game"], "timing" | "shiritori" | "kuji" | "pittari" | "janken" | "stack">;
 
@@ -75,10 +75,14 @@ export function pittariRules(mode: Mode): string {
   );
 }
 
-export function stackRules(mode: Mode): string {
+export function stackRules({ mode, race }: StackConfig): string {
   return (
     "順番に、左右に動くブロックをタップで落として積み上げます。はみ出した分は削れて細くなります。" +
-    (mode === "team" ? "1つのタワーに、チームAとチームBが交互に積みます。下の段から外して崩した人のチームが全員負け。" : "下の段から外して崩した人の負け。")
+    (mode !== "team"
+      ? "下の段から外して崩した人の負け。"
+      : race
+        ? "チームごとに自分たちのタワーを同時に積みます。下の段から外して崩れたら、そこで記録が決まり。高く積んだチームの勝ち。"
+        : "1つのタワーに、チームAとチームBが交互に積みます。下の段から外して崩した人のチームが全員負け。")
   );
 }
 
@@ -113,7 +117,7 @@ function rulesText(spec: GameSpec, players: number): string {
     case "pittari":
       return pittariRules(spec.config.mode);
     case "stack":
-      return stackRules(spec.config.mode);
+      return stackRules(spec.config);
     case "janken":
       return jankenRules(spec.config.rule);
     case "gesture":

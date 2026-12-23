@@ -548,16 +548,7 @@ function GameCard(props: {
           onStart={() => props.send({ type: "selectGame", game: "daifugo", config: {} })}
         />
       )}
-      {open && game.id === "stack" && (
-        <ModeSetup
-          state={props.state}
-          send={props.send}
-          soloLabel="個人戦"
-          rules={stackRules}
-          minPerTeam={1}
-          onStart={(mode) => props.send({ type: "selectGame", game: "stack", config: { mode } })}
-        />
-      )}
+      {open && game.id === "stack" && <StackSetup state={props.state} send={props.send} />}
       {open && game.id === "slot" && (
         <SimpleSetup
           hint={RULES.slot}
@@ -583,16 +574,7 @@ function GameCard(props: {
           onStart={() => props.send({ type: "selectGame", game: "memory", config: {} })}
         />
       )}
-      {open && game.id === "pittari" && (
-        <ModeSetup
-          state={props.state}
-          send={props.send}
-          soloLabel="全員で"
-          rules={pittariRules}
-          minPerTeam={2}
-          onStart={(mode) => props.send({ type: "selectGame", game: "pittari", config: { mode } })}
-        />
-      )}
+      {open && game.id === "pittari" && <PittariSetup state={props.state} send={props.send} />}
       {open && game.id === "survey" && (
         <ChoiceSetup
           label="質問の数" choices={SURVEY_QUESTION_CHOICES} initial={3} suffix="問"
@@ -713,16 +695,7 @@ function KujiSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps
   );
 }
 
-/** For games whose only setting is 個人戦（全員で） or チーム戦. */
-function ModeSetup(props: {
-  state: RoomProps["state"];
-  send: RoomProps["send"];
-  soloLabel: string;
-  rules: (mode: Mode) => string;
-  minPerTeam: number;
-  onStart: (mode: Mode) => void;
-}) {
-  const { state, send } = props;
+function PittariSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps["send"] }) {
   const [mode, setMode] = useState<Mode>("solo");
   return (
     <div className="setup">
@@ -730,16 +703,53 @@ function ModeSetup(props: {
         <span>対戦方法</span>
         <div className="row">
           <button className={`btn small ${mode === "solo" ? "selected" : ""}`} onClick={() => setMode("solo")}>
-            {props.soloLabel}
+            全員で
           </button>
           <button className={`btn small ${mode === "team" ? "selected" : ""}`} onClick={() => setMode("team")}>
             チーム戦
           </button>
         </div>
       </div>
-      <p className="hint">{props.rules(mode)}</p>
+      <p className="hint">{pittariRules(mode)}</p>
       {mode === "team" && <TeamAssign state={state} send={send} />}
-      <StartButton problem={mode === "team" ? teamProblem(state, props.minPerTeam) : null} onClick={() => props.onStart(mode)} />
+      <StartButton problem={mode === "team" ? teamProblem(state, 2) : null} onClick={() => send({ type: "selectGame", game: "pittari", config: { mode } })} />
+    </div>
+  );
+}
+
+function StackSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps["send"] }) {
+  const [mode, setMode] = useState<Mode>("solo");
+  const [race, setRace] = useState(false);
+  const config = mode === "team" ? { mode, race } : { mode };
+  return (
+    <div className="setup">
+      <div className="field">
+        <span>対戦方法</span>
+        <div className="row">
+          <button className={`btn small ${mode === "solo" ? "selected" : ""}`} onClick={() => setMode("solo")}>
+            個人戦
+          </button>
+          <button className={`btn small ${mode === "team" ? "selected" : ""}`} onClick={() => setMode("team")}>
+            チーム戦
+          </button>
+        </div>
+      </div>
+      {mode === "team" && (
+        <div className="field">
+          <span>積み方</span>
+          <div className="row">
+            <button className={`btn small ${race ? "" : "selected"}`} onClick={() => setRace(false)}>
+              1つに交互
+            </button>
+            <button className={`btn small ${race ? "selected" : ""}`} onClick={() => setRace(true)}>
+              別々で高さ勝負
+            </button>
+          </div>
+        </div>
+      )}
+      <p className="hint">{stackRules(config)}</p>
+      {mode === "team" && <TeamAssign state={state} send={send} />}
+      <StartButton problem={mode === "team" ? teamProblem(state, 1) : null} onClick={() => send({ type: "selectGame", game: "stack", config })} />
     </div>
   );
 }
