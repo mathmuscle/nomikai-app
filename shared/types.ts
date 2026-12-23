@@ -825,6 +825,8 @@ export interface ApproxState {
   answers: Record<string, number>;
   revealed: boolean;
   scores: Record<string, number>;
+  /** Everyone's answer to each question revealed so far, for the review at the end. Missing in games started before it existed. */
+  history?: Record<string, number>[];
   /** Phones only: who has answered. */
   decided?: string[];
 }

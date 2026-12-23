@@ -15,7 +15,7 @@ import { BingoResult, DefuseResult, HoiResult, MaruResult, MetsuResult } from ".
 import { BabaResult, DaifugoResult, DoubtResult, NanaResult } from "./CardPlay";
 import { AtoResult, DarumaResult, MemoryResult, StackResult } from "./PartyPlay6";
 import { SlotResult } from "./SlotPlay";
-import { ApproxResult, NumTouchResult, RelayResult, StroopResult, TiltResult, UnuboreResult } from "./PartyPlay5";
+import { ApproxResult, ApproxReview, NumTouchResult, RelayResult, StroopResult, TiltResult, UnuboreResult } from "./PartyPlay5";
 import { playCymbal, playDrumroll, playOut, playSuccess } from "../sound";
 
 const ROLL_MS = 1200;
@@ -120,6 +120,7 @@ export default function Result(props: RoomProps) {
         <>
           <ApproxResult {...props} />
           <WinLose {...props} />
+          <ApproxReview {...props} />
         </>
       ) : game.tilt ? (
         <TiltResult {...props} />

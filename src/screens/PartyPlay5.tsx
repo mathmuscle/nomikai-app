@@ -376,7 +376,8 @@ export function UnuboreResult(props: RoomProps) {
 
 // ---------------- だいたい当てクイズ ----------------
 
-const fmt = (v: number) => v.toLocaleString("ja-JP");
+/** Years are written without a comma (1958年, not 1,958年). */
+const fmt = (v: number, unit: string) => (unit === "年" ? String(v) : v.toLocaleString("ja-JP"));
 
 export function ApproxPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
@@ -410,7 +411,7 @@ export function ApproxPlay({ state, me, send }: RoomProps) {
           <div className="card hilo-card">
             <span className="mash-label">正解</span>
             <span className="hilo-num small">
-              {fmt(item.answer)}
+              {fmt(item.answer, item.unit)}
               <small className="unit">{item.unit}</small>
             </span>
           </div>
@@ -422,7 +423,7 @@ export function ApproxPlay({ state, me, send }: RoomProps) {
                 <li key={id} className={`${near ? "winner" : ""} ${far ? "loser" : ""} ${id === me ? "me" : ""}`}>
                   <span className="who">
                     {nameOf(state, id)}{" "}
-                    <small className="note">{a.answers[id] === undefined ? "答えなし" : `${fmt(a.answers[id])}${item.unit}`}</small>
+                    <small className="note">{a.answers[id] === undefined ? "答えなし" : `${fmt(a.answers[id], item.unit)}${item.unit}`}</small>
                   </span>
                   {near && <span className="mark win">ニアピン +1</span>}
                   {far && <span className="mark lose">一番遠い −1</span>}
@@ -472,6 +473,47 @@ export function ApproxResult(props: RoomProps) {
     <>
       <p className="summary">得点（ニアピン+1・一番遠い−1）</p>
       <Scoreboard state={props.state} me={props.me} scores={props.state.game!.approx!.scores} />
+    </>
+  );
+}
+
+/** Every question of the finished game with the right answer and everyone's guesses, closest first. */
+export function ApproxReview({ state, me }: RoomProps) {
+  const g = state.game!;
+  const a = g.approx!;
+  const history = a.history ?? [];
+  if (history.length === 0) return null;
+  return (
+    <>
+      <p className="summary">問題の振り返り</p>
+      {history.map((answers, i) => {
+        const item = a.items[i];
+        const dist = (id: string) => (answers[id] === undefined ? Infinity : Math.abs(answers[id] - item.answer));
+        const ids = [...g.participants].sort((x, y) => dist(x) - dist(y));
+        const min = dist(ids[0]);
+        const max = dist(ids[ids.length - 1]);
+        return (
+          <section key={i} className="card quiz-review">
+            <h3 className="question-small">
+              {i + 1}. {item.q}
+            </h3>
+            <p>
+              正解：
+              <strong>
+                {fmt(item.answer, item.unit)}
+                {item.unit}
+              </strong>
+            </p>
+            <div className="chips">
+              {ids.map((id) => (
+                <span key={id} className={`chip ${min !== max && dist(id) === min ? "ok" : ""} ${min !== max && dist(id) === max ? "ng" : ""} ${id === me ? "me" : ""}`}>
+                  {nameOf(state, id)} <small className="note">{answers[id] === undefined ? "答えなし" : `${fmt(answers[id], item.unit)}${item.unit}`}</small>
+                </span>
+              ))}
+            </div>
+          </section>
+        );
+      })}
     </>
   );
 }

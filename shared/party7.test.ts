@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
-import { bingoCurrent, makeBingoCard, startDefuse } from "./party7";
+import { bingoCurrent, MARU_QUESTIONS, makeBingoCard, startDefuse } from "./party7";
 import { babaActive, canPlayDaifugo, dropPairs, nanaPlayable, strength } from "./cards";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
@@ -85,6 +85,16 @@ describe("○×サバイバル", () => {
     expect(s.game!.maru!.miss).toEqual({ a: 1, b: 3 }); // ends once both have missed
     expect(s.game!.maru!.history.length).toBe(3);
     expect(publicView(s, "b").game!.maru!.history.length).toBe(3);
+  });
+});
+
+describe("○×サバイバルの問題", () => {
+  it("has 100+ different statements, neither side dominating", () => {
+    expect(MARU_QUESTIONS.length).toBeGreaterThanOrEqual(100);
+    expect(new Set(MARU_QUESTIONS.map((x) => x.q)).size).toBe(MARU_QUESTIONS.length);
+    const yes = MARU_QUESTIONS.filter((x) => x.a).length / MARU_QUESTIONS.length;
+    expect(yes).toBeGreaterThan(0.4);
+    expect(yes).toBeLessThan(0.6);
   });
 });
 
