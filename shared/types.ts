@@ -701,8 +701,6 @@ export interface BabaState {
   turn: string;
   /** The card (position in the target's hand) the drawer has lifted. Everyone sees it. */
   aim: number | null;
-  /** How many times the hand being drawn from was rearranged this turn. */
-  mixes: number;
   finished: string[];
   /** How many cards have been drawn; phones play the draw scene each time it goes up. */
   draws: number;
