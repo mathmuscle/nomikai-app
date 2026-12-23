@@ -89,9 +89,11 @@ describe("○×サバイバル", () => {
 });
 
 describe("○×サバイバルの問題", () => {
-  it("has 100+ different statements, neither side dominating", () => {
-    expect(MARU_QUESTIONS.length).toBeGreaterThanOrEqual(100);
+  it("has 160+ different statements, neither side dominating", () => {
+    expect(MARU_QUESTIONS.length).toBeGreaterThanOrEqual(160);
     expect(new Set(MARU_QUESTIONS.map((x) => x.q)).size).toBe(MARU_QUESTIONS.length);
+    // Every statement must be plainly true or false.
+    for (const x of MARU_QUESTIONS) expect(x.q).not.toMatch(/(こと|もの)が多い|ことがある|ことも|とされ|といわれ|と言われ|くらい|ほとんど|らしい|約/);
     const yes = MARU_QUESTIONS.filter((x) => x.a).length / MARU_QUESTIONS.length;
     expect(yes).toBeGreaterThan(0.4);
     expect(yes).toBeLessThan(0.6);
