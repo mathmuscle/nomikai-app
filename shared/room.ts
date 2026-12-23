@@ -66,7 +66,6 @@ import {
   LIAR_MIN,
   MASH_MIN,
   MATCH_MIN,
-  MAX_TAPS_PER_SEC,
   normalizeAnswer,
   pickTopic,
   PURPOSE_MAX,
@@ -733,8 +732,8 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const m = g.mash!;
       requireParticipant(g, playerId);
       if (m.counts[playerId] !== undefined) return s;
-      const max = m.config.seconds * MAX_TAPS_PER_SEC;
-      m.counts[playerId] = Math.min(max, Math.max(0, Math.round(Number(msg.count)) || 0));
+      const count = Math.round(Number(msg.count));
+      m.counts[playerId] = Number.isFinite(count) ? Math.max(0, count) : 0;
       if (g.participants.every((id) => m.counts[id] !== undefined)) finishRound(s, ctx);
       return s;
     }

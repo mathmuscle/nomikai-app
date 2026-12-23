@@ -90,8 +90,6 @@ export function scoreMatchRound(m: MatchState) {
 export const MASH_MIN = 2;
 export const MASH_SECOND_CHOICES = [5, 10];
 export const COUNTDOWN_MS = 3000;
-/** Nobody can tap faster than this, so higher counts are capped. */
-export const MAX_TAPS_PER_SEC = 25;
 
 export function startMash(config: MashConfig, now: number): MashState {
   const seconds = choose(config.seconds, MASH_SECOND_CHOICES, 10);
