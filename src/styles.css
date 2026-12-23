@@ -1694,6 +1694,11 @@ body:has(.tap-zone) .mute-btn {
   font-weight: 400;
   font-size: 22px;
 }
+.match-mine {
+  font-family: var(--head);
+  font-size: 26px;
+  overflow-wrap: anywhere;
+}
 .answer-group.hit {
   background: var(--mint);
 }

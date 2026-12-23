@@ -718,7 +718,20 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const text = normalizeAnswer(msg.text);
       if (!text) throw new RoomError("答えを入力してください");
       m.answers[playerId] = text;
-      if (g.participants.every((id) => m.answers[id])) revealMatch(g);
+      m.editing = (m.editing ?? []).filter((id) => id !== playerId);
+      revealMatchIfDone(s, g);
+      return s;
+    }
+
+    case "matchEdit": {
+      const g = playing(s, "match");
+      const m = g.match!;
+      requireParticipant(g, playerId);
+      if (m.revealed) throw new RoomError("この問題は締め切りました");
+      if (!m.answers[playerId]) return s;
+      m.editing = (m.editing ?? []).filter((id) => id !== playerId);
+      if (msg.on) m.editing.push(playerId);
+      else revealMatchIfDone(s, g); // kept the old answer
       return s;
     }
 
@@ -727,6 +740,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const m = g.match!;
       requireParticipant(g, playerId);
       if (!m.revealed) {
+        if (matchEditors(s, g).length > 0) throw new RoomError("答えを書き直している人がいます");
         revealMatch(g);
         return s;
       }
@@ -1831,8 +1845,18 @@ function closeWolfVote(s: RoomState, ctx: Context) {
   finishRound(s, ctx);
 }
 
+/** Who is rewriting right now. A phone that went offline mid-edit does not hold up the round. */
+function matchEditors(s: RoomState, g: Game): string[] {
+  return (g.match!.editing ?? []).filter((id) => findPlayer(s, id).connected);
+}
+
+function revealMatchIfDone(s: RoomState, g: Game) {
+  if (g.participants.every((id) => g.match!.answers[id]) && matchEditors(s, g).length === 0) revealMatch(g);
+}
+
 function revealMatch(g: Game) {
   const m = g.match!;
+  m.editing = [];
   m.revealed = true;
   scoreMatchRound(m);
   m.history.push({ topic: m.topics[m.index], answers: { ...m.answers } });
