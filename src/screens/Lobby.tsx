@@ -15,7 +15,7 @@ import { ATO_QUESTION_CHOICES } from "../../shared/party6";
 import { HOI_ROUND_CHOICES } from "../../shared/hoi";
 import { defuseRules, jankenRules, kujiRules, pittariRules, RULES, scoreRule, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
 import Stats from "./Stats";
-import { PlayerChip } from "./common";
+import { PlayedCount, playedCount, PlayerChip } from "./common";
 import { playCymbal, playDrumroll } from "../sound";
 
 type LobbyTab = "members" | "stats";
@@ -174,7 +174,7 @@ function MyPanel({ name, team, send }: { name: string; team: Team | null; send: 
 }
 
 /** ゲーム選び: recommends games for the people who chose to play. */
-export function GamePicker({ state, send, jump }: RoomProps & { jump: Jump | null }) {
+export function GamePicker({ state, me, send, jump }: RoomProps & { jump: Jump | null }) {
   const [duration, setDuration] = useState<Duration>(3);
   const [kind, setKind] = useState<Kind | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -232,6 +232,7 @@ export function GamePicker({ state, send, jump }: RoomProps & { jump: Jump | nul
               open={selected === jumped.id}
               onOpen={() => setSelected(selected === jumped.id ? null : jumped.id)}
               playerCount={playing}
+              played={playedCount(state, me, jumped.id)}
               state={state}
               send={send}
             />
@@ -288,6 +289,7 @@ export function GamePicker({ state, send, jump }: RoomProps & { jump: Jump | nul
           open={selected === g.id}
           onOpen={() => setSelected(selected === g.id ? null : g.id)}
           playerCount={playing}
+          played={playedCount(state, me, g.id)}
           state={state}
           send={send}
         />
@@ -304,6 +306,7 @@ function GameCard(props: {
   open: boolean;
   onOpen: () => void;
   playerCount: number;
+  played: number;
   state: RoomProps["state"];
   send: RoomProps["send"];
 }) {
@@ -320,6 +323,7 @@ function GameCard(props: {
             {game.name}
           </div>
           <div className="game-desc">{game.description}</div>
+          {game.available && <PlayedCount count={props.played} />}
         </div>
         <div className="game-meta">
           {game.available ? (

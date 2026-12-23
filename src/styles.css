@@ -1935,10 +1935,26 @@ body:has(.panel) {
 .panel .scroll-jump button {
   width: 48px;
 }
-.tag.played {
-  background: var(--mint);
+.played {
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
   font-size: 13px;
   font-weight: 800;
+}
+.played strong {
+  padding: 0 8px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper-dark);
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.played.some strong {
+  background: var(--mint);
 }
 .list-play {
   display: grid;
