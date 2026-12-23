@@ -221,21 +221,27 @@ describe("トランプ", () => {
     expect(lastFor("c").card).toBe("JK");
   });
 
-  it("ババ抜き: the lifted card is public, and rearranging the hand makes the drawer choose again", () => {
+  it("ババ抜き: the lifted card is public, and that hand can't be rearranged until it is put back", () => {
     let s = started(["a", "b", "c"], { game: "baba", config: {} });
     Object.assign(s.game!.baba!, { order: ["a", "b", "c"], turn: "a", finished: [], hands: { a: ["S1"], b: ["H1"], c: ["JK", "H2"] } });
     expect(() => send(s, "a", { type: "babaDraw", index: 0 })).toThrow(); // lift it first
     s = send(s, "a", { type: "babaAim", index: 0 });
     expect(publicView(s, "b").game!.baba!.aim).toBe(0);
-    s = send(s, "b", { type: "babaShuffle" }); // not the hand being drawn from
-    expect(s.game!.baba!.aim).toBe(0);
+    expect(() => send(s, "c", { type: "babaSwap", a: "JK", b: "H2" })).toThrow();
+    expect(() => send(s, "c", { type: "babaShuffle" })).toThrow();
+    s = send(s, "b", { type: "babaShuffle" }); // the others still can
+    s = send(s, "a", { type: "babaAim", index: null }); // put back: c can hide it again
     s = send(s, "c", { type: "babaSwap", a: "JK", b: "H2" });
     expect(s.game!.baba!.hands.c).toEqual(["H2", "JK"]);
-    expect(s.game!.baba!.aim).toBeNull();
-    expect(() => send(s, "a", { type: "babaDraw", index: 0 })).toThrow();
+    expect(() => send(s, "a", { type: "babaDraw", index: 1 })).toThrow();
     s = send(s, "a", { type: "babaAim", index: 1 });
     s = send(s, "a", { type: "babaDraw", index: 1 });
     expect(s.game!.baba!.last).toMatchObject({ from: "c", to: "a", card: "JK" });
+    now += 5000; // b now draws from a, so c is free again
+    s = send(s, "a", { type: "babaEnd" });
+    Object.assign(s.game!.baba!, { hands: { a: ["S1", "JK"], b: ["H1"], c: ["H2", "S5"] } });
+    s = send(s, "c", { type: "babaSwap", a: "H2", b: "S5" });
+    expect(s.game!.baba!.hands.c).toEqual(["S5", "H2"]);
   });
 
   it("大富豪 plays out to a ranking", () => {

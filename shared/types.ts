@@ -701,8 +701,6 @@ export interface BabaState {
   turn: string;
   /** The card (position in the target's hand) the drawer has lifted. Everyone sees it. */
   aim: number | null;
-  /** How many times the hand being drawn from was rearranged this turn. */
-  mixes: number;
   finished: string[];
   /** How many cards have been drawn; phones play the draw scene each time it goes up. */
   draws: number;
@@ -1142,8 +1140,8 @@ export type ClientMessage =
   | { type: "hoiAnswer"; dir: HoiDir }
   | { type: "babaDraw"; index: number }
   | { type: "babaShuffle" }
-  /** The drawer lifts a card (to tease) before drawing it. */
-  | { type: "babaAim"; index: number }
+  /** The drawer lifts a card (to tease) before drawing it, or puts it back (null). */
+  | { type: "babaAim"; index: number | null }
   /** Swaps two cards in your own hand. */
   | { type: "babaSwap"; a: string; b: string }
   | { type: "babaEnd" }

@@ -9,6 +9,7 @@ import { useDue } from "./PartyPlay6";
 import {
   BABA_SLIDE_MS,
   babaActive,
+  babaLocked,
   babaSceneMs,
   babaTarget,
   canPlayDaifugo,
@@ -169,7 +170,10 @@ export function BabaPlay({ state, me, send }: RoomProps) {
 
   // Own hand: tap one card, then another, to swap them.
   const [held, setHeld] = useState<string | null>(null);
-  const holding = held !== null && !showing && hand.includes(held) ? held : null;
+  useEffect(() => setHeld(null), [b.draws]);
+  // No rearranging while a card of this hand is lifted (or while a draw is being shown).
+  const locked = showing || over || babaLocked(b, me);
+  const holding = held !== null && !locked && hand.includes(held) ? held : null;
   const tapOwn = (c: string) => {
     if (holding === null) return setHeld(c);
     if (holding !== c) send({ type: "babaSwap", a: holding, b: c });
@@ -245,17 +249,17 @@ export function BabaPlay({ state, me, send }: RoomProps) {
         ) : (
           !over && (
             <>
-              <div className={`hand fan ${targetHand.length <= 4 ? "few" : ""} ${b.mixes ? "mixed" : ""}`} key={b.mixes}>
+              <div className={`hand fan ${targetHand.length <= 4 ? "few" : ""}`}>
                 {targetHand.map((_, i) => (
                   <span key={i} className="baba-slot">
-                    <Card c="" selected={aim === i} onClick={canDraw ? () => send({ type: "babaAim", index: i }) : undefined} />
+                    <Card c="" selected={aim === i} onClick={canDraw ? () => send({ type: "babaAim", index: aim === i ? null : i }) : undefined} />
                     {targetHand.length === 2 && <small>{i === 0 ? "左" : "右"}</small>}
                   </span>
                 ))}
               </div>
               {canDraw ? (
                 <>
-                  <p className="hint">タップで1枚持ち上げる。{who(from)}にも見えるので、顔色をうかがおう</p>
+                  <p className="hint">タップで1枚持ち上げる（もう一度タップで戻す）。{who(from)}にも見えます</p>
                   <button className="btn primary" disabled={aim === null} onClick={() => aim !== null && send({ type: "babaDraw", index: aim })}>
                     {aim === null ? "カードを選んでね" : `${babaPlace(aim, targetHand.length)}を引く`}
                   </button>
@@ -301,7 +305,7 @@ export function BabaPlay({ state, me, send }: RoomProps) {
               <div className="hand">
                 {hand.map((c, i) => (
                   <span key={`${c}-${i}`} className={`baba-own ${c === aimedAtMe ? "aimed" : ""} ${c === holding ? "held" : ""}`}>
-                    <Card c={c} selected={c === fresh || c === aimedAtMe} onClick={showing ? undefined : () => tapOwn(c)} />
+                    <Card c={c} selected={c === fresh || c === aimedAtMe} onClick={locked ? undefined : () => tapOwn(c)} />
                   </span>
                 ))}
               </div>
@@ -309,10 +313,10 @@ export function BabaPlay({ state, me, send }: RoomProps) {
                 {holding !== null
                   ? "入れ替えたいカードをタップ"
                   : aimedAtMe !== null
-                    ? "浮いているカードが狙われています！"
+                    ? "浮いているカードが狙われています！この間は並べ替えできません"
                     : "引く人にも同じ並びで裏向きに見えます。2枚タップで入れ替え"}
               </p>
-              <button className="btn small" disabled={showing} onClick={() => send({ type: "babaShuffle" })}>
+              <button className="btn small" disabled={locked} onClick={() => send({ type: "babaShuffle" })}>
                 手札を混ぜる
               </button>
             </>
