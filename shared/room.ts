@@ -1505,12 +1505,20 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (s.phase !== "playing") return s;
       const g = playing(s, "baba");
       const b = g.baba!;
-      if (b.turn !== playerId) throw new RoomError("あなたの番ではありません");
+      if (b.turn !== playerId || babaActive(b).length <= 1) throw new RoomError("あなたの番ではありません");
+      if (ctx.now < b.showUntil) throw new RoomError("少し待ってから引いてください");
       const target = babaTarget(b);
       const i = Math.round(Number(msg.index));
       if (!(i >= 0 && i < b.hands[target].length)) throw new RoomError("カードを選び直してください");
-      drawBaba(b, i, ctx.rand);
-      if (babaActive(b).length <= 1) finishRound(s, ctx);
+      drawBaba(b, i, ctx.now, ctx.rand);
+      return s;
+    }
+
+    // Sent by the phones once the last draw has been shown.
+    case "babaEnd": {
+      if (s.phase !== "playing" || !s.game?.baba) return s;
+      const b = s.game.baba;
+      if (babaActive(b).length <= 1 && ctx.now >= b.showUntil) finishRound(s, ctx);
       return s;
     }
 
@@ -2053,7 +2061,7 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "sugo") return { ...solo, type: "sugo", sugo: startSugo([], () => 0) };
   if (spec.game === "defuse") return { ...solo, type: "defuse", defuse: { code: "", hints: {}, guesses: [], endsAt: 0, solved: false } };
   if (spec.game === "hoi") return { ...solo, type: "hoi", hoi: startHoi(choose(spec.config.rounds, HOI_ROUND_CHOICES, 5), [], 0, () => 0) };
-  if (spec.game === "baba") return { ...solo, type: "baba", baba: { order: [], hands: {}, turn: "", finished: [], last: null } };
+  if (spec.game === "baba") return { ...solo, type: "baba", baba: { order: [], hands: {}, turn: "", finished: [], draws: 0, showUntil: 0, last: null } };
   if (spec.game === "nana") return { ...solo, type: "nana", nana: { order: [], hands: {}, board: [], turn: "", passes: {}, finished: [], busted: [], last: null } };
   if (spec.game === "doubt") return { ...solo, type: "doubt", doubt: startDoubt([], () => 0) };
   if (spec.game === "daifugo") return { ...solo, type: "daifugo", daifugo: { order: [], hands: {}, turn: "", field: null, passed: [], finished: [], last: null } };
@@ -2521,9 +2529,12 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
   }
   if (playingNow && g.baba) {
     const b = g.baba;
-    // Only the two players involved know whether the joker moved.
-    const last = b.last && viewerId !== b.last.from && viewerId !== b.last.to ? { ...b.last, joker: false } : b.last;
-    game = { ...game, baba: { ...b, hands: blankHands(b.hands), last } };
+    // Whoever has gone out sees every hand and every draw.
+    const out = viewerId !== null && b.finished.includes(viewerId);
+    // Otherwise only the two players involved know which card moved, unless it was thrown away as a pair.
+    const secret = !out && b.last && !b.last.match && viewerId !== b.last.from && viewerId !== b.last.to;
+    const last = b.last && secret ? { ...b.last, card: "" } : b.last;
+    game = { ...game, baba: { ...b, hands: out ? b.hands : blankHands(b.hands), last } };
   }
   if (playingNow && g.nana) game = { ...game, nana: { ...g.nana, hands: blankHands(g.nana.hands) } };
   if (playingNow && g.daifugo) game = { ...game, daifugo: { ...g.daifugo, hands: blankHands(g.daifugo.hands) } };

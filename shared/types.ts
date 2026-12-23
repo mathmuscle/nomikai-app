@@ -691,12 +691,20 @@ export interface HoiState {
 // ---- ババ抜き ----
 export interface BabaState {
   order: string[];
-  /** Each phone sees its own hand; others show as blanks. */
+  /** Each phone sees its own hand; others show as blanks, except to players who have gone out. */
   hands: Record<string, string[]>;
   /** Who draws next (from the next player still in). */
   turn: string;
   finished: string[];
-  last: { from: string; to: string; joker: boolean; pair: boolean } | null;
+  /** How many cards have been drawn; phones play the draw scene each time it goes up. */
+  draws: number;
+  /** The next draw (or the end of the game) waits until the draw scene is over. */
+  showUntil: number;
+  /**
+   * The latest draw. `card` is blank for everyone but the two players involved and those who have
+   * gone out, unless it made a pair (pairs are thrown away face up). `match` is the drawer's own card it paired with.
+   */
+  last: { from: string; to: string; card: string; match: string | null; out: string[] } | null;
 }
 
 // ---- 七並べ ----
@@ -1122,6 +1130,7 @@ export type ClientMessage =
   | { type: "hoiAnswer"; dir: HoiDir }
   | { type: "babaDraw"; index: number }
   | { type: "babaShuffle" }
+  | { type: "babaEnd" }
   | { type: "nanaPlay"; card: string }
   | { type: "nanaPass" }
   | { type: "doubtPlay"; cards: string[] }

@@ -52,6 +52,13 @@ function nextActive(order: string[], from: string, out: string[]): string {
 
 export const BABA_MIN = 3;
 export const BABA_MAX = 8;
+/** The draw scene: the card slides over face down, then opens. */
+export const BABA_SLIDE_MS = 1200;
+
+/** Length of the whole draw scene. Pairs and going out get a little longer to read. */
+export function babaSceneMs(last: NonNullable<BabaState["last"]>): number {
+  return last.match || last.out.length > 0 ? 3800 : 3000;
+}
 
 /** Drops pairs of the same rank. The joker never pairs. */
 export function dropPairs(hand: string[]): string[] {
@@ -70,7 +77,7 @@ export function startBaba(players: string[], rand: Rand): BabaState {
   for (const id of order) hands[id] = shuffle(dropPairs(hands[id]), rand);
   const finished = order.filter((id) => hands[id].length === 0);
   const turn = order.find((id) => !finished.includes(id)) ?? order[0];
-  return { order, hands, turn, finished, last: null };
+  return { order, hands, turn, finished, draws: 0, showUntil: 0, last: null };
 }
 
 export function babaTarget(b: BabaState): string {
@@ -81,21 +88,24 @@ export function babaActive(b: BabaState): string[] {
   return b.order.filter((id) => !b.finished.includes(id));
 }
 
-export function drawBaba(b: BabaState, index: number, rand: Rand) {
+export function drawBaba(b: BabaState, index: number, now: number, rand: Rand) {
   const from = babaTarget(b);
   const to = b.turn;
   const [card] = b.hands[from].splice(index, 1);
   const pairAt = card === JOKER ? -1 : b.hands[to].findIndex((x) => x !== JOKER && rankOf(x) === rankOf(card));
-  let pair: string | null = null;
+  let match: string | null = null;
   if (pairAt >= 0) {
-    pair = b.hands[to][pairAt];
+    match = b.hands[to][pairAt];
     b.hands[to].splice(pairAt, 1);
   } else {
     b.hands[to].splice(Math.floor(rand() * (b.hands[to].length + 1)), 0, card);
   }
-  b.last = { from, to, joker: card === JOKER, pair: pair !== null };
-  if (b.hands[from].length === 0 && !b.finished.includes(from)) b.finished.push(from);
-  if (b.hands[to].length === 0 && !b.finished.includes(to)) b.finished.push(to);
+  const out = [from, to].filter((id) => b.hands[id].length === 0 && !b.finished.includes(id));
+  b.finished.push(...out);
+  b.last = { from, to, card, match, out };
+  b.draws = (b.draws ?? 0) + 1;
+  // A bit shorter than the scene on the phones, so a tap right after it is never refused.
+  b.showUntil = now + babaSceneMs(b.last) - 500;
   if (babaActive(b).length > 1) b.turn = nextActive(b.order, to, b.finished);
 }
 

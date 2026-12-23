@@ -1,18 +1,22 @@
 // Play and result screens for ババ抜き, 七並べ, ダウト and 大富豪.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { BabaState } from "../../shared/types";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
 import { Watching } from "./PartyPlay";
 import { useDue } from "./PartyPlay6";
 import {
+  BABA_SLIDE_MS,
   babaActive,
+  babaSceneMs,
   babaTarget,
   canPlayDaifugo,
   daifugoActive,
   daifugoRanking,
   daifugoTitle,
   doubtTurn,
+  JOKER,
   NANA_PASSES,
   nanaPlayable,
   nanaRanking,
@@ -80,63 +84,234 @@ function Ranking({ state, me, order, label }: { state: RoomProps["state"]; me: s
 
 // ---------------- ババ抜き ----------------
 
+function cardName(c: string): string {
+  return c === JOKER ? "ジョーカー" : `${SUIT_MARK[suitOf(c)]}${rankLabel(rankOf(c))}`;
+}
+
+/** What the latest draw was, in words, from this phone's point of view. */
+function babaDrawText(last: NonNullable<BabaState["last"]>, me: string, who: (id: string) => string): { main: string; sub: string } {
+  const { from, to, card, match } = last;
+  if (match) {
+    const main = from === me ? `${cardName(card)} を引かれた` : `${cardName(card)} を引いた！`;
+    return { main, sub: `${to === me ? "あなた" : who(to)}の ${cardName(match)} とペアになって捨てた` };
+  }
+  if (to === me) {
+    return card === JOKER
+      ? { main: "ジョーカーを引いてしまった…", sub: "バレないように！" }
+      : { main: `${cardName(card)} を引いた！`, sub: "ペアなし。手札に入れた" };
+  }
+  if (from === me) {
+    return card === JOKER
+      ? { main: "ジョーカーを引かせた！", sub: "顔に出さないように！" }
+      : { main: `${cardName(card)} を引かれた`, sub: "ペアにはならなかった" };
+  }
+  // Shown to players who have gone out, who may see everything.
+  if (card) return { main: `${cardName(card)} を引いた`, sub: "ペアなし。まだゲーム中の人にはナイショ" };
+  return { main: "ペアにならず手札へ", sub: "何を引いたかはヒミツ" };
+}
+
+/**
+ * Plays each draw on this phone's own clock: the card slides over ("slide"), then opens ("open").
+ * A phone that has just (re)joined starts at "idle" without replaying the last draw.
+ */
+function useBabaScene(b: BabaState): "idle" | "slide" | "open" {
+  const [seen, setSeen] = useState(b.draws);
+  const [opened, setOpened] = useState(b.draws);
+  useEffect(() => {
+    if (!b.last || seen === b.draws) return;
+    const open = window.setTimeout(() => setOpened(b.draws), BABA_SLIDE_MS);
+    const end = window.setTimeout(() => setSeen(b.draws), babaSceneMs(b.last));
+    return () => {
+      window.clearTimeout(open);
+      window.clearTimeout(end);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [b.draws, seen]);
+  return !b.last || seen === b.draws ? "idle" : opened === b.draws ? "open" : "slide";
+}
+
 export function BabaPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const b = g.baba!;
-  const mine = b.turn === me;
-  const target = babaTarget(b);
-  const hand = b.hands[me] ?? [];
-  const lastKey = b.last ? `${b.last.from}-${b.last.to}-${Object.values(b.hands).reduce((n, h) => n + h.length, 0)}` : "";
+  const scene = useBabaScene(b);
+  const last = b.last;
+  const over = babaActive(b).length <= 1;
+  // While a draw is being shown, the screen stays on that pair of players.
+  const showing = scene !== "idle" && last !== null;
+  const to = showing || (over && last) ? last!.to : b.turn;
+  const from = showing || (over && last) ? last!.from : babaTarget(b);
+  const canDraw = scene === "idle" && !over && b.turn === me;
+  const who = (id: string) => (id === me ? "あなた" : `${nameOf(state, id)} さん`);
+
+  // The hands as they were before the draw, so nothing gives the card away until it opens.
+  const before = useRef(b.hands);
   useEffect(() => {
-    if (!b.last) return;
-    if (b.last.joker) (b.last.to === me ? playOut : playSuccess)();
-    else if (b.last.pair && b.last.to === me) playSuccess();
-    else playTap();
+    if (scene !== "slide") before.current = b.hands;
+  });
+  const hands = scene === "slide" ? before.current : b.hands;
+  const hand = hands[me] ?? [];
+  const fresh = scene === "open" && last?.to === me && !last.match ? last.card : null;
+
+  // The tapped card stays lifted until the draw arrives (or a moment passes, if it got lost).
+  const [picked, setPicked] = useState<number | null>(null);
+  useEffect(() => {
+    if (picked === null) return;
+    const t = window.setTimeout(() => setPicked(null), 1500);
+    return () => window.clearTimeout(t);
+  }, [picked]);
+  useEffect(() => setPicked(null), [b.draws]);
+
+  useEffect(() => {
+    if (scene === "slide") playTap();
+    // The joker gets the same sound as any other card, or the whole table would hear it.
+    else if (scene === "open") (last?.match && last.to === me ? playSuccess : playTap)();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lastKey]);
+  }, [scene]);
+
+  useEffect(() => {
+    if (!over || scene !== "idle") return;
+    send({ type: "babaEnd" });
+    const again = window.setInterval(() => send({ type: "babaEnd" }), 1000);
+    return () => window.clearInterval(again);
+  }, [over, scene, send]);
+
+  const text = last ? babaDrawText(last, me, who) : null;
+  const banner = over && !showing
+    ? "決着！"
+    : showing
+      ? `${who(to)}が ${who(from)}から${scene === "slide" ? "引いています…" : "引いた！"}`
+      : canDraw
+        ? `${who(from)}から1枚引いて！`
+        : `${who(to)}が ${who(from)}から引く番`;
 
   return (
     <main className="page baba">
-      <div className={`turn-banner ${mine ? "mine" : ""}`}>
-        {mine ? `${nameOf(state, target)} さんから1枚引いて！` : `${nameOf(state, b.turn)} さんが ${nameOf(state, target)} さんから引く番`}
-      </div>
-      {b.last && (
-        <p className="summary">
-          {nameOf(state, b.last.to)} さんが {nameOf(state, b.last.from)} さんから引いた{b.last.pair ? "→ペアで捨てた！" : ""}
-          {b.last.joker ? (b.last.to === me ? "（ジョーカーを引いてしまった…）" : "（ジョーカーを引かせた！）") : ""}
+      <div className={`turn-banner ${to === me ? "mine" : ""}`}>{banner}</div>
+      <section className="card baba-stage">
+        <div className="baba-pair">
+          <div className={`baba-seat from ${from === me ? "me" : ""}`}>
+            <small>引かれる人</small>
+            <strong>{from === me ? "あなた" : nameOf(state, from)}</strong>
+          </div>
+          <span className="baba-arrow" aria-hidden="true">
+            ➜
+          </span>
+          <div className={`baba-seat to ${to === me ? "me" : ""}`}>
+            <small>引く人</small>
+            <strong>{to === me ? "あなた" : nameOf(state, to)}</strong>
+          </div>
+        </div>
+        {showing ? (
+          <div className="baba-scene" key={b.draws}>
+            <div className="baba-table">
+              <div className={`baba-drawn ${scene} ${last.match ? "paired" : ""}`}>
+                <Card c={scene === "open" ? last.card : ""} />
+              </div>
+              {scene === "open" && last.match && (
+                <div className="baba-match">
+                  <Card c={last.match} />
+                </div>
+              )}
+            </div>
+            <div className="baba-text" aria-live="polite">
+              {scene === "open" && (
+                <>
+                  <strong>{text!.main}</strong>
+                  <span>{text!.sub}</span>
+                  {last.out.map((id) => (
+                    <span key={id} className="baba-out">
+                      {who(id)} あがり！
+                    </span>
+                  ))}
+                </>
+              )}
+            </div>
+          </div>
+        ) : (
+          !over && (
+            <>
+              <div className="hand fan">
+                {(b.hands[from] ?? []).map((_, i) => (
+                  <Card
+                    key={i}
+                    c=""
+                    selected={canDraw && picked === i}
+                    onClick={
+                      canDraw
+                        ? () => {
+                            if (picked !== null) return;
+                            setPicked(i);
+                            send({ type: "babaDraw", index: i });
+                          }
+                        : undefined
+                    }
+                  />
+                ))}
+              </div>
+              <p className="hint">{canDraw ? "引きたいカードをタップ" : `${who(to)}がカードを選んでいます`}</p>
+            </>
+          )
+        )}
+      </section>
+      {!showing && last && text && (
+        <p className="summary baba-recap">
+          さっき：{who(last.to)}が {who(last.from)}から引いた
+          <br />
+          {text.main}（{text.sub}）
         </p>
       )}
-      <section className="card">
-        <span className="sticker-title tilt">{nameOf(state, target)} さんの手札</span>
-        <div className="hand fan">
-          {(b.hands[target] ?? []).map((c, i) => (
-            <Card key={i} c={c === "" || target !== me ? "" : c} onClick={mine ? () => send({ type: "babaDraw", index: i }) : undefined} />
-          ))}
-        </div>
-      </section>
       {g.participants.includes(me) ? (
         <section className="card">
-          <span className="sticker-title tilt">あなたの手札（{hand.length}枚）</span>
-          {b.finished.includes(me) ? (
-            <p className="summary">あがり！</p>
+          {hand.length === 0 ? (
+            <>
+              <span className="sticker-title tilt">みんなの手札</span>
+              <p className="hint">あがったので全員の手札が見えます。ジョーカーの場所は言わないでね</p>
+              {b.order
+                .filter((id) => hands[id].length > 0)
+                .map((id) => (
+                  <div key={id} className="baba-open-hand">
+                    <strong>{nameOf(state, id)}</strong>
+                    <div className="hand">
+                      {hands[id].map((c, i) => (
+                        <Card key={`${c}-${i}`} c={c} small selected={scene === "open" && last?.to === id && !last.match && c === last.card} />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+            </>
           ) : (
-            <div className="hand">
-              {hand.map((c, i) => (
-                <Card key={`${c}-${i}`} c={c} />
-              ))}
-            </div>
-          )}
-          {!b.finished.includes(me) && (
-            <button className="btn small" onClick={() => send({ type: "babaShuffle" })}>
-              手札を混ぜる
-            </button>
+            <>
+              <span className="sticker-title tilt">あなたの手札（{hand.length}枚）</span>
+              <div className="hand">
+                {hand.map((c, i) => (
+                  <Card key={`${c}-${i}`} c={c} selected={c === fresh} />
+                ))}
+              </div>
+              <button className="btn small" disabled={showing} onClick={() => send({ type: "babaShuffle" })}>
+                手札を混ぜる
+              </button>
+            </>
           )}
         </section>
       ) : (
         <Watching />
       )}
-      <Others state={state} hands={Object.fromEntries(babaActive(b).map((id) => [id, b.hands[id]]))} turn={b.turn} />
-      <p className="hint">同じ数字の2枚は自動で捨てます。最後にジョーカーを持っていた人の負け。あがり：{b.finished.map((id) => nameOf(state, id)).join("、") || "まだ"}</p>
+      <div className="card-others">
+        {b.order
+          .filter((id) => hands[id].length > 0 || id === from || id === to)
+          .map((id) => (
+            <span key={id} className={`chip ${id === to ? "baba-to" : id === from ? "baba-from" : ""}`}>
+              {id === me ? "あなた" : nameOf(state, id)}{" "}
+              <small className="note">
+                {hands[id].length}枚{id === to ? "・引く" : id === from ? "・引かれる" : ""}
+              </small>
+            </span>
+          ))}
+      </div>
+      <p className="hint">
+        同じ数字の2枚は自動で捨てます。最後にジョーカーを持っていた人の負け。あがり：
+        {b.finished.filter((id) => hands[id].length === 0).map((id) => nameOf(state, id)).join("、") || "まだ"}
+      </p>
     </main>
   );
 }

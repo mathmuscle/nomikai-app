@@ -3073,6 +3073,157 @@ button.pcard {
   flex-wrap: wrap;
   gap: 6px;
 }
+/* ババ抜き: who draws from whom, and the drawn card. */
+.baba-stage {
+  min-height: 292px;
+}
+.baba-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.baba-seat {
+  border: var(--border);
+  background: #fffdf6;
+  padding: 4px 8px;
+  text-align: center;
+  display: grid;
+}
+.baba-seat.from {
+  background: var(--yellow);
+}
+.baba-seat.to {
+  background: var(--mint);
+}
+.baba-seat.me {
+  box-shadow: var(--shadow);
+}
+.baba-seat small {
+  font-size: 12px;
+}
+.baba-seat strong {
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 17px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.baba-arrow {
+  font-size: 28px;
+  line-height: 1;
+}
+.baba-stage .hand.fan {
+  justify-content: center;
+  row-gap: 10px;
+  padding-right: 14px;
+}
+.baba-stage .hint {
+  text-align: center;
+}
+.baba-table {
+  height: 128px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  overflow: hidden;
+}
+.baba-table .pcard {
+  width: 72px;
+  height: 102px;
+}
+.baba-table .card-rank,
+.baba-table .card-suit {
+  font-size: 30px;
+}
+.baba-table .card-joker {
+  font-size: 15px;
+}
+.baba-drawn.slide {
+  animation: baba-slide 1.1s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+.baba-drawn.open .pcard {
+  animation: baba-open 0.35s ease-out;
+}
+.baba-drawn.open:not(.paired) {
+  animation: baba-take 0.4s 1.4s ease-in both;
+}
+.baba-match {
+  animation: baba-match 0.45s 0.35s ease-out both;
+}
+.baba-text {
+  min-height: 62px;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  text-align: center;
+  font-size: 14px;
+}
+.baba-text strong {
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 20px;
+}
+.baba-out {
+  margin-top: 4px;
+  padding: 2px 10px;
+  border: 2px solid var(--ink);
+  background: var(--yellow);
+  font-family: var(--head);
+  font-weight: 400;
+  transform: rotate(-2deg);
+}
+.baba-open-hand {
+  margin-top: 8px;
+}
+.baba-open-hand .card-rank,
+.baba-open-hand .card-suit {
+  font-size: 15px;
+}
+.baba-recap {
+  font-size: 14px;
+}
+.chip.baba-from {
+  background: var(--yellow);
+}
+.chip.baba-to {
+  background: var(--mint);
+}
+@keyframes baba-slide {
+  from {
+    transform: translate(-130px, -10px) rotate(-14deg) scale(0.6);
+  }
+  25% {
+    transform: translate(-130px, 4px) rotate(-8deg) scale(0.75);
+  }
+}
+@keyframes baba-open {
+  from {
+    transform: scaleX(0);
+  }
+  60% {
+    transform: scaleX(1.12);
+  }
+}
+@keyframes baba-take {
+  to {
+    transform: translateX(130px) scale(0.6);
+  }
+}
+@keyframes baba-match {
+  from {
+    transform: translateX(130px) scale(0.6);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .baba-drawn,
+  .baba-drawn .pcard,
+  .baba-match {
+    animation: none !important;
+  }
+}
 .nana-board {
   display: flex;
   flex-direction: column;
