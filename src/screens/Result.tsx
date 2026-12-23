@@ -8,10 +8,12 @@ import { QuizReview, QuizScores } from "./PartyPlay2";
 import { groupAnswers, Scoreboard } from "./PartyPlay3";
 import { ChinchiroResult } from "./ChinchiroPlay";
 import { UmigameResult } from "./UmigamePlay";
-import { HAND_LABEL, KUJI_LABEL, RankGroups } from "./PartyPlay4";
+import { HandIcon } from "./HandIcon";
+import { KUJI_LABEL, RankGroups } from "./PartyPlay4";
 import { chickenDiff, chickenValue, kujiCardOf } from "../../shared/party4";
 import { useEffect } from "react";
-import { BingoResult, DefuseResult, HoiResult, MaruResult, MetsuResult } from "./PartyPlay7";
+import { HoiResult } from "./HoiPlay";
+import { BingoResult, DefuseResult, MaruResult, MetsuResult } from "./PartyPlay7";
 import { BabaResult, DaifugoResult, DoubtResult, NanaResult } from "./CardPlay";
 import { AtoResult, DarumaResult, MemoryResult, StackResult } from "./PartyPlay6";
 import { SlotResult } from "./SlotPlay";
@@ -668,9 +670,11 @@ function JankenResult(props: RoomProps) {
       {j.history.map((round, i) => (
         <p key={i} className="hint">
           {i + 1}回目：
-          {Object.entries(round.hands)
-            .map(([id, hd]) => `${nameOf(props.state, id)} ${HAND_LABEL[hd]}`)
-            .join("、")}
+          {Object.entries(round.hands).map(([id, hd]) => (
+            <span key={id} className="hand-of">
+              {nameOf(props.state, id)} <HandIcon hand={hd} />
+            </span>
+          ))}
           {round.out.length === 0 ? "（あいこ）" : ""}
         </p>
       ))}

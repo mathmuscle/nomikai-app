@@ -1,9 +1,10 @@
 // Simple line drawings shown as the model for 目つぶりお絵かき.
 import type { ReactElement } from "react";
+import type { MetsuTopic } from "../../shared/party7";
 
 const S = { fill: "none", stroke: "#1E1E24", strokeWidth: 5, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-const PICS: Record<string, ReactElement> = {
+const PICS: Record<MetsuTopic, ReactElement> = {
   家: (
     <>
       <path {...S} d="M20 55 L60 20 L100 55" />
@@ -91,12 +92,78 @@ const PICS: Record<string, ReactElement> = {
       <path {...S} d="M20 70 H40 M80 70 H100" />
     </>
   ),
+  山: (
+    <>
+      <path {...S} d="M8 100 L60 22 L112 100 Z" />
+      <path {...S} d="M43 48 L52 56 L60 46 L68 56 L77 48" />
+    </>
+  ),
+  月: <path {...S} d="M74 16 A46 46 0 1 0 104 78 A38 38 0 0 1 74 16 Z" />,
+  星: <path {...S} d="M60 14 L73 45 L107 48 L81 70 L89 103 L60 85 L31 103 L39 70 L13 48 L47 45 Z" />,
+  りんご: (
+    <>
+      <path {...S} d="M60 42 C44 28 18 36 20 66 C22 92 42 110 60 100 C78 110 98 92 100 66 C102 36 76 28 60 42 Z" />
+      <path {...S} d="M60 42 Q60 26 66 14" />
+      <path {...S} d="M66 26 Q80 12 92 20 Q82 32 66 26" />
+    </>
+  ),
+  メガネ: (
+    <>
+      <circle {...S} cx="34" cy="64" r="20" />
+      <circle {...S} cx="86" cy="64" r="20" />
+      <path {...S} d="M54 62 Q60 56 66 62 M14 60 L8 46 M106 60 L112 46" />
+    </>
+  ),
+  おにぎり: (
+    <>
+      <path {...S} d="M60 18 Q68 18 74 28 L104 82 Q110 98 94 100 H26 Q10 98 16 82 L46 28 Q52 18 60 18 Z" />
+      <path {...S} d="M42 100 V66 H78 V100" />
+    </>
+  ),
+  きのこ: (
+    <>
+      <path {...S} d="M14 62 A46 42 0 0 1 106 62 Z" />
+      <path {...S} d="M46 62 L42 100 H78 L74 62" />
+      <circle {...S} cx="44" cy="44" r="6" />
+      <circle {...S} cx="74" cy="42" r="6" />
+    </>
+  ),
+  ハート: <path {...S} d="M60 102 C20 74 10 54 18 36 C28 16 52 20 60 40 C68 20 92 16 102 36 C110 54 100 74 60 102 Z" />,
+  風船: (
+    <>
+      <ellipse {...S} cx="60" cy="44" rx="28" ry="32" />
+      <path {...S} d="M60 76 L53 84 H67 Z" />
+      <path {...S} d="M60 84 Q50 94 60 102 Q68 108 62 114" />
+    </>
+  ),
+  鍵: (
+    <>
+      <circle {...S} cx="32" cy="60" r="20" />
+      <path {...S} d="M52 60 H108 V78 M88 60 V74" />
+    </>
+  ),
+  ロケット: (
+    <>
+      <path {...S} d="M60 10 Q84 34 80 82 H40 Q36 34 60 10 Z" />
+      <circle {...S} cx="60" cy="46" r="9" />
+      <path {...S} d="M39 60 L20 86 L40 82 M81 60 L100 86 L80 82" />
+      <path {...S} d="M50 90 L60 110 L70 90" />
+    </>
+  ),
+  カタツムリ: (
+    <>
+      <circle {...S} cx="68" cy="58" r="30" />
+      <path {...S} d="M68 58 Q76 50 80 60 Q80 74 66 74 Q50 72 52 56 Q56 42 70 42" />
+      <path {...S} d="M108 96 H28 Q12 94 16 74 Q20 62 32 70 L42 84" />
+      <path {...S} d="M18 70 L10 50 M26 66 L28 46" />
+    </>
+  ),
 };
 
 export default function Illust({ name }: { name: string }) {
   return (
     <svg viewBox="0 0 120 120" className="illust" role="img" aria-label={name}>
-      {PICS[name] ?? null}
+      {PICS[name as MetsuTopic] ?? null}
     </svg>
   );
 }

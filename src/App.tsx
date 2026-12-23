@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Home from "./screens/Home";
 import RoomScreen from "./screens/RoomScreen";
+import GameList from "./GameList";
 import MuteButton from "./MuteButton";
 
 function currentRoomCode(): string | null {
@@ -22,6 +23,7 @@ export default function App() {
   }, []);
   return (
     <>
+      <GameList />
       <MuteButton />
       {code ? <RoomScreen key={code} code={code} /> : <Home />}
     </>

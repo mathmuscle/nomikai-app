@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClientMessage, RoomState, ServerMessage } from "../shared/types";
 import { apiUrl, wsUrl } from "./api";
+import { tiltLive } from "./tiltLive";
 
 const PID_KEY = "nomikai:playerId";
 const NAME_KEY = "nomikai:name";
@@ -84,6 +85,7 @@ export function useRoom(code: string, name: string) {
       ws.onmessage = (ev) => {
         const msg = JSON.parse(ev.data) as ServerMessage;
         if (msg.type === "state") setState(msg.state);
+        else if (msg.type === "tiltPos") tiltLive.set(msg.id, { x: msg.x, y: msg.y, wind: msg.wind });
         else if (msg.type === "error") setError(msg.message);
       };
       ws.onclose = (ev) => {
@@ -135,7 +137,7 @@ export function useRoom(code: string, name: string) {
   const send = useCallback((msg: ClientMessage) => {
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
-    else setError("接続が切れています。再接続中です");
+    else if (msg.type !== "tiltPos") setError("接続が切れています。再接続中です");
   }, []);
 
   return { state, status, error, send, playerId };

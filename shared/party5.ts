@@ -2,7 +2,7 @@
 
 import { SURVEY_QUESTIONS } from "./party";
 import { KOKON_TOPICS } from "./party2";
-import type { ApproxState, KingState, NumTouchState, RelayState, StroopQuestion, StroopState, TiltState, UnuboreState } from "./types";
+import type { ApproxState, KingState, NumTouchState, RelayState, RoomState, StroopQuestion, StroopState, TiltPos, TiltState, UnuboreState } from "./types";
 
 type Rand = () => number;
 
@@ -19,7 +19,7 @@ function shuffle<T>(items: readonly T[], rand: Rand): T[] {
 
 export const KING_MIN = 4;
 
-/** Light commands anyone can do, drinking or not. {a} and {b} become numbers. */
+/** Light commands anyone can do, drinking or not. The king picks the numbers for {a} and {b}. */
 export const KING_COMMANDS = [
   "{a}番と{b}番がハイタッチ",
   "{a}番と{b}番が握手して、お互いのいいところを1つずつ言う",
@@ -49,13 +49,65 @@ export const KING_COMMANDS = [
   "{a}番が好きな季節とその理由を話す",
   "{a}番と{b}番が一緒に「ハッピーバースデー」を1フレーズ歌う",
   "{a}番が次の乾杯の音頭をとる",
+  "{a}番と{b}番がグータッチ",
+  "{a}番と{b}番が指でハートを作って写真を撮る",
+  "{a}番と{b}番がにらめっこで勝負",
+  "{a}番と{b}番が指相撲で勝負",
+  "{a}番と{b}番が腕相撲で勝負",
+  "{a}番と{b}番が同時に好きな食べ物を言う。同じだったら全員で拍手",
+  "{a}番と{b}番が「せーの」で同じポーズに挑戦",
+  "{a}番と{b}番が10秒だけ漫才コンビのふりをする",
+  "{a}番と{b}番が席を入れ替わる",
+  "{a}番が{b}番に新しいあだ名をつける",
+  "{a}番が{b}番を動物にたとえる",
+  "{a}番が{b}番に似合いそうな職業を言う",
+  "{a}番が{b}番の今日のすてきなところを1つ言う",
+  "{a}番が{b}番に質問を1つする",
+  "{a}番が{b}番のモノマネをする",
+  "{a}番が{b}番をアナウンサー風に紹介する",
+  "{a}番が全員とハイタッチ",
+  "{a}番が赤ちゃん言葉で自己紹介",
+  "{a}番が語尾に「にゃん」をつけて自己紹介",
+  "{a}番が王様に「陛下、おつかれさまです」と言う",
+  "{a}番が決めポーズで写真を1枚撮ってもらう",
+  "{a}番が王様に投げキッス",
+  "{a}番がいい声で「いらっしゃいませ」と言う",
+  "{a}番がロボットの動きを10秒",
+  "{a}番がエアギターを10秒",
+  "{a}番が好きな曲のサビを1フレーズ歌う",
+  "{a}番が片足立ちで20秒",
+  "{a}番がスクワットを5回",
+  "{a}番が最近買ってよかったものを発表",
+  "{a}番が得意料理か、好きなお店を1つ発表",
+  "{a}番が今一番行きたい場所を発表",
+  "{a}番が最近笑ったことを話す",
+  "{a}番が学生時代の部活を発表",
+  "{a}番が好きな曲を1つ教える",
+  "{a}番が今日の自分に点数をつける",
+  "{a}番が宝くじで1億円当たったら何をするか言う",
+  "{a}番が1つだけ魔法を使えるなら何がいいか言う",
+  "{a}番が最近のちょっとした失敗を話す",
+  "{a}番がスマホの一番よく使うアプリを発表",
+  "{a}番が全員に向かって「みんな大好き！」と言う",
   "{a}番が自分のあだ名の由来を話す",
   "{a}番が王様に一番似合いそうな職業を言う",
 ];
 
-function fillCommand(template: string, others: number, rand: Rand): string {
-  const nums = shuffle(Array.from({ length: others }, (_, i) => i + 1), rand);
-  return template.replace("{a}", String(nums[0])).replace("{b}", String(nums[1] ?? nums[0]));
+/** How many numbers the king has to pick for this command. */
+export function kingSlots(template: string): number {
+  return ["{a}", "{b}"].filter((slot) => template.includes(slot)).length;
+}
+
+/** Puts the picked numbers into the command. Unpicked places show as ○. */
+export function fillCommand(template: string, picks: readonly number[]): string {
+  return template.replace("{a}", String(picks[0] ?? "○")).replace("{b}", String(picks[1] ?? "○"));
+}
+
+/** The king's picks must fill every place with different numbers that someone holds. */
+export function validKingPicks(k: KingState, picks: unknown): picks is number[] {
+  if (!Array.isArray(picks) || picks.length !== kingSlots(k.draft)) return false;
+  const held = Object.values(k.numbers);
+  return new Set(picks).size === picks.length && picks.every((n) => held.includes(n));
 }
 
 /** Picks a king (not the same one twice in a row when possible) and deals numbers 1〜N to everyone else. */
@@ -69,14 +121,13 @@ export function dealKing(k: KingState, players: string[], rand: Rand) {
   k.round++;
   k.king = king;
   k.numbers = Object.fromEntries(others.map((id, i) => [id, i + 1]));
-  k.draft = fillCommand(KING_COMMANDS[Math.floor(rand() * KING_COMMANDS.length)], others.length, rand);
+  k.draft = KING_COMMANDS[Math.floor(rand() * KING_COMMANDS.length)];
   k.command = null;
 }
 
 export function rerollKing(k: KingState, rand: Rand) {
-  const others = Object.keys(k.numbers).length;
   let next = k.draft;
-  for (let i = 0; i < 5 && next === k.draft; i++) next = fillCommand(KING_COMMANDS[Math.floor(rand() * KING_COMMANDS.length)], others, rand);
+  for (let i = 0; i < 5 && next === k.draft; i++) next = KING_COMMANDS[Math.floor(rand() * KING_COMMANDS.length)];
   k.draft = next;
 }
 
@@ -334,6 +385,37 @@ export function startTiltPlay(t: TiltState, now: number) {
   t.endsAt = t.startAt + TILT_LIMIT_MS;
 }
 
+/** The circle stays full size for a moment, then shrinks steadily until the time limit. */
+export const TILT_SHRINK_FROM_MS = 5_000;
+export const TILT_MIN_RADIUS = 0.3;
+
+/** How far from the center the ball may go before it falls (1 = the full-size circle). */
+export function tiltRadius(elapsedMs: number): number {
+  const k = Math.min(1, Math.max(0, (elapsedMs - TILT_SHRINK_FROM_MS) / (TILT_LIMIT_MS - TILT_SHRINK_FROM_MS)));
+  return 1 - k * (1 - TILT_MIN_RADIUS);
+}
+
+export function tiltWind(elapsedMs: number): number {
+  return 0.15 + Math.max(0, elapsedMs / 1000) * 0.03;
+}
+
+/** Still balancing: in the round and hasn't dropped the ball. */
+export function tiltStanding(t: TiltState, players: string[]): string[] {
+  return players.filter((id) => !t.falls.some((f) => f.id === id));
+}
+
+/** Who gets to see `from`'s ball: everyone who isn't balancing themselves. Null when it shouldn't be passed on. */
+export function relayTilt(s: RoomState, from: string, msg: TiltPos): { to: string[]; pos: TiltPos } | null {
+  const g = s.game;
+  if (s.phase !== "playing" || !g?.tilt || g.tilt.stage !== "play") return null;
+  const standing = tiltStanding(g.tilt, g.participants);
+  if (!standing.includes(from)) return null;
+  const { x, y, wind } = msg;
+  if (![x, y, wind].every((n) => Number.isFinite(n))) return null;
+  const clamp = (n: number) => Math.max(-1, Math.min(1, n));
+  return { to: s.players.map((p) => p.id).filter((id) => !standing.includes(id)), pos: { x: clamp(x), y: clamp(y), wind } };
+}
+
 /** First to drop the ball loses; whoever is still holding on wins. Nobody fell: no result. */
 export function judgeTilt(t: TiltState, players: string[]) {
   if (t.falls.length === 0) return { winners: [], losers: [] };
@@ -350,6 +432,17 @@ export const BANANA_WORDS = [
   "バナナ", "りんご", "ビール", "海", "夏", "サンタクロース", "富士山", "ラーメン", "猫", "雪",
   "学校", "カレー", "電車", "お寿司", "花火", "パンダ", "東京", "コーヒー", "サッカー", "雷",
   "誕生日", "温泉", "カラオケ", "宇宙", "焼き肉", "おばけ", "トマト", "月", "犬", "お正月",
+  "みかん", "チョコレート", "アイス", "パン", "たまご", "チーズ", "おにぎり", "ハンバーガー", "たこ焼き", "納豆",
+  "お茶", "牛乳", "ワイン", "からし", "にんにく", "ポテトチップス", "うどん", "ピザ", "おもち", "わたあめ",
+  "ゾウ", "ペンギン", "うさぎ", "ライオン", "金魚", "カエル", "クジラ", "恐竜", "セミ", "カラス",
+  "冬", "春", "秋", "朝", "夜", "雨", "虹", "星", "太陽", "風",
+  "山", "川", "森", "砂漠", "島", "北海道", "沖縄", "京都", "アメリカ", "フランス",
+  "会社", "病院", "コンビニ", "遊園地", "動物園", "図書館", "お風呂", "トイレ", "公園", "映画館",
+  "飛行機", "新幹線", "自転車", "ロケット", "船", "タクシー", "信号", "駅", "地図", "旅行",
+  "スマホ", "テレビ", "時計", "メガネ", "傘", "帽子", "くつ", "布団", "せっけん", "消しゴム",
+  "野球", "相撲", "マラソン", "ダンス", "ピアノ", "ギター", "マンガ", "じゃんけん", "折り紙", "キャンプ",
+  "忍者", "侍", "王様", "お医者さん", "アイドル", "赤ちゃん", "宇宙人", "桃太郎", "魔女", "ロボット",
+  "クリスマス", "ハロウィン", "夏休み", "結婚式", "運動会", "宝くじ", "お年玉", "宿題", "給料日", "初恋",
 ];
 
 export function pickBananaWord(current: string, rand: Rand): string {

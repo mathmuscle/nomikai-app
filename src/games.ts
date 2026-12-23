@@ -23,10 +23,10 @@ export const KINDS: { id: Kind; label: string }[] = [
 ];
 
 const KIND_OF: Record<string, Kind> = {
-  poker: "mind", chicken: "mind", wordwolf: "mind", number: "mind", stealth: "mind", doubt: "mind", unubore: "mind",
+  poker: "mind", chicken: "mind", wordwolf: "mind", number: "mind", stealth: "mind", doubt: "mind", unubore: "mind", hoi: "mind",
   chinchiro: "luck", kuji: "luck", hilo: "luck", bomb: "luck", janken: "luck", slot: "luck", roulette: "luck", bingo: "luck", sugo: "luck", umigame: "luck",
   baba: "cards", nana: "cards", daifugo: "cards", memory: "cards",
-  timing: "speed", mash: "speed", quiz: "speed", stroop: "speed", numtouch: "speed", ato: "speed", hoi: "speed", daruma: "speed", tilt: "speed", stack: "speed",
+  timing: "speed", mash: "speed", quiz: "speed", stroop: "speed", numtouch: "speed", ato: "speed", daruma: "speed", tilt: "speed", stack: "speed",
   ngword: "real", kokon: "real", yamanote: "real", banana: "real", gesture: "real", shiritori: "real", metsu: "real", warai: "real", nyokki: "real", yubi: "real", relay: "real", king: "real",
   approx: "together", maru: "together", pittari: "together", match: "together", defuse: "together", survey: "together",
 };
@@ -38,7 +38,7 @@ const BEST: Record<string, [number, number]> = {
   janken: [3, 12], poker: [3, 8], chicken: [2, 10], pittari: [3, 8], warai: [3, 8], stealth: [4, 10], chinchiro: [3, 8], roulette: [3, 12],
   king: [4, 10], relay: [4, 10], nyokki: [4, 8], banana: [3, 8], tilt: [2, 8], stroop: [2, 8], numtouch: [2, 10], unubore: [5, 10],
   approx: [3, 10], stack: [2, 6], slot: [2, 8], daruma: [2, 10], ato: [2, 8], memory: [2, 5], bingo: [3, 12], maru: [3, 12],
-  metsu: [3, 8], sugo: [3, 6], defuse: [3, 6], hoi: [2, 10], baba: [3, 6], nana: [3, 6], doubt: [3, 6], daifugo: [4, 6], umigame: [3, 6],
+  metsu: [3, 8], sugo: [3, 6], defuse: [3, 6], hoi: [3, 10], baba: [3, 6], nana: [3, 6], doubt: [3, 6], daifugo: [4, 6], umigame: [3, 6],
 };
 
 /** Most players a game can take, where it is fewer than the app's 12. */
@@ -110,7 +110,7 @@ export const GAMES: GameInfo[] = [
   { id: "warai", name: "笑ったら負け", description: "スマホに出る変なセリフを真顔で読み上げる。笑った人の負け", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: false, moods: ["hype", "talk"], available: true },
   { id: "stealth", name: "ステルス数字", description: "1〜10をこっそり選ぶ。誰とも被らない一番大きい数の人が勝ち", minMinutes: 1, maxMinutes: 1, minPlayers: 3, team: false, moods: ["brain", "hype"], available: true },
   { id: "chinchiro", name: "チンチロ", description: "サイコロ3個で親と子が勝負。賭け点を増やして一番稼いだ人の勝ち", minMinutes: 5, maxMinutes: 20, minPlayers: 2, team: false, moods: ["hype"], available: true },
-  { id: "king", name: "王様ゲーム", description: "番号は自分だけに見える。王様がスマホの命令を発表。飲めない人もできる軽い命令だけ", minMinutes: 3, maxMinutes: 20, minPlayers: 4, team: false, moods: ["talk", "hype"], available: true },
+  { id: "king", name: "王様ゲーム", description: "番号は自分だけに見える。王様が番号を指名して命令を発表。飲めない人もできる軽い命令だけ", minMinutes: 3, maxMinutes: 20, minPlayers: 4, team: false, moods: ["talk", "hype"], available: true },
   { id: "relay", name: "時限爆弾リレー", description: "お題に答えて爆弾をパス。いつ爆発するかは誰にもわからない", minMinutes: 1, maxMinutes: 3, minPlayers: 3, team: false, moods: ["hype", "talk"], available: true },
   { id: "nyokki", name: "たけのこニョッキ", description: "数字を順番に言って手を上げる。かぶったら負け。スマホは結果を入力するだけ", minMinutes: 1, maxMinutes: 5, minPlayers: 4, team: false, moods: ["hype", "body"], available: true },
   { id: "banana", name: "マジカルバナナ", description: "「〇〇といったら△△」と連想をつなぐ。スマホはお題とリズムを出すだけ", minMinutes: 1, maxMinutes: 10, minPlayers: 3, team: false, moods: ["talk", "hype"], available: true },
@@ -122,15 +122,15 @@ export const GAMES: GameInfo[] = [
   { id: "stack", name: "スマホ積み木", description: "順番に動くブロックを落として積む。ずれた分は削れて、崩したら負け。個人戦でもチーム戦でも", minMinutes: 1, maxMinutes: 5, minPlayers: 2, team: true, moods: ["hype"], available: true },
   { id: "slot", name: "スロット勝負", description: "自分のスマホでスロットを3回。目押しと運で合計点を競う", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype"], available: true },
   { id: "daruma", name: "だるまさんストップ", description: "緑の間だけ長押しで進み、赤で離す。触っていたらスタートに戻される", minMinutes: 1, maxMinutes: 1, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },
-  { id: "ato", name: "後出しジャンケン", description: "「グー」に「勝て！」なら何を出す？正しい手を早押し", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype", "brain"], available: true },
+  { id: "ato", name: "後出しジャンケン", description: "出てきた手に「勝て！」なら何を出す？正しい手を早押し", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype", "brain"], available: true },
   { id: "memory", name: "みんなで神経衰弱", description: "全員のスマホに同じトランプ52枚。順番にめくって同じ数字のペアを集める", minMinutes: 5, maxMinutes: 15, minPlayers: 2, team: false, moods: ["brain", "talk"], available: true },
   { id: "bingo", name: "5×5ビンゴ", description: "読み上げた数字を自分で空ける。最後までビンゴできなかった人の負け", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: false, moods: ["hype"], available: true },
   { id: "maru", name: "○×サバイバル", description: "○か×かに全員で答える。間違えても脱落なし、間違いが一番多い人の負け", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: false, moods: ["talk", "brain"], available: true },
   { id: "metsu", name: "目つぶりお絵かき", description: "見本を見てから目を閉じて描く。何の絵か当ててもらえなかった人の負け", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: false, moods: ["hype", "talk"], available: true },
   { id: "sugo", name: "罰ゲームすごろく", description: "止まったマスの軽いお題をこなしながらゴールを目指す", minMinutes: 5, maxMinutes: 20, minPlayers: 2, team: false, moods: ["hype", "talk"], available: true },
   { id: "umigame", name: "ウミガメの島", description: "カメに乗って島を一周。一番上に乗ったカメだけがたまごをもらえる。短縮版と通常版", minMinutes: 5, maxMinutes: 20, minPlayers: 2, team: false, moods: ["hype", "brain"], available: true },
-  { id: "defuse", name: "爆弾解除", description: "1人ずつ違うヒントを口で伝え合い、4けたの解除コードを当てる協力ゲーム", minMinutes: 3, maxMinutes: 5, minPlayers: 3, team: false, moods: ["talk", "brain"], available: true },
-  { id: "hoi", name: "一斉あっちむいてホイ", description: "「ホイ！」の矢印と違う方向へすばやくスワイプ。同じ方向ならアウト", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },
+  { id: "defuse", name: "爆弾解除", description: "1人ずつ違うヒントを口で伝え合い、4けたの解除コードを当てる。全員で協力でもチーム戦でも", minMinutes: 3, maxMinutes: 5, minPlayers: 3, team: true, moods: ["talk", "brain"], available: true },
+  { id: "hoi", name: "一斉あっちむいてホイ", description: "指す人 対 全員の読み合い。同じ方向を向いたらアウト、最後まで残った人が次の指す人", minMinutes: 1, maxMinutes: 5, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },
   { id: "baba", name: "ババ抜き", description: "自分の手札はスマホに。前の人から1枚引いて、最後にジョーカーを持っていた人の負け", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["hype", "talk"], available: true },
   { id: "nana", name: "七並べ", description: "場の7から順番にカードを並べる。パスは3回まで", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["brain"], available: true },
   { id: "doubt", name: "ダウト", description: "1から順に裏向きで出す。ウソもOK、怪しいと思ったら「ダウト！」", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["brain", "hype"], available: true },

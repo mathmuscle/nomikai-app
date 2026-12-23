@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
+import { HandIcon } from "./HandIcon";
 import { useSecondsLeft, Watching } from "./PartyPlay";
 import { CHICKEN_END_MS, chickenValue, HANDS, PITTARI_MAX_PICK, POKER_SWAPS, STEALTH_MAX_PICK } from "../../shared/party4";
-import type { Hand, KujiCard } from "../../shared/types";
+import type { KujiCard } from "../../shared/types";
 import { playCymbal, playOut, playSuccess, playTap } from "../sound";
 
-export const HAND_LABEL: Record<Hand, string> = { rock: "グー", scissors: "チョキ", paper: "パー" };
 export const KUJI_LABEL: Record<KujiCard, string> = { hit: "当たり", miss: "ハズレ", safe: "セーフ" };
 
 /** Sends roundTimeUp a little after the timer hits 0, then every few seconds until the server moves on. */
@@ -196,13 +196,21 @@ export function JankenPlay({ state, me, send }: RoomProps) {
           <div className="card hilo-card">
             <span className="mash-label">ジャンケン…</span>
             <span className="hilo-num">{left}</span>
-            <span className="mash-label">{mine ? `あなたは${HAND_LABEL[mine]}` : "手を選んでね（時間切れはランダム）"}</span>
+            <span className="mash-label">
+              {mine ? (
+                <>
+                  あなたは <HandIcon hand={mine} />
+                </>
+              ) : (
+                "手を選んでね（時間切れはランダム）"
+              )}
+            </span>
           </div>
           {alive ? (
             <div className="janken-hands">
               {HANDS.map((hd) => (
                 <button key={hd} className={`btn big ${mine === hd ? "selected" : ""}`} onClick={() => send({ type: "jankenHand", hand: hd })}>
-                  {HAND_LABEL[hd]}
+                  <HandIcon hand={hd} />
                 </button>
               ))}
             </div>
@@ -224,7 +232,7 @@ export function JankenPlay({ state, me, send }: RoomProps) {
                   {gr.map((id) => (
                     <div key={id} className={`card ng-row ${gr.some((x) => last.out.includes(x)) ? (last.out.includes(id) ? "out" : "won") : ""}`}>
                       <span className="who">{nameOf(state, id)}</span>
-                      <strong>{HAND_LABEL[last.hands[id]]}</strong>
+                      <HandIcon hand={last.hands[id]} />
                     </div>
                   ))}
                   {!gr.some((x) => last.out.includes(x)) && <p className="hint">このグループはあいこ</p>}
@@ -240,7 +248,7 @@ export function JankenPlay({ state, me, send }: RoomProps) {
                   }`}
                 >
                   <span className="who">{nameOf(state, id)}</span>
-                  <strong>{HAND_LABEL[hd]}</strong>
+                  <HandIcon hand={hd} />
                 </div>
               ))}
             </div>

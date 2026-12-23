@@ -906,6 +906,30 @@ input:focus {
 .titles li:nth-child(2) {
   transform: rotate(0.8deg);
 }
+.my-games {
+  margin-top: 18px;
+}
+.my-games h4 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.my-games ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.my-games li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 4px;
+  border-bottom: 2px dashed var(--ink);
+  font-size: 14px;
+}
+.my-games li strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 
 /* ---------- Overlays ---------- */
 .banner {
@@ -973,11 +997,10 @@ body:has(.shiritori-turn) #root {
   padding-top: calc(10px + env(safe-area-inset-top));
   padding-bottom: calc(14px + env(safe-area-inset-bottom));
 }
-/* One row with the fixed sound button, which sits in the top right corner. */
+/* One row with the fixed buttons in the top corners. */
 .shiritori-turn .draw-head {
   flex: none;
   height: 40px;
-  padding-right: 82px;
 }
 .shiritori-turn .page-title,
 .shiritori-turn .timer {
@@ -1725,6 +1748,131 @@ body:has(.tap-zone) .mute-btn {
   display: none;
 }
 
+/* ---------- Game list (opens from every screen) ---------- */
+.list-btn {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 10px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 40px;
+  padding: 0 12px 0 10px;
+  border: var(--border);
+  border-radius: 999px;
+  box-shadow: 3px 3px 0 var(--ink);
+  background: var(--yellow);
+  font-family: var(--head);
+  font-size: 13px;
+  cursor: pointer;
+}
+.list-btn:active {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+/* 時間ぴったりゲーム: a stray tap while the clock runs must stop the clock, not open the list. */
+body:has(.tap-zone.running) .list-btn {
+  display: none;
+}
+/* Icon only where the top of the screen is already in use. */
+body:has(.banner) .list-btn span,
+body:has(.shiritori-turn) .list-btn span {
+  display: none;
+}
+body:has(.banner) .list-btn,
+body:has(.shiritori-turn) .list-btn {
+  padding: 0 9px;
+}
+/* 絵しりとり: both buttons shrink to icons so the title and the clock fit between them. */
+body:has(.shiritori-turn) .mute-btn {
+  padding: 0 9px;
+}
+body:has(.shiritori-turn) .mute-btn span {
+  display: none;
+}
+.shiritori-turn .draw-head {
+  padding-left: 48px;
+  padding-right: 46px;
+}
+body:has(.game-list) {
+  overflow: hidden;
+}
+.game-list {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background-color: var(--paper);
+  background-image: radial-gradient(rgba(30, 30, 36, 0.12) 1.2px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+.game-list-top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--yellow);
+  border-bottom: var(--border);
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+}
+.game-list-top > div {
+  max-width: 448px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.game-list-top h2 {
+  font-size: 22px;
+}
+.game-list-top small {
+  font-family: var(--body);
+  font-size: 14px;
+  font-weight: 800;
+  margin-left: 8px;
+}
+.game-list-body {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 16px 16px calc(36px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.game-list-body h3 {
+  align-self: flex-start;
+  margin-top: 10px;
+  padding: 2px 12px;
+  font-size: 16px;
+  background: var(--mint);
+  border: var(--border);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.game-list-rules {
+  border-top: var(--border);
+  background: #fffdf6;
+  padding: 12px 16px;
+  font-size: 14px;
+}
+.game-list-rules ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.game-list-rules li + li {
+  margin-top: 4px;
+}
+.game-list-rules h4 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 800;
+}
+.game-list-rules ul + h4 {
+  margin-top: 12px;
+}
+
 /* ---------- 以心伝心 / 連打 / ウソつき / 伝言 / ルーレット ---------- */
 .answer-groups {
   display: flex;
@@ -1914,6 +2062,33 @@ body:has(.page.mash) #root {
 .janken-hands .btn {
   padding-left: 4px;
   padding-right: 4px;
+}
+/* グー・チョキ・パー pictures: text-sized by default, bigger where the hand is the point */
+.hand-icon {
+  width: 1.9em;
+  height: 1.9em;
+  vertical-align: middle;
+}
+.janken-hands .hand-icon,
+.ato-hands .hand-icon {
+  display: block;
+  width: 100%;
+  max-width: 92px;
+  height: auto;
+  margin: 0 auto;
+}
+.janken-hands .btn.selected,
+.ato-hands .btn.selected {
+  background: var(--yellow);
+}
+.ng-row .hand-icon {
+  width: 60px;
+  height: 60px;
+  margin: -4px 0 -4px auto;
+}
+.hand-of {
+  display: inline-block;
+  margin-right: 10px;
 }
 .kuji-card {
   display: flex;
@@ -2355,38 +2530,150 @@ body:has(.page.mash) #root {
 }
 
 /* ---------- 傾けバランス ---------- */
-.tilt-arena {
+/* Positions come from paintTilt: --px --py (ball), --r (circle left), --wind (radians, blowing toward), --gust (0-1). */
+.tilt-stage {
+  --px: 0;
+  --py: 0;
+  --r: 1;
+  --wind: 0;
+  --gust: 0;
   position: relative;
-  width: min(84vw, 360px);
+  width: min(76vw, 340px);
   aspect-ratio: 1;
-  margin: 0 auto;
+  margin: 14px auto;
+  touch-action: none;
+}
+.tilt-arena {
+  position: absolute;
+  inset: 0;
   border: var(--border);
   border-radius: 50%;
-  background: var(--yellow);
+  background: var(--ink);
   box-shadow: var(--shadow-lg);
-  touch-action: none;
   overflow: hidden;
+}
+/* The ball is 14% wide, so its center can travel 43% each way before it touches the edge. */
+.tilt-zone {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--r) * 86% + 14%);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--yellow);
 }
 .tilt-center {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 34%;
-  height: 34%;
+  width: 20%;
+  height: 20%;
   transform: translate(-50%, -50%);
   border: 3px dashed var(--ink);
   border-radius: 50%;
 }
 .tilt-ball {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 46px;
-  height: 46px;
+  left: calc(50% + var(--px) * 43%);
+  top: calc(50% + var(--py) * 43%);
+  width: 14%;
+  height: 14%;
   border: var(--border);
   border-radius: 50%;
   background: var(--coral);
   transform: translate(-50%, -50%);
+}
+.tilt-wind {
+  position: absolute;
+  inset: 0;
+  transform: rotate(calc(var(--wind) * 1rad));
+}
+.tilt-wind i {
+  position: absolute;
+  left: 0;
+  width: calc(14% + var(--gust) * 22%);
+  height: calc(3px + var(--gust) * 4px);
+  border-radius: 4px;
+  background: #fff;
+  opacity: 0.85;
+  animation: tilt-gust 1.4s linear infinite;
+}
+@keyframes tilt-gust {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(750%);
+  }
+}
+/* The arrow sits on the rim on the side the wind comes from, pointing the way it blows. */
+.tilt-from {
+  position: absolute;
+  inset: 0;
+  transform: rotate(calc(var(--wind) * 1rad));
+  pointer-events: none;
+}
+.tilt-from svg {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 17%;
+  transform: translate(-60%, -50%) scale(calc(0.85 + var(--gust) * 0.4));
+  overflow: visible;
+}
+.tilt-from path {
+  fill: var(--mint);
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.tilt-wind-text {
+  margin: 0;
+  text-align: center;
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 20px;
+}
+.tilt-fell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.tilt-watch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.tilt-watch.one {
+  grid-template-columns: 1fr;
+}
+.tilt-mini {
+  min-width: 0;
+  padding: 8px;
+  text-align: center;
+}
+.tilt-mini .who {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tilt-mini .tilt-stage {
+  width: 78%;
+  margin: 10px auto;
+  touch-action: auto;
+}
+.tilt-watch.one .tilt-stage {
+  width: min(60vw, 260px);
+}
+.tilt-mini .tilt-arena {
+  box-shadow: var(--shadow);
+}
+/* Until the first position arrives there's no ball or wind to show. */
+.tilt-stage.waiting :is(.tilt-ball, .tilt-wind, .tilt-from) {
+  visibility: hidden;
 }
 .tilt-count {
   position: absolute;
@@ -2792,7 +3079,8 @@ body:has(.page.mash) #root {
 
 /* ---------- 後出しジャンケン ---------- */
 .ato-card {
-  min-height: 170px;
+  /* As tall as the picture + order, so the buttons don't move when the countdown ends. */
+  min-height: 228px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2800,10 +3088,10 @@ body:has(.page.mash) #root {
   gap: 6px;
   background: var(--paper-dark);
 }
-.ato-hand {
-  font-family: var(--head);
-  font-size: 64px;
-  line-height: 1.1;
+.ato-hand .hand-icon {
+  display: block;
+  width: 132px;
+  height: 132px;
 }
 .ato-order {
   font-family: var(--head);
@@ -3023,41 +3311,125 @@ body:has(.page.mash) #root {
 }
 
 /* ---------- 爆弾解除 ---------- */
-.code-input {
+.defuse-own,
+.defuse-other {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.defuse-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 14px;
+}
+.defuse-left {
+  margin-left: auto;
+}
+.defuse-code {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.defuse-code span {
+  display: grid;
+  place-items: center;
+  height: 60px;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: #fff8e7;
   font-family: var(--head);
-  font-size: 40px;
-  letter-spacing: 0.3em;
-  text-align: center;
+  font-size: 34px;
+}
+.defuse-code span.filled {
+  background: #ffd166;
+}
+.defuse-other .defuse-code span {
+  height: 40px;
+  font-size: 22px;
+}
+.defuse-keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.defuse-keys .btn {
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 4px;
+  touch-action: manipulation;
 }
 
 /* ---------- 一斉あっちむいてホイ ---------- */
-.hoi-pad {
+.hoi-icon {
+  width: 60px;
+  height: 60px;
+  flex: none;
+}
+.hoi-stage {
   min-height: 220px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  touch-action: none;
-  user-select: none;
   background: var(--paper-dark);
 }
-.hoi-pad.go {
+.hoi-stage.go {
   background: var(--yellow);
 }
-.hoi-arrow {
+.hoi-stage .hoi-icon {
+  width: 130px;
+  height: 130px;
+}
+.hoi .ng-row .hoi-icon {
+  margin: -4px 0 -4px auto;
+}
+/* Two columns, so everyone fits on the screen while the result shows. */
+.hoi-many {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.hoi-many .ng-row {
+  min-width: 0;
+  padding: 8px 10px;
+}
+.hoi-many .ng-row .who {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.hoi-many .hoi-icon {
+  width: 44px;
+  height: 44px;
+}
+.hoi-past .hoi-icon {
+  width: 28px;
+  height: 28px;
+  vertical-align: middle;
+}
+.hoi-center {
+  grid-area: mid;
+  align-self: center;
+  text-align: center;
   font-family: var(--head);
-  font-size: 110px;
-  line-height: 1;
+  font-size: 34px;
 }
 .hoi-cross {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  grid-template-areas: ". up ." "left . right" ". down .";
+  grid-template-areas: ". up ." "left mid right" ". down .";
   gap: 8px;
 }
 .hoi-cross .btn {
-  font-size: 30px;
-  min-height: 60px;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+}
+.hoi-cross .btn.selected {
+  background: var(--yellow);
 }
 .hoi-up { grid-area: up; }
 .hoi-down { grid-area: down; }
@@ -3199,9 +3571,6 @@ button.pcard {
   width: 60px;
   height: 86px;
 }
-.baba-stage .hand.mixed {
-  animation: baba-mix 0.35s ease-in-out;
-}
 .baba-own {
   display: flex;
 }
@@ -3281,14 +3650,6 @@ button.pcard {
 .chip.baba-to {
   background: var(--mint);
 }
-@keyframes baba-mix {
-  25% {
-    transform: translateX(-10px) rotate(-2deg);
-  }
-  75% {
-    transform: translateX(10px) rotate(2deg);
-  }
-}
 @keyframes baba-slide {
   from {
     transform: translate(-130px, -10px) rotate(-14deg) scale(0.6);
@@ -3319,7 +3680,6 @@ button.pcard {
 @media (prefers-reduced-motion: reduce) {
   .baba-drawn,
   .baba-drawn .pcard,
-  .baba-stage .hand.mixed,
   .baba-match {
     animation: none !important;
   }
@@ -3782,4 +4142,22 @@ button.ng-row.pick {
   .umi-pop {
     animation: none;
   }
+}
+
+/* 王様ゲーム: 指名する番号 */
+.king-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+.king-numbers .btn {
+  min-height: 60px;
+  padding: 0;
+  font-size: 26px;
+}
+.king-numbers .btn.on {
+  background: var(--yellow);
+  transform: translate(3px, 3px);
+  box-shadow: none;
 }

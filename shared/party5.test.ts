@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
-import { APPROX_QUESTIONS, KING_COMMANDS, makeStroopQuestion } from "./party5";
+import { APPROX_QUESTIONS, KING_COMMANDS, fillCommand, kingSlots, makeStroopQuestion, relayTilt, TILT_LIMIT_MS, TILT_MIN_RADIUS, tiltRadius } from "./party5";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
 let now = 1000;
@@ -31,16 +31,29 @@ describe("王様ゲーム", () => {
     expect(publicView(s, o).game!.king!.numbers).toEqual({ [o]: k.numbers[o] });
     expect(publicView(s, o).game!.king!.draft).toBe("");
     expect(publicView(s, k.king).game!.king!.draft).toBe(k.draft);
-    expect(k.draft).not.toMatch(/\{a\}|\{b\}/);
-    expect(() => send(s, o, { type: "kingAnnounce" })).toThrow();
-    s = send(s, k.king, { type: "kingAnnounce" });
-    expect(publicView(s, o).game!.king!.command).toBe(k.draft);
+    const picks = [3, 1].slice(0, kingSlots(k.draft));
+    expect(() => send(s, o, { type: "kingAnnounce", picks })).toThrow();
+    s = send(s, k.king, { type: "kingAnnounce", picks });
+    expect(publicView(s, o).game!.king!.command).toBe(fillCommand(k.draft, picks));
     const before = s.game!.king!.king;
     s = send(s, o, { type: "kingNext" });
     expect(s.game!.king!.king).not.toBe(before);
     expect(s.game!.king!.round).toBe(2);
     expect(s.game!.king!.command).toBeNull();
     expect(KING_COMMANDS.length).toBeGreaterThanOrEqual(30);
+  });
+
+  it("the king names the numbers, in order; missing, repeated or unheld numbers are refused", () => {
+    const s = started(four, { game: "king", config: {} });
+    const k = s.game!.king!;
+    k.draft = "{a}番が{b}番を全力でほめる";
+    for (const picks of [[], [1], [1, 1], [1, 4], [0, 2], [1, 2, 3]]) {
+      expect(() => send(s, k.king, { type: "kingAnnounce", picks })).toThrow("指名する番号");
+    }
+    expect(send(s, k.king, { type: "kingAnnounce", picks: [3, 1] }).game!.king!.command).toBe("3番が1番を全力でほめる");
+    k.draft = "{a}番が変顔を5秒キープ";
+    expect(() => send(s, k.king, { type: "kingAnnounce", picks: [1, 2] })).toThrow("指名する番号");
+    expect(send(s, k.king, { type: "kingAnnounce", picks: [2] }).game!.king!.command).toBe("2番が変顔を5秒キープ");
   });
 });
 
@@ -192,6 +205,35 @@ describe("傾けバランス", () => {
     expect(s.phase).toBe("result");
     expect(s.game!.result!.losers).toEqual(["c"]);
     expect(s.game!.result!.winners.sort()).toEqual(["a", "b"]);
+  });
+});
+
+describe("傾けバランス: 観戦と円の大きさ", () => {
+  it("shows a ball only to those who aren't balancing, and only while its owner still is", () => {
+    let s = started(["a", "b", "c", "d"], { game: "tilt", config: {} });
+    const pos = { x: 0.5, y: -3, wind: 1 };
+    expect(relayTilt(s, "a", pos)).toBeNull(); // not started yet
+    s = send(s, "a", { type: "tiltGo" });
+    now = s.game!.tilt!.startAt + 1000;
+    expect(relayTilt(s, "a", pos)!.to).toEqual([]);
+    s = send(s, "b", { type: "tiltFall" });
+    s = send(s, "late", { type: "join", playerId: "late", name: "late" });
+    expect(relayTilt(s, "a", pos)).toEqual({ to: ["b", "late"], pos: { x: 0.5, y: -1, wind: 1 } });
+    expect(relayTilt(s, "b", pos)).toBeNull();
+    expect(relayTilt(s, "late", pos)).toBeNull();
+    expect(relayTilt(s, "a", { ...pos, x: "1" as unknown as number })).toBeNull();
+    s = send(s, "c", { type: "tiltFall" });
+    s = send(s, "d", { type: "tiltFall" });
+    expect(s.phase).toBe("result");
+    expect(relayTilt(s, "a", pos)).toBeNull();
+  });
+
+  it("shrinks the circle from full size to the minimum by the time limit", () => {
+    expect(tiltRadius(-1000)).toBe(1);
+    expect(tiltRadius(5000)).toBe(1);
+    expect(tiltRadius(30_000)).toBeLessThan(tiltRadius(20_000));
+    expect(tiltRadius(TILT_LIMIT_MS)).toBeCloseTo(TILT_MIN_RADIUS);
+    expect(tiltRadius(TILT_LIMIT_MS + 9999)).toBeCloseTo(TILT_MIN_RADIUS);
   });
 });
 

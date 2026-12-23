@@ -77,18 +77,16 @@ export function startBaba(players: string[], rand: Rand): BabaState {
   for (const id of order) hands[id] = shuffle(dropPairs(hands[id]), rand);
   const finished = order.filter((id) => hands[id].length === 0);
   const turn = order.find((id) => !finished.includes(id)) ?? order[0];
-  return { order, hands, turn, finished, aim: null, mixes: 0, draws: 0, showUntil: 0, last: null };
+  return { order, hands, turn, finished, aim: null, draws: 0, showUntil: 0, last: null };
 }
 
 export function babaTarget(b: BabaState): string {
   return nextActive([...b.order].reverse(), b.turn, b.finished);
 }
 
-/** A hand was rearranged. If it is the one being drawn from, the drawer has to choose again. */
-export function babaMixed(b: BabaState, id: string) {
-  if (id !== babaTarget(b)) return;
-  b.aim = null;
-  b.mixes = (b.mixes ?? 0) + 1;
+/** While one of their cards is lifted, whoever is being drawn from can't touch their hand. */
+export function babaLocked(b: BabaState, id: string): boolean {
+  return b.aim != null && id === babaTarget(b);
 }
 
 export function babaActive(b: BabaState): string[] {
@@ -112,7 +110,6 @@ export function drawBaba(b: BabaState, index: number, now: number, rand: Rand) {
   b.finished.push(...out);
   b.last = { from, to, card, match, out, index, of };
   b.aim = null;
-  b.mixes = 0;
   b.draws = (b.draws ?? 0) + 1;
   // A bit shorter than the scene on the phones, so a tap right after it is never refused.
   b.showUntil = now + babaSceneMs(b.last) - 500;

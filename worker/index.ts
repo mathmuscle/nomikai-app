@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { applyMessage, newRoom, publicView, RoomError } from "../shared/room";
+import { relayTilt } from "../shared/party5";
 import type { ClientMessage, RoomState, ServerMessage } from "../shared/types";
 
 interface Env {
@@ -121,6 +122,20 @@ export class Room extends DurableObject<Env> {
     try {
       msg = JSON.parse(typeof raw === "string" ? raw : new TextDecoder().decode(raw));
     } catch {
+      return;
+    }
+    // Sent many times a second: pass it on without saving or resending the whole room.
+    if (msg.type === "tiltPos") {
+      const relay = relayTilt(this.state, playerId, msg);
+      if (!relay) return;
+      const out = JSON.stringify({ type: "tiltPos", id: playerId, ...relay.pos } satisfies ServerMessage);
+      for (const id of relay.to) {
+        for (const other of this.ctx.getWebSockets(id)) {
+          try {
+            other.send(out);
+          } catch {}
+        }
+      }
       return;
     }
     // Let the room logic see who is connected right now (offline players sit the next game out).

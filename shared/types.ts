@@ -14,6 +14,8 @@ export interface PlayerStats {
   played: number;
   wins: number;
   losses: number;
+  /** How many times each game was played. Missing in rooms made before this was counted. */
+  games?: Partial<Record<GameType, number>>;
 }
 
 export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "metsu" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame";
@@ -465,7 +467,7 @@ export interface KingState {
   king: string;
   /** Everyone but the king gets a secret number. Phones see only their own. */
   numbers: Record<string, number>;
-  /** The suggested command; only the king sees it until announced. */
+  /** The suggested command with {a} / {b} where the king's picks go; only the king sees it until announced. */
   draft: string;
   /** The command the king announced this round. */
   command: string | null;
@@ -488,6 +490,12 @@ export interface NyokkiState {
 }
 
 // ---- 傾けバランス ----
+/** Ball position (the edge of the full-size circle is 1) and the direction the wind blows toward, in radians. */
+export interface TiltPos {
+  x: number;
+  y: number;
+  wind: number;
+}
 export interface TiltState {
   /** ready: everyone taps 準備OK (and allows the tilt sensor). play: countdown then balancing. */
   stage: "ready" | "play";
@@ -657,6 +665,8 @@ export interface MetsuState {
 
 // ---- 罰ゲームすごろく ----
 export interface SugoState {
+  /** This game's board, スタート to ゴール！. Missing in rooms made before boards were random. */
+  squares?: string[];
   order: string[];
   turn: number;
   pos: Record<string, number>;
@@ -668,28 +678,58 @@ export interface SugoState {
 }
 
 // ---- 爆弾解除 ----
-export interface DefuseState {
+export interface DefuseConfig {
+  mode: Mode;
+}
+export interface DefuseBomb {
+  /** null in 全員で協力. */
+  team: Team | null;
+  members: string[];
   /** Hidden from phones until the end. */
   code: string;
   /** Each phone sees only its own hints. */
   hints: Record<string, string[]>;
+  /** The number being typed. All members type into the same one, and every phone sees it. */
+  draft: string;
+  /** Who touched the draft last. */
+  draftBy: string | null;
   guesses: { id: string; code: string; hit: number }[];
-  endsAt: number;
   solved: boolean;
+}
+export interface DefuseState {
+  /** One shared bomb, or one per team with its own code and hints. */
+  bombs: DefuseBomb[];
+  endsAt: number;
 }
 
 // ---- 一斉あっちむいてホイ ----
 export type HoiDir = "up" | "down" | "left" | "right";
 export interface HoiState {
+  /** rounds = how many times someone becomes the pointer. */
   config: { rounds: number };
-  index: number;
-  dir: HoiDir;
-  showAt: number;
-  endsAt: number;
-  nextAt: number;
-  answers: Record<string, { dir: HoiDir; ms: number }>;
+  round: number;
+  /** Counts every ホイ in the game. */
+  turn: number;
+  pointer: string;
+  /** Still in this round (without the pointer). Those hit this time leave when the next ホイ starts. */
+  alive: string[];
+  /** Others' picks are hidden until revealed. */
+  answers: Record<string, HoiDir>;
+  /** Who hasn't picked yet. Filled in for each phone only. */
+  waiting?: string[];
   revealed: boolean;
-  fails: Record<string, number>;
+  /** Time limit for picking. */
+  endsAt: number;
+  /** When the phones show 「ホイ！」 after everyone has picked. */
+  showAt: number;
+  nextAt: number;
+  /** Hit by this ホイ. */
+  outs: string[];
+  /** Who points next, once this round is decided. */
+  next: string | null;
+  /** Where the pointer pointed earlier in this round. */
+  past: HoiDir[];
+  scores: Record<string, number>;
 }
 
 // ---- ババ抜き ----
@@ -701,8 +741,6 @@ export interface BabaState {
   turn: string;
   /** The card (position in the target's hand) the drawer has lifted. Everyone sees it. */
   aim: number | null;
-  /** How many times the hand being drawn from was rearranged this turn. */
-  mixes: number;
   finished: string[];
   /** How many cards have been drawn; phones play the draw scene each time it goes up. */
   draws: number;
@@ -1004,7 +1042,7 @@ export type GameSpec =
   | { game: "maru"; config: Record<string, never> }
   | { game: "metsu"; config: Record<string, never> }
   | { game: "sugo"; config: Record<string, never> }
-  | { game: "defuse"; config: Record<string, never> }
+  | { game: "defuse"; config: DefuseConfig }
   | { game: "hoi"; config: { rounds: number } }
   | { game: "baba"; config: Record<string, never> }
   | { game: "nana"; config: Record<string, never> }
@@ -1110,7 +1148,7 @@ export type ClientMessage =
   | { type: "chinchiroRoll" }
   | { type: "chinchiroNext" }
   | { type: "kingReroll" }
-  | { type: "kingAnnounce" }
+  | { type: "kingAnnounce"; picks: number[] }
   | { type: "kingNext" }
   | { type: "relayPass" }
   | { type: "nyokkiResult"; losers: string[] }
@@ -1122,6 +1160,8 @@ export type ClientMessage =
   | { type: "tiltReady" }
   | { type: "tiltGo" }
   | { type: "tiltFall" }
+  /** Where the ball is, for those watching. Passed straight on by the server, never stored. */
+  | ({ type: "tiltPos" } & TiltPos)
   | { type: "bananaNext" }
   | { type: "stroopAnswer"; choice: string }
   | { type: "numtouchDone"; misses: number }
@@ -1138,12 +1178,15 @@ export type ClientMessage =
   | { type: "metsuGuess"; guesses: Record<string, string> }
   | { type: "sugoRoll" }
   | { type: "sugoDone" }
+  /** One press on the shared keypad: a digit, or erasing the last digit or all of them. */
+  | { type: "defuseKey"; key: string }
+  /** `code` is the number the sender saw, so a press that crosses with someone else's edit doesn't use up a try. */
   | { type: "defuseGuess"; code: string }
   | { type: "hoiAnswer"; dir: HoiDir }
   | { type: "babaDraw"; index: number }
   | { type: "babaShuffle" }
-  /** The drawer lifts a card (to tease) before drawing it. */
-  | { type: "babaAim"; index: number }
+  /** The drawer lifts a card (to tease) before drawing it, or puts it back (null). */
+  | { type: "babaAim"; index: number | null }
   /** Swaps two cards in your own hand. */
   | { type: "babaSwap"; a: string; b: string }
   | { type: "babaEnd" }
@@ -1171,6 +1214,7 @@ export type ClientMessage =
 
 export type ServerMessage =
   | { type: "state"; state: RoomState }
+  | ({ type: "tiltPos"; id: string } & TiltPos)
   | { type: "error"; message: string };
 
 export const MAX_PLAYERS = 12;
