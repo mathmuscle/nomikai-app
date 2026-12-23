@@ -52,6 +52,7 @@ import {
   NUMBER_MIN,
   NUMBER_MINUTE_CHOICES,
   QUIZ_MIN,
+  QUIZ_COUNTDOWN_MS,
   QUIZ_QUESTION_CHOICES,
   scoreQuestion,
   startGesture,
@@ -88,6 +89,7 @@ import {
   TEL_SECOND_CHOICES,
 } from "./party3";
 import {
+  CHICKEN_END_MS,
   CHICKEN_MIN,
   fitKuji,
   judgeChicken,
@@ -210,7 +212,12 @@ import {
   ATO_QUESTION_CHOICES,
   DARUMA_GOAL,
   DARUMA_MIN,
+  dropLateStack,
   dropStack,
+  judgeStack,
+  judgeStackRace,
+  stackRaceDone,
+  startStackRace,
   flipMemory,
   judgeDaruma,
   MEMORY_MIN,
@@ -227,7 +234,6 @@ import {
   slotTotal,
   STACK_MIN,
   stackHolder,
-  stackX,
   startAto,
   startDaruma,
   startMemory,
@@ -238,6 +244,7 @@ import {
   judgeNumTouch,
   nextStroop,
   NUMTOUCH_MIN,
+  NUMTOUCH_MISS_MS,
   revealStroop,
   startNumTouch,
   startStroop,
@@ -264,6 +271,20 @@ import {
   unuboreOrder,
   startRelay,
 } from "./party5";
+import {
+  autoUmigame,
+  judgeUmigame,
+  LAST_NEST,
+  moveUmigame,
+  pickTurtle,
+  rollUmigame,
+  startUmigame,
+  UMIGAME_MAX,
+  UMIGAME_MIN,
+  umigameActor,
+  umigameOver,
+  umigameTurn,
+} from "./umigame";
 import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, Team } from "./types";
 import { MAX_PLAYERS, NAME_MAX } from "./types";
 
@@ -648,6 +669,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const q = g.quiz!;
       requireParticipant(g, playerId);
       if (q.revealed) throw new RoomError("この問題は締め切りました");
+      if (ctx.now < q.askedAt) throw new RoomError("まだ始まっていません");
       if (q.answers[playerId]) return s; // first answer counts
       const choice = Math.round(Number(msg.choice));
       if (!(choice >= 0 && choice < q.questions[q.index].choices.length)) throw new RoomError("答えが正しくありません");
@@ -660,6 +682,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const g = playing(s, "quiz");
       const q = g.quiz!;
       requireParticipant(g, playerId);
+      if (ctx.now < q.askedAt) return s; // someone else already tapped 次の問題へ
       if (!q.revealed) {
         revealQuiz(g);
         return s;
@@ -671,7 +694,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       q.index++;
       q.answers = {};
       q.revealed = false;
-      q.askedAt = ctx.now;
+      q.askedAt = ctx.now + QUIZ_COUNTDOWN_MS;
       return s;
     }
 
@@ -840,7 +863,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (s.phase !== "playing" || !g) return s;
       if (g.hilo && g.hilo.stage === "guess" && ctx.now >= g.hilo.endsAt) resolveHilo(g.hilo, null, ctx.rand);
       if (g.janken && g.janken.stage === "pick" && ctx.now >= g.janken.endsAt) resolveJanken(g.janken, ctx.rand);
-      if (g.chicken && ctx.now >= g.chicken.bustAt) finishRound(s, ctx);
+      if (g.chicken && ctx.now >= g.chicken.startsAt + CHICKEN_END_MS) finishRound(s, ctx);
       if (g.relay && ctx.now >= g.relay.explodesAt) finishRound(s, ctx);
       if (g.tilt && g.tilt.stage === "play" && ctx.now >= g.tilt.endsAt) finishRound(s, ctx);
       if (g.numtouch && ctx.now >= g.numtouch.endsAt) finishRound(s, ctx);
@@ -863,11 +886,10 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         passDoubtWindow(g.doubt);
         if (g.doubt.winner) finishRound(s, ctx);
       }
-      if (g.stack && !g.stack.collapsed && ctx.now >= g.stack.turnEndsAt) {
-        // Time's up: the block drops wherever it is.
-        const st = g.stack;
-        const top = st.blocks[st.blocks.length - 1];
-        if (dropStack(st, stackX(ctx.now - st.turnStartAt, top.w, st.periodMs), ctx.now)) finishRound(s, ctx);
+      if (g.stack && dropLateStack(g.stack, ctx.now)) finishRound(s, ctx);
+      if (g.stackRace) {
+        for (const { tower } of g.stackRace.towers) if (!stackRaceDone(g.stackRace)) dropLateStack(tower, ctx.now);
+        if (stackRaceDone(g.stackRace)) finishRound(s, ctx);
       }
       if (g.memory) {
         const m = g.memory;
@@ -903,7 +925,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const c = g.chicken!;
       if (ctx.now < c.startsAt) throw new RoomError("まだ始まっていません");
       if (c.stops[playerId] !== undefined) return s;
-      if (ctx.now >= c.bustAt) {
+      if (ctx.now >= c.startsAt + CHICKEN_END_MS) {
         finishRound(s, ctx);
         return s;
       }
@@ -1229,7 +1251,11 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       requireParticipant(g, playerId);
       const n = g.numtouch!;
       if (ctx.now < n.startAt || n.times[playerId] !== undefined) return s;
-      if (ctx.now <= n.endsAt) n.times[playerId] = ctx.now - n.startAt;
+      if (ctx.now <= n.endsAt) {
+        const misses = Number.isInteger(msg.misses) && msg.misses > 0 ? msg.misses : 0;
+        n.misses[playerId] = misses;
+        n.times[playerId] = ctx.now - n.startAt + misses * NUMTOUCH_MISS_MS;
+      }
       if (ctx.now > n.endsAt || g.participants.every((id) => n.times[id] !== undefined)) finishRound(s, ctx);
       return s;
     }
@@ -1237,13 +1263,15 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     case "stackDrop": {
       if (s.phase !== "playing") return s;
       const g = playing(s, "stack");
-      const st = g.stack!;
+      const st = g.stack ?? g.stackRace!.towers.find((t) => t.tower.order.includes(playerId))?.tower;
+      if (!st) throw new RoomError("このゲームには参加していません");
       if (st.collapsed) return s;
       if (stackHolder(st) !== playerId) throw new RoomError("あなたの番ではありません");
       if (ctx.now < st.turnStartAt) return s;
       const x = Number(msg.x);
       if (!Number.isFinite(x)) throw new RoomError("もう一度タップしてください");
-      if (dropStack(st, x, ctx.now)) finishRound(s, ctx);
+      const collapsed = dropStack(st, x, ctx.now);
+      if (g.stackRace ? stackRaceDone(g.stackRace) : collapsed) finishRound(s, ctx);
       return s;
     }
 
@@ -1392,6 +1420,45 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (su.stage !== "task") return s;
       if (sugoOver(su)) finishRound(s, ctx);
       else nextSugo(su);
+      return s;
+    }
+
+    case "umigamePick": {
+      const g = playing(s, "umigame");
+      const u = g.umigame!;
+      if (msg.step !== u.step) return s; // a double tap, or someone already moved things along
+      if (umigameTurn(u) !== playerId) throw new RoomError("あなたの番ではありません");
+      if (!pickTurtle(u, msg.turtle)) throw new RoomError("そのカメは選べません");
+      return s;
+    }
+
+    case "umigameRoll":
+    case "umigameStop": {
+      const g = playing(s, "umigame");
+      const u = g.umigame!;
+      if (msg.step !== u.step || !u.active) return s;
+      if (umigameActor(u) !== playerId) throw new RoomError("今はあなたが決める番ではありません");
+      if (msg.type === "umigameRoll") rollUmigame(u, ctx.rand);
+      else if (u.dice.length === 0) throw new RoomError("先にサイコロを振ってください");
+      else moveUmigame(u);
+      return s;
+    }
+
+    case "umigameAuto": {
+      const g = playing(s, "umigame");
+      requireParticipant(g, playerId);
+      const u = g.umigame!;
+      if (msg.step !== u.step || umigameOver(u)) return s;
+      autoUmigame(u, ctx.rand);
+      return s;
+    }
+
+    case "umigameFinish": {
+      if (s.phase !== "playing") return s; // someone else tapped it first
+      const g = playing(s, "umigame");
+      requireParticipant(g, playerId);
+      if (!umigameOver(g.umigame!)) throw new RoomError("まだレースの途中です");
+      finishRound(s, ctx);
       return s;
     }
 
@@ -1651,7 +1718,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         revealApprox(g.approx, g.participants);
         return s;
       }
-      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth || g.king || g.relay || g.nyokki || g.unubore || g.approx || g.tilt || g.banana || g.stroop || g.numtouch || g.stack || g.slot || g.daruma || g.ato || g.memory || g.bingo || g.maru || g.metsu || g.sugo || g.defuse || g.hoi || g.baba || g.nana || g.doubt || g.daifugo) {
+      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth || g.king || g.relay || g.nyokki || g.unubore || g.approx || g.tilt || g.banana || g.stroop || g.numtouch || g.stack || g.stackRace || g.slot || g.daruma || g.ato || g.memory || g.bingo || g.maru || g.metsu || g.sugo || g.defuse || g.hoi || g.baba || g.nana || g.doubt || g.daifugo) {
         finishRound(s, ctx);
         return s;
       }
@@ -1836,7 +1903,8 @@ function specOf(g: Game): GameSpec {
   if (g.banana) return { game: "banana", config: {} };
   if (g.stroop) return { game: "stroop", config: g.stroop.config };
   if (g.numtouch) return { game: "numtouch", config: {} };
-  if (g.stack) return { game: "stack", config: {} };
+  if (g.stack) return { game: "stack", config: { mode: g.config.mode } };
+  if (g.stackRace) return { game: "stack", config: { mode: "team", race: true } };
   if (g.slot) return { game: "slot", config: {} };
   if (g.daruma) return { game: "daruma", config: {} };
   if (g.ato) return { game: "ato", config: g.ato.config };
@@ -1851,6 +1919,7 @@ function specOf(g: Game): GameSpec {
   if (g.nana) return { game: "nana", config: {} };
   if (g.doubt) return { game: "doubt", config: {} };
   if (g.daifugo) return { game: "daifugo", config: {} };
+  if (g.umigame) return { game: "umigame", config: g.umigame.config };
   return { game: "timing", config: g.config };
 }
 
@@ -1906,6 +1975,7 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   nana: NANA_MIN,
   doubt: DOUBT_MIN,
   daifugo: DAIFUGO_MIN,
+  umigame: UMIGAME_MIN,
 };
 
 function buildGame(spec: GameSpec): Game {
@@ -1975,7 +2045,8 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "nana") return { ...solo, type: "nana", nana: { order: [], hands: {}, board: [], turn: "", passes: {}, finished: [], busted: [], last: null } };
   if (spec.game === "doubt") return { ...solo, type: "doubt", doubt: startDoubt([], () => 0) };
   if (spec.game === "daifugo") return { ...solo, type: "daifugo", daifugo: { order: [], hands: {}, turn: "", field: null, passed: [], finished: [], last: null } };
-  if (spec.game === "stack") return { ...solo, type: "stack", stack: startStack([], 0, () => 0) };
+  if (spec.game === "umigame")
+    return { ...solo, type: "umigame", umigame: startUmigame({ length: spec.config.length === "full" ? "full" : "short" }, [], () => 0) };
   if (spec.game === "slot") return { ...solo, type: "slot", slot: { spins: {} } };
   if (spec.game === "daruma") return { ...solo, type: "daruma", daruma: startDaruma([], 0, () => 0) };
   if (spec.game === "ato") return { ...solo, type: "ato", ato: startAto(choose(spec.config.questions, ATO_QUESTION_CHOICES, 5), [], 0, () => 0) };
@@ -2001,6 +2072,8 @@ function buildGame(spec: GameSpec): Game {
     return { ...solo, type: "kokon", kokon: { config: { seconds: choose(spec.config.seconds, KOKON_SECOND_CHOICES, 8) }, topic: "", order: [], count: 0, turnEndsAt: 0, loser: null } };
   const mode = spec.config.mode === "team" ? ("team" as const) : ("solo" as const);
   const withMode = { ...base, config: { target: 0, loserCount: 1, mode }, shiritori: null };
+  if (spec.game === "stack" && mode === "team" && spec.config.race === true) return { ...withMode, type: "stack", stackRace: { towers: [] } };
+  if (spec.game === "stack") return { ...withMode, type: "stack", stack: startStack([], 0, () => 0) };
   if (spec.game === "pittari") return { ...withMode, type: "pittari", pittari: { config: { mode }, groups: [], talkers: [] } };
   if (spec.game === "gesture")
     return {
@@ -2029,6 +2102,7 @@ function buildGame(spec: GameSpec): Game {
 function checkPlayers(s: RoomState, g: Game, joined: string[]) {
   const minPlayers = MIN_PLAYERS_BY_GAME[g.type] ?? 2;
   if (joined.length < minPlayers) throw new RoomError(`このゲームは参加者が${minPlayers}人以上必要です`);
+  if (g.type === "umigame" && joined.length > UMIGAME_MAX) throw new RoomError(`このゲームは${UMIGAME_MAX}人までです。見学する人を決めてください`);
   if (g.config.mode === "team") {
     const teamOf = (id: string): Team | null => findPlayer(s, id).team;
     if (joined.some((id) => teamOf(id) === null)) throw new RoomError("チーム戦では、参加者全員がチームAかBに入ってください");
@@ -2089,7 +2163,9 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.nana) g.nana = startNana(joined, ctx.rand);
   if (g.doubt) g.doubt = startDoubt(joined, ctx.rand);
   if (g.daifugo) g.daifugo = startDaifugo(joined, ctx.rand);
-  if (g.stack) g.stack = startStack(joined, ctx.now, ctx.rand);
+  if (g.umigame) g.umigame = startUmigame(g.umigame.config, joined, ctx.rand);
+  if (g.stack) g.stack = startStack(joined, ctx.now, ctx.rand, g.config.mode === "team" ? (id) => findPlayer(s, id).team : undefined);
+  if (g.stackRace) g.stackRace = startStackRace(joined, ctx.now, ctx.rand, (id) => findPlayer(s, id).team);
   if (g.slot) g.slot = { spins: {} };
   if (g.daruma) g.daruma = startDaruma(joined, ctx.now, ctx.rand);
   if (g.ato) g.ato = startAto(g.ato.config.questions, joined, ctx.now, ctx.rand);
@@ -2175,8 +2251,12 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], ...doubtJudge(g.doubt, g.participants) }
                     : g.daifugo
                     ? { rows: [], winners: daifugoRanking(g.daifugo).slice(0, 1), losers: daifugoRanking(g.daifugo).slice(-1) }
+                    : g.umigame
+                    ? { rows: [], ...judgeUmigame(g.umigame, g.participants) }
                     : g.stack
-                    ? { rows: [], winners: [], losers: g.stack.collapsed ? [g.stack.collapsed.id] : [] }
+                    ? { rows: [], ...judgeStack(g.stack) }
+                    : g.stackRace
+                    ? { rows: [], ...judgeStackRace(g.stackRace) }
                     : g.slot
                     ? { rows: [], ...judgeScores(Object.fromEntries(g.participants.map((id) => [id, slotTotal(g.slot!.spins[id])])), g.participants) }
                     : g.daruma
@@ -2255,6 +2335,11 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
         })),
       },
     };
+  }
+  if (playingNow && g.umigame) {
+    // Only the next egg card is face up. The last nest is always 7.
+    const u = g.umigame;
+    game = { ...g, umigame: { ...u, deck: u.deck.map((v, i) => (i === 0 ? v : i === u.deck.length - 1 ? LAST_NEST : 0)) } };
   }
   if (playingNow && g.bomb) game = { ...g, bomb: { ...g.bomb, bomb: null } };
   if (playingNow && g.wordwolf) {

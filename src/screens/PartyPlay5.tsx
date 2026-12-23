@@ -7,7 +7,7 @@ import { nameOf } from "./common";
 import { Watching } from "./PartyPlay";
 import { Scoreboard, useMsLeft } from "./PartyPlay3";
 import { useTimeUp } from "./PartyPlay4";
-import { NUMTOUCH_COUNT, STROOP_COLORS } from "../../shared/party5";
+import { NUMTOUCH_COUNT, NUMTOUCH_MISS_MS, STROOP_COLORS } from "../../shared/party5";
 import { playCymbal, playOut, playSuccess, playTap } from "../sound";
 
 const colorOf = (id: string) => STROOP_COLORS.find((c) => c.id === id);
@@ -806,13 +806,16 @@ export function NumTouchPlay({ state, me, send }: RoomProps) {
   const toEnd = useMsLeft(n.endsAt);
   const [next, setNext] = useState(1);
   const [miss, setMiss] = useState<number | null>(null);
+  const [misses, setMisses] = useState(0);
   const myTime = n.times[me];
   useTimeUp(Math.ceil(toEnd / 1000), toStart === 0, send);
 
   const touch = (k: number) => {
     if (toStart > 0 || next > NUMTOUCH_COUNT) return;
+    if (k < next) return; // a double tap on a finished number is not a mistake
     if (k !== next) {
       setMiss(k);
+      setMisses(misses + 1);
       playOut();
       window.setTimeout(() => setMiss(null), 300);
       return;
@@ -820,7 +823,7 @@ export function NumTouchPlay({ state, me, send }: RoomProps) {
     playTap();
     if (k === NUMTOUCH_COUNT) {
       playSuccess();
-      send({ type: "numtouchDone" });
+      send({ type: "numtouchDone", misses });
     }
     setNext(k + 1);
   };
@@ -851,9 +854,14 @@ export function NumTouchPlay({ state, me, send }: RoomProps) {
           ))}
         </div>
       )}
+      {playing && misses > 0 && (
+        <p className="numtouch-miss" key={misses}>
+          ミス{misses}回 <strong>+{(misses * NUMTOUCH_MISS_MS) / 1000}秒</strong>
+        </p>
+      )}
       {myTime !== undefined && <p className="summary">あなたのタイム {(myTime / 1000).toFixed(2)}秒</p>}
       <p className="hint">
-        ゴールした人 {finished} / {g.participants.length}人・1から{NUMTOUCH_COUNT}まで順番にタッチ。一番速い人の勝ち、一番遅い人の負け。
+        ゴールした人 {finished} / {g.participants.length}人・1から{NUMTOUCH_COUNT}まで順番にタッチ。間違えるたびに+1秒。一番速い人の勝ち、一番遅い人の負け。
       </p>
     </main>
   );
@@ -871,7 +879,7 @@ export function NumTouchResult(props: RoomProps) {
         <li key={id} className={`${r.winners.includes(id) ? "winner" : ""} ${r.losers.includes(id) ? "loser" : ""} ${id === me ? "me" : ""}`}>
           <span className="rank">{i + 1}</span>
           <span className="who">
-            {nameOf(state, id)} <small className="note">{t(id) === Infinity ? "時間切れ" : `${(t(id) / 1000).toFixed(2)}秒`}</small>
+            {nameOf(state, id)} <small className="note">{t(id) === Infinity ? "時間切れ" : `${(t(id) / 1000).toFixed(2)}秒${n.misses[id] ? `（ミス${n.misses[id]}回 +${(n.misses[id] * NUMTOUCH_MISS_MS) / 1000}秒こみ）` : ""}`}</small>
           </span>
           {r.winners.includes(id) && <span className="mark win">勝ち</span>}
           {r.losers.includes(id) && <span className="mark lose">負け</span>}

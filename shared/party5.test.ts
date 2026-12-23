@@ -227,14 +227,33 @@ describe("数字タッチ", () => {
     const n = s.game!.numtouch!;
     expect([...n.layout].sort((x, y) => x - y)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
     now = n.startAt + 12000;
-    s = send(s, "b", { type: "numtouchDone" });
+    s = send(s, "b", { type: "numtouchDone", misses: 0 });
     now = n.startAt + 15000;
-    s = send(s, "a", { type: "numtouchDone" });
+    s = send(s, "a", { type: "numtouchDone", misses: 0 });
     expect(s.phase).toBe("playing");
     now = n.endsAt + 1;
     s = send(s, "a", { type: "roundTimeUp" });
     expect(s.phase).toBe("result");
     expect(s.game!.result!.winners).toEqual(["b"]);
     expect(s.game!.result!.losers).toEqual(["c"]);
+  });
+  it("adds a second to the time for every wrong number", () => {
+    let s = started(["a", "b"], { game: "numtouch", config: {} });
+    const n = s.game!.numtouch!;
+    now = n.startAt + 12000;
+    s = send(s, "a", { type: "numtouchDone", misses: 3 });
+    now = n.startAt + 14000;
+    s = send(s, "b", { type: "numtouchDone", misses: 0 });
+    expect(s.game!.numtouch!.times).toEqual({ a: 15000, b: 14000 });
+    expect(s.game!.numtouch!.misses).toEqual({ a: 3, b: 0 });
+    expect(s.game!.result!.winners).toEqual(["b"]);
+    expect(s.game!.result!.losers).toEqual(["a"]);
+  });
+
+  it("ignores a miss count that is not a sensible number", () => {
+    let s = started(["a", "b"], { game: "numtouch", config: {} });
+    now = s.game!.numtouch!.startAt + 12000;
+    s = send(s, "a", { type: "numtouchDone", misses: -5 });
+    expect(s.game!.numtouch!.times).toEqual({ a: 12000 });
   });
 });

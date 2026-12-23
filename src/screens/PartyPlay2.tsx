@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
 import { clock, useSecondsLeft, Watching } from "./PartyPlay";
-import { gestureScores, kokonTurn } from "../../shared/party2";
-import { playCymbal, playOut, playSuccess } from "../sound";
-import type { RoomState } from "../../shared/types";
+import { gestureScores, kokonTurn, QUIZ_COUNTDOWN_MS } from "../../shared/party2";
+import { playCymbal, playOut, playSuccess, playTap } from "../sound";
+import type { QuizState, RoomState } from "../../shared/types";
 
 // ---------------- 価値観ナンバー ----------------
 
@@ -255,6 +255,39 @@ function GestureScores({ state }: { state: RoomState }) {
 
 // ---------------- 早押しクイズ ----------------
 
+/**
+ * Seconds left in the countdown before this question (0 = show the question).
+ * Timed on this phone from the moment the question arrives, so phones whose clocks are off
+ * still count exactly 3 seconds. A phone that joins midway uses the server's time instead.
+ */
+function useQuizCountdown(q: QuizState): number {
+  const [timer, setTimer] = useState(() => ({
+    index: q.index,
+    until: Math.min(q.askedAt, Date.now() + QUIZ_COUNTDOWN_MS),
+  }));
+  const [now, setNow] = useState(Date.now());
+  let current = timer;
+  if (timer.index !== q.index) {
+    const t = Date.now();
+    current = { index: q.index, until: t + QUIZ_COUNTDOWN_MS };
+    setTimer(current);
+    setNow(t);
+  }
+  // No countdown before the first question. If someone has already answered, this phone came
+  // back late, so show the question at once.
+  const started = q.index === 0 || q.revealed || Object.keys(q.answers).length > 0;
+  const left = started ? 0 : Math.max(0, Math.ceil((current.until - now) / 1000));
+  useEffect(() => {
+    if (left === 0) return;
+    const t = setInterval(() => setNow(Date.now()), 50);
+    return () => clearInterval(t);
+  }, [left === 0]);
+  useEffect(() => {
+    if (left > 0) playTap();
+  }, [left]);
+  return left;
+}
+
 export function QuizPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const q = g.quiz!;
@@ -268,6 +301,7 @@ export function QuizPlay({ state, me, send }: RoomProps) {
         .sort((a, b) => a[1].ms - b[1].ms)[0]
     : undefined;
   const isLast = q.index + 1 >= q.config.questions;
+  const countdown = useQuizCountdown(q);
 
   // When the answer is shown: a fanfare if you got it, a buzzer if you missed.
   useEffect(() => {
@@ -277,6 +311,19 @@ export function QuizPlay({ state, me, send }: RoomProps) {
     else playOut();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q.revealed, q.index]);
+
+  if (countdown > 0)
+    return (
+      <main className="page quiz">
+        <div className="mash-zone">
+          <span className="mash-label">
+            第{q.index + 1}問／全{q.config.questions}問
+          </span>
+          <span className="mash-big">{countdown}</span>
+          <span className="mash-label">早押しの準備！</span>
+        </div>
+      </main>
+    );
 
   return (
     <main className="page quiz">

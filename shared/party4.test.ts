@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
-import { chickenValue, fitKuji, judgePoker, judgeStealth, winningHands } from "./party4";
+import { CHICKEN_END_MS, fitKuji, judgeChicken, judgePoker, judgeStealth, winningHands } from "./party4";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
 let now = 1000;
@@ -229,36 +229,60 @@ describe("ぴったり合計", () => {
 });
 
 describe("チキンレース", () => {
-  it("biggest stop wins, anyone still going at the limit is out, the limit stays hidden", () => {
-    r = 0.5; // limit = 4000 + 8000 = 12000ms after the start
+  // r = 0.5 puts the hidden limit 12000ms after the start, where the number is 192.
+  const at = (ms: number) => 4000 + ms;
+  const stop = (s: RoomState, id: string, ms: number) => {
+    now = at(ms);
+    return send(s, id, { type: "chickenStop" });
+  };
+
+  it("keeps the limit and the other players' stops hidden while playing", () => {
+    r = 0.5;
     let s = started(["a", "b", "c"], { game: "chicken", config: {} });
     expect(publicView(s, "a").game!.chicken!.bustAt).toBe(0);
     expect(() => send(s, "a", { type: "chickenStop" })).toThrow();
-    now = 4000 + 5000;
-    s = send(s, "a", { type: "chickenStop" });
-    now = 4000 + 10000;
-    s = send(s, "b", { type: "chickenStop" });
-    expect(s.game!.chicken!.stops).toEqual({ a: 5000, b: 10000 });
-    // Nobody can tell whether the others stopped.
+    s = stop(s, "a", 5000);
+    s = stop(s, "b", 10000);
     expect(publicView(s, "a").game!.chicken!.stops).toEqual({ a: 5000 });
     expect(publicView(s, "c").game!.chicken!.stops).toEqual({});
-    now = 4000 + 12000;
-    s = send(s, "a", { type: "roundTimeUp" });
-    expect(s.phase).toBe("result");
-    expect(s.game!.result!.winners).toEqual(["b"]);
-    expect(s.game!.result!.losers).toEqual(["c"]);
-    expect(chickenValue(10000)).toBe(140);
   });
 
-  it("when nobody busts, the smallest stop loses", () => {
+  it("carries on past the limit, and going slightly over beats stopping far below", () => {
+    r = 0.5;
+    let s = started(["a", "b", "c"], { game: "chicken", config: {} });
+    s = stop(s, "a", 5000); // 45: 147 under
+    s = stop(s, "b", 10000); // 140: 52 under
+    now = at(12500);
+    s = send(s, "a", { type: "roundTimeUp" });
+    expect(s.phase).toBe("playing");
+    s = stop(s, "c", 13000); // 221: 29 over
+    expect(s.phase).toBe("result");
+    expect(s.game!.result!.winners).toEqual(["c"]);
+    expect(s.game!.result!.losers).toEqual(["a"]);
+  });
+
+  it("going far over loses to stopping a little below", () => {
     r = 0.5;
     let s = started(["a", "b"], { game: "chicken", config: {} });
-    now = 4000 + 2000;
-    s = send(s, "a", { type: "chickenStop" });
-    now = 4000 + 3000;
-    s = send(s, "b", { type: "chickenStop" });
-    expect(s.game!.result!.winners).toEqual(["b"]);
-    expect(s.game!.result!.losers).toEqual(["a"]);
+    s = stop(s, "a", 10000); // 52 under
+    s = stop(s, "b", 16000); // 320: 128 over
+    expect(s.game!.result!.winners).toEqual(["a"]);
+    expect(s.game!.result!.losers).toEqual(["b"]);
+  });
+
+  it("counts anyone who never stops as stopping at the end of the round", () => {
+    r = 0.5;
+    let s = started(["a", "b"], { game: "chicken", config: {} });
+    s = stop(s, "a", 5000);
+    now = at(CHICKEN_END_MS);
+    s = send(s, "a", { type: "roundTimeUp" });
+    expect(s.phase).toBe("result");
+    expect(s.game!.result!.winners).toEqual(["a"]);
+    expect(s.game!.result!.losers).toEqual(["b"]);
+  });
+
+  it("nobody wins or loses when everyone is equally far off", () => {
+    expect(judgeChicken({ startsAt: 0, bustAt: 12000, stops: { a: 10000, b: 10000 } }, ["a", "b"])).toEqual({ winners: [], losers: [] });
   });
 });
 

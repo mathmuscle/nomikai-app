@@ -1,6 +1,7 @@
 // Logic for スマホ積み木, スロット勝負, だるまさんストップ, 後出しジャンケン and みんなで神経衰弱.
+import { fullDeck, rankOf } from "./cards";
 
-import type { AtoState, DarumaState, Hand, MemoryState, StackState } from "./types";
+import type { AtoState, DarumaState, Hand, MemoryState, StackRaceState, StackState, Team } from "./types";
 
 type Rand = () => number;
 
@@ -23,9 +24,12 @@ export const STACK_MIN_PERIOD_MS = 900;
 /** Within this much of the block below counts as perfect: no trim. */
 export const STACK_PERFECT = 2;
 
-export function startStack(players: string[], now: number, rand: Rand): StackState {
+/** With `teamOf` (チーム戦), both teams build one tower, dropping alternately. */
+export function startStack(players: string[], now: number, rand: Rand, teamOf?: (id: string) => Team | null): StackState {
+  const order = shuffle(players, rand);
   const s: StackState = {
-    order: shuffle(players, rand),
+    order,
+    teams: teamOf ? shuffle<Team>(["A", "B"], rand).map((team) => ({ team, members: order.filter((id) => teamOf(id) === team) })) : null,
     turn: 0,
     blocks: [{ x: 20, w: 60, by: "" }],
     turnStartAt: 0,
@@ -53,7 +57,26 @@ export function stackX(ms: number, w: number, periodMs: number): number {
 }
 
 export function stackHolder(s: StackState): string {
-  return s.order[s.turn % s.order.length];
+  if (!s.teams) return s.order[s.turn % s.order.length];
+  // Teams always alternate, each going round its own members, so uneven teams drop equally often.
+  const { members } = s.teams[s.turn % 2];
+  return members[Math.floor(s.turn / 2) % members.length];
+}
+
+export function stackTeamOf(s: StackState, id: string): Team | null {
+  return s.teams?.find((t) => t.members.includes(id))?.team ?? null;
+}
+
+/** 個人戦: whoever collapsed it loses. チーム戦: their whole team loses and the other team wins. */
+export function judgeStack(s: StackState): { winners: string[]; losers: string[] } {
+  if (!s.collapsed) return { winners: [], losers: [] };
+  const { id } = s.collapsed;
+  if (!s.teams) return { winners: [], losers: [id] };
+  const lost = (t: { members: string[] }) => t.members.includes(id);
+  return {
+    winners: s.teams.filter((t) => !lost(t)).flatMap((t) => t.members),
+    losers: s.teams.filter(lost).flatMap((t) => t.members),
+  };
 }
 
 /** Drops the block at x. Returns true if the tower collapsed. */
@@ -75,6 +98,39 @@ export function dropStack(s: StackState, x: number, now: number): boolean {
   s.turn++;
   beginStackTurn(s, now);
   return false;
+}
+
+export function startStackRace(players: string[], now: number, rand: Rand, teamOf: (id: string) => Team | null): StackRaceState {
+  return {
+    towers: (["A", "B"] as Team[]).map((team) => ({ team, tower: startStack(players.filter((id) => teamOf(id) === team), now, rand) })),
+  };
+}
+
+export function stackHeight(s: StackState): number {
+  return s.blocks.length - 1;
+}
+
+/** Decided once both towers fell, or one fell and the other is already higher. */
+export function stackRaceDone(r: StackRaceState): boolean {
+  const fallen = r.towers.filter((t) => t.tower.collapsed);
+  if (fallen.length === 0) return false;
+  const best = Math.max(...fallen.map((t) => stackHeight(t.tower)));
+  return r.towers.every((t) => t.tower.collapsed || stackHeight(t.tower) > best);
+}
+
+/** The higher tower's team wins; the same height, or a game cut short, is a draw. */
+export function judgeStackRace(r: StackRaceState): { winners: string[]; losers: string[] } {
+  const [a, b] = r.towers;
+  if (!stackRaceDone(r) || stackHeight(a.tower) === stackHeight(b.tower)) return { winners: [], losers: [] };
+  const [win, lose] = stackHeight(a.tower) > stackHeight(b.tower) ? [a, b] : [b, a];
+  return { winners: [...win.tower.order], losers: [...lose.tower.order] };
+}
+
+/** Time's up for this turn: the block drops wherever it is. Returns true if the tower collapsed. */
+export function dropLateStack(s: StackState, now: number): boolean {
+  if (s.collapsed || now < s.turnEndsAt) return false;
+  const top = s.blocks[s.blocks.length - 1];
+  return dropStack(s, stackX(now - s.turnStartAt, top.w, s.periodMs), now);
 }
 
 // ---------------- スロット勝負 ----------------
@@ -223,14 +279,11 @@ export function nextAto(a: AtoState, now: number, rand: Rand) {
 export const MEMORY_MIN = 2;
 export const MEMORY_TURN_MS = 20_000;
 export const MEMORY_SHOW_MS = 1_600;
-export const MEMORY_SYMBOLS = ["犬", "猫", "鳥", "魚", "花", "星", "月", "山", "海", "雪", "火", "木"];
 
-/** 8 pairs for up to 6 players, 12 pairs for more. */
+/** Always 48 playing cards: a full deck without the kings. Any two of the same rank are a pair. */
 export function startMemory(players: string[], now: number, rand: Rand): MemoryState {
-  const pairs = players.length <= 6 ? 8 : 12;
-  const symbols = shuffle(MEMORY_SYMBOLS, rand).slice(0, pairs);
   return {
-    deck: shuffle([...symbols, ...symbols], rand),
+    deck: shuffle(fullDeck().filter((c) => rankOf(c) <= 12), rand),
     owner: {},
     flipped: [],
     order: shuffle(players, rand),
@@ -258,7 +311,7 @@ export function flipMemory(m: MemoryState, index: number, now: number) {
   m.flipped.push(index);
   if (m.flipped.length < 2) return;
   const [a, b] = m.flipped;
-  if (m.deck[a] === m.deck[b]) {
+  if (rankOf(m.deck[a]) === rankOf(m.deck[b])) {
     const who = memoryTurn(m);
     m.owner[a] = who;
     m.owner[b] = who;

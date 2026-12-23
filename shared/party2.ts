@@ -225,6 +225,8 @@ export function gestureScores(g: GestureState): Record<string, number> {
 
 export const QUIZ_MIN = 2;
 export const QUIZ_QUESTION_CHOICES = [5, 10];
+/** Countdown between 次の問題へ and the next question. */
+export const QUIZ_COUNTDOWN_MS = 3000;
 
 /** The first choice is the right one; choices are shuffled when the game starts. */
 export const QUIZ_BANK: [string, string, string, string, string][] = [

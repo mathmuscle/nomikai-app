@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
 import { useSecondsLeft, Watching } from "./PartyPlay";
-import { chickenValue, HANDS, PITTARI_MAX_PICK, POKER_SWAPS, STEALTH_MAX_PICK } from "../../shared/party4";
+import { CHICKEN_END_MS, chickenValue, HANDS, PITTARI_MAX_PICK, POKER_SWAPS, STEALTH_MAX_PICK } from "../../shared/party4";
 import type { Hand, KujiCard } from "../../shared/types";
 import { playCymbal, playOut, playSuccess, playTap } from "../sound";
 
@@ -390,18 +390,19 @@ export function ChickenPlay({ state, me, send }: RoomProps) {
   const toStart = Math.max(0, c.startsAt - now);
   const myStop = c.stops[me];
   const stopped = myStop !== undefined;
-  const value = chickenValue(now - c.startsAt);
+  const toEnd = Math.max(0, c.startsAt + CHICKEN_END_MS - now);
+  const value = chickenValue(CHICKEN_END_MS - toEnd);
   const lastBeep = useRef(0);
   // A tick that speeds up as the number climbs.
   useEffect(() => {
-    if (toStart > 0) return;
+    if (toStart > 0 || toEnd === 0) return;
     const gap = Math.max(120, 600 - (now - c.startsAt) / 40);
     if (now - lastBeep.current >= gap) {
       lastBeep.current = now;
       playTap();
     }
-  }, [now, toStart, c.startsAt]);
-  useTimeUp(toStart > 0 ? 1 : 0, true, send);
+  }, [now, toStart, toEnd, c.startsAt]);
+  useTimeUp(Math.ceil(toEnd / 1000), true, send);
 
   return (
     <main className="page chicken">
@@ -428,7 +429,7 @@ export function ChickenPlay({ state, me, send }: RoomProps) {
           </>
         )}
       </button>
-      <p className="hint">一番大きい数で止めた人の勝ち。上限を超えた時点で止めていない人は全員アウト。</p>
+      <p className="hint">隠れた上限に一番近い数で止めた人の勝ち、一番遠い人の負け。上限を超えても、近ければセーフ。</p>
     </main>
   );
 }

@@ -12,7 +12,7 @@ const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0,
 /** Turns that bring each face to the front. Opposite faces add up to 7. */
 const TURN: Record<number, [number, number]> = { 1: [0, 0], 2: [-90, 0], 3: [0, -90], 4: [0, 90], 5: [90, 0], 6: [0, 180] };
 
-function Die({ n }: { n: number }) {
+export function Die({ n }: { n: number }) {
   return (
     <span className={`die ${n === 1 ? "one" : ""}`} aria-label={String(n)}>
       {Array.from({ length: 9 }, (_, i) => (

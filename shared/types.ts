@@ -16,7 +16,7 @@ export interface PlayerStats {
   losses: number;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "metsu" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo";
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "metsu" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame";
 
 export type Mode = "solo" | "team";
 
@@ -198,6 +198,7 @@ export interface QuizState {
   config: QuizConfig;
   questions: QuizQuestion[];
   index: number;
+  /** When the question appears. From the 2nd question on, 3 seconds after 次の問題へ. */
   askedAt: number;
   /** This question's answers: player → choice and time taken. Others' choices hidden until reveal. */
   answers: Record<string, { choice: number; ms: number }>;
@@ -525,14 +526,23 @@ export interface NumTouchState {
   layout: number[];
   startAt: number;
   endsAt: number;
-  /** ms from startAt to touching the last number. */
+  /** ms from startAt to touching the last number, plus a second for every miss. */
   times: Record<string, number>;
+  /** Wrong numbers touched by everyone who has finished. */
+  misses: Record<string, number>;
 }
 
 // ---- スマホ積み木 ----
+export interface StackConfig {
+  mode: Mode;
+  /** チーム戦 only. true: each team builds its own tower and the higher one wins. false: one tower, teams alternating. */
+  race?: boolean;
+}
 export interface StackState {
   order: string[];
-  /** Turn count; the holder is order[turn % order.length]. */
+  /** チーム戦: who drops for each team, in turn order. The team listed first starts. null in 個人戦. */
+  teams?: { team: Team; members: string[] }[] | null;
+  /** Turn count; stackHolder() says whose turn it is. */
   turn: number;
   /** Bottom first. x and w are out of 100. */
   blocks: { x: number; w: number; by: string; perfect?: boolean }[];
@@ -541,6 +551,10 @@ export interface StackState {
   /** One back-and-forth of the moving block, in ms. Shorter as the tower grows. */
   periodMs: number;
   collapsed: { id: string; x: number } | null;
+}
+/** チーム戦 with a tower per team: both build at the same time. */
+export interface StackRaceState {
+  towers: { team: Team; tower: StackState }[];
 }
 
 // ---- スロット勝負 ----
@@ -576,7 +590,7 @@ export interface AtoState {
 
 // ---- みんなで神経衰弱 ----
 export interface MemoryState {
-  /** Card faces. Phones only see faces that are up or taken. */
+  /** Cards like "S1" (see cards.ts). Phones only see faces that are up or taken; the rest are "". */
   deck: string[];
   /** card index → who took it. */
   owner: Record<number, string>;
@@ -721,6 +735,44 @@ export interface DaifugoState {
   last: { id: string; cards: string[] | null } | null;
 }
 
+// ---- ウミガメの島 ----
+export interface UmigameConfig {
+  /** short = 短縮版, full = 通常版. Only the number of egg cards differs. */
+  length: "short" | "full";
+}
+export interface UmigameMove {
+  player: string;
+  /** The turtle that moved and its riders, bottom first. */
+  carried: string[];
+  from: number;
+  to: number;
+  steps: number;
+  dice: number[];
+  /** Went over 7: back to the raft. */
+  bust: boolean;
+  egg: { owner: string; value: number } | null;
+}
+export interface UmigameState {
+  config: UmigameConfig;
+  order: string[];
+  turn: number;
+  turtles: { id: string; owner: string }[];
+  /** Turtles on each space, bottom first. 0 is the raft, 1〜21 go round the island. */
+  board: string[][];
+  /** The current player's turtles still to move this turn. */
+  todo: string[];
+  /** The turtle being moved. null: the player has to choose one. */
+  active: string | null;
+  dice: number[];
+  /** The next egg card comes first, the 7-egg nest last. Phones see only the next one (0 for the rest). Empty: the race is over. */
+  deck: number[];
+  eggs: Record<string, number[]>;
+  /** Counts every action, so a double tap or a late one is ignored. */
+  step: number;
+  moves: number;
+  last: UmigameMove | null;
+}
+
 // ---- 自己評価ランキング ----
 export interface UnuboreState {
   /** topic: the chooser picks 1 of 3. vote: top picks + own place guess. reveal: announced from the bottom. */
@@ -761,7 +813,7 @@ export interface ApproxState {
 export interface ChickenState {
   /** When the number starts climbing (after a 3-second countdown). */
   startsAt: number;
-  /** When the hidden limit is reached. Phones see 0 until the result. */
+  /** When the hidden limit is reached (the number keeps climbing past it). Phones see 0 until the result. */
   bustAt: number;
   /** Milliseconds after startsAt when each player stopped. */
   stops: Record<string, number>;
@@ -850,6 +902,7 @@ export interface Game {
   stroop?: StroopState | null;
   numtouch?: NumTouchState | null;
   stack?: StackState | null;
+  stackRace?: StackRaceState | null;
   slot?: SlotState | null;
   daruma?: DarumaState | null;
   ato?: AtoState | null;
@@ -864,6 +917,7 @@ export interface Game {
   nana?: NanaState | null;
   doubt?: DoubtState | null;
   daifugo?: DaifugoState | null;
+  umigame?: UmigameState | null;
   /** Resolved target seconds once the game starts. */
   targetSec: number | null;
   participants: string[];
@@ -919,7 +973,7 @@ export type GameSpec =
   | { game: "banana"; config: Record<string, never> }
   | { game: "stroop"; config: { questions: number } }
   | { game: "numtouch"; config: Record<string, never> }
-  | { game: "stack"; config: Record<string, never> }
+  | { game: "stack"; config: StackConfig }
   | { game: "slot"; config: Record<string, never> }
   | { game: "daruma"; config: Record<string, never> }
   | { game: "ato"; config: { questions: number } }
@@ -933,7 +987,8 @@ export type GameSpec =
   | { game: "baba"; config: Record<string, never> }
   | { game: "nana"; config: Record<string, never> }
   | { game: "doubt"; config: Record<string, never> }
-  | { game: "daifugo"; config: Record<string, never> };
+  | { game: "daifugo"; config: Record<string, never> }
+  | { game: "umigame"; config: UmigameConfig };
 
 export interface RoomSettings {
   /** When true, a loser may choose to drink instead of the penalty. */
@@ -1045,7 +1100,7 @@ export type ClientMessage =
   | { type: "tiltFall" }
   | { type: "bananaNext" }
   | { type: "stroopAnswer"; choice: string }
-  | { type: "numtouchDone" }
+  | { type: "numtouchDone"; misses: number }
   | { type: "stackDrop"; x: number }
   | { type: "slotResult"; reels: string[] }
   | { type: "darumaProgress"; progress: number; resets: number }
@@ -1069,6 +1124,12 @@ export type ClientMessage =
   | { type: "doubtCall" }
   | { type: "daifugoPlay"; cards: string[] }
   | { type: "daifugoPass" }
+  | { type: "umigamePick"; turtle: string; step: number }
+  | { type: "umigameRoll"; step: number }
+  | { type: "umigameStop"; step: number }
+  /** Plays one step for someone whose phone went quiet. */
+  | { type: "umigameAuto"; step: number }
+  | { type: "umigameFinish" }
   | { type: "bananaResult"; losers: string[] }
   /** Marks (or unmarks) someone who talked. */
   | { type: "pittariTalk"; target: string }

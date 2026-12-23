@@ -1,7 +1,8 @@
 // Rules text, shown both in a game's settings and on the 準備OK screen before it starts.
-import type { GameSpec, JankenConfig, Mode } from "../shared/types";
+import type { GameSpec, JankenConfig, Mode, StackConfig, UmigameConfig } from "../shared/types";
+import { eggCards, turtlesEach } from "../shared/umigame";
 
-type FixedRules = Exclude<GameSpec["game"], "timing" | "shiritori" | "kuji" | "pittari" | "janken">;
+type FixedRules = Exclude<GameSpec["game"], "timing" | "shiritori" | "kuji" | "pittari" | "janken" | "stack" | "umigame">;
 
 /** Rules that don't depend on the settings. */
 export const RULES: Record<FixedRules, string> = {
@@ -21,7 +22,7 @@ export const RULES: Record<FixedRules, string> = {
   roulette: "ボタンを押すと5秒カウントダウンして、参加している人から1人を指名します。",
   hilo: "順番に、前の人の数字（1〜13）より次の数字が上か下かを15秒以内に選びます。前と同じ数字は出ません。外れた人は脱落。最後まで残った人の勝ち、最初に脱落した人の負け。",
   poker: "全員に1〜13の数字が配られます。自分の数字だけ見えないので、スマホをおでこに当ててみんなに見せます。みんなの反応を見て、数字の交換は2回まで。全員で勝負して、一番大きい人の勝ち、一番小さい人の負け。",
-  chicken: "画面の数字がどんどん増えていきます。好きなところでタップしてストップ。ほかの人が止めたかは分かりません。一番大きい数で止めた人の勝ち。でも隠れた上限を超えた時点で止めていない人は全員アウト。",
+  chicken: "画面の数字がどんどん増えていきます。好きなところでタップしてストップ。ほかの人が止めたかは分かりません。どこかに隠れた上限があり、上限に一番近い数で止めた人の勝ち、一番遠い人の負け。上限を超えても続くので、少しオーバーしただけなら勝てることも。",
   chinchiro: "全員0点スタート（マイナスあり）。親はランダムな順番で全員1回ずつ（2〜3人なら2周）。子が1〜10点を賭けて、子が全員サイコロ3個を振ったあと、最後に親が振ります（役が出るまで3回まで）。親と子は1対1で勝負し、強い役の勝ち（同じ役なら親の勝ち）。ピンゾロは5倍、ゾロ目は3倍、シゴロは2倍もらえて、ヒフミで負けると2倍払います。最後に一番点が多い人の勝ち、一番少ない人の負け。",
   warai: "1人ずつ順番に、自分のスマホにだけ出る変なセリフを真顔で読み上げます。笑った人はみんなでタップ。一番たくさん笑った人の負け、一度も笑わなかった人の勝ち。",
   stealth: "全員が1〜10をこっそり1つ選びます。誰とも被らなかった中で一番大きい数の人が勝ち。ほかの人と被った人は負け（被りがなければ一番小さい数の人が負け）。",
@@ -33,7 +34,7 @@ export const RULES: Record<FixedRules, string> = {
   approx: "「東京タワーの高さは？」のような数字の問題に、だいたいで答えます。一番近い人+1点、一番遠い人−1点。最後に一番点が低い人の負け。",
   tilt: "スマホを傾けて、画面のボールを円の中に保つ。だんだん風が強くなります。最初に落とした人の負け。iPhoneは最初に傾きの許可が出ます。",
   stroop: "「あお」が赤い字で出るなど、文字と色が食い違います。文字の「色」を早押しで答えよう。一番早い正解は2点、ほかの正解は1点。",
-  numtouch: "バラバラに並んだ1〜20を順番にタッチ。全員同時にスタートして、一番速い人の勝ち、一番遅い人の負け。",
+  numtouch: "バラバラに並んだ1〜20を順番にタッチ。全員同時にスタート。間違えた数字を押すたびにタイムに+1秒。一番速い人の勝ち、一番遅い人の負け。",
   bingo: "全員に5×5のカード（真ん中はフリー、数字は1〜50）。数字は自動で読み上げます。自分のカードにあったらタップして空け、空けるべき人が全員空けたら次の数字へ。最下位が決まるまで続けて、最初にビンゴした人の勝ち、最後までビンゴできなかった人の負け。途中で終わることもできます。",
   maru: "○か×かの問題に全員で答えます。正解は問題ごとには出さず、最後に全問の答えと全員の回答をまとめて発表。間違えても脱落せず、全員が1回は間違えるまで（最大15問）続けて、間違いが一番少ない人の勝ち、一番多い人の負け。",
   metsu: "自分のスマホにだけお題と見本のイラストが出ます。見本を覚えたら目を閉じて25秒で描いて、みんなで何の絵か当て合います。一番当ててもらえなかった人の負け。",
@@ -44,11 +45,10 @@ export const RULES: Record<FixedRules, string> = {
   nana: "7は最初から場に並びます。場のカードのとなりの数字を順番に出していき、パスは3回まで。最初にあがった人の勝ち、最後まで手札が残った人の負け。（3〜8人）",
   doubt: "A→2→…→Kの順に1〜4枚を裏向きで出します。ウソをついてもOK。怪しいと思ったら6秒以内に「ダウト！」。最初に手札がなくなった人の勝ち、一番多く残った人の負け。（3〜8人）",
   daifugo: "ローカルルールなしの基本ルール。3が一番弱く2が一番強い。場と同じ枚数でより強いカードを出し、全員パスで場が流れます。最初にあがった人の勝ち（大富豪）、最後の人の負け（大貧民）。（3〜6人）",
-  stack: "順番に、左右に動くブロックをタップで落として積み上げます。はみ出した分は削れて細くなり、下の段から外して崩した人の負け。",
   slot: "自分のスマホでスロットを3回まわし、リールを1つずつ止めます。合計点が一番高い人の勝ち、一番低い人の負け。",
   daruma: "画面が緑の間だけ長押しで前に進み、赤になったらすぐ指を離す。赤で触っていたらスタートに戻されます。一番早くゴールした人の勝ち、一番遅れた人の負け。",
   ato: "「グー」と「勝て！」のように出るので、正しい手を早押し。一番早い正解は2点、ほかの正解は1点、まちがいは−1点。",
-  memory: "全員のスマホに同じカードが並びます。順番に2枚めくってペアを探し、そろったらもう1回。取ったペアが一番少ない人の負け。",
+  memory: "全員のスマホに同じトランプ48枚（A〜Q）が並びます。順番に2枚めくって同じ数字のペアを探し、そろったらもう1回。取ったペアが一番少ない人の負け。",
   survey: "「この中で一番〇〇なのは？」に匿名で投票します。誰が誰に投票したかは誰にも見えません。勝ち負けと罰ゲームはなしです。",
 };
 
@@ -76,6 +76,17 @@ export function pittariRules(mode: Mode): string {
   );
 }
 
+export function stackRules({ mode, race }: StackConfig): string {
+  return (
+    "順番に、左右に動くブロックをタップで落として積み上げます。はみ出した分は削れて細くなります。" +
+    (mode !== "team"
+      ? "下の段から外して崩した人の負け。"
+      : race
+        ? "チームごとに自分たちのタワーを同時に積みます。下の段から外して崩れたら、そこで記録が決まり。高く積んだチームの勝ち。"
+        : "1つのタワーに、チームAとチームBが交互に積みます。下の段から外して崩した人のチームが全員負け。")
+  );
+}
+
 export function jankenRules(rule: JankenConfig["rule"]): string {
   const how =
     rule === "win"
@@ -84,6 +95,23 @@ export function jankenRules(rule: JankenConfig["rule"]): string {
         ? "全員が10秒以内に手を選んで一斉にジャンケン。負けた人だけ残り、最後の1人が負け。"
         : "全員で一斉にジャンケンしたあと、勝ったグループと負けたグループが同時にそれぞれ続けて、全員の順位が決まるまで勝負します。1位が勝ち、最下位が負け。";
   return how + "3種類の手が出たり全員同じ手だったりしたらあいこで、やり直しです。";
+}
+
+export const UMIGAME_LENGTHS: Record<UmigameConfig["length"], { name: string; time: string }> = {
+  short: { name: "短縮版", time: "約5〜10分" },
+  full: { name: "通常版", time: "約20分" },
+};
+
+export function umigameRules(length: UmigameConfig["length"], players: number): string {
+  return (
+    "サイコロを1個ずつ、最大3個まで振ります。「合計×振った個数」だけ進みますが、合計が8以上になったら失敗でいかだに戻ります。" +
+    "ほかのカメがいるマスに止まると、その上に乗ります。下のカメが動くと、上のカメも一緒に運ばれます。" +
+    "上に誰か乗っているときは、2個目から先を振るかどうかは一番上のカメの人が決めます。" +
+    "21マス目に着くか通り過ぎると、一番上のカメの人だけがたまごカード（1〜6個）をもらえます。" +
+    `カード${eggCards(length, players)}枚がなくなったら、次に着いたカメが最後の巣のたまご7個をもらって終了。` +
+    "たまごが一番多い人の勝ち、一番少ない人の負け。" +
+    (turtlesEach(players) === 2 ? "2〜3人のときは1人2匹で、自分の番に2匹とも動かします。" : "")
+  );
 }
 
 /** The rules of the chosen game with its settings, one sentence per line. */
@@ -106,8 +134,12 @@ function rulesText(spec: GameSpec, players: number): string {
       return kujiRules(spec.config.hits, spec.config.misses, players);
     case "pittari":
       return pittariRules(spec.config.mode);
+    case "stack":
+      return stackRules(spec.config);
     case "janken":
       return jankenRules(spec.config.rule);
+    case "umigame":
+      return umigameRules(spec.config.length, players);
     case "gesture":
     case "quiz":
     case "match":

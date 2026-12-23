@@ -8,6 +8,12 @@ type Rand = () => number;
 
 export const SUITS = ["S", "H", "D", "C"] as const;
 export const JOKER = "JK";
+export const SUIT_MARK: Record<string, string> = { S: "♠", H: "♥", D: "♦", C: "♣" };
+const RANK_LABEL = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+
+export function rankLabel(r: number): string {
+  return RANK_LABEL[r] ?? "";
+}
 
 export function fullDeck(joker = false): string[] {
   const d = SUITS.flatMap((s) => Array.from({ length: 13 }, (_, i) => `${s}${i + 1}`));
