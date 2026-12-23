@@ -155,7 +155,6 @@ import {
   markBingo,
   nextBingo,
   DEFUSE_MIN,
-  DEFUSE_TRIES,
   HOI_DIRS,
   HOI_MIN,
   HOI_ROUND_CHOICES,
@@ -173,6 +172,10 @@ import {
   shuffle,
   startBingo,
   startDefuse,
+  defuseBombOf,
+  guessDefuse,
+  judgeDefuse,
+  pressDefuse,
   startHoi,
   startMaru,
   startMetsu,
@@ -1494,18 +1497,21 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "defuseKey": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "defuse");
+      requireParticipant(g, playerId);
+      const bomb = defuseBombOf(g.defuse!, playerId);
+      if (bomb) pressDefuse(bomb, playerId, String(msg.key ?? ""));
+      return s;
+    }
+
     case "defuseGuess": {
       if (s.phase !== "playing") return s;
       const g = playing(s, "defuse");
       requireParticipant(g, playerId);
-      const df = g.defuse!;
-      const code = String(msg.code ?? "");
-      if (!/^\d{4}$/.test(code)) throw new RoomError("4けたの数字を入れてください");
-      if (df.guesses.length >= DEFUSE_TRIES) return s;
-      const hit = [...code].filter((c, i) => df.code[i] === c).length;
-      df.guesses.push({ id: playerId, code, hit });
-      if (code === df.code) df.solved = true;
-      if (df.solved || df.guesses.length >= DEFUSE_TRIES) finishRound(s, ctx);
+      const bomb = defuseBombOf(g.defuse!, playerId);
+      if (bomb && guessDefuse(bomb, playerId, String(msg.code ?? ""))) finishRound(s, ctx);
       return s;
     }
 
@@ -1989,7 +1995,7 @@ function specOf(g: Game): GameSpec {
   if (g.maru) return { game: "maru", config: {} };
   if (g.metsu) return { game: "metsu", config: {} };
   if (g.sugo) return { game: "sugo", config: {} };
-  if (g.defuse) return { game: "defuse", config: {} };
+  if (g.defuse) return { game: "defuse", config: { mode: g.config.mode } };
   if (g.hoi) return { game: "hoi", config: g.hoi.config };
   if (g.baba) return { game: "baba", config: {} };
   if (g.nana) return { game: "nana", config: {} };
@@ -2115,7 +2121,6 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "maru") return { ...solo, type: "maru", maru: startMaru([], 0, () => 0) };
   if (spec.game === "metsu") return { ...solo, type: "metsu", metsu: startMetsu([], 0, () => 0) };
   if (spec.game === "sugo") return { ...solo, type: "sugo", sugo: startSugo([], () => 0) };
-  if (spec.game === "defuse") return { ...solo, type: "defuse", defuse: { code: "", hints: {}, guesses: [], endsAt: 0, solved: false } };
   if (spec.game === "hoi") return { ...solo, type: "hoi", hoi: startHoi(choose(spec.config.rounds, HOI_ROUND_CHOICES, 5), [], 0, () => 0) };
   if (spec.game === "baba") return { ...solo, type: "baba", baba: { order: [], hands: {}, turn: "", finished: [], aim: null, draws: 0, showUntil: 0, last: null } };
   if (spec.game === "nana") return { ...solo, type: "nana", nana: { order: [], hands: {}, board: [], turn: "", passes: {}, finished: [], busted: [], last: null } };
@@ -2150,6 +2155,7 @@ function buildGame(spec: GameSpec): Game {
   const withMode = { ...base, config: { target: 0, loserCount: 1, mode }, shiritori: null };
   if (spec.game === "stack" && mode === "team" && spec.config.race === true) return { ...withMode, type: "stack", stackRace: { towers: [] } };
   if (spec.game === "stack") return { ...withMode, type: "stack", stack: startStack([], 0, () => 0) };
+  if (spec.game === "defuse") return { ...withMode, type: "defuse", defuse: { bombs: [], endsAt: 0 } };
   if (spec.game === "pittari") return { ...withMode, type: "pittari", pittari: { config: { mode }, groups: [], talkers: [] } };
   if (spec.game === "gesture")
     return {
@@ -2184,7 +2190,7 @@ function checkPlayers(s: RoomState, g: Game, joined: string[]) {
     if (joined.some((id) => teamOf(id) === null)) throw new RoomError("チーム戦では、参加者全員がチームAかBに入ってください");
     if (!joined.some((id) => teamOf(id) === "A") || !joined.some((id) => teamOf(id) === "B"))
       throw new RoomError("チームAとチームBに1人以上ずつ必要です");
-    if ((g.type === "shiritori" || g.type === "pittari") && ["A", "B"].some((t) => joined.filter((id) => teamOf(id) === t).length < 2))
+    if ((g.type === "shiritori" || g.type === "pittari" || g.type === "defuse") && ["A", "B"].some((t) => joined.filter((id) => teamOf(id) === t).length < 2))
       throw new RoomError("このゲームのチーム戦は、各チーム2人以上必要です");
   }
 }
@@ -2233,7 +2239,7 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.maru) g.maru = startMaru(joined, ctx.now, ctx.rand);
   if (g.metsu) g.metsu = startMetsu(joined, ctx.now, ctx.rand);
   if (g.sugo) g.sugo = startSugo(joined, ctx.rand);
-  if (g.defuse) g.defuse = startDefuse(joined, ctx.now, ctx.rand);
+  if (g.defuse) g.defuse = startDefuse(joined, ctx.now, ctx.rand, g.config.mode === "team" ? (id) => findPlayer(s, id).team : undefined);
   if (g.hoi) g.hoi = startHoi(g.hoi.config.rounds, joined, ctx.now, ctx.rand);
   if (g.baba) g.baba = startBaba(joined, ctx.rand);
   if (g.nana) g.nana = startNana(joined, ctx.rand);
@@ -2316,7 +2322,7 @@ function finishRound(s: RoomState, ctx: Context) {
                     : g.sugo
                     ? { rows: [], winners: g.sugo.goals.slice(0, 1), losers: g.participants.filter((id) => !g.sugo!.goals.includes(id)) }
                     : g.defuse
-                    ? { rows: [], winners: g.defuse.solved ? [...g.participants] : [], losers: g.defuse.solved ? [] : [...g.participants] }
+                    ? { rows: [], ...judgeDefuse(g.defuse) }
                     : g.hoi
                     ? { rows: [], ...judgeScores(Object.fromEntries(g.participants.map((id) => [id, -(g.hoi!.fails[id] ?? 0)])), g.participants) }
                     : g.baba
@@ -2575,7 +2581,8 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
   }
   if (playingNow && g.defuse) {
     const d = g.defuse;
-    game = { ...game, defuse: { ...d, code: "", hints: viewerId && d.hints[viewerId] ? { [viewerId]: d.hints[viewerId] } : {} } };
+    const bombs = d.bombs.map((b) => ({ ...b, code: "", hints: viewerId && b.hints[viewerId] ? { [viewerId]: b.hints[viewerId] } : {} }));
+    game = { ...game, defuse: { ...d, bombs } };
   }
   if (playingNow && g.hoi) {
     const h = g.hoi;

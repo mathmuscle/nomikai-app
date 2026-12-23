@@ -13,7 +13,7 @@ import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QU
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
 import { HOI_ROUND_CHOICES } from "../../shared/party7";
-import { jankenRules, kujiRules, pittariRules, RULES, scoreRule, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
+import { defuseRules, jankenRules, kujiRules, pittariRules, RULES, scoreRule, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
 import Stats from "./Stats";
 import { PlayerChip } from "./common";
 import { playCymbal, playDrumroll } from "../sound";
@@ -512,12 +512,7 @@ function GameCard(props: {
         />
       )}
       {open && game.id === "umigame" && <UmigameSetup state={props.state} send={props.send} />}
-      {open && game.id === "defuse" && (
-        <SimpleSetup
-          hint={RULES.defuse}
-          onStart={() => props.send({ type: "selectGame", game: "defuse", config: {} })}
-        />
-      )}
+      {open && game.id === "defuse" && <DefuseSetup state={props.state} send={props.send} />}
       {open && game.id === "hoi" && (
         <ChoiceSetup
           label="回数" choices={HOI_ROUND_CHOICES} initial={5} suffix="回"
@@ -751,6 +746,28 @@ function StackSetup({ state, send }: { state: RoomProps["state"]; send: RoomProp
       <p className="hint">{stackRules(config)}</p>
       {mode === "team" && <TeamAssign state={state} send={send} />}
       <StartButton problem={mode === "team" ? teamProblem(state, 1) : null} onClick={() => send({ type: "selectGame", game: "stack", config })} />
+    </div>
+  );
+}
+
+function DefuseSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps["send"] }) {
+  const [mode, setMode] = useState<Mode>("solo");
+  return (
+    <div className="setup">
+      <div className="field">
+        <span>遊び方</span>
+        <div className="row">
+          <button className={`btn small ${mode === "solo" ? "selected" : ""}`} onClick={() => setMode("solo")}>
+            全員で協力
+          </button>
+          <button className={`btn small ${mode === "team" ? "selected" : ""}`} onClick={() => setMode("team")}>
+            チーム戦
+          </button>
+        </div>
+      </div>
+      <p className="hint">{defuseRules(mode)}</p>
+      {mode === "team" && <TeamAssign state={state} send={send} />}
+      <StartButton problem={mode === "team" ? teamProblem(state, 2) : null} onClick={() => send({ type: "selectGame", game: "defuse", config: { mode } })} />
     </div>
   );
 }

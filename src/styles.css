@@ -3287,11 +3287,56 @@ body:has(.page.mash) #root {
 }
 
 /* ---------- 爆弾解除 ---------- */
-.code-input {
+.defuse-own,
+.defuse-other {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.defuse-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 14px;
+}
+.defuse-left {
+  margin-left: auto;
+}
+.defuse-code {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.defuse-code span {
+  display: grid;
+  place-items: center;
+  height: 60px;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: #fff8e7;
   font-family: var(--head);
-  font-size: 40px;
-  letter-spacing: 0.3em;
-  text-align: center;
+  font-size: 34px;
+}
+.defuse-code span.filled {
+  background: #ffd166;
+}
+.defuse-other .defuse-code span {
+  height: 40px;
+  font-size: 22px;
+}
+.defuse-keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.defuse-keys .btn {
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 4px;
+  touch-action: manipulation;
 }
 
 /* ---------- 一斉あっちむいてホイ ---------- */

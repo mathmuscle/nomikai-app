@@ -676,14 +676,28 @@ export interface SugoState {
 }
 
 // ---- 爆弾解除 ----
-export interface DefuseState {
+export interface DefuseConfig {
+  mode: Mode;
+}
+export interface DefuseBomb {
+  /** null in 全員で協力. */
+  team: Team | null;
+  members: string[];
   /** Hidden from phones until the end. */
   code: string;
   /** Each phone sees only its own hints. */
   hints: Record<string, string[]>;
+  /** The number being typed. All members type into the same one, and every phone sees it. */
+  draft: string;
+  /** Who touched the draft last. */
+  draftBy: string | null;
   guesses: { id: string; code: string; hit: number }[];
-  endsAt: number;
   solved: boolean;
+}
+export interface DefuseState {
+  /** One shared bomb, or one per team with its own code and hints. */
+  bombs: DefuseBomb[];
+  endsAt: number;
 }
 
 // ---- 一斉あっちむいてホイ ----
@@ -1010,7 +1024,7 @@ export type GameSpec =
   | { game: "maru"; config: Record<string, never> }
   | { game: "metsu"; config: Record<string, never> }
   | { game: "sugo"; config: Record<string, never> }
-  | { game: "defuse"; config: Record<string, never> }
+  | { game: "defuse"; config: DefuseConfig }
   | { game: "hoi"; config: { rounds: number } }
   | { game: "baba"; config: Record<string, never> }
   | { game: "nana"; config: Record<string, never> }
@@ -1146,6 +1160,9 @@ export type ClientMessage =
   | { type: "metsuGuess"; guesses: Record<string, string> }
   | { type: "sugoRoll" }
   | { type: "sugoDone" }
+  /** One press on the shared keypad: a digit, or erasing the last digit or all of them. */
+  | { type: "defuseKey"; key: string }
+  /** `code` is the number the sender saw, so a press that crosses with someone else's edit doesn't use up a try. */
   | { type: "defuseGuess"; code: string }
   | { type: "hoiAnswer"; dir: HoiDir }
   | { type: "babaDraw"; index: number }

@@ -3,16 +3,17 @@ import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
 import { bingoCurrent, MARU_QUESTIONS, makeBingoCard, startDefuse, startSugo, SUGO_GOAL } from "./party7";
 import { babaActive, canPlayDaifugo, dropPairs, nanaPlayable, strength } from "./cards";
-import type { ClientMessage, GameSpec, RoomState } from "./types";
+import type { ClientMessage, GameSpec, RoomState, Team } from "./types";
 
 let now = 1000;
 let r = 0.5;
 const ctx = { get now() { return now; }, rand: () => r };
 const send = (s: RoomState, id: string, msg: ClientMessage) => applyMessage(s, id, msg, ctx);
-function started(names: string[], spec: GameSpec): RoomState {
+function started(names: string[], spec: GameSpec, teams: Record<string, Team> = {}): RoomState {
   now = 1000;
   let s = newRoom("ABCD", 0);
   for (const n of names) s = send(s, n, { type: "join", playerId: n, name: n });
+  for (const [id, team] of Object.entries(teams)) s = send(s, id, { type: "setTeam", team });
   s = send(s, names[0], { type: "openEntry", sameGame: false });
   s = send(s, names[0], { type: "toSelect" });
   return allReady(send(s, names[0], { type: "selectGame", ...spec }), ctx);
@@ -121,18 +122,65 @@ describe("目つぶりお絵かき", () => {
 });
 
 describe("爆弾解除", () => {
+  const type = (s: RoomState, id: string, code: string) => [...code].reduce((x, key) => send(x, id, { type: "defuseKey", key }), s);
+  const wrongFor = (code: string) => (code === "1234" ? "5678" : "1234");
+  const startTeams = () => started(abcd, { game: "defuse", config: { mode: "team" } }, { a: "A", b: "A", c: "B", d: "B" });
+
   it("hints narrow 4 different digits down to one code; each player gets at least one hint", () => {
     for (let k = 0; k < 20; k++) {
-      const d = startDefuse(["a", "b", "c"], 0, Math.random);
+      const [d] = startDefuse(["a", "b", "c"], 0, Math.random).bombs;
       expect(new Set(d.code).size).toBe(4);
       for (const id of ["a", "b", "c"]) expect(d.hints[id].length).toBeGreaterThan(0);
     }
-    let s = started(["a", "b", "c"], { game: "defuse", config: {} });
-    const code = s.game!.defuse!.code;
-    expect(publicView(s, "a").game!.defuse!.code).toBe("");
-    s = send(s, "a", { type: "defuseGuess", code: code === "1234" ? "5678" : "1234" });
-    s = send(s, "b", { type: "defuseGuess", code });
+  });
+
+  it("everyone types into one number that every phone sees, and solving it wins for all", () => {
+    let s = started(["a", "b", "c"], { game: "defuse", config: { mode: "solo" } });
+    const { code } = s.game!.defuse!.bombs[0];
+    s = type(s, "a", "12");
+    s = send(s, "b", { type: "defuseKey", key: "2" }); // already used
+    s = send(s, "b", { type: "defuseKey", key: "3" });
+    const seen = publicView(s, "c").game!.defuse!.bombs[0];
+    expect(seen).toMatchObject({ draft: "123", draftBy: "b", code: "" });
+    expect(Object.keys(seen.hints)).toEqual(["c"]);
+    s = send(s, "c", { type: "defuseKey", key: "back" });
+    expect(s.game!.defuse!.bombs[0].draft).toBe("12");
+    s = send(s, "c", { type: "defuseKey", key: "clear" });
+
+    const wrong = wrongFor(code);
+    s = type(s, "a", wrong);
+    s = send(s, "a", { type: "defuseGuess", code: wrong });
+    s = send(s, "b", { type: "defuseGuess", code: wrong }); // pressed at the same moment: no second try used
+    expect(s.game!.defuse!.bombs[0].guesses.length).toBe(1);
+    s = type(s, "b", code);
+    s = send(s, "c", { type: "defuseGuess", code });
     expect(s.game!.result!.winners.length).toBe(3);
+  });
+
+  it("チーム戦: each team has its own number, visible to the other team, and the first to solve wins", () => {
+    let s = startTeams();
+    const [a, b] = s.game!.defuse!.bombs;
+    expect([a.members, b.members]).toEqual([["a", "b"], ["c", "d"]]);
+    s = type(s, "a", "12");
+    s = type(s, "c", b.code);
+    const seen = publicView(s, "a").game!.defuse!.bombs;
+    expect(seen.map((x) => x.draft)).toEqual(["12", b.code]);
+    expect(seen.map((x) => Object.keys(x.hints))).toEqual([["a"], []]);
+    expect(seen.map((x) => x.code)).toEqual(["", ""]);
+    s = send(s, "d", { type: "defuseGuess", code: b.code });
+    expect(s.game!.result).toMatchObject({ winners: ["c", "d"], losers: ["a", "b"] });
+  });
+
+  it("チーム戦: three misses lose at once, and running out of time loses for both", () => {
+    let s = startTeams();
+    const wrong = wrongFor(s.game!.defuse!.bombs[0].code);
+    for (let i = 0; i < 3; i++) s = send(type(s, "a", wrong), "b", { type: "defuseGuess", code: wrong });
+    expect(s.game!.result).toMatchObject({ winners: ["c", "d"], losers: ["a", "b"] });
+
+    s = startTeams();
+    now = s.game!.defuse!.endsAt;
+    s = send(s, "a", { type: "roundTimeUp" });
+    expect(s.game!.result).toMatchObject({ winners: [], losers: ["a", "b", "c", "d"] });
   });
 });
 
