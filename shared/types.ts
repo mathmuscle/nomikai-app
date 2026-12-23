@@ -198,6 +198,7 @@ export interface QuizState {
   config: QuizConfig;
   questions: QuizQuestion[];
   index: number;
+  /** When the question appears. From the 2nd question on, 3 seconds after 次の問題へ. */
   askedAt: number;
   /** This question's answers: player → choice and time taken. Others' choices hidden until reveal. */
   answers: Record<string, { choice: number; ms: number }>;
