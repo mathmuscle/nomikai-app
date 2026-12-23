@@ -3,6 +3,7 @@ import { joinedPlayers } from "../shared/room";
 import type { RoomState } from "../shared/types";
 import { bestOf, GAMES, KINDS, kindOf, maxPlayersOf, type GameInfo, type Kind } from "./games";
 import { listRules } from "./rules";
+import { PlayedCount, playedCount } from "./screens/common";
 import { gameTitle } from "./screens/Entry";
 import type { TopBarRoom } from "./TopBar";
 
@@ -13,7 +14,6 @@ export default function GameList({ room, onPlay }: { room: TopBarRoom | null; on
   const [kind, setKind] = useState<Kind | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const kinds = KINDS.filter((k) => !kind || k.id === kind);
-  const played: Partial<Record<string, number>> = room?.state.stats[room.me]?.games ?? {};
 
   return (
     <>
@@ -29,7 +29,7 @@ export default function GameList({ room, onPlay }: { room: TopBarRoom | null; on
       </div>
       <p className="hint">
         全{LISTED.length}種類。タップするとルールが見られます。
-        {room ? "「◯回」は、この部屋であなたが遊んだ回数です。" : "部屋に入ると、ここからゲームに進めます。"}
+        {room ? "回数は、この部屋であなたが遊んだ数です。" : "部屋に入ると、ここからゲームに進めます。"}
       </p>
       {kinds.map((k) => {
         const games = LISTED.filter((g) => kindOf(g.id) === k.id);
@@ -42,7 +42,7 @@ export default function GameList({ room, onPlay }: { room: TopBarRoom | null; on
               key={g.id}
               game={g}
               index={i}
-              played={played[g.id] ?? 0}
+              played={room ? playedCount(room.state, room.me, g.id) : null}
               state={room?.state ?? null}
               open={selected === g.id}
               onToggle={() => setSelected(selected === g.id ? null : g.id)}
@@ -85,7 +85,8 @@ function PlayButton({ game, state, onPlay }: { game: GameInfo; state: RoomState;
 function ListCard(props: {
   game: GameInfo;
   index: number;
-  played: number;
+  /** null outside a room, where nothing is counted. */
+  played: number | null;
   state: RoomState | null;
   open: boolean;
   onToggle: () => void;
@@ -99,9 +100,9 @@ function ListCard(props: {
         <div>
           <div className="game-name">{game.name}</div>
           <div className="game-desc">{game.description}</div>
+          {played !== null && <PlayedCount count={played} />}
         </div>
         <div className="game-meta">
-          {played > 0 && <span className="tag played">{played}回</span>}
           {game.minMinutes === game.maxMinutes ? `${game.minMinutes}分` : `${game.minMinutes}〜${game.maxMinutes}分`}
           <span className="tag">
             おすすめ{from}〜{to}人
