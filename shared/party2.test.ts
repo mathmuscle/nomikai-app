@@ -132,6 +132,7 @@ describe("早押しクイズ", () => {
     expect(s.game!.quiz!.revealed).toBe(true);
     expect(s.game!.quiz!.scores).toEqual({ a: 1, b: 2, c: 0 });
     expect(publicView(s, "c").game!.quiz!.questions[0].answer).toBe(right);
+    expect(s.game!.quiz!.history).toEqual([{ b: { choice: right, ms: 2000 }, a: { choice: right, ms: 3000 }, c: { choice: wrong, ms: 3000 } }]);
     s = send(s, "a", { type: "closeRound" });
     expect(s.game!.result!.winners).toEqual(["b"]);
     expect(s.game!.result!.losers).toEqual(["c"]);
@@ -160,8 +161,23 @@ describe("早押しクイズ", () => {
     expect(s.game!.quiz!.answers.a.ms).toBe(1500);
   });
 
+  it("keeps every closed question for the review, including unanswered ones", () => {
+    now = 1000;
+    let s = started(["a", "b"], { game: "quiz", config: { mode: "solo", questions: 5 } });
+    s = send(s, "a", { type: "quizAnswer", choice: 0 });
+    s = send(s, "a", { type: "quizNext" }); // close with b unanswered
+    s = send(s, "a", { type: "quizNext" });
+    expect(s.game!.quiz!.history).toHaveLength(1);
+    expect(Object.keys(s.game!.quiz!.history[0])).toEqual(["a"]);
+    s = send(s, "a", { type: "closeRound" }); // question 2 was never closed, so it is not reviewed
+    expect(s.game!.quiz!.history).toHaveLength(1);
+    expect(publicView(s, "b").game!.quiz!.questions[0].answer).not.toBeNull();
+  });
+
   it("everyone tied means no winners or losers; every question has 4 different choices", () => {
     expect(judgeScores({ a: 1, b: 1 }, ["a", "b"])).toEqual({ winners: [], losers: [] });
     for (const [, ...choices] of QUIZ_BANK) expect(new Set(choices).size).toBe(4);
+    expect(new Set(QUIZ_BANK.map(([q]) => q)).size).toBe(QUIZ_BANK.length);
+    expect(QUIZ_BANK.length).toBeGreaterThanOrEqual(140);
   });
 });

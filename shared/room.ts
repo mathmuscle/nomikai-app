@@ -1916,6 +1916,7 @@ function revealQuiz(g: Game) {
   const q = g.quiz!;
   q.revealed = true;
   scoreQuestion(q);
+  (q.history ??= []).push(q.answers); // rooms saved before the review existed have no history
 }
 
 function revealSurvey(g: Game) {
@@ -2159,7 +2160,7 @@ function buildGame(spec: GameSpec): Game {
     return {
       ...withMode,
       type: "quiz",
-      quiz: { config: { mode, questions: choose(spec.config.questions, QUIZ_QUESTION_CHOICES, 5) }, questions: [], index: 0, askedAt: 0, answers: {}, revealed: false, scores: {} },
+      quiz: { config: { mode, questions: choose(spec.config.questions, QUIZ_QUESTION_CHOICES, 5) }, questions: [], index: 0, askedAt: 0, answers: {}, revealed: false, scores: {}, history: [] },
     };
   throw new RoomError("そのゲームはまだありません");
 }
