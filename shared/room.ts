@@ -424,6 +424,18 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "openSelect": {
+      findPlayer(s, playerId);
+      if (s.phase === "playing") throw new RoomError("ゲーム中です");
+      if (s.phase === "select") return s;
+      if (s.phase === "lobby" || s.phase === "result") benchOffline(s);
+      if (joinedPlayers(s).length < 2) throw new RoomError("参加者が2人以上必要です");
+      s.pendingGame = null;
+      s.ready = null;
+      s.phase = "select";
+      return s;
+    }
+
     case "selectGame": {
       findPlayer(s, playerId);
       if (s.phase !== "select") throw new RoomError("今はゲームを選べません");

@@ -1086,6 +1086,8 @@ export type ClientMessage =
   | { type: "openEntry"; sameGame: boolean }
   | { type: "entry"; choice: EntryChoice }
   | { type: "toSelect" }
+  /** Straight to ゲーム選び from any screen but a running game (a game was chosen in ゲーム一覧). */
+  | { type: "openSelect" }
   | { type: "startGame" }
   | { type: "readyOk" }
   /** Starts without the people whose phones are offline, once everyone else is OK. */

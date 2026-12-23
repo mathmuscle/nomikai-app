@@ -1748,36 +1748,92 @@ body:has(.tap-zone) .mute-btn {
   display: none;
 }
 
-/* ---------- Game list (opens from every screen) ---------- */
-.list-btn {
+/* ---------- Buttons at the top of every screen ---------- */
+.top-bar {
   position: fixed;
   top: calc(10px + env(safe-area-inset-top));
   left: 10px;
   z-index: 50;
   display: flex;
+  gap: 8px;
+}
+.top-btn {
+  display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   height: 40px;
-  padding: 0 12px 0 10px;
+  padding: 0 10px 0 8px;
   border: var(--border);
   border-radius: 999px;
   box-shadow: 3px 3px 0 var(--ink);
   background: var(--yellow);
   font-family: var(--head);
   font-size: 13px;
+  white-space: nowrap;
   cursor: pointer;
 }
-.list-btn:active {
+.stats-btn {
+  padding: 0 10px;
+  background: var(--pink);
+}
+.top-btn:active {
   transform: translate(3px, 3px);
   box-shadow: none;
 }
-/* 時間ぴったりゲーム: a stray tap while the clock runs must stop the clock, not open the list. */
-body:has(.tap-zone.running) .list-btn {
+.scroll-jump {
+  display: flex;
+  height: 40px;
+  border: var(--border);
+  border-radius: 999px;
+  box-shadow: 3px 3px 0 var(--ink);
+  background: #fffdf6;
+  overflow: hidden;
+}
+.scroll-jump button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.scroll-jump button + button {
+  border-left: 2px solid var(--ink);
+}
+.scroll-jump button:active {
+  background: var(--yellow);
+}
+.scroll-jump button:disabled {
+  color: #b9b4a6;
+  cursor: default;
+}
+/* Small phones: everything still fits in one row. */
+@media (max-width: 359px) {
+  .top-bar {
+    gap: 5px;
+  }
+  .top-btn {
+    padding: 0 7px;
+    font-size: 12px;
+  }
+  .mute-btn {
+    padding: 0 7px;
+  }
+  .mute-btn span {
+    display: none;
+  }
+}
+/* 時間ぴったりゲーム: a stray tap while the clock runs must stop the clock, not open anything. */
+body:has(.tap-zone.running) .top-bar {
   display: none;
 }
-/* Icon only where the top of the screen is already in use. */
+/* Icon only where the top of the screen is already in use. 戦績 is then a tab inside the panel. */
 body:has(.banner) .list-btn span,
-body:has(.shiritori-turn) .list-btn span {
+body:has(.shiritori-turn) .list-btn span,
+body:has(.banner) .stats-btn,
+body:has(.shiritori-turn) .stats-btn,
+body:has(.banner) .top-bar .scroll-jump {
   display: none;
 }
 body:has(.banner) .list-btn,
@@ -1795,10 +1851,12 @@ body:has(.shiritori-turn) .mute-btn span {
   padding-left: 48px;
   padding-right: 46px;
 }
-body:has(.game-list) {
+
+/* ---------- Panel: ゲーム一覧 and 戦績 ---------- */
+body:has(.panel) {
   overflow: hidden;
 }
-.game-list {
+.panel {
   position: fixed;
   inset: 0;
   z-index: 3000;
@@ -1809,7 +1867,7 @@ body:has(.game-list) {
   background-image: radial-gradient(rgba(30, 30, 36, 0.12) 1.2px, transparent 1.2px);
   background-size: 18px 18px;
 }
-.game-list-top {
+.panel-top {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -1817,7 +1875,7 @@ body:has(.game-list) {
   border-bottom: var(--border);
   padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
 }
-.game-list-top > div {
+.panel-top > div {
   max-width: 448px;
   margin: 0 auto;
   display: flex;
@@ -1825,24 +1883,41 @@ body:has(.game-list) {
   justify-content: space-between;
   gap: 10px;
 }
-.game-list-top h2 {
+.panel-top h2 {
   font-size: 22px;
 }
-.game-list-top small {
-  font-family: var(--body);
-  font-size: 14px;
-  font-weight: 800;
-  margin-left: 8px;
+.panel-tabs {
+  display: flex;
+  border: var(--border);
+  border-radius: 8px;
+  background: #fffdf6;
+  overflow: hidden;
 }
-.game-list-body {
+.panel-tabs button {
+  padding: 8px 12px;
+  border: none;
+  background: none;
+  font-family: var(--head);
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.panel-tabs button + button {
+  border-left: var(--border);
+}
+.panel-tabs button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--yellow);
+}
+.panel-body {
   max-width: 480px;
   margin: 0 auto;
-  padding: 16px 16px calc(36px + env(safe-area-inset-bottom));
+  padding: 16px 16px calc(84px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
-.game-list-body h3 {
+.panel-body h3:not(.sticker-title) {
   align-self: flex-start;
   margin-top: 10px;
   padding: 2px 12px;
@@ -1850,6 +1925,33 @@ body:has(.game-list) {
   background: var(--mint);
   border: var(--border);
   box-shadow: 3px 3px 0 var(--ink);
+}
+.panel .scroll-jump {
+  position: fixed;
+  right: 14px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  height: 48px;
+}
+.panel .scroll-jump button {
+  width: 48px;
+}
+.tag.played {
+  background: var(--mint);
+  font-size: 13px;
+  font-weight: 800;
+}
+.list-play {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.list-play .hint {
+  margin: 0;
+  text-align: center;
+}
+.picker-more {
+  margin-top: 8px;
+  font-size: 20px;
 }
 .game-list-rules {
   border-top: var(--border);
