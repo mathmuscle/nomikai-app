@@ -1140,8 +1140,8 @@ export type ClientMessage =
   | { type: "hoiAnswer"; dir: HoiDir }
   | { type: "babaDraw"; index: number }
   | { type: "babaShuffle" }
-  /** The drawer lifts a card (to tease) before drawing it. */
-  | { type: "babaAim"; index: number }
+  /** The drawer lifts a card (to tease) before drawing it, or puts it back (null). */
+  | { type: "babaAim"; index: number | null }
   /** Swaps two cards in your own hand. */
   | { type: "babaSwap"; a: string; b: string }
   | { type: "babaEnd" }

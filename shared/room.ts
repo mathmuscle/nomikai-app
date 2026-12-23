@@ -1523,6 +1523,10 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const b = g.baba!;
       if (b.turn !== playerId || babaActive(b).length <= 1) throw new RoomError("あなたの番ではありません");
       if (ctx.now < b.showUntil) throw new RoomError("少し待ってから引いてください");
+      if (msg.index === null) {
+        b.aim = null;
+        return s;
+      }
       const target = babaTarget(b);
       const i = Math.round(Number(msg.index));
       if (!(i >= 0 && i < b.hands[target].length)) throw new RoomError("カードを選び直してください");
@@ -1547,7 +1551,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     case "babaShuffle": {
       const g = playing(s, "baba");
       const b = g.baba!;
-      if (babaLocked(b, playerId)) throw new RoomError("引かれている間は並べ替えできません");
+      if (babaLocked(b, playerId)) throw new RoomError("カードを選ばれている間は並べ替えできません");
       if (!b.hands[playerId]) return s;
       b.hands[playerId] = shuffle(b.hands[playerId], ctx.rand);
       return s;
@@ -1556,7 +1560,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     case "babaSwap": {
       const g = playing(s, "baba");
       const b = g.baba!;
-      if (babaLocked(b, playerId)) throw new RoomError("引かれている間は並べ替えできません");
+      if (babaLocked(b, playerId)) throw new RoomError("カードを選ばれている間は並べ替えできません");
       const hand = b.hands[playerId] ?? [];
       const i = hand.indexOf(msg.a);
       const j = hand.indexOf(msg.b);

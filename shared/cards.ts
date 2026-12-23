@@ -84,9 +84,9 @@ export function babaTarget(b: BabaState): string {
   return nextActive([...b.order].reverse(), b.turn, b.finished);
 }
 
-/** Whoever is being drawn from can't touch their hand until the card is taken. */
+/** While one of their cards is lifted, whoever is being drawn from can't touch their hand. */
 export function babaLocked(b: BabaState, id: string): boolean {
-  return id === babaTarget(b);
+  return b.aim != null && id === babaTarget(b);
 }
 
 export function babaActive(b: BabaState): string[] {
