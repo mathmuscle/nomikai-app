@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
-import { KING_COMMANDS, makeStroopQuestion } from "./party5";
+import { APPROX_QUESTIONS, KING_COMMANDS, makeStroopQuestion } from "./party5";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
 let now = 1000;
@@ -142,8 +142,20 @@ describe("だいたい当てクイズ", () => {
     s = send(s, "a", { type: "closeRound" });
     s = send(s, "a", { type: "approxNext" });
     expect(s.phase).toBe("result");
+    // Every question, with everyone's answers, stays for the review.
+    const end = publicView(s, "b").game!.approx!;
+    expect(end.history).toEqual([{ a: ans + 1, b: ans + 100, c: ans - 50 }, { a: 1 }, {}]);
+    expect(end.items.map((it) => it.answer)).toEqual(ap.items.map((it) => it.answer));
     expect(s.game!.result!.winners).toEqual(["a"]);
     expect(s.game!.result!.losers).toEqual(["b"]);
+  });
+});
+
+describe("だいたい当てクイズの問題", () => {
+  it("has 100+ different questions with usable answers", () => {
+    expect(APPROX_QUESTIONS.length).toBeGreaterThanOrEqual(100);
+    expect(new Set(APPROX_QUESTIONS.map((x) => x.q)).size).toBe(APPROX_QUESTIONS.length);
+    for (const x of APPROX_QUESTIONS) expect(x.answer).toBeGreaterThan(0);
   });
 });
 
