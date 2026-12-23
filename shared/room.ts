@@ -88,6 +88,7 @@ import {
   TEL_SECOND_CHOICES,
 } from "./party3";
 import {
+  CHICKEN_END_MS,
   CHICKEN_MIN,
   fitKuji,
   judgeChicken,
@@ -238,6 +239,7 @@ import {
   judgeNumTouch,
   nextStroop,
   NUMTOUCH_MIN,
+  NUMTOUCH_MISS_MS,
   revealStroop,
   startNumTouch,
   startStroop,
@@ -840,7 +842,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (s.phase !== "playing" || !g) return s;
       if (g.hilo && g.hilo.stage === "guess" && ctx.now >= g.hilo.endsAt) resolveHilo(g.hilo, null, ctx.rand);
       if (g.janken && g.janken.stage === "pick" && ctx.now >= g.janken.endsAt) resolveJanken(g.janken, ctx.rand);
-      if (g.chicken && ctx.now >= g.chicken.bustAt) finishRound(s, ctx);
+      if (g.chicken && ctx.now >= g.chicken.startsAt + CHICKEN_END_MS) finishRound(s, ctx);
       if (g.relay && ctx.now >= g.relay.explodesAt) finishRound(s, ctx);
       if (g.tilt && g.tilt.stage === "play" && ctx.now >= g.tilt.endsAt) finishRound(s, ctx);
       if (g.numtouch && ctx.now >= g.numtouch.endsAt) finishRound(s, ctx);
@@ -903,7 +905,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const c = g.chicken!;
       if (ctx.now < c.startsAt) throw new RoomError("まだ始まっていません");
       if (c.stops[playerId] !== undefined) return s;
-      if (ctx.now >= c.bustAt) {
+      if (ctx.now >= c.startsAt + CHICKEN_END_MS) {
         finishRound(s, ctx);
         return s;
       }
@@ -1229,7 +1231,11 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       requireParticipant(g, playerId);
       const n = g.numtouch!;
       if (ctx.now < n.startAt || n.times[playerId] !== undefined) return s;
-      if (ctx.now <= n.endsAt) n.times[playerId] = ctx.now - n.startAt;
+      if (ctx.now <= n.endsAt) {
+        const misses = Number.isInteger(msg.misses) && msg.misses > 0 ? msg.misses : 0;
+        n.misses[playerId] = misses;
+        n.times[playerId] = ctx.now - n.startAt + misses * NUMTOUCH_MISS_MS;
+      }
       if (ctx.now > n.endsAt || g.participants.every((id) => n.times[id] !== undefined)) finishRound(s, ctx);
       return s;
     }

@@ -105,7 +105,7 @@ export const GAMES: GameInfo[] = [
   { id: "kuji", name: "くじ引き", description: "人数分のくじから早い者勝ちで1枚。当たりとハズレの数を選べる", minMinutes: 1, maxMinutes: 1, minPlayers: 2, team: false, moods: ["hype", "talk"], available: true },
   { id: "janken", name: "ジャンケン大会", description: "全員のスマホで一斉にジャンケン。勝ち残りか負け残りを選べる", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype"], available: true },
   { id: "poker", name: "インディアンポーカー", description: "自分の数字だけ見えない。スマホをおでこに当てて、交換は2回まで", minMinutes: 3, maxMinutes: 5, minPlayers: 2, team: false, moods: ["hype", "talk"], available: true },
-  { id: "chicken", name: "チキンレース", description: "増え続ける数字を好きなところでストップ。隠れた上限を超えたらアウト", minMinutes: 1, maxMinutes: 1, minPlayers: 2, team: false, moods: ["hype"], available: true },
+  { id: "chicken", name: "チキンレース", description: "増え続ける数字を好きなところでストップ。隠れた上限に一番近い人の勝ち", minMinutes: 1, maxMinutes: 1, minPlayers: 2, team: false, moods: ["hype"], available: true },
   { id: "pittari", name: "ぴったり合計", description: "話したら負け。1〜10を出し合って、合計を目標の数字ぴったりに。全員でもチーム戦でも", minMinutes: 1, maxMinutes: 5, minPlayers: 2, team: true, moods: ["talk", "brain"], available: true },
   { id: "warai", name: "笑ったら負け", description: "スマホに出る変なセリフを真顔で読み上げる。笑った人の負け", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: false, moods: ["hype", "talk"], available: true },
   { id: "stealth", name: "ステルス数字", description: "1〜10をこっそり選ぶ。誰とも被らない一番大きい数の人が勝ち", minMinutes: 1, maxMinutes: 1, minPlayers: 3, team: false, moods: ["brain", "hype"], available: true },

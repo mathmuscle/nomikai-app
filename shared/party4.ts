@@ -315,6 +315,8 @@ export const CHICKEN_COUNTDOWN_MS = 3000;
 /** The hidden limit comes somewhere between these times after the start. */
 export const CHICKEN_LIMIT_MIN_MS = 4000;
 export const CHICKEN_LIMIT_MAX_MS = 20000;
+/** The number stops climbing here. Always the same, so it gives no hint about the limit. */
+export const CHICKEN_END_MS = 25000;
 
 /** The number shown after `ms` of climbing: slow at first, then faster (5秒で45, 10秒で140, 20秒で480). */
 export function chickenValue(ms: number): number {
@@ -328,18 +330,19 @@ export function startChicken(now: number, rand: Rand): ChickenState {
   return { startsAt, bustAt: startsAt + limitMs, stops: {} };
 }
 
-/** Stopped in time: the biggest number wins. Anyone still going at the limit is out; if nobody is out, the smallest number loses. */
+/** How far a player's number is from the hidden limit: minus is below it, plus is over. Never stopping counts as stopping at the end. */
+export function chickenDiff(c: ChickenState, id: string): number {
+  return chickenValue(c.stops[id] ?? CHICKEN_END_MS) - chickenValue(c.bustAt - c.startsAt);
+}
+
+/** Closest to the limit wins and furthest loses, whether below or over it. */
 export function judgeChicken(c: ChickenState, players: string[]) {
-  const limit = c.bustAt - c.startsAt;
-  const safe = players.filter((id) => c.stops[id] !== undefined && c.stops[id] < limit);
-  const out = players.filter((id) => !safe.includes(id));
-  const val = (id: string) => chickenValue(c.stops[id]);
-  const best = safe.length ? Math.max(...safe.map(val)) : -1;
-  const winners = safe.filter((id) => val(id) === best);
-  if (out.length) return { winners, losers: out };
-  const worst = Math.min(...safe.map(val));
-  const losers = safe.filter((id) => val(id) === worst);
-  return losers.length === safe.length ? { winners: [], losers: [] } : { winners, losers };
+  const gap = (id: string) => Math.abs(chickenDiff(c, id));
+  const gaps = players.map(gap);
+  const best = Math.min(...gaps);
+  const worst = Math.max(...gaps);
+  if (best === worst) return { winners: [], losers: [] };
+  return { winners: players.filter((id) => gap(id) === best), losers: players.filter((id) => gap(id) === worst) };
 }
 
 // ---------------- 笑ったら負け ----------------

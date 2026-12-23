@@ -338,6 +338,8 @@ export const NUMTOUCH_MIN = 2;
 export const NUMTOUCH_COUNT = 20;
 export const NUMTOUCH_LEAD_MS = 3_000;
 export const NUMTOUCH_LIMIT_MS = 60_000;
+/** Added to the time for every wrong number touched. */
+export const NUMTOUCH_MISS_MS = 1_000;
 
 export function startNumTouch(now: number, rand: Rand): NumTouchState {
   return {
@@ -348,10 +350,11 @@ export function startNumTouch(now: number, rand: Rand): NumTouchState {
     startAt: now + NUMTOUCH_LEAD_MS,
     endsAt: now + NUMTOUCH_LEAD_MS + NUMTOUCH_LIMIT_MS,
     times: {},
+    misses: {},
   };
 }
 
-/** Fastest wins; the slowest (anyone who didn't finish counts as slowest) loses. */
+/** Fastest (including the seconds added for misses) wins; the slowest (anyone who didn't finish counts as slowest) loses. */
 export function judgeNumTouch(n: NumTouchState, players: string[]) {
   const t = (id: string) => n.times[id] ?? Infinity;
   const vals = players.map(t);
