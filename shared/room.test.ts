@@ -100,9 +100,9 @@ describe("timing game", () => {
     expect(r.winners).toEqual(["c"]);
     expect(r.losers).toEqual(["b"]);
     expect(r.penalties).toHaveLength(1);
-    expect(s.stats.c).toEqual({ played: 1, wins: 1, losses: 0 });
-    expect(s.stats.b).toEqual({ played: 1, wins: 0, losses: 1 });
-    expect(s.stats.a).toEqual({ played: 1, wins: 0, losses: 0 });
+    expect(s.stats.c).toEqual({ played: 1, wins: 1, losses: 0, games: { timing: 1 } });
+    expect(s.stats.b).toEqual({ played: 1, wins: 0, losses: 1, games: { timing: 1 } });
+    expect(s.stats.a).toEqual({ played: 1, wins: 0, losses: 0, games: { timing: 1 } });
   });
 
   it("watchers are not counted", () => {
@@ -114,6 +114,21 @@ describe("timing game", () => {
       ["b", { type: "timingSubmit", elapsedMs: 6000 }],
     ]);
     expect(s.stats.c.played).toBe(0);
+    expect(s.stats.c.games).toBeUndefined();
+  });
+
+  it("counts how many times each game was played, but not aborted ones", () => {
+    let s = startTiming(roomWith(["a", "b"]), ["a", "b"]);
+    s = applyMessage(s, "a", { type: "closeRound" }, ctx);
+    // A room made before per-game counts existed keeps its total and starts counting from here.
+    delete s.stats.b.games;
+    s = startTiming(s, ["a", "b"]);
+    s = applyMessage(s, "a", { type: "closeRound" }, ctx);
+    expect(s.stats.a).toMatchObject({ played: 2, games: { timing: 2 } });
+    expect(s.stats.b).toMatchObject({ played: 2, games: { timing: 1 } });
+    s = startTiming(s, ["a", "b"]);
+    s = applyMessage(s, "a", { type: "abortGame" }, ctx);
+    expect(s.stats.a.games).toEqual({ timing: 2 });
   });
 
   it("closing early puts missing records last", () => {

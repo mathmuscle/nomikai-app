@@ -906,6 +906,30 @@ input:focus {
 .titles li:nth-child(2) {
   transform: rotate(0.8deg);
 }
+.my-games {
+  margin-top: 18px;
+}
+.my-games h4 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.my-games ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.my-games li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 4px;
+  border-bottom: 2px dashed var(--ink);
+  font-size: 14px;
+}
+.my-games li strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 
 /* ---------- Overlays ---------- */
 .banner {

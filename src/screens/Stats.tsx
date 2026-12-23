@@ -1,4 +1,5 @@
 import type { RoomState } from "../../shared/types";
+import { GAMES } from "../games";
 
 export default function Stats({ state, me }: { state: RoomState; me: string }) {
   const rows = state.players
@@ -14,6 +15,10 @@ export default function Stats({ state, me }: { state: RoomState; me: string }) {
     { label: "勝負強い（一番勝った）", names: top("wins") },
     { label: "愛されキャラ（一番負けた）", names: top("losses") },
   ].filter((t) => t.names.length);
+
+  const myGames = Object.entries(state.stats[me]?.games ?? {})
+    .map(([id, count]) => ({ id, count, name: GAMES.find((g) => g.id === id)?.name ?? "その他のゲーム" }))
+    .sort((a, b) => b.count - a.count);
 
   return (
     <section className="card stats">
@@ -48,6 +53,19 @@ export default function Stats({ state, me }: { state: RoomState; me: string }) {
             </li>
           ))}
         </ul>
+      )}
+      {myGames.length > 0 && (
+        <div className="my-games">
+          <h4>あなたが遊んだゲーム</h4>
+          <ul>
+            {myGames.map((g) => (
+              <li key={g.id}>
+                <span>{g.name}</span>
+                <strong>{g.count}回</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   );
