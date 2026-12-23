@@ -253,6 +253,7 @@ import {
   STROOP_MIN,
   STROOP_QUESTION_CHOICES,
   dealKing,
+  fillCommand,
   judgeTilt,
   pickBananaWord,
   startTiltPlay,
@@ -264,6 +265,7 @@ import {
   passRelay,
   RELAY_MIN,
   rerollKing,
+  validKingPicks,
   judgeUnubore,
   rankUnubore,
   revealApprox,
@@ -1137,7 +1139,10 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const g = playing(s, "king");
       const k = g.king!;
       if (k.king !== playerId) throw new RoomError("命令を出せるのは王様だけです");
-      k.command = k.draft;
+      if (k.command) return s;
+      const picks = msg.picks ?? [];
+      if (!validKingPicks(k, picks)) throw new RoomError("指名する番号を選んでください");
+      k.command = fillCommand(k.draft, picks);
       return s;
     }
 

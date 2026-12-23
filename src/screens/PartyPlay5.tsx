@@ -7,7 +7,7 @@ import { nameOf } from "./common";
 import { Watching } from "./PartyPlay";
 import { Scoreboard, useMsLeft } from "./PartyPlay3";
 import { useTimeUp } from "./PartyPlay4";
-import { NUMTOUCH_COUNT, NUMTOUCH_MISS_MS, STROOP_COLORS, tiltRadius, tiltStanding, tiltWind } from "../../shared/party5";
+import { NUMTOUCH_COUNT, NUMTOUCH_MISS_MS, STROOP_COLORS, fillCommand, kingSlots, tiltRadius, tiltStanding, tiltWind } from "../../shared/party5";
 import type { TiltPos } from "../../shared/types";
 import { tiltLive } from "../tiltLive";
 import { playCymbal, playOut, playSuccess, playTap } from "../sound";
@@ -40,6 +40,44 @@ function LoserPicker({ state, onDecide }: { state: RoomProps["state"]; onDecide:
 
 // ---------------- 王様ゲーム ----------------
 
+/** Only the king sees this: choose a command, then the numbers it is for. */
+function KingOrder({ draft, count, send }: { draft: string; count: number; send: RoomProps["send"] }) {
+  const slots = kingSlots(draft);
+  const [picks, setPicks] = useState<number[]>([]);
+  const ready = picks.length === slots;
+  const toggle = (n: number) =>
+    setPicks(picks.includes(n) ? picks.filter((x) => x !== n) : [...picks.slice(0, slots - 1), n]);
+  return (
+    <>
+      <div className="card topic-card">
+        <span className="sticker-title tilt">命令の候補</span>
+        <strong className="secret-word">{fillCommand(draft, picks)}</strong>
+      </div>
+      {slots > 0 && (
+        <>
+          <p className="label">指名する番号を{slots}つ選ぶ</p>
+          <div className="king-numbers">
+            {Array.from({ length: count }, (_, i) => i + 1).map((n) => (
+              <button key={n} className={`btn ${picks.includes(n) ? "on" : ""}`} aria-pressed={picks.includes(n)} onClick={() => toggle(n)}>
+                {n}
+              </button>
+            ))}
+          </div>
+          {slots > 1 && <p className="hint">選んだ順に、左の○から入ります。もう一度押すと取り消せます。</p>}
+        </>
+      )}
+      <div className="hilo-buttons">
+        <button className="btn big" onClick={() => send({ type: "kingReroll" })}>
+          別の命令
+        </button>
+        <button className="btn primary big" data-sound="none" disabled={!ready} onClick={() => send({ type: "kingAnnounce", picks })}>
+          {ready ? "発表する" : "番号を選ぶ"}
+        </button>
+      </div>
+    </>
+  );
+}
+
 export function KingPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const k = g.king!;
@@ -66,23 +104,9 @@ export function KingPlay({ state, me, send }: RoomProps) {
           <strong className="secret-word">{k.command}</strong>
         </div>
       ) : iAmKing ? (
-        <>
-          <div className="card topic-card">
-            <span className="sticker-title tilt">命令の候補</span>
-            <strong className="secret-word">{k.draft}</strong>
-          </div>
-          <p className="hint">番号は1〜{Object.keys(k.numbers).length}。気に入らなければ別の命令に変えられます。</p>
-          <div className="hilo-buttons">
-            <button className="btn big" onClick={() => send({ type: "kingReroll" })}>
-              別の命令
-            </button>
-            <button className="btn primary big" data-sound="none" onClick={() => send({ type: "kingAnnounce" })}>
-              発表する
-            </button>
-          </div>
-        </>
+        <KingOrder key={`${k.round}-${k.draft}`} draft={k.draft} count={g.participants.length - 1} send={send} />
       ) : (
-        <p className="hint">王様が命令を選んでいます…</p>
+        <p className="hint">王様が命令と番号を選んでいます…</p>
       )}
       {k.command && (
         <button className="btn primary big" onClick={() => send({ type: "kingNext" })}>
