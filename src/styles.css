@@ -3115,11 +3115,49 @@ button.pcard {
 }
 .baba-stage .hand.fan {
   justify-content: center;
-  row-gap: 10px;
+  row-gap: 14px;
+  margin-top: 18px;
   padding-right: 14px;
 }
 .baba-stage .hint {
   text-align: center;
+}
+.baba-stage .btn {
+  width: 100%;
+}
+.baba-slot {
+  display: grid;
+  justify-items: center;
+}
+.baba-stage .baba-slot small {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.baba-stage .fan .pcard.back.selected {
+  background: var(--yellow) repeating-linear-gradient(45deg, transparent 0 5px, rgba(30, 30, 36, 0.2) 5px 7px);
+  transform: translateY(-12px);
+}
+.baba-stage .hand.few {
+  gap: 14px;
+  padding: 12px 0 0;
+}
+.baba-stage .hand.few .pcard {
+  margin-right: 0;
+  width: 60px;
+  height: 86px;
+}
+.baba-stage .hand.mixed {
+  animation: baba-mix 0.35s ease-in-out;
+}
+.baba-own {
+  display: flex;
+}
+.baba-own.aimed .pcard {
+  background: var(--coral);
+}
+.baba-own.held .pcard {
+  outline: 3px dashed var(--ink);
+  outline-offset: 2px;
 }
 .baba-table {
   height: 128px;
@@ -3190,6 +3228,14 @@ button.pcard {
 .chip.baba-to {
   background: var(--mint);
 }
+@keyframes baba-mix {
+  25% {
+    transform: translateX(-10px) rotate(-2deg);
+  }
+  75% {
+    transform: translateX(10px) rotate(2deg);
+  }
+}
 @keyframes baba-slide {
   from {
     transform: translate(-130px, -10px) rotate(-14deg) scale(0.6);
@@ -3220,6 +3266,7 @@ button.pcard {
 @media (prefers-reduced-motion: reduce) {
   .baba-drawn,
   .baba-drawn .pcard,
+  .baba-stage .hand.mixed,
   .baba-match {
     animation: none !important;
   }

@@ -131,7 +131,7 @@ export const GAMES: GameInfo[] = [
   { id: "umigame", name: "ウミガメの島", description: "カメに乗って島を一周。一番上に乗ったカメだけがたまごをもらえる。短縮版と通常版", minMinutes: 5, maxMinutes: 20, minPlayers: 2, team: false, moods: ["hype", "brain"], available: true },
   { id: "defuse", name: "爆弾解除", description: "1人ずつ違うヒントを口で伝え合い、4けたの解除コードを当てる協力ゲーム", minMinutes: 3, maxMinutes: 5, minPlayers: 3, team: false, moods: ["talk", "brain"], available: true },
   { id: "hoi", name: "一斉あっちむいてホイ", description: "「ホイ！」の矢印と違う方向へすばやくスワイプ。同じ方向ならアウト", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },
-  { id: "baba", name: "ババ抜き", description: "自分の手札はスマホに。隣の人から1枚引いて、最後にジョーカーを持っていた人の負け", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["hype", "talk"], available: true },
+  { id: "baba", name: "ババ抜き", description: "自分の手札はスマホに。前の人から1枚引いて、最後にジョーカーを持っていた人の負け", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["hype", "talk"], available: true },
   { id: "nana", name: "七並べ", description: "場の7から順番にカードを並べる。パスは3回まで", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["brain"], available: true },
   { id: "doubt", name: "ダウト", description: "1から順に裏向きで出す。ウソもOK、怪しいと思ったら「ダウト！」", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["brain", "hype"], available: true },
   { id: "daifugo", name: "大富豪", description: "ローカルルールなしの基本ルール。あがり順で大富豪から大貧民まで", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["brain"], available: true },

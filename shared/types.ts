@@ -693,8 +693,12 @@ export interface BabaState {
   order: string[];
   /** Each phone sees its own hand; others show as blanks, except to players who have gone out. */
   hands: Record<string, string[]>;
-  /** Who draws next (from the next player still in). */
+  /** Who draws next, from the player before them: everyone draws first, then is drawn from. */
   turn: string;
+  /** The card (position in the target's hand) the drawer has lifted. Everyone sees it. */
+  aim: number | null;
+  /** How many times the hand being drawn from was rearranged this turn. */
+  mixes: number;
   finished: string[];
   /** How many cards have been drawn; phones play the draw scene each time it goes up. */
   draws: number;
@@ -703,8 +707,9 @@ export interface BabaState {
   /**
    * The latest draw. `card` is blank for everyone but the two players involved and those who have
    * gone out, unless it made a pair (pairs are thrown away face up). `match` is the drawer's own card it paired with.
+   * `index` / `of`: which card from the left it was, out of how many.
    */
-  last: { from: string; to: string; card: string; match: string | null; out: string[] } | null;
+  last: { from: string; to: string; card: string; match: string | null; out: string[]; index: number; of: number } | null;
 }
 
 // ---- 七並べ ----
@@ -1130,6 +1135,10 @@ export type ClientMessage =
   | { type: "hoiAnswer"; dir: HoiDir }
   | { type: "babaDraw"; index: number }
   | { type: "babaShuffle" }
+  /** The drawer lifts a card (to tease) before drawing it. */
+  | { type: "babaAim"; index: number }
+  /** Swaps two cards in your own hand. */
+  | { type: "babaSwap"; a: string; b: string }
   | { type: "babaEnd" }
   | { type: "nanaPlay"; card: string }
   | { type: "nanaPass" }
