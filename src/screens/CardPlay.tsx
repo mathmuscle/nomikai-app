@@ -88,6 +88,13 @@ function cardName(c: string): string {
   return c === JOKER ? "ジョーカー" : `${SUIT_MARK[suitOf(c)]}${rankLabel(rankOf(c))}`;
 }
 
+/** Which card it was, by position. With two cards it is simply left or right. */
+function babaPlace(index: number, of: number): string {
+  if (of === 1) return "最後の1枚";
+  if (of === 2) return index === 0 ? "左のカード" : "右のカード";
+  return `左から${index + 1}枚目`;
+}
+
 /** What the latest draw was, in words, from this phone's point of view. */
 function babaDrawText(last: NonNullable<BabaState["last"]>, me: string, who: (id: string) => string): { main: string; sub: string } {
   const { from, to, card, match } = last;
@@ -152,14 +159,22 @@ export function BabaPlay({ state, me, send }: RoomProps) {
   const hand = hands[me] ?? [];
   const fresh = scene === "open" && last?.to === me && !last.match ? last.card : null;
 
-  // The tapped card stays lifted until the draw arrives (or a moment passes, if it got lost).
-  const [picked, setPicked] = useState<number | null>(null);
+  // The card the drawer has lifted; every phone sees which one, so both sides can bluff.
+  const targetHand = b.hands[from] ?? [];
+  const aim = scene === "idle" && !over && b.aim != null && b.aim < targetHand.length ? b.aim : null;
+  const aimedAtMe = from === me && aim !== null ? hand[aim] : null;
   useEffect(() => {
-    if (picked === null) return;
-    const t = window.setTimeout(() => setPicked(null), 1500);
-    return () => window.clearTimeout(t);
-  }, [picked]);
-  useEffect(() => setPicked(null), [b.draws]);
+    if (aim !== null) playTap();
+  }, [aim]);
+
+  // Own hand: tap one card, then another, to swap them.
+  const [held, setHeld] = useState<string | null>(null);
+  const holding = held !== null && !showing && hand.includes(held) ? held : null;
+  const tapOwn = (c: string) => {
+    if (holding === null) return setHeld(c);
+    if (holding !== c) send({ type: "babaSwap", a: holding, b: c });
+    setHeld(null);
+  };
 
   useEffect(() => {
     if (scene === "slide") playTap();
@@ -230,32 +245,33 @@ export function BabaPlay({ state, me, send }: RoomProps) {
         ) : (
           !over && (
             <>
-              <div className="hand fan">
-                {(b.hands[from] ?? []).map((_, i) => (
-                  <Card
-                    key={i}
-                    c=""
-                    selected={canDraw && picked === i}
-                    onClick={
-                      canDraw
-                        ? () => {
-                            if (picked !== null) return;
-                            setPicked(i);
-                            send({ type: "babaDraw", index: i });
-                          }
-                        : undefined
-                    }
-                  />
+              <div className={`hand fan ${targetHand.length <= 4 ? "few" : ""} ${b.mixes ? "mixed" : ""}`} key={b.mixes}>
+                {targetHand.map((_, i) => (
+                  <span key={i} className="baba-slot">
+                    <Card c="" selected={aim === i} onClick={canDraw ? () => send({ type: "babaAim", index: i }) : undefined} />
+                    {targetHand.length === 2 && <small>{i === 0 ? "左" : "右"}</small>}
+                  </span>
                 ))}
               </div>
-              <p className="hint">{canDraw ? "引きたいカードをタップ" : `${who(to)}がカードを選んでいます`}</p>
+              {canDraw ? (
+                <>
+                  <p className="hint">タップで1枚持ち上げる。{who(from)}にも見えるので、顔色をうかがおう</p>
+                  <button className="btn primary" disabled={aim === null} onClick={() => aim !== null && send({ type: "babaDraw", index: aim })}>
+                    {aim === null ? "カードを選んでね" : `${babaPlace(aim, targetHand.length)}を引く`}
+                  </button>
+                </>
+              ) : (
+                <p className="hint">
+                  {aim === null ? `${who(to)}がカードを選んでいます` : `${who(to)}が${babaPlace(aim, targetHand.length)}を狙っている…！`}
+                </p>
+              )}
             </>
           )
         )}
       </section>
       {!showing && last && text && (
         <p className="summary baba-recap">
-          さっき：{who(last.to)}が {who(last.from)}から引いた
+          さっき：{who(last.to)}が {who(last.from)}の{babaPlace(last.index, last.of)}を引いた
           <br />
           {text.main}（{text.sub}）
         </p>
@@ -284,9 +300,18 @@ export function BabaPlay({ state, me, send }: RoomProps) {
               <span className="sticker-title tilt">あなたの手札（{hand.length}枚）</span>
               <div className="hand">
                 {hand.map((c, i) => (
-                  <Card key={`${c}-${i}`} c={c} selected={c === fresh} />
+                  <span key={`${c}-${i}`} className={`baba-own ${c === aimedAtMe ? "aimed" : ""} ${c === holding ? "held" : ""}`}>
+                    <Card c={c} selected={c === fresh || c === aimedAtMe} onClick={showing ? undefined : () => tapOwn(c)} />
+                  </span>
                 ))}
               </div>
+              <p className="hint">
+                {holding !== null
+                  ? "入れ替えたいカードをタップ"
+                  : aimedAtMe !== null
+                    ? "浮いているカードが狙われています！"
+                    : "引く人にも同じ並びで裏向きに見えます。2枚タップで入れ替え"}
+              </p>
               <button className="btn small" disabled={showing} onClick={() => send({ type: "babaShuffle" })}>
                 手札を混ぜる
               </button>

@@ -184,6 +184,7 @@ import {
 import {
   BABA_MIN,
   babaActive,
+  babaMixed,
   babaTarget,
   callDoubt,
   canPlayDaifugo,
@@ -1515,6 +1516,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "babaAim":
     case "babaDraw": {
       if (s.phase !== "playing") return s;
       const g = playing(s, "baba");
@@ -1524,6 +1526,12 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const target = babaTarget(b);
       const i = Math.round(Number(msg.index));
       if (!(i >= 0 && i < b.hands[target].length)) throw new RoomError("カードを選び直してください");
+      if (msg.type === "babaAim") {
+        b.aim = i;
+        return s;
+      }
+      // The hand may have been rearranged just before the tap.
+      if (b.aim !== i) throw new RoomError("手札が並べ替えられました。選び直してください");
       drawBaba(b, i, ctx.now, ctx.rand);
       return s;
     }
@@ -1539,7 +1547,21 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     case "babaShuffle": {
       const g = playing(s, "baba");
       const b = g.baba!;
-      if (b.hands[playerId]) b.hands[playerId] = shuffle(b.hands[playerId], ctx.rand);
+      if (!b.hands[playerId]) return s;
+      b.hands[playerId] = shuffle(b.hands[playerId], ctx.rand);
+      babaMixed(b, playerId);
+      return s;
+    }
+
+    case "babaSwap": {
+      const g = playing(s, "baba");
+      const b = g.baba!;
+      const hand = b.hands[playerId] ?? [];
+      const i = hand.indexOf(msg.a);
+      const j = hand.indexOf(msg.b);
+      if (i < 0 || j < 0 || i === j) return s;
+      [hand[i], hand[j]] = [hand[j], hand[i]];
+      babaMixed(b, playerId);
       return s;
     }
 
@@ -2085,7 +2107,7 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "sugo") return { ...solo, type: "sugo", sugo: startSugo([], () => 0) };
   if (spec.game === "defuse") return { ...solo, type: "defuse", defuse: { code: "", hints: {}, guesses: [], endsAt: 0, solved: false } };
   if (spec.game === "hoi") return { ...solo, type: "hoi", hoi: startHoi(choose(spec.config.rounds, HOI_ROUND_CHOICES, 5), [], 0, () => 0) };
-  if (spec.game === "baba") return { ...solo, type: "baba", baba: { order: [], hands: {}, turn: "", finished: [], draws: 0, showUntil: 0, last: null } };
+  if (spec.game === "baba") return { ...solo, type: "baba", baba: { order: [], hands: {}, turn: "", finished: [], aim: null, mixes: 0, draws: 0, showUntil: 0, last: null } };
   if (spec.game === "nana") return { ...solo, type: "nana", nana: { order: [], hands: {}, board: [], turn: "", passes: {}, finished: [], busted: [], last: null } };
   if (spec.game === "doubt") return { ...solo, type: "doubt", doubt: startDoubt([], () => 0) };
   if (spec.game === "daifugo") return { ...solo, type: "daifugo", daifugo: { order: [], hands: {}, turn: "", field: null, passed: [], finished: [], last: null } };
