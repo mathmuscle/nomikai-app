@@ -705,15 +705,31 @@ export interface DefuseState {
 // ---- 一斉あっちむいてホイ ----
 export type HoiDir = "up" | "down" | "left" | "right";
 export interface HoiState {
+  /** rounds = how many times someone becomes the pointer. */
   config: { rounds: number };
-  index: number;
-  dir: HoiDir;
-  showAt: number;
-  endsAt: number;
-  nextAt: number;
-  answers: Record<string, { dir: HoiDir; ms: number }>;
+  round: number;
+  /** Counts every ホイ in the game. */
+  turn: number;
+  pointer: string;
+  /** Still in this round (without the pointer). Those hit this time leave when the next ホイ starts. */
+  alive: string[];
+  /** Others' picks are hidden until revealed. */
+  answers: Record<string, HoiDir>;
+  /** Who hasn't picked yet. Filled in for each phone only. */
+  waiting?: string[];
   revealed: boolean;
-  fails: Record<string, number>;
+  /** Time limit for picking. */
+  endsAt: number;
+  /** When the phones show 「ホイ！」 after everyone has picked. */
+  showAt: number;
+  nextAt: number;
+  /** Hit by this ホイ. */
+  outs: string[];
+  /** Who points next, once this round is decided. */
+  next: string | null;
+  /** Where the pointer pointed earlier in this round. */
+  past: HoiDir[];
+  scores: Record<string, number>;
 }
 
 // ---- ババ抜き ----

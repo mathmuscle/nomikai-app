@@ -1,4 +1,4 @@
-// Play and result screens for 5×5ビンゴ, ○×サバイバル, 目つぶりお絵かき, 罰ゲームすごろく, 爆弾解除 and 一斉あっちむいてホイ.
+// Play and result screens for 5×5ビンゴ, ○×サバイバル, 目つぶりお絵かき, 罰ゲームすごろく and 爆弾解除.
 
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
@@ -9,7 +9,7 @@ import { useDue } from "./PartyPlay6";
 import DrawPad, { type DrawPadHandle } from "./DrawPad";
 import Illust from "./Illust";
 import { BINGO_EMPTY_MS, BINGO_SKIP_MS, bingoCurrent, bingoLines, bingoReach, canPressDefuse, DEFUSE_TRIES, defuseBlown, defuseBombOf, METSU_DRAW_MS, metsuCorrect, SUGO_GOAL, sugoSquares, sugoTurn } from "../../shared/party7";
-import type { DefuseBomb, HoiDir } from "../../shared/types";
+import type { DefuseBomb } from "../../shared/types";
 import { isMuted, playConfirm, playCymbal, playOut, playSuccess, playTap } from "../sound";
 
 function speak(text: string) {
@@ -564,104 +564,6 @@ export function DefuseResult({ state }: RoomProps) {
           ))}
         </div>
       ))}
-    </>
-  );
-}
-
-// ---------------- 一斉あっちむいてホイ ----------------
-
-const ARROW: Record<HoiDir, string> = { up: "↑", down: "↓", left: "←", right: "→" };
-const DIR_LABEL: Record<HoiDir, string> = { up: "上", down: "下", left: "左", right: "右" };
-
-export function HoiPlay({ state, me, send }: RoomProps) {
-  const g = state.game!;
-  const h = g.hoi!;
-  const playing = g.participants.includes(me);
-  const toShow = useMsLeft(h.showAt);
-  const shown = toShow === 0;
-  const mine = h.answers[me];
-  const start = useRef<{ x: number; y: number } | null>(null);
-  useDue(h.revealed ? h.nextAt : h.endsAt, send);
-  useEffect(() => {
-    if (shown && !h.revealed) playCymbal();
-  }, [shown, h.revealed]);
-  useEffect(() => {
-    if (!h.revealed || !playing) return;
-    const a = h.answers[me];
-    (a && a.dir !== h.dir ? playSuccess : playOut)();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [h.revealed, h.index]);
-
-  const answer = (dir: HoiDir) => {
-    if (!shown || mine || h.revealed) return;
-    send({ type: "hoiAnswer", dir });
-  };
-  const onUp = (e: React.PointerEvent) => {
-    const s = start.current;
-    start.current = null;
-    if (!s) return;
-    const dx = e.clientX - s.x;
-    const dy = e.clientY - s.y;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < 30) return;
-    answer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up");
-  };
-
-  return (
-    <main className="page hoi">
-      <p className="label">
-        {h.index + 1} / {h.config.rounds} 回目
-      </p>
-      <div
-        className={`card hoi-pad ${shown && !h.revealed ? "go" : ""}`}
-        onPointerDown={(e) => (start.current = { x: e.clientX, y: e.clientY })}
-        onPointerUp={onUp}
-      >
-        {!shown ? (
-          <span className="pad-big">あっちむいて…</span>
-        ) : (
-          <>
-            <span className="hoi-arrow">{ARROW[h.dir]}</span>
-            <span className="pad-big">ホイ！</span>
-          </>
-        )}
-      </div>
-      {playing && !h.revealed && (
-        <div className="hoi-cross">
-          {(["up", "left", "right", "down"] as HoiDir[]).map((dirName) => (
-            <button key={dirName} className={`btn big hoi-${dirName} ${mine?.dir === dirName ? "selected" : ""}`} data-sound="none" disabled={!shown || !!mine} onClick={() => answer(dirName)}>
-              {ARROW[dirName]}
-            </button>
-          ))}
-        </div>
-      )}
-      {h.revealed && (
-        <ul className="ranking">
-          {g.participants.map((id) => {
-            const a = h.answers[id];
-            const ok = !!a && a.dir !== h.dir;
-            return (
-              <li key={id} className={`${ok ? "winner" : "loser"} ${id === me ? "me" : ""}`}>
-                <span className="who">
-                  {nameOf(state, id)} <small className="note">{a ? `${DIR_LABEL[a.dir]}・${(a.ms / 1000).toFixed(2)}秒` : "間に合わず"}</small>
-                </span>
-                <span className={`mark ${ok ? "win" : "lose"}`}>{ok ? "セーフ" : "アウト"}</span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {!playing && <Watching />}
-      <p className="hint">「ホイ！」で出た矢印と違う方向へ、すばやくスワイプ（またはボタン）。同じ方向か、間に合わなかったらアウト。</p>
-      <Scoreboard state={state} me={me} scores={h.fails} unit="アウト" />
-    </main>
-  );
-}
-
-export function HoiResult(props: RoomProps) {
-  return (
-    <>
-      <p className="summary">アウトの数</p>
-      <Scoreboard state={props.state} me={props.me} scores={props.state.game!.hoi!.fails} unit="回" />
     </>
   );
 }

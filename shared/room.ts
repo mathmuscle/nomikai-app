@@ -155,18 +155,13 @@ import {
   markBingo,
   nextBingo,
   DEFUSE_MIN,
-  HOI_DIRS,
-  HOI_MIN,
-  HOI_ROUND_CHOICES,
   bingoReach,
   judgeBingo,
   judgeMaru,
   MARU_MIN,
   METSU_MIN,
   metsuCorrect,
-  nextHoi,
   nextSugo,
-  revealHoi,
   closeMaruQuestion,
   rollSugo,
   shuffle,
@@ -176,7 +171,6 @@ import {
   guessDefuse,
   judgeDefuse,
   pressDefuse,
-  startHoi,
   startMaru,
   startMetsu,
   startSugo,
@@ -292,6 +286,7 @@ import {
   umigameOver,
   umigameTurn,
 } from "./umigame";
+import { HOI_DIRS, HOI_MIN, HOI_ROUND_CHOICES, hoiPickers, nextHoi, revealHoi, startHoi } from "./hoi";
 import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, Team } from "./types";
 import { MAX_PLAYERS, NAME_MAX } from "./types";
 
@@ -908,11 +903,8 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (g.defuse && ctx.now >= g.defuse.endsAt) finishRound(s, ctx);
       if (g.hoi) {
         const h = g.hoi;
-        if (!h.revealed && ctx.now >= h.endsAt) revealHoi(h, g.participants, ctx.now);
-        else if (h.revealed && ctx.now >= h.nextAt) {
-          if (h.index + 1 >= h.config.rounds) finishRound(s, ctx);
-          else nextHoi(h, ctx.now, ctx.rand);
-        }
+        if (!h.revealed && ctx.now >= h.endsAt) revealHoi(h, ctx.now, ctx.rand);
+        else if (h.revealed && ctx.now >= h.nextAt && !nextHoi(h, g.participants, ctx.now)) finishRound(s, ctx);
       }
       if (g.doubt && g.doubt.play && ctx.now >= g.doubt.windowEndsAt) {
         passDoubtWindow(g.doubt);
@@ -1520,10 +1512,11 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const g = playing(s, "hoi");
       requireParticipant(g, playerId);
       const h = g.hoi!;
-      if (h.revealed || ctx.now < h.showAt || h.answers[playerId]) return s;
-      if (!HOI_DIRS.includes(msg.dir)) throw new RoomError("もう一度スワイプしてください");
-      h.answers[playerId] = { dir: msg.dir, ms: ctx.now - h.showAt };
-      if (g.participants.every((id) => h.answers[id])) revealHoi(h, g.participants, ctx.now);
+      if (h.revealed) return s;
+      if (!hoiPickers(h).includes(playerId)) throw new RoomError("アウトになったので、次の指す人まで見守ってください");
+      if (!HOI_DIRS.includes(msg.dir)) throw new RoomError("方向を選び直してください");
+      h.answers[playerId] = msg.dir;
+      if (hoiPickers(h).every((id) => h.answers[id])) revealHoi(h, ctx.now, ctx.rand);
       return s;
     }
 
@@ -2121,7 +2114,7 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "maru") return { ...solo, type: "maru", maru: startMaru([], 0, () => 0) };
   if (spec.game === "metsu") return { ...solo, type: "metsu", metsu: startMetsu([], 0, () => 0) };
   if (spec.game === "sugo") return { ...solo, type: "sugo", sugo: startSugo([], () => 0) };
-  if (spec.game === "hoi") return { ...solo, type: "hoi", hoi: startHoi(choose(spec.config.rounds, HOI_ROUND_CHOICES, 5), [], 0, () => 0) };
+  if (spec.game === "hoi") return { ...solo, type: "hoi", hoi: startHoi(choose(spec.config.rounds, HOI_ROUND_CHOICES, 4), [], 0, () => 0) };
   if (spec.game === "baba") return { ...solo, type: "baba", baba: { order: [], hands: {}, turn: "", finished: [], aim: null, draws: 0, showUntil: 0, last: null } };
   if (spec.game === "nana") return { ...solo, type: "nana", nana: { order: [], hands: {}, board: [], turn: "", passes: {}, finished: [], busted: [], last: null } };
   if (spec.game === "doubt") return { ...solo, type: "doubt", doubt: startDoubt([], () => 0) };
@@ -2324,7 +2317,7 @@ function finishRound(s: RoomState, ctx: Context) {
                     : g.defuse
                     ? { rows: [], ...judgeDefuse(g.defuse) }
                     : g.hoi
-                    ? { rows: [], ...judgeScores(Object.fromEntries(g.participants.map((id) => [id, -(g.hoi!.fails[id] ?? 0)])), g.participants) }
+                    ? { rows: [], ...judgeScores(g.hoi.scores, g.participants) }
                     : g.baba
                     ? { rows: [], winners: g.baba.finished.slice(0, 1), losers: babaActive(g.baba) }
                     : g.nana
@@ -2586,11 +2579,10 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     const bombs = d.bombs.map((b) => ({ ...b, code: "", hints: viewerId && b.hints[viewerId] ? { [viewerId]: b.hints[viewerId] } : {} }));
     game = { ...game, defuse: { ...d, bombs } };
   }
-  if (playingNow && g.hoi) {
+  if (playingNow && g.hoi && !g.hoi.revealed) {
     const h = g.hoi;
-    const answers: HoiState["answers"] = {};
-    for (const [id, x] of Object.entries(h.answers)) answers[id] = h.revealed || id === viewerId ? x : { dir: "up", ms: -1 };
-    game = { ...game, hoi: { ...h, answers } };
+    const answers: HoiState["answers"] = viewerId && h.answers[viewerId] ? { [viewerId]: h.answers[viewerId] } : {};
+    game = { ...game, hoi: { ...h, answers, waiting: hoiPickers(h).filter((id) => !h.answers[id]) } };
   }
   if (playingNow && g.baba) {
     const b = g.baba;

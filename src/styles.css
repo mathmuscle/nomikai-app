@@ -3364,33 +3364,72 @@ body:has(.page.mash) #root {
 }
 
 /* ---------- 一斉あっちむいてホイ ---------- */
-.hoi-pad {
+.hoi-icon {
+  width: 60px;
+  height: 60px;
+  flex: none;
+}
+.hoi-stage {
   min-height: 220px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  touch-action: none;
-  user-select: none;
   background: var(--paper-dark);
 }
-.hoi-pad.go {
+.hoi-stage.go {
   background: var(--yellow);
 }
-.hoi-arrow {
+.hoi-stage .hoi-icon {
+  width: 130px;
+  height: 130px;
+}
+.hoi .ng-row .hoi-icon {
+  margin: -4px 0 -4px auto;
+}
+/* Two columns, so everyone fits on the screen while the result shows. */
+.hoi-many {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.hoi-many .ng-row {
+  min-width: 0;
+  padding: 8px 10px;
+}
+.hoi-many .ng-row .who {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.hoi-many .hoi-icon {
+  width: 44px;
+  height: 44px;
+}
+.hoi-past .hoi-icon {
+  width: 28px;
+  height: 28px;
+  vertical-align: middle;
+}
+.hoi-center {
+  grid-area: mid;
+  align-self: center;
+  text-align: center;
   font-family: var(--head);
-  font-size: 110px;
-  line-height: 1;
+  font-size: 34px;
 }
 .hoi-cross {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  grid-template-areas: ". up ." "left . right" ". down .";
+  grid-template-areas: ". up ." "left mid right" ". down .";
   gap: 8px;
 }
 .hoi-cross .btn {
-  font-size: 30px;
-  min-height: 60px;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+}
+.hoi-cross .btn.selected {
+  background: var(--yellow);
 }
 .hoi-up { grid-area: up; }
 .hoi-down { grid-area: down; }

@@ -1,6 +1,6 @@
-// Logic for 5×5ビンゴ, ○×サバイバル, 目つぶりお絵かき, 罰ゲームすごろく, 爆弾解除 and 一斉あっちむいてホイ.
+// Logic for 5×5ビンゴ, ○×サバイバル, 目つぶりお絵かき, 罰ゲームすごろく and 爆弾解除.
 
-import type { BingoState, DefuseBomb, DefuseState, HoiState, MaruState, MetsuState, SugoState, Team } from "./types";
+import type { BingoState, DefuseBomb, DefuseState, MaruState, MetsuState, SugoState, Team } from "./types";
 
 type Rand = () => number;
 
@@ -581,47 +581,4 @@ export function judgeDefuse(d: DefuseState): { winners: string[]; losers: string
     winners: d.bombs.filter(wins).flatMap((b) => b.members),
     losers: d.bombs.filter((b) => !wins(b)).flatMap((b) => b.members),
   };
-}
-
-// ---------------- 一斉あっちむいてホイ ----------------
-
-export const HOI_MIN = 2;
-export const HOI_ROUND_CHOICES = [5, 10];
-export const HOI_LEAD_MS = 1_800;
-export const HOI_ANSWER_MS = 1_500;
-export const HOI_REVEAL_MS = 2_200;
-export const HOI_DIRS = ["up", "down", "left", "right"] as const;
-
-export function startHoi(rounds: number, players: string[], now: number, rand: Rand): HoiState {
-  return {
-    config: { rounds },
-    index: 0,
-    dir: HOI_DIRS[Math.floor(rand() * 4)],
-    showAt: now + HOI_LEAD_MS,
-    endsAt: now + HOI_LEAD_MS + HOI_ANSWER_MS,
-    nextAt: 0,
-    answers: {},
-    revealed: false,
-    fails: Object.fromEntries(players.map((id) => [id, 0])),
-  };
-}
-
-/** Looking the same way as the arrow, or not looking in time, is a fail. */
-export function revealHoi(h: HoiState, players: string[], now: number) {
-  for (const id of players) {
-    const a = h.answers[id];
-    if (!a || a.dir === h.dir) h.fails[id] = (h.fails[id] ?? 0) + 1;
-  }
-  h.revealed = true;
-  h.nextAt = now + HOI_REVEAL_MS;
-}
-
-export function nextHoi(h: HoiState, now: number, rand: Rand) {
-  h.index++;
-  h.dir = HOI_DIRS[Math.floor(rand() * 4)];
-  h.showAt = now + HOI_LEAD_MS;
-  h.endsAt = h.showAt + HOI_ANSWER_MS;
-  h.answers = {};
-  h.revealed = false;
-  h.nextAt = 0;
 }
