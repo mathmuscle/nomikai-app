@@ -7,6 +7,7 @@ import { SurveyBars } from "./PartyPlay";
 import { QuizScores } from "./PartyPlay2";
 import { groupAnswers, Scoreboard } from "./PartyPlay3";
 import { ChinchiroResult } from "./ChinchiroPlay";
+import { UmigameResult } from "./UmigamePlay";
 import { HAND_LABEL, KUJI_LABEL, RankGroups } from "./PartyPlay4";
 import { chickenValue, kujiCardOf } from "../../shared/party4";
 import { useEffect } from "react";
@@ -136,6 +137,11 @@ export default function Result(props: RoomProps) {
       ) : game.metsu ? (
         <>
           <MetsuResult {...props} />
+          <WinLose {...props} />
+        </>
+      ) : game.umigame ? (
+        <>
+          <UmigameResult {...props} />
           <WinLose {...props} />
         </>
       ) : game.sugo ? (

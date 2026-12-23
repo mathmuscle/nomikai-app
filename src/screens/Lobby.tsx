@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import type { RoomProps } from "./RoomScreen";
 import { bestOf, DURATIONS, KINDS, recommend, type Duration, type GameInfo, type Kind } from "../games";
 import { maxLosers, TARGET_MAX, TARGET_MIN } from "../../shared/timing";
-import type { Mode, Team } from "../../shared/types";
+import type { Mode, Team, UmigameConfig } from "../../shared/types";
 import { NAME_MAX } from "../../shared/types";
 import { cleanName, joinedPlayers } from "../../shared/room";
 import { MINUTES_MAX, MINUTES_MIN } from "../../shared/shiritori";
@@ -13,7 +13,7 @@ import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QU
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
 import { HOI_ROUND_CHOICES } from "../../shared/party7";
-import { jankenRules, kujiRules, pittariRules, RULES, scoreRule, shiritoriRules, TIMING_TEAM_RULE } from "../rules";
+import { jankenRules, kujiRules, pittariRules, RULES, scoreRule, shiritoriRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
 import Stats from "./Stats";
 import { PlayerChip } from "./common";
 import { playCymbal, playDrumroll } from "../sound";
@@ -511,6 +511,7 @@ function GameCard(props: {
           onStart={() => props.send({ type: "selectGame", game: "sugo", config: {} })}
         />
       )}
+      {open && game.id === "umigame" && <UmigameSetup state={props.state} send={props.send} />}
       {open && game.id === "defuse" && (
         <SimpleSetup
           hint={RULES.defuse}
@@ -742,6 +743,28 @@ function JankenSetup({ send }: { send: RoomProps["send"] }) {
       </div>
       <p className="hint">{jankenRules(rule)}</p>
       <button className="btn primary big" onClick={() => send({ type: "selectGame", game: "janken", config: { rule } })}>
+        このゲームで遊ぶ
+      </button>
+    </div>
+  );
+}
+
+function UmigameSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps["send"] }) {
+  const [length, setLength] = useState<UmigameConfig["length"]>("short");
+  return (
+    <div className="setup">
+      <div className="field">
+        <span>長さ</span>
+        <div className="row">
+          {(["short", "full"] as const).map((l) => (
+            <button key={l} className={`btn small ${length === l ? "selected" : ""}`} onClick={() => setLength(l)}>
+              {UMIGAME_LENGTHS[l].name}（{UMIGAME_LENGTHS[l].time}）
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="hint">{umigameRules(length, joinedPlayers(state).length)}</p>
+      <button className="btn primary big" onClick={() => send({ type: "selectGame", game: "umigame", config: { length } })}>
         このゲームで遊ぶ
       </button>
     </div>

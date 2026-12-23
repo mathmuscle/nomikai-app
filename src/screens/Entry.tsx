@@ -3,6 +3,7 @@ import { PlayerChip } from "./common";
 import { joinedPlayers } from "../../shared/room";
 import { MIN_PLAYERS_BY_GAME } from "../../shared/room";
 import type { GameSpec, TimingConfig } from "../../shared/types";
+import { UMIGAME_LENGTHS } from "../rules";
 
 export function timingSummary(config: TimingConfig): string {
   const target = config.target ? `目標${config.target}秒` : "目標タイムはランダム";
@@ -61,6 +62,7 @@ const TITLES: Record<GameSpec["game"], string> = {
   nana: "七並べ",
   doubt: "ダウト",
   daifugo: "大富豪",
+  umigame: "ウミガメの島",
 };
 
 export function gameTitle(spec: GameSpec): string {
@@ -155,6 +157,8 @@ export function gameSummary(spec: GameSpec): string {
       return "ウソもOK";
     case "daifugo":
       return "基本ルール";
+    case "umigame":
+      return `${UMIGAME_LENGTHS[spec.config.length].name}・${UMIGAME_LENGTHS[spec.config.length].time}`;
     case "stack":
       return "崩した人が負け";
     case "slot":

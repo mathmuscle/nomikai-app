@@ -13,6 +13,7 @@ import Result from "./Result";
 import { BombPlay, NgPlay, SurveyPlay, WolfPlay } from "./PartyPlay";
 import { GesturePlay, KokonPlay, NumberPlay, QuizPlay } from "./PartyPlay2";
 import { ChinchiroPlay } from "./ChinchiroPlay";
+import { UmigamePlay } from "./UmigamePlay";
 import { ChickenPlay, HiloPlay, JankenPlay, KujiPlay, PittariPlay, PokerPlay, StealthPlay, WaraiPlay } from "./PartyPlay4";
 import { ApproxPlay, BananaPlay, KingPlay, NumTouchPlay, NyokkiPlay, RelayPlay, StroopPlay, TiltPlay, UnuborePlay } from "./PartyPlay5";
 import { BingoPlay, DefusePlay, HoiPlay, MaruPlay, MetsuPlay, SugoPlay } from "./PartyPlay7";
@@ -235,6 +236,9 @@ export default function RoomScreen({ code }: { code: string }) {
             break;
           case "metsu":
             body = <MetsuPlay key={state.game.startedAt ?? 0} {...props} />;
+            break;
+          case "umigame":
+            body = <UmigamePlay {...props} />;
             break;
           case "sugo":
             body = <SugoPlay {...props} />;

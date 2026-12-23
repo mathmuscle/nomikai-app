@@ -1,7 +1,8 @@
 // Rules text, shown both in a game's settings and on the 準備OK screen before it starts.
-import type { GameSpec, JankenConfig, Mode } from "../shared/types";
+import type { GameSpec, JankenConfig, Mode, UmigameConfig } from "../shared/types";
+import { eggCards, turtlesEach } from "../shared/umigame";
 
-type FixedRules = Exclude<GameSpec["game"], "timing" | "shiritori" | "kuji" | "pittari" | "janken">;
+type FixedRules = Exclude<GameSpec["game"], "timing" | "shiritori" | "kuji" | "pittari" | "janken" | "umigame">;
 
 /** Rules that don't depend on the settings. */
 export const RULES: Record<FixedRules, string> = {
@@ -86,6 +87,23 @@ export function jankenRules(rule: JankenConfig["rule"]): string {
   return how + "3種類の手が出たり全員同じ手だったりしたらあいこで、やり直しです。";
 }
 
+export const UMIGAME_LENGTHS: Record<UmigameConfig["length"], { name: string; time: string }> = {
+  short: { name: "短縮版", time: "約5〜10分" },
+  full: { name: "通常版", time: "約20分" },
+};
+
+export function umigameRules(length: UmigameConfig["length"], players: number): string {
+  return (
+    "サイコロを1個ずつ、最大3個まで振ります。「合計×振った個数」だけ進みますが、合計が8以上になったら失敗でいかだに戻ります。" +
+    "ほかのカメがいるマスに止まると、その上に乗ります。下のカメが動くと、上のカメも一緒に運ばれます。" +
+    "上に誰か乗っているときは、2個目から先を振るかどうかは一番上のカメの人が決めます。" +
+    "21マス目に着くか通り過ぎると、一番上のカメの人だけがたまごカード（1〜6個）をもらえます。" +
+    `カード${eggCards(length, players)}枚がなくなったら、次に着いたカメが最後の巣のたまご7個をもらって終了。` +
+    "たまごが一番多い人の勝ち、一番少ない人の負け。" +
+    (turtlesEach(players) === 2 ? "2〜3人のときは1人2匹で、自分の番に2匹とも動かします。" : "")
+  );
+}
+
 /** The rules of the chosen game with its settings, one sentence per line. */
 export function rulesFor(spec: GameSpec, players: number): string[] {
   return sentences(rulesText(spec, players));
@@ -108,6 +126,8 @@ function rulesText(spec: GameSpec, players: number): string {
       return pittariRules(spec.config.mode);
     case "janken":
       return jankenRules(spec.config.rule);
+    case "umigame":
+      return umigameRules(spec.config.length, players);
     case "gesture":
     case "quiz":
     case "match":

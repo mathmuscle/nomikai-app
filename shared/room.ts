@@ -264,6 +264,20 @@ import {
   unuboreOrder,
   startRelay,
 } from "./party5";
+import {
+  autoUmigame,
+  judgeUmigame,
+  LAST_NEST,
+  moveUmigame,
+  pickTurtle,
+  rollUmigame,
+  startUmigame,
+  UMIGAME_MAX,
+  UMIGAME_MIN,
+  umigameActor,
+  umigameOver,
+  umigameTurn,
+} from "./umigame";
 import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, Team } from "./types";
 import { MAX_PLAYERS, NAME_MAX } from "./types";
 
@@ -1395,6 +1409,45 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "umigamePick": {
+      const g = playing(s, "umigame");
+      const u = g.umigame!;
+      if (msg.step !== u.step) return s; // a double tap, or someone already moved things along
+      if (umigameTurn(u) !== playerId) throw new RoomError("あなたの番ではありません");
+      if (!pickTurtle(u, msg.turtle)) throw new RoomError("そのカメは選べません");
+      return s;
+    }
+
+    case "umigameRoll":
+    case "umigameStop": {
+      const g = playing(s, "umigame");
+      const u = g.umigame!;
+      if (msg.step !== u.step || !u.active) return s;
+      if (umigameActor(u) !== playerId) throw new RoomError("今はあなたが決める番ではありません");
+      if (msg.type === "umigameRoll") rollUmigame(u, ctx.rand);
+      else if (u.dice.length === 0) throw new RoomError("先にサイコロを振ってください");
+      else moveUmigame(u);
+      return s;
+    }
+
+    case "umigameAuto": {
+      const g = playing(s, "umigame");
+      requireParticipant(g, playerId);
+      const u = g.umigame!;
+      if (msg.step !== u.step || umigameOver(u)) return s;
+      autoUmigame(u, ctx.rand);
+      return s;
+    }
+
+    case "umigameFinish": {
+      if (s.phase !== "playing") return s; // someone else tapped it first
+      const g = playing(s, "umigame");
+      requireParticipant(g, playerId);
+      if (!umigameOver(g.umigame!)) throw new RoomError("まだレースの途中です");
+      finishRound(s, ctx);
+      return s;
+    }
+
     case "defuseGuess": {
       if (s.phase !== "playing") return s;
       const g = playing(s, "defuse");
@@ -1851,6 +1904,7 @@ function specOf(g: Game): GameSpec {
   if (g.nana) return { game: "nana", config: {} };
   if (g.doubt) return { game: "doubt", config: {} };
   if (g.daifugo) return { game: "daifugo", config: {} };
+  if (g.umigame) return { game: "umigame", config: g.umigame.config };
   return { game: "timing", config: g.config };
 }
 
@@ -1906,6 +1960,7 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   nana: NANA_MIN,
   doubt: DOUBT_MIN,
   daifugo: DAIFUGO_MIN,
+  umigame: UMIGAME_MIN,
 };
 
 function buildGame(spec: GameSpec): Game {
@@ -1975,6 +2030,8 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "nana") return { ...solo, type: "nana", nana: { order: [], hands: {}, board: [], turn: "", passes: {}, finished: [], busted: [], last: null } };
   if (spec.game === "doubt") return { ...solo, type: "doubt", doubt: startDoubt([], () => 0) };
   if (spec.game === "daifugo") return { ...solo, type: "daifugo", daifugo: { order: [], hands: {}, turn: "", field: null, passed: [], finished: [], last: null } };
+  if (spec.game === "umigame")
+    return { ...solo, type: "umigame", umigame: startUmigame({ length: spec.config.length === "full" ? "full" : "short" }, [], () => 0) };
   if (spec.game === "stack") return { ...solo, type: "stack", stack: startStack([], 0, () => 0) };
   if (spec.game === "slot") return { ...solo, type: "slot", slot: { spins: {} } };
   if (spec.game === "daruma") return { ...solo, type: "daruma", daruma: startDaruma([], 0, () => 0) };
@@ -2029,6 +2086,7 @@ function buildGame(spec: GameSpec): Game {
 function checkPlayers(s: RoomState, g: Game, joined: string[]) {
   const minPlayers = MIN_PLAYERS_BY_GAME[g.type] ?? 2;
   if (joined.length < minPlayers) throw new RoomError(`このゲームは参加者が${minPlayers}人以上必要です`);
+  if (g.type === "umigame" && joined.length > UMIGAME_MAX) throw new RoomError(`このゲームは${UMIGAME_MAX}人までです。見学する人を決めてください`);
   if (g.config.mode === "team") {
     const teamOf = (id: string): Team | null => findPlayer(s, id).team;
     if (joined.some((id) => teamOf(id) === null)) throw new RoomError("チーム戦では、参加者全員がチームAかBに入ってください");
@@ -2089,6 +2147,7 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.nana) g.nana = startNana(joined, ctx.rand);
   if (g.doubt) g.doubt = startDoubt(joined, ctx.rand);
   if (g.daifugo) g.daifugo = startDaifugo(joined, ctx.rand);
+  if (g.umigame) g.umigame = startUmigame(g.umigame.config, joined, ctx.rand);
   if (g.stack) g.stack = startStack(joined, ctx.now, ctx.rand);
   if (g.slot) g.slot = { spins: {} };
   if (g.daruma) g.daruma = startDaruma(joined, ctx.now, ctx.rand);
@@ -2175,6 +2234,8 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], ...doubtJudge(g.doubt, g.participants) }
                     : g.daifugo
                     ? { rows: [], winners: daifugoRanking(g.daifugo).slice(0, 1), losers: daifugoRanking(g.daifugo).slice(-1) }
+                    : g.umigame
+                    ? { rows: [], ...judgeUmigame(g.umigame, g.participants) }
                     : g.stack
                     ? { rows: [], winners: [], losers: g.stack.collapsed ? [g.stack.collapsed.id] : [] }
                     : g.slot
@@ -2255,6 +2316,11 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
         })),
       },
     };
+  }
+  if (playingNow && g.umigame) {
+    // Only the next egg card is face up. The last nest is always 7.
+    const u = g.umigame;
+    game = { ...g, umigame: { ...u, deck: u.deck.map((v, i) => (i === 0 ? v : i === u.deck.length - 1 ? LAST_NEST : 0)) } };
   }
   if (playingNow && g.bomb) game = { ...g, bomb: { ...g.bomb, bomb: null } };
   if (playingNow && g.wordwolf) {
