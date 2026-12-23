@@ -9,7 +9,7 @@ import { groupAnswers, Scoreboard } from "./PartyPlay3";
 import { ChinchiroResult } from "./ChinchiroPlay";
 import { UmigameResult } from "./UmigamePlay";
 import { HAND_LABEL, KUJI_LABEL, RankGroups } from "./PartyPlay4";
-import { chickenValue, kujiCardOf } from "../../shared/party4";
+import { chickenDiff, chickenValue, kujiCardOf } from "../../shared/party4";
 import { useEffect } from "react";
 import { BingoResult, DefuseResult, HoiResult, MaruResult, MetsuResult } from "./PartyPlay7";
 import { BabaResult, DaifugoResult, DoubtResult, NanaResult } from "./CardPlay";
@@ -700,7 +700,7 @@ function ChickenResult(props: RoomProps) {
   const c = state.game!.chicken!;
   const r = state.game!.result!;
   const limit = chickenValue(c.bustAt - c.startsAt);
-  const ids = [...state.game!.participants].sort((a, b) => (c.stops[b] ?? -1) - (c.stops[a] ?? -1));
+  const ids = [...state.game!.participants].sort((a, b) => Math.abs(chickenDiff(c, a)) - Math.abs(chickenDiff(c, b)));
   return (
     <>
       <p className="summary">隠れていた上限は {limit}！</p>
@@ -709,11 +709,12 @@ function ChickenResult(props: RoomProps) {
           const won = r.winners.includes(id);
           const lost = r.losers.includes(id);
           const ms = c.stops[id];
-          const busted = ms === undefined || ms >= c.bustAt - c.startsAt;
+          const diff = chickenDiff(c, id);
+          const gap = diff === 0 ? "ぴったり！" : diff > 0 ? `${diff}オーバー` : `あと${-diff}`;
           return (
             <li key={id} className={`${won ? "winner" : ""} ${lost ? "loser" : ""} ${id === me ? "me" : ""}`}>
               <span className="who">
-                {nameOf(state, id)} <small className="note">{busted ? "止まれずアウト" : `${chickenValue(ms)}でストップ`}</small>
+                {nameOf(state, id)} <small className="note">{ms === undefined ? "最後まで止めず" : `${chickenValue(ms)}でストップ`}（{gap}）</small>
               </span>
               {won && <span className="mark win">勝ち</span>}
               {lost && <span className="mark lose">負け</span>}

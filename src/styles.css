@@ -2231,6 +2231,18 @@ body:has(.tap-zone) .mute-btn {
 .numtouch-cell.miss {
   background: var(--coral);
 }
+.numtouch-miss {
+  margin: 0;
+  text-align: center;
+  font-size: 18px;
+}
+.numtouch-miss strong {
+  font-family: var(--head);
+  background: var(--coral);
+  border: var(--border);
+  padding: 0 8px;
+  margin-left: 4px;
+}
 .numtouch-grid.waiting .numtouch-cell {
   background: var(--paper-dark);
 }

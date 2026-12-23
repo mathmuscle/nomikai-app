@@ -525,8 +525,10 @@ export interface NumTouchState {
   layout: number[];
   startAt: number;
   endsAt: number;
-  /** ms from startAt to touching the last number. */
+  /** ms from startAt to touching the last number, plus a second for every miss. */
   times: Record<string, number>;
+  /** Wrong numbers touched by everyone who has finished. */
+  misses: Record<string, number>;
 }
 
 // ---- スマホ積み木 ----
@@ -799,7 +801,7 @@ export interface ApproxState {
 export interface ChickenState {
   /** When the number starts climbing (after a 3-second countdown). */
   startsAt: number;
-  /** When the hidden limit is reached. Phones see 0 until the result. */
+  /** When the hidden limit is reached (the number keeps climbing past it). Phones see 0 until the result. */
   bustAt: number;
   /** Milliseconds after startsAt when each player stopped. */
   stops: Record<string, number>;
@@ -1085,7 +1087,7 @@ export type ClientMessage =
   | { type: "tiltFall" }
   | { type: "bananaNext" }
   | { type: "stroopAnswer"; choice: string }
-  | { type: "numtouchDone" }
+  | { type: "numtouchDone"; misses: number }
   | { type: "stackDrop"; x: number }
   | { type: "slotResult"; reels: string[] }
   | { type: "darumaProgress"; progress: number; resets: number }
