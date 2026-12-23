@@ -12,7 +12,8 @@ import { chickenValue, kujiCardOf } from "../../shared/party4";
 import { useEffect } from "react";
 import { BingoResult, DefuseResult, HoiResult, MaruResult, MetsuResult } from "./PartyPlay7";
 import { BabaResult, DaifugoResult, DoubtResult, NanaResult } from "./CardPlay";
-import { AtoResult, DarumaResult, MemoryResult, SlotResult, StackResult } from "./PartyPlay6";
+import { AtoResult, DarumaResult, MemoryResult, StackResult } from "./PartyPlay6";
+import { SlotResult } from "./SlotPlay";
 import { ApproxResult, NumTouchResult, RelayResult, StroopResult, TiltResult, UnuboreResult } from "./PartyPlay5";
 import { playCymbal, playDrumroll, playOut, playSuccess } from "../sound";
 

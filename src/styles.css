@@ -2326,43 +2326,132 @@ body:has(.tap-zone) .mute-btn {
 
 /* ---------- スロット勝負 ---------- */
 .slot-machine {
+  background: var(--coral);
+  border: var(--border);
+  border-radius: 14px 14px 6px 6px;
+  box-shadow: var(--shadow-lg);
+  padding: 12px 12px 10px;
+}
+.slot-window {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  gap: 6px;
   background: var(--ink);
-  padding: 10px;
+  border: 6px solid var(--ink);
+  border-radius: 6px;
 }
+/* The pay line: a pointer on each side of the center row. */
+.slot-window::before,
+.slot-window::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  margin-top: -9px;
+  border: 9px solid transparent;
+}
+.slot-window::before {
+  left: -7px;
+  border-left-color: var(--yellow);
+}
+.slot-window::after {
+  right: -7px;
+  border-right-color: var(--yellow);
+}
+/* 76px per picture plus 46px above and below; SlotPlay.tsx uses the same numbers. */
 .slot-reel {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  border: 3px solid var(--ink);
-  background: #fffdf6;
+  position: relative;
+  height: 168px;
   overflow: hidden;
+  background: #fffdf6;
 }
-.slot-sym {
-  font-family: var(--head);
-  height: 44px;
+.slot-reel.hit {
+  background: linear-gradient(transparent 46px, var(--yellow) 46px 122px, transparent 122px) #fffdf6;
+}
+/* Darkens toward the top and bottom so that the strip reads as a round drum. */
+.slot-reel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgba(30, 30, 36, 0.6), transparent 30%, transparent 70%, rgba(30, 30, 36, 0.6));
+}
+.slot-strip {
+  will-change: transform;
+}
+.slot-cell {
+  height: 76px;
   display: grid;
   place-items: center;
-  width: 100%;
-  font-size: 18px;
 }
-.slot-sym.main {
-  height: 64px;
+.slot-cell .slot-pic {
+  width: 62px;
+  height: 62px;
+}
+.slot-pic {
+  display: block;
+}
+.slot-score {
+  margin: 10px 0 0;
+  background: var(--ink);
+  color: var(--yellow);
+  border-radius: 4px;
+  font-family: var(--head);
+  font-weight: 400;
   font-size: 22px;
-  border-top: 3px solid var(--ink);
-  border-bottom: 3px solid var(--ink);
-  background: var(--yellow);
+  text-align: center;
 }
-.slot-reel.spinning .slot-sym.main {
+.slot-machine.jackpot .slot-score {
+  animation: slot-flash 0.24s steps(1) 4;
+}
+@keyframes slot-flash {
+  50% {
+    background: var(--yellow);
+    color: var(--ink);
+  }
+}
+.slot-payouts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 14px;
+}
+.slot-payouts li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.slot-payouts b {
+  margin-left: auto;
+}
+.slot-payouts .slot-pic {
+  width: 26px;
+  height: 26px;
+}
+.rank.slot-total {
+  width: auto;
+  min-width: 48px;
+}
+.slot-who {
+  flex: 1;
+  min-width: 0;
+}
+.slot-history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.slot-history > span {
+  display: flex;
   background: #fffdf6;
+  border: 2px solid var(--ink);
+  padding: 1px 2px;
 }
-.slot-sym.dim {
-  opacity: 0.35;
-}
-.slot-sym.sym-0 {
-  color: var(--coral);
+.slot-history .slot-pic {
+  width: 20px;
+  height: 20px;
 }
 .slot-stops {
   display: grid;

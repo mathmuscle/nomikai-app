@@ -17,7 +17,8 @@ import { ChickenPlay, HiloPlay, JankenPlay, KujiPlay, PittariPlay, PokerPlay, St
 import { ApproxPlay, BananaPlay, KingPlay, NumTouchPlay, NyokkiPlay, RelayPlay, StroopPlay, TiltPlay, UnuborePlay } from "./PartyPlay5";
 import { BingoPlay, DefusePlay, HoiPlay, MaruPlay, MetsuPlay, SugoPlay } from "./PartyPlay7";
 import { BabaPlay, DaifugoPlay, DoubtPlay, NanaPlay } from "./CardPlay";
-import { AtoPlay, DarumaPlay, MemoryPlay, SlotPlay, StackPlay } from "./PartyPlay6";
+import { AtoPlay, DarumaPlay, MemoryPlay, StackPlay } from "./PartyPlay6";
+import { SlotPlay } from "./SlotPlay";
 import { LiarPlay, MashPlay, MatchPlay, RoulettePlay, TelPlay, YamanotePlay, YubiPlay } from "./PartyPlay3";
 import { useWakeLock } from "../useWakeLock";
 

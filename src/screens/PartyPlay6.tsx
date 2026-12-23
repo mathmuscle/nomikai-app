@@ -1,4 +1,4 @@
-// Play and result screens for スマホ積み木, スロット勝負, だるまさんストップ, 後出しジャンケン and みんなで神経衰弱.
+// Play and result screens for スマホ積み木, だるまさんストップ, 後出しジャンケン and みんなで神経衰弱.
 
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
@@ -12,15 +12,11 @@ import {
   darumaSince,
   memoryPairs,
   memoryTurn,
-  SLOT_SPINS,
-  SLOT_SYMBOLS,
-  slotScore,
-  slotTotal,
   stackHolder,
   stackX,
 } from "../../shared/party6";
 import type { Hand } from "../../shared/types";
-import { playConfirm, playCymbal, playOut, playSuccess, playTap } from "../sound";
+import { playConfirm, playOut, playSuccess, playTap } from "../sound";
 
 /** Sends roundTimeUp shortly after `due`, then every 2 seconds while it stays due. */
 export function useDue(due: number, send: RoomProps["send"]) {
@@ -104,126 +100,6 @@ export function StackResult({ state }: RoomProps) {
     <p className="summary">
       {st.collapsed ? `${nameOf(state, st.collapsed.id)} さんが崩した！` : "崩れずに終わりました"}（{st.blocks.length - 1}段）
     </p>
-  );
-}
-
-// ---------------- スロット勝負 ----------------
-
-const REEL_STRIPS = [
-  ["7", "ベル", "スイカ", "チェリー", "BAR", "リプレイ", "ベル", "スイカ", "リプレイ"],
-  ["BAR", "スイカ", "7", "リプレイ", "ベル", "チェリー", "スイカ", "リプレイ", "ベル"],
-  ["リプレイ", "7", "チェリー", "ベル", "スイカ", "BAR", "リプレイ", "ベル", "スイカ"],
-];
-const REEL_MS = 110;
-
-export function SlotPlay({ state, me, send }: RoomProps) {
-  const g = state.game!;
-  const sl = g.slot!;
-  const playing = g.participants.includes(me);
-  const mySpins = sl.spins[me] ?? [];
-  const [spinning, setSpinning] = useState([false, false, false]);
-  const [pos, setPos] = useState([0, 0, 0]);
-  const stopped = useRef<number[] | null>(null);
-  const startedAt = useRef(0);
-
-  useEffect(() => {
-    if (!spinning.some(Boolean)) return;
-    const t = window.setInterval(() => {
-      const k = Math.floor((Date.now() - startedAt.current) / REEL_MS);
-      setPos((p) => p.map((v, i) => (spinning[i] ? (k + i * 3) % REEL_STRIPS[i].length : v)));
-    }, 40);
-    return () => window.clearInterval(t);
-  }, [spinning]);
-
-  const start = () => {
-    startedAt.current = Date.now();
-    stopped.current = [-1, -1, -1];
-    setSpinning([true, true, true]);
-  };
-  const stop = (i: number) => {
-    const k = Math.floor((Date.now() - startedAt.current) / REEL_MS);
-    const at = (k + i * 3) % REEL_STRIPS[i].length;
-    const next = [...spinning];
-    next[i] = false;
-    setPos((p) => p.map((v, j) => (j === i ? at : v)));
-    stopped.current![i] = at;
-    setSpinning(next);
-    playTap();
-    if (!next.some(Boolean)) {
-      const reels = stopped.current!.map((a, j) => REEL_STRIPS[j][a]);
-      (slotScore(reels) >= 20 ? playCymbal : slotScore(reels) > 0 ? playSuccess : playOut)();
-      send({ type: "slotResult", reels });
-    }
-  };
-
-  const busy = spinning.some(Boolean);
-  const last = mySpins[mySpins.length - 1];
-  const sym = (i: number, off: number) => REEL_STRIPS[i][(pos[i] + off + REEL_STRIPS[i].length) % REEL_STRIPS[i].length];
-  return (
-    <main className="page slot-game">
-      <h2 className="page-title">スロット勝負</h2>
-      {!playing ? (
-        <Watching />
-      ) : (
-        <>
-          <p className="label">
-            {Math.min(mySpins.length + (busy ? 1 : 0), SLOT_SPINS)} / {SLOT_SPINS} 回目・合計 {slotTotal(mySpins)}点
-          </p>
-          <div className="slot-machine card">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className={`slot-reel ${spinning[i] ? "spinning" : ""}`}>
-                <span className="slot-sym dim">{sym(i, -1)}</span>
-                <span className={`slot-sym main sym-${SLOT_SYMBOLS.indexOf(sym(i, 0))}`}>{sym(i, 0)}</span>
-                <span className="slot-sym dim">{sym(i, 1)}</span>
-              </div>
-            ))}
-          </div>
-          {busy ? (
-            <div className="slot-stops">
-              {[0, 1, 2].map((i) => (
-                <button key={i} className="btn big" data-sound="none" disabled={!spinning[i]} onClick={() => stop(i)}>
-                  ストップ
-                </button>
-              ))}
-            </div>
-          ) : mySpins.length < SLOT_SPINS ? (
-            <button className="btn primary big huge" onClick={start}>
-              {mySpins.length === 0 ? "スタート" : "もう一回まわす"}
-            </button>
-          ) : (
-            <p className="summary">3回終わり！みんなを待っています…</p>
-          )}
-          {last && !busy && (
-            <p className="summary">
-              {last.join("・")} → {slotScore(last)}点
-            </p>
-          )}
-        </>
-      )}
-      <p className="hint">3つそろうと 7:100点／BAR:50点／ベル・スイカ:30点／チェリー:20点／リプレイ:10点。2つそろうと5点（7は10点）、チェリーは1個2点。</p>
-      <Scoreboard state={state} me={me} scores={Object.fromEntries(g.participants.map((id) => [id, slotTotal(sl.spins[id])]))} />
-    </main>
-  );
-}
-
-export function SlotResult(props: RoomProps) {
-  const { state, me } = props;
-  const sl = state.game!.slot!;
-  const r = state.game!.result!;
-  const ids = [...state.game!.participants].sort((a, b) => slotTotal(sl.spins[b]) - slotTotal(sl.spins[a]));
-  return (
-    <ul className="ranking">
-      {ids.map((id) => (
-        <li key={id} className={`${r.winners.includes(id) ? "winner" : ""} ${r.losers.includes(id) ? "loser" : ""} ${id === me ? "me" : ""}`}>
-          <span className="rank">{slotTotal(sl.spins[id])}</span>
-          <span className="who">
-            {nameOf(state, id)} <small className="note">{(sl.spins[id] ?? []).map((s) => s.join("・")).join(" / ")}</small>
-          </span>
-          {r.winners.includes(id) && <span className="mark win">勝ち</span>}
-          {r.losers.includes(id) && <span className="mark lose">負け</span>}
-        </li>
-      ))}
-    </ul>
   );
 }
 
