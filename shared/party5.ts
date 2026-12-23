@@ -399,6 +399,26 @@ export function tiltWind(elapsedMs: number): number {
   return 0.15 + Math.max(0, elapsedMs / 1000) * 0.03;
 }
 
+/** angle: where the wind blows toward now. target: where it's turning to. nextAt: when it picks a new direction (elapsed ms). */
+export interface TiltGust {
+  angle: number;
+  target: number;
+  nextAt: number;
+}
+
+const TILT_TURN_SPEED = 2.5; // radians a second
+
+/** The wind holds a direction for 3-5 seconds at first (1.5-2.5 by the end), then swings 60-180 degrees either way. */
+export function turnWind(w: TiltGust, elapsedMs: number, dt: number, rand: Rand) {
+  if (elapsedMs >= w.nextAt) {
+    if (w.nextAt > 0) w.target = w.angle + (rand() < 0.5 ? -1 : 1) * (Math.PI / 3) * (1 + 2 * rand());
+    const calm = 1 - 0.5 * Math.min(1, elapsedMs / TILT_LIMIT_MS);
+    w.nextAt = elapsedMs + (3000 + 2000 * rand()) * calm;
+  }
+  const left = w.target - w.angle;
+  w.angle += Math.sign(left) * Math.min(Math.abs(left), TILT_TURN_SPEED * dt);
+}
+
 /** Still balancing: in the round and hasn't dropped the ball. */
 export function tiltStanding(t: TiltState, players: string[]): string[] {
   return players.filter((id) => !t.falls.some((f) => f.id === id));
