@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
-import { APPROX_QUESTIONS, KING_COMMANDS, fillCommand, kingSlots, makeStroopQuestion, relayTilt, TILT_LIMIT_MS, TILT_MIN_RADIUS, tiltRadius } from "./party5";
+import { APPROX_QUESTIONS, KING_COMMANDS, fillCommand, kingSlots, makeStroopQuestion, relayTilt, TILT_LIMIT_MS, TILT_MIN_RADIUS, tiltRadius, turnWind } from "./party5";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
 let now = 1000;
@@ -226,6 +226,27 @@ describe("傾けバランス: 観戦と円の大きさ", () => {
     s = send(s, "d", { type: "tiltFall" });
     expect(s.phase).toBe("result");
     expect(relayTilt(s, "a", pos)).toBeNull();
+  });
+
+  it("swings the wind at least 60 degrees every few seconds, faster toward the end, never jumping", () => {
+    let seed = 7;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const w = { angle: 1, target: 1, nextAt: 0 };
+    const turns: number[] = [];
+    for (let ms = 0; ms <= TILT_LIMIT_MS; ms += 20) {
+      const { angle, target } = w;
+      turnWind(w, ms, 0.02, rand);
+      expect(Math.abs(w.angle - angle)).toBeLessThanOrEqual(0.051);
+      if (w.target !== target) {
+        turns.push(ms);
+        const swing = Math.abs(w.target - angle);
+        expect(swing).toBeGreaterThan(Math.PI / 3 - 0.001);
+        expect(swing).toBeLessThan(Math.PI + 0.001);
+      }
+    }
+    expect(turns[0]).toBeGreaterThanOrEqual(3000);
+    expect(turns.filter((t) => t > 30_000).length).toBeGreaterThan(turns.filter((t) => t <= 30_000).length);
+    expect(turns.length).toBeGreaterThan(14);
   });
 
   it("shrinks the circle from full size to the minimum by the time limit", () => {
