@@ -6,7 +6,7 @@ import { nameOf } from "./common";
 import { clock, useSecondsLeft, Watching } from "./PartyPlay";
 import { gestureScores, kokonTurn, QUIZ_COUNTDOWN_MS } from "../../shared/party2";
 import { playCymbal, playOut, playSuccess, playTap } from "../sound";
-import type { QuizState, RoomState } from "../../shared/types";
+import type { QuizQuestion, QuizState, RoomState } from "../../shared/types";
 
 // ---------------- 価値観ナンバー ----------------
 
@@ -359,9 +359,14 @@ export function QuizPlay({ state, me, send }: RoomProps) {
         </>
       ) : (
         <>
+          <div className="turn-banner" role="status">
+            {mine ? (mine.choice === qq.answer ? "あなたは正解！" : "あなたは不正解…") : playing ? "あなたは未回答" : `正解は「${qq.choices[qq.answer!]}」`}
+          </div>
           <p className="summary">
             {fastest ? `一番早く正解：${nameOf(state, fastest[0])}（${(fastest[1].ms / 1000).toFixed(1)}秒）` : "正解者なし"}
           </p>
+          <QuizAnswers state={state} me={me} question={qq} answers={q.answers} />
+          <p className="label">ここまでの点数</p>
           <QuizScores state={state} me={me} />
           <button className="btn primary big" onClick={() => send({ type: "quizNext" })}>
             {isLast ? "結果を見る" : "次の問題へ"}
@@ -369,6 +374,68 @@ export function QuizPlay({ state, me, send }: RoomProps) {
         </>
       )}
     </main>
+  );
+}
+
+/** One question's answers: right ones first (fastest on top), then wrong ones, then no answer. */
+function answerRows(ids: string[], question: QuizQuestion, answers: QuizState["answers"]) {
+  return ids
+    .map((id) => {
+      const a = answers[id];
+      const ok = !!a && a.choice === question.answer;
+      return { id, a, ok, order: ok ? 0 : a ? 1 : 2 };
+    })
+    .sort((x, y) => x.order - y.order || (x.a?.ms ?? 0) - (y.a?.ms ?? 0));
+}
+
+/** Who got this question right or wrong, one row per player. */
+function QuizAnswers({ state, me, question, answers }: { state: RoomState; me: string; question: QuizQuestion; answers: QuizState["answers"] }) {
+  return (
+    <ul className="quiz-answers">
+      {answerRows(state.game!.participants, question, answers).map(({ id, a, ok }) => (
+        <li key={id} className={`${ok ? "ok" : "ng"} ${id === me ? "me" : ""}`}>
+          <span className="quiz-mark">{ok ? "○" : "×"}</span>
+          <strong>
+            {nameOf(state, id)}
+            {id === me && "（あなた）"}
+          </strong>
+          <small>{!a ? "未回答" : ok ? `正解 ${(a.ms / 1000).toFixed(1)}秒` : `不正解「${question.choices[a.choice]}」`}</small>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** All questions of the finished game with the right answer and everyone's answers. */
+export function QuizReview({ state, me }: { state: RoomState; me: string }) {
+  const q = state.game!.quiz!;
+  const history = q.history ?? [];
+  if (history.length === 0) return null;
+  return (
+    <>
+      <p className="summary">問題の振り返り</p>
+      {history.map((answers, i) => {
+        const qq = q.questions[i];
+        return (
+          <section key={i} className="card quiz-review">
+            <h3 className="question-small">
+              {i + 1}. {qq.q}
+            </h3>
+            <p>
+              正解：<strong>{qq.choices[qq.answer!]}</strong>
+            </p>
+            <div className="chips">
+              {answerRows(state.game!.participants, qq, answers).map(({ id, a, ok }) => (
+                <span key={id} className={`chip ${ok ? "ok" : "ng"} ${id === me ? "me" : ""}`}>
+                  {ok ? "○" : "×"} {nameOf(state, id)}
+                  {!ok && <small className="note">{a ? qq.choices[a.choice] : "未回答"}</small>}
+                </span>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </>
   );
 }
 

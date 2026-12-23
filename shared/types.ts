@@ -206,6 +206,8 @@ export interface QuizState {
   answers: Record<string, { choice: number; ms: number }>;
   revealed: boolean;
   scores: Record<string, number>;
+  /** Everyone's answers to each closed question, for the review at the end. */
+  history: Record<string, { choice: number; ms: number }>[];
 }
 
 // ---- 以心伝心 ----

@@ -4,7 +4,7 @@ import { formatSec, nameOf } from "./common";
 import Penalties from "./Penalties";
 import Stats from "./Stats";
 import { SurveyBars } from "./PartyPlay";
-import { QuizScores } from "./PartyPlay2";
+import { QuizReview, QuizScores } from "./PartyPlay2";
 import { groupAnswers, Scoreboard } from "./PartyPlay3";
 import { ChinchiroResult } from "./ChinchiroPlay";
 import { UmigameResult } from "./UmigamePlay";
@@ -520,6 +520,7 @@ function QuizResult(props: RoomProps) {
       <p className="summary">最終スコア</p>
       <QuizScores state={props.state} me={props.me} />
       <WinLose {...props} />
+      <QuizReview state={props.state} me={props.me} />
     </>
   );
 }
