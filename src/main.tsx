@@ -6,6 +6,11 @@ import { installButtonSounds } from "./sound";
 
 installButtonSounds();
 
+// iOS Safari ignores user-scalable=no, so pinches are also stopped here (see touch-action in styles.css).
+for (const type of ["gesturestart", "gesturechange"]) {
+  document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />

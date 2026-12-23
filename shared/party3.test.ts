@@ -34,15 +34,23 @@ describe("以心伝心", () => {
 });
 
 describe("連打バトル", () => {
-  it("counts after a countdown, caps impossible counts, most taps wins", () => {
+  it("counts after a countdown, keeps every tap, most taps wins", () => {
     let s = started(["a", "b"], { game: "mash", config: { mode: "solo", seconds: 10 } });
     expect(s.game!.mash!.startsAt).toBe(4000);
     expect(s.game!.mash!.endsAt).toBe(14000);
     s = send(s, "a", { type: "mashSubmit", count: 9999 });
     s = send(s, "b", { type: "mashSubmit", count: 40 });
-    expect(s.game!.mash!.counts.a).toBe(250);
+    expect(s.game!.mash!.counts.a).toBe(9999);
     expect(s.game!.result!.winners).toEqual(["a"]);
     expect(s.game!.result!.losers).toEqual(["b"]);
+  });
+
+  it("treats broken counts as zero", () => {
+    let s = started(["a", "b", "c"], { game: "mash", config: { mode: "solo", seconds: 10 } });
+    s = send(s, "a", { type: "mashSubmit", count: Infinity });
+    s = send(s, "b", { type: "mashSubmit", count: -5 });
+    s = send(s, "c", { type: "mashSubmit", count: 30 });
+    expect(s.game!.mash!.counts).toEqual({ a: 0, b: 0, c: 30 });
   });
 });
 
