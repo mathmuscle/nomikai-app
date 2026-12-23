@@ -2389,6 +2389,8 @@ function finishRound(s: RoomState, ctx: Context) {
   for (const id of g.participants) {
     const st = (s.stats[id] ??= { played: 0, wins: 0, losses: 0 });
     st.played++;
+    st.games ??= {};
+    st.games[g.type] = (st.games[g.type] ?? 0) + 1;
     if (judged.winners.includes(id)) st.wins++;
     if (judged.losers.includes(id)) st.losses++;
   }
