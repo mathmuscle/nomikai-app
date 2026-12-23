@@ -1,8 +1,8 @@
 // Rules text, shown both in a game's settings and on the 準備OK screen before it starts.
-import type { GameSpec, JankenConfig, Mode, StackConfig, UmigameConfig } from "../shared/types";
+import type { DefuseConfig, GameSpec, JankenConfig, Mode, StackConfig, UmigameConfig } from "../shared/types";
 import { eggCards, turtlesEach } from "../shared/umigame";
 
-type FixedRules = Exclude<GameSpec["game"], "timing" | "shiritori" | "kuji" | "pittari" | "janken" | "stack" | "umigame">;
+type FixedRules = Exclude<GameSpec["game"], "timing" | "shiritori" | "kuji" | "pittari" | "janken" | "stack" | "umigame" | "defuse">;
 
 /** Rules that don't depend on the settings. */
 export const RULES: Record<FixedRules, string> = {
@@ -39,7 +39,6 @@ export const RULES: Record<FixedRules, string> = {
   maru: "○か×かの問題に全員で答えます。正解は問題ごとには出さず、最後に全問の答えと全員の回答をまとめて発表。間違えても脱落せず、全員が1回は間違えるまで（最大15問）続けて、間違いが一番少ない人の勝ち、一番多い人の負け。",
   metsu: "自分のスマホにだけお題と見本のイラストが出ます。見本を覚えたら目を閉じて25秒で描いて、みんなで何の絵か当て合います。一番当ててもらえなかった人の負け。",
   sugo: "順番にサイコロを振って進み、止まったマスの軽いお題（ハイタッチ・変顔など）をやります。最初にゴールした人の勝ち、最後まで残った人の負け。",
-  defuse: "1人ずつ違うヒント（「2桁目は奇数」など）が配られます。口で伝え合って、3分以内に4けたの解除コードを当てよう。チャンスは3回。成功なら全員の勝ち、失敗なら全員の負け。",
   hoi: "「ホイ！」で上下左右の矢印が出たら、すばやく違う方向へスワイプ。同じ方向を向いたり間に合わなかったらアウト。アウトが一番多い人の負け。",
   baba: "手札は自分のスマホにだけ表示。順番に前の人の手札から1枚引き、引いたあとは次の人に引かれます。引く人が狙っているカードは相手にも見え、手札は自由に並べ替えOK。同じ数字の2枚は自動で捨てます。あがった人は全員の手札を見られます。最初にあがった人の勝ち、最後にジョーカーを持っていた人の負け。（3〜8人）",
   nana: "7は最初から場に並びます。場のカードのとなりの数字を順番に出していき、パスは3回まで。最初にあがった人の勝ち、最後まで手札が残った人の負け。（3〜8人）",
@@ -84,6 +83,16 @@ export function stackRules({ mode, race }: StackConfig): string {
       : race
         ? "チームごとに自分たちのタワーを同時に積みます。下の段から外して崩れたら、そこで記録が決まり。高く積んだチームの勝ち。"
         : "1つのタワーに、チームAとチームBが交互に積みます。下の段から外して崩した人のチームが全員負け。")
+  );
+}
+
+export function defuseRules(mode: DefuseConfig["mode"]): string {
+  return (
+    "1人ずつ違うヒント（「2桁目は奇数」など）が配られます。口で伝え合って、3分以内に4けたの解除コードを当てよう。" +
+    (mode === "team"
+      ? "コードとヒントはチームごとに別々なので、相手に聞かれても大丈夫。番号は同じチームの誰でも押せて、打っている番号は相手チームにも見えます。" +
+        "チャンスは各チーム3回。先に解除したチームの勝ち、3回間違えたチームはその場で爆発して負け。時間切れなら両チームとも負け。"
+      : "番号は誰でも押せて、打っている番号は全員に見えます。チャンスは3回。成功なら全員の勝ち、失敗なら全員の負け。")
   );
 }
 
@@ -136,6 +145,8 @@ function rulesText(spec: GameSpec, players: number): string {
       return pittariRules(spec.config.mode);
     case "stack":
       return stackRules(spec.config);
+    case "defuse":
+      return defuseRules(spec.config.mode);
     case "janken":
       return jankenRules(spec.config.rule);
     case "umigame":

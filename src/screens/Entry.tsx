@@ -146,7 +146,7 @@ export function gameSummary(spec: GameSpec): string {
     case "sugo":
       return "軽いお題だけ";
     case "defuse":
-      return "制限時間3分";
+      return `${spec.config.mode === "team" ? "チーム戦" : "全員で協力"}・制限時間3分`;
     case "hoi":
       return `${spec.config.rounds}回`;
     case "baba":

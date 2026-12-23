@@ -1,6 +1,6 @@
 // Logic for 5×5ビンゴ, ○×サバイバル, 目つぶりお絵かき, 罰ゲームすごろく, 爆弾解除 and 一斉あっちむいてホイ.
 
-import type { BingoState, DefuseState, HoiState, MaruState, MetsuState, SugoState } from "./types";
+import type { BingoState, DefuseBomb, DefuseState, HoiState, MaruState, MetsuState, SugoState, Team } from "./types";
 
 type Rand = () => number;
 
@@ -414,7 +414,7 @@ function allCodes(): number[][] {
 }
 
 /** A code with 4 different digits, and hints that together leave only it. Exact-digit hints only as a last resort. */
-export function startDefuse(players: string[], now: number, rand: Rand): DefuseState {
+function makeBomb(team: Team | null, players: string[], rand: Rand): DefuseBomb {
   const code = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], rand).slice(0, 4);
   const pool = shuffle(hintPool(code, rand), rand).sort((a, b) => Number(/は\d$/.test(a.text)) - Number(/は\d$/.test(b.text)));
   let left = allCodes();
@@ -432,7 +432,55 @@ export function startDefuse(players: string[], now: number, rand: Rand): DefuseS
   const order = shuffle(players, rand);
   const hints: Record<string, string[]> = Object.fromEntries(players.map((id) => [id, []]));
   chosen.forEach((t, i) => hints[order[i % order.length]].push(t));
-  return { code: code.join(""), hints, guesses: [], endsAt: now + DEFUSE_MS + 3_000, solved: false };
+  return { team, members: [...players], code: code.join(""), hints, draft: "", draftBy: null, guesses: [], solved: false };
+}
+
+/** One bomb for everyone, or with `teamOf` one per team. Codes differ, so overhearing the other team gives nothing away. */
+export function startDefuse(players: string[], now: number, rand: Rand, teamOf?: (id: string) => Team | null): DefuseState {
+  const bombs = teamOf
+    ? (["A", "B"] as Team[]).map((t) => makeBomb(t, players.filter((id) => teamOf(id) === t), rand))
+    : [makeBomb(null, players, rand)];
+  return { bombs, endsAt: now + DEFUSE_MS + 3_000 };
+}
+
+export function defuseBombOf(d: DefuseState, id: string): DefuseBomb | undefined {
+  return d.bombs.find((b) => b.members.includes(id));
+}
+
+export function defuseBlown(b: DefuseBomb): boolean {
+  return !b.solved && b.guesses.length >= DEFUSE_TRIES;
+}
+
+/** Whether a key would change the number. The code never repeats a digit, so digits already typed don't work. */
+export function canPressDefuse(b: DefuseBomb, key: string): boolean {
+  if (key === "back" || key === "clear") return b.draft.length > 0;
+  return /^\d$/.test(key) && b.draft.length < 4 && !b.draft.includes(key);
+}
+
+export function pressDefuse(b: DefuseBomb, id: string, key: string) {
+  if (!canPressDefuse(b, key)) return;
+  b.draft = key === "clear" ? "" : key === "back" ? b.draft.slice(0, -1) : b.draft + key;
+  b.draftBy = id;
+}
+
+/** Tries the typed number. Returns true when that ends the round. */
+export function guessDefuse(b: DefuseBomb, id: string, code: string): boolean {
+  if (code.length !== 4 || code !== b.draft) return false;
+  b.guesses.push({ id, code, hit: [...code].filter((c, i) => b.code[i] === c).length });
+  b.draft = "";
+  b.draftBy = null;
+  b.solved = code === b.code;
+  return b.solved || defuseBlown(b);
+}
+
+/** チーム戦: solving first wins and blowing up loses on the spot. Out of time, everyone loses. */
+export function judgeDefuse(d: DefuseState): { winners: string[]; losers: string[] } {
+  const anyBlown = d.bombs.some(defuseBlown);
+  const wins = (b: DefuseBomb) => b.solved || (d.bombs.length > 1 && anyBlown && !defuseBlown(b));
+  return {
+    winners: d.bombs.filter(wins).flatMap((b) => b.members),
+    losers: d.bombs.filter((b) => !wins(b)).flatMap((b) => b.members),
+  };
 }
 
 // ---------------- 一斉あっちむいてホイ ----------------
