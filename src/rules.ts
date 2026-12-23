@@ -65,8 +65,9 @@ export function shiritoriRules(mode: Mode): string {
     : "チームごとに同時に、時間がなくなるまで順番に描き続けます。つながった枚数が多いチームの勝ち。描けないときは1人1回だけパスできます。各チーム2人以上必要です。";
 }
 
-export function kujiRules(hits: number, misses: number, players: number): string {
-  return `当たりを引いた人の勝ち、ハズレを引いた人の負け。参加者${players}人なので、残り${Math.max(0, players - hits - misses)}枚はセーフ。人数分のくじが並ぶので、早い者勝ちで1枚選びます。結果は本人にしか見えず、全員引いたら発表。`;
+export function kujiRules(hits: number, misses: number, players?: number): string {
+  const safe = players === undefined ? "どちらでもないくじはセーフ。" : `参加者${players}人なので、残り${Math.max(0, players - hits - misses)}枚はセーフ。`;
+  return `当たりを引いた人の勝ち、ハズレを引いた人の負け。${safe}人数分のくじが並ぶので、早い者勝ちで1枚選びます。結果は本人にしか見えず、全員引いたら発表。`;
 }
 
 export function pittariRules(mode: Mode): string {
@@ -102,15 +103,15 @@ export const UMIGAME_LENGTHS: Record<UmigameConfig["length"], { name: string; ti
   full: { name: "通常版", time: "約20分" },
 };
 
-export function umigameRules(length: UmigameConfig["length"], players: number): string {
+export function umigameRules(length: UmigameConfig["length"], players?: number): string {
   return (
     "サイコロを1個ずつ、最大3個まで振ります。「合計×振った個数」だけ進みますが、合計が8以上になったら失敗でいかだに戻ります。" +
     "ほかのカメがいるマスに止まると、その上に乗ります。下のカメが動くと、上のカメも一緒に運ばれます。" +
     "上に誰か乗っているときは、2個目から先を振るかどうかは一番上のカメの人が決めます。" +
     "21マス目に着くか通り過ぎると、一番上のカメの人だけがたまごカード（1〜6個）をもらえます。途中の持ち点は自分にしか見えません。" +
-    `カード${eggCards(length, players)}枚がなくなったら、次に着いたカメが最後の巣のたまご7個をもらって終了。` +
+    `カード${players === undefined ? "" : `${eggCards(length, players)}枚`}がなくなったら、次に着いたカメが最後の巣のたまご7個をもらって終了。` +
     "たまごが一番多い人の勝ち、一番少ない人の負け。" +
-    (turtlesEach(players) === 2 ? "2〜3人のときは1人2匹で、自分の番に2匹とも動かします。" : "")
+    (players === undefined || turtlesEach(players) === 2 ? "2〜3人のときは1人2匹で、自分の番に2匹とも動かします。" : "")
   );
 }
 
@@ -152,4 +153,53 @@ function rulesText(spec: GameSpec, players: number): string {
 
 function sentences(text: string): string[] {
   return text.match(/[^。]+。?/g) ?? [text];
+}
+
+export interface RuleSection {
+  /** Which way of playing this is about, when a game has more than one. */
+  label: string | null;
+  lines: string[];
+}
+
+/** Rules for the game list, where no settings or players are chosen yet. Empty when a game has no text here. */
+export function listRules(id: string): RuleSection[] {
+  const section = (label: string | null, text: string): RuleSection => ({ label, lines: sentences(text) });
+  switch (id) {
+    case "timing": {
+      const how = "画面をタップしてスタート。目標タイムぴったりだと思ったら、もう一度タップしてストップ。";
+      return [
+        section("個人戦", how + "目標に一番近い人の勝ち、遠い人の負け。負ける人数は選べます。"),
+        section("チーム戦", how + TIMING_TEAM_RULE),
+      ];
+    }
+    case "shiritori":
+      return [section("個人戦", shiritoriRules("solo")), section("チーム戦", shiritoriRules("team"))];
+    case "pittari":
+      return [section("全員で", pittariRules("solo")), section("チーム戦", pittariRules("team"))];
+    case "stack":
+      return [
+        section("個人戦", stackRules({ mode: "solo" })),
+        section("チーム戦（1つに交互）", stackRules({ mode: "team", race: false })),
+        section("チーム戦（別々で高さ勝負）", stackRules({ mode: "team", race: true })),
+      ];
+    case "janken":
+      return [
+        section("勝ち残り", jankenRules("win")),
+        section("負け残り", jankenRules("lose")),
+        section("順位決め", jankenRules("rank")),
+      ];
+    case "kuji":
+      return [section(null, kujiRules(1, 1))];
+    case "umigame":
+      return [section(null, umigameRules("short"))];
+    case "gesture":
+    case "quiz":
+    case "match":
+    case "mash":
+      return [section(null, RULES[id] + "個人戦は" + scoreRule("solo") + scoreRule("team"))];
+    default: {
+      const text = (RULES as Record<string, string | undefined>)[id];
+      return text ? [section(null, text)] : [];
+    }
+  }
 }

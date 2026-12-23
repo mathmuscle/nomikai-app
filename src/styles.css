@@ -973,11 +973,10 @@ body:has(.shiritori-turn) #root {
   padding-top: calc(10px + env(safe-area-inset-top));
   padding-bottom: calc(14px + env(safe-area-inset-bottom));
 }
-/* One row with the fixed sound button, which sits in the top right corner. */
+/* One row with the fixed buttons in the top corners. */
 .shiritori-turn .draw-head {
   flex: none;
   height: 40px;
-  padding-right: 82px;
 }
 .shiritori-turn .page-title,
 .shiritori-turn .timer {
@@ -1723,6 +1722,131 @@ body:has(.shiritori-turn) #root {
 /* 時間ぴったりゲーム: the whole screen is the tap target, so hide the button there. */
 body:has(.tap-zone) .mute-btn {
   display: none;
+}
+
+/* ---------- Game list (opens from every screen) ---------- */
+.list-btn {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 10px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 40px;
+  padding: 0 12px 0 10px;
+  border: var(--border);
+  border-radius: 999px;
+  box-shadow: 3px 3px 0 var(--ink);
+  background: var(--yellow);
+  font-family: var(--head);
+  font-size: 13px;
+  cursor: pointer;
+}
+.list-btn:active {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+/* 時間ぴったりゲーム: a stray tap while the clock runs must stop the clock, not open the list. */
+body:has(.tap-zone.running) .list-btn {
+  display: none;
+}
+/* Icon only where the top of the screen is already in use. */
+body:has(.banner) .list-btn span,
+body:has(.shiritori-turn) .list-btn span {
+  display: none;
+}
+body:has(.banner) .list-btn,
+body:has(.shiritori-turn) .list-btn {
+  padding: 0 9px;
+}
+/* 絵しりとり: both buttons shrink to icons so the title and the clock fit between them. */
+body:has(.shiritori-turn) .mute-btn {
+  padding: 0 9px;
+}
+body:has(.shiritori-turn) .mute-btn span {
+  display: none;
+}
+.shiritori-turn .draw-head {
+  padding-left: 48px;
+  padding-right: 46px;
+}
+body:has(.game-list) {
+  overflow: hidden;
+}
+.game-list {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background-color: var(--paper);
+  background-image: radial-gradient(rgba(30, 30, 36, 0.12) 1.2px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+.game-list-top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--yellow);
+  border-bottom: var(--border);
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+}
+.game-list-top > div {
+  max-width: 448px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.game-list-top h2 {
+  font-size: 22px;
+}
+.game-list-top small {
+  font-family: var(--body);
+  font-size: 14px;
+  font-weight: 800;
+  margin-left: 8px;
+}
+.game-list-body {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 16px 16px calc(36px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.game-list-body h3 {
+  align-self: flex-start;
+  margin-top: 10px;
+  padding: 2px 12px;
+  font-size: 16px;
+  background: var(--mint);
+  border: var(--border);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.game-list-rules {
+  border-top: var(--border);
+  background: #fffdf6;
+  padding: 12px 16px;
+  font-size: 14px;
+}
+.game-list-rules ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.game-list-rules li + li {
+  margin-top: 4px;
+}
+.game-list-rules h4 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 800;
+}
+.game-list-rules ul + h4 {
+  margin-top: 12px;
 }
 
 /* ---------- 以心伝心 / 連打 / ウソつき / 伝言 / ルーレット ---------- */
