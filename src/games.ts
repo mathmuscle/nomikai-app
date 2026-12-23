@@ -110,7 +110,7 @@ export const GAMES: GameInfo[] = [
   { id: "warai", name: "笑ったら負け", description: "スマホに出る変なセリフを真顔で読み上げる。笑った人の負け", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: false, moods: ["hype", "talk"], available: true },
   { id: "stealth", name: "ステルス数字", description: "1〜10をこっそり選ぶ。誰とも被らない一番大きい数の人が勝ち", minMinutes: 1, maxMinutes: 1, minPlayers: 3, team: false, moods: ["brain", "hype"], available: true },
   { id: "chinchiro", name: "チンチロ", description: "サイコロ3個で親と子が勝負。賭け点を増やして一番稼いだ人の勝ち", minMinutes: 5, maxMinutes: 20, minPlayers: 2, team: false, moods: ["hype"], available: true },
-  { id: "king", name: "王様ゲーム", description: "番号は自分だけに見える。王様がスマホの命令を発表。飲めない人もできる軽い命令だけ", minMinutes: 3, maxMinutes: 20, minPlayers: 4, team: false, moods: ["talk", "hype"], available: true },
+  { id: "king", name: "王様ゲーム", description: "番号は自分だけに見える。王様が番号を指名して命令を発表。飲めない人もできる軽い命令だけ", minMinutes: 3, maxMinutes: 20, minPlayers: 4, team: false, moods: ["talk", "hype"], available: true },
   { id: "relay", name: "時限爆弾リレー", description: "お題に答えて爆弾をパス。いつ爆発するかは誰にもわからない", minMinutes: 1, maxMinutes: 3, minPlayers: 3, team: false, moods: ["hype", "talk"], available: true },
   { id: "nyokki", name: "たけのこニョッキ", description: "数字を順番に言って手を上げる。かぶったら負け。スマホは結果を入力するだけ", minMinutes: 1, maxMinutes: 5, minPlayers: 4, team: false, moods: ["hype", "body"], available: true },
   { id: "banana", name: "マジカルバナナ", description: "「〇〇といったら△△」と連想をつなぐ。スマホはお題とリズムを出すだけ", minMinutes: 1, maxMinutes: 10, minPlayers: 3, team: false, moods: ["talk", "hype"], available: true },

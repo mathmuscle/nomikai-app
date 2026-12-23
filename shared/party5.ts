@@ -19,7 +19,7 @@ function shuffle<T>(items: readonly T[], rand: Rand): T[] {
 
 export const KING_MIN = 4;
 
-/** Light commands anyone can do, drinking or not. {a} and {b} become numbers. */
+/** Light commands anyone can do, drinking or not. The king picks the numbers for {a} and {b}. */
 export const KING_COMMANDS = [
   "{a}番と{b}番がハイタッチ",
   "{a}番と{b}番が握手して、お互いのいいところを1つずつ言う",
@@ -53,9 +53,21 @@ export const KING_COMMANDS = [
   "{a}番が王様に一番似合いそうな職業を言う",
 ];
 
-function fillCommand(template: string, others: number, rand: Rand): string {
-  const nums = shuffle(Array.from({ length: others }, (_, i) => i + 1), rand);
-  return template.replace("{a}", String(nums[0])).replace("{b}", String(nums[1] ?? nums[0]));
+/** How many numbers the king has to pick for this command. */
+export function kingSlots(template: string): number {
+  return ["{a}", "{b}"].filter((slot) => template.includes(slot)).length;
+}
+
+/** Puts the picked numbers into the command. Unpicked places show as ○. */
+export function fillCommand(template: string, picks: readonly number[]): string {
+  return template.replace("{a}", String(picks[0] ?? "○")).replace("{b}", String(picks[1] ?? "○"));
+}
+
+/** The king's picks must fill every place with different numbers that someone holds. */
+export function validKingPicks(k: KingState, picks: unknown): picks is number[] {
+  if (!Array.isArray(picks) || picks.length !== kingSlots(k.draft)) return false;
+  const held = Object.values(k.numbers);
+  return new Set(picks).size === picks.length && picks.every((n) => held.includes(n));
 }
 
 /** Picks a king (not the same one twice in a row when possible) and deals numbers 1〜N to everyone else. */
@@ -69,14 +81,13 @@ export function dealKing(k: KingState, players: string[], rand: Rand) {
   k.round++;
   k.king = king;
   k.numbers = Object.fromEntries(others.map((id, i) => [id, i + 1]));
-  k.draft = fillCommand(KING_COMMANDS[Math.floor(rand() * KING_COMMANDS.length)], others.length, rand);
+  k.draft = KING_COMMANDS[Math.floor(rand() * KING_COMMANDS.length)];
   k.command = null;
 }
 
 export function rerollKing(k: KingState, rand: Rand) {
-  const others = Object.keys(k.numbers).length;
   let next = k.draft;
-  for (let i = 0; i < 5 && next === k.draft; i++) next = fillCommand(KING_COMMANDS[Math.floor(rand() * KING_COMMANDS.length)], others, rand);
+  for (let i = 0; i < 5 && next === k.draft; i++) next = KING_COMMANDS[Math.floor(rand() * KING_COMMANDS.length)];
   k.draft = next;
 }
 

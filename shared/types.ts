@@ -465,7 +465,7 @@ export interface KingState {
   king: string;
   /** Everyone but the king gets a secret number. Phones see only their own. */
   numbers: Record<string, number>;
-  /** The suggested command; only the king sees it until announced. */
+  /** The suggested command with {a} / {b} where the king's picks go; only the king sees it until announced. */
   draft: string;
   /** The command the king announced this round. */
   command: string | null;
@@ -1110,7 +1110,7 @@ export type ClientMessage =
   | { type: "chinchiroRoll" }
   | { type: "chinchiroNext" }
   | { type: "kingReroll" }
-  | { type: "kingAnnounce" }
+  | { type: "kingAnnounce"; picks: number[] }
   | { type: "kingNext" }
   | { type: "relayPass" }
   | { type: "nyokkiResult"; losers: string[] }
