@@ -160,7 +160,8 @@ export function gameSummary(spec: GameSpec): string {
     case "umigame":
       return `${UMIGAME_LENGTHS[spec.config.length].name}・${UMIGAME_LENGTHS[spec.config.length].time}`;
     case "stack":
-      return "崩した人が負け";
+      if (spec.config.mode !== "team") return "個人戦";
+      return spec.config.race ? "チーム戦・別々のタワー" : "チーム戦・1つのタワー";
     case "slot":
       return "1人3回まわす";
     case "daruma":

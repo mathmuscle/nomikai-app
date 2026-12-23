@@ -533,9 +533,16 @@ export interface NumTouchState {
 }
 
 // ---- スマホ積み木 ----
+export interface StackConfig {
+  mode: Mode;
+  /** チーム戦 only. true: each team builds its own tower and the higher one wins. false: one tower, teams alternating. */
+  race?: boolean;
+}
 export interface StackState {
   order: string[];
-  /** Turn count; the holder is order[turn % order.length]. */
+  /** チーム戦: who drops for each team, in turn order. The team listed first starts. null in 個人戦. */
+  teams?: { team: Team; members: string[] }[] | null;
+  /** Turn count; stackHolder() says whose turn it is. */
   turn: number;
   /** Bottom first. x and w are out of 100. */
   blocks: { x: number; w: number; by: string; perfect?: boolean }[];
@@ -544,6 +551,10 @@ export interface StackState {
   /** One back-and-forth of the moving block, in ms. Shorter as the tower grows. */
   periodMs: number;
   collapsed: { id: string; x: number } | null;
+}
+/** チーム戦 with a tower per team: both build at the same time. */
+export interface StackRaceState {
+  towers: { team: Team; tower: StackState }[];
 }
 
 // ---- スロット勝負 ----
@@ -891,6 +902,7 @@ export interface Game {
   stroop?: StroopState | null;
   numtouch?: NumTouchState | null;
   stack?: StackState | null;
+  stackRace?: StackRaceState | null;
   slot?: SlotState | null;
   daruma?: DarumaState | null;
   ato?: AtoState | null;
@@ -961,7 +973,7 @@ export type GameSpec =
   | { game: "banana"; config: Record<string, never> }
   | { game: "stroop"; config: { questions: number } }
   | { game: "numtouch"; config: Record<string, never> }
-  | { game: "stack"; config: Record<string, never> }
+  | { game: "stack"; config: StackConfig }
   | { game: "slot"; config: Record<string, never> }
   | { game: "daruma"; config: Record<string, never> }
   | { game: "ato"; config: { questions: number } }

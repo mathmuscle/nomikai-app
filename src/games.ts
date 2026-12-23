@@ -119,7 +119,7 @@ export const GAMES: GameInfo[] = [
   { id: "tilt", name: "傾けバランス", description: "スマホを傾けてボールを円の中に。最初に落とした人の負け", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },
   { id: "stroop", name: "色だまし", description: "文字と色が食い違う問題で、文字の「色」を早押し。酔うほど間違える", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype", "brain"], available: true },
   { id: "numtouch", name: "数字タッチ", description: "バラバラの1〜20を順番にタッチ。全員同時に30秒ほどでタイム勝負", minMinutes: 1, maxMinutes: 1, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },
-  { id: "stack", name: "スマホ積み木", description: "順番に動くブロックを落として積む。ずれた分は削れて、崩した人の負け", minMinutes: 1, maxMinutes: 5, minPlayers: 2, team: false, moods: ["hype"], available: true },
+  { id: "stack", name: "スマホ積み木", description: "順番に動くブロックを落として積む。ずれた分は削れて、崩したら負け。個人戦でもチーム戦でも", minMinutes: 1, maxMinutes: 5, minPlayers: 2, team: true, moods: ["hype"], available: true },
   { id: "slot", name: "スロット勝負", description: "自分のスマホでスロットを3回。目押しと運で合計点を競う", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype"], available: true },
   { id: "daruma", name: "だるまさんストップ", description: "緑の間だけ長押しで進み、赤で離す。触っていたらスタートに戻される", minMinutes: 1, maxMinutes: 1, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },
   { id: "ato", name: "後出しジャンケン", description: "「グー」に「勝て！」なら何を出す？正しい手を早押し", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype", "brain"], available: true },

@@ -13,7 +13,7 @@ import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QU
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
 import { HOI_ROUND_CHOICES } from "../../shared/party7";
-import { jankenRules, kujiRules, pittariRules, RULES, scoreRule, shiritoriRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
+import { jankenRules, kujiRules, pittariRules, RULES, scoreRule, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
 import Stats from "./Stats";
 import { PlayerChip } from "./common";
 import { playCymbal, playDrumroll } from "../sound";
@@ -549,12 +549,7 @@ function GameCard(props: {
           onStart={() => props.send({ type: "selectGame", game: "daifugo", config: {} })}
         />
       )}
-      {open && game.id === "stack" && (
-        <SimpleSetup
-          hint={RULES.stack}
-          onStart={() => props.send({ type: "selectGame", game: "stack", config: {} })}
-        />
-      )}
+      {open && game.id === "stack" && <StackSetup state={props.state} send={props.send} />}
       {open && game.id === "slot" && (
         <SimpleSetup
           hint={RULES.slot}
@@ -719,6 +714,43 @@ function PittariSetup({ state, send }: { state: RoomProps["state"]; send: RoomPr
       <p className="hint">{pittariRules(mode)}</p>
       {mode === "team" && <TeamAssign state={state} send={send} />}
       <StartButton problem={mode === "team" ? teamProblem(state, 2) : null} onClick={() => send({ type: "selectGame", game: "pittari", config: { mode } })} />
+    </div>
+  );
+}
+
+function StackSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps["send"] }) {
+  const [mode, setMode] = useState<Mode>("solo");
+  const [race, setRace] = useState(false);
+  const config = mode === "team" ? { mode, race } : { mode };
+  return (
+    <div className="setup">
+      <div className="field">
+        <span>対戦方法</span>
+        <div className="row">
+          <button className={`btn small ${mode === "solo" ? "selected" : ""}`} onClick={() => setMode("solo")}>
+            個人戦
+          </button>
+          <button className={`btn small ${mode === "team" ? "selected" : ""}`} onClick={() => setMode("team")}>
+            チーム戦
+          </button>
+        </div>
+      </div>
+      {mode === "team" && (
+        <div className="field">
+          <span>積み方</span>
+          <div className="row">
+            <button className={`btn small ${race ? "" : "selected"}`} onClick={() => setRace(false)}>
+              1つに交互
+            </button>
+            <button className={`btn small ${race ? "selected" : ""}`} onClick={() => setRace(true)}>
+              別々で高さ勝負
+            </button>
+          </div>
+        </div>
+      )}
+      <p className="hint">{stackRules(config)}</p>
+      {mode === "team" && <TeamAssign state={state} send={send} />}
+      <StartButton problem={mode === "team" ? teamProblem(state, 1) : null} onClick={() => send({ type: "selectGame", game: "stack", config })} />
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
 import { atoAnswer, darumaGreen, slotScore, stackHolder, stackX } from "./party6";
-import type { ClientMessage, GameSpec, RoomState } from "./types";
+import type { ClientMessage, GameSpec, RoomState, StackConfig } from "./types";
 
 let now = 1000;
 let r = 0.5;
@@ -18,9 +18,22 @@ function started(names: string[], spec: GameSpec): RoomState {
   return allReady(send(s, names[0], { type: "selectGame", ...spec }), ctx);
 }
 
+/** 5人: A = a,b,c / B = d,e */
+function startedTeams(config: StackConfig): RoomState {
+  now = 1000;
+  let s = newRoom("ABCD", 0);
+  for (const n of ["a", "b", "c", "d", "e"]) {
+    s = send(s, n, { type: "join", playerId: n, name: n });
+    s = send(s, n, { type: "setTeam", team: n < "d" ? "A" : "B" });
+  }
+  s = send(s, "a", { type: "openEntry", sameGame: false });
+  s = send(s, "a", { type: "toSelect" });
+  return allReady(send(s, "a", { type: "selectGame", game: "stack", config }), ctx);
+}
+
 describe("スマホ積み木", () => {
   it("trims the overhang, keeps a perfect drop, and the one who misses collapses it", () => {
-    let s = started(["a", "b"], { game: "stack", config: {} });
+    let s = started(["a", "b"], { game: "stack", config: { mode: "solo" } });
     const st = s.game!.stack!;
     expect(stackX(0, 60, 2000)).toBe(0);
     expect(stackX(1000, 60, 2000)).toBe(40);
@@ -39,6 +52,90 @@ describe("スマホ積み木", () => {
     s = send(s, second, { type: "stackDrop", x: 80 }); // 80..100 on 30..50: miss
     expect(s.phase).toBe("result");
     expect(s.game!.result!.losers).toEqual([second]);
+  });
+
+  it("チーム戦: teams alternate on one tower, uneven teams included, and the collapser's whole team loses", () => {
+    const teams = { a: "A", b: "A", c: "A", d: "B", e: "B" } as const;
+    let s = startedTeams({ mode: "team" });
+    const holders: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      const st = s.game!.stack!;
+      holders.push(stackHolder(st));
+      now = st.turnStartAt + 10;
+      s = send(s, stackHolder(st), { type: "stackDrop", x: 20 });
+    }
+    const team = (id: string) => teams[id as keyof typeof teams];
+    holders.forEach((id, i) => i > 0 && expect(team(id)).not.toBe(team(holders[i - 1])));
+    const count = (id: string) => holders.filter((h) => h === id).length;
+    expect(["a", "b", "c", "d", "e"].map(count)).toEqual([2, 2, 2, 3, 3]);
+
+    // Trim to a sliver, then miss it.
+    now = s.game!.stack!.turnStartAt + 10;
+    s = send(s, stackHolder(s.game!.stack!), { type: "stackDrop", x: 0 }); // 0..60 on 20..80 → 20..60
+    now = s.game!.stack!.turnStartAt + 10;
+    const loser = stackHolder(s.game!.stack!);
+    s = send(s, loser, { type: "stackDrop", x: 60 }); // 60..100 on 20..60: miss
+    expect(s.phase).toBe("result");
+    const members = (same: boolean) => Object.keys(teams).filter((id) => (team(id) === team(loser)) === same);
+    expect([...s.game!.result!.losers].sort()).toEqual(members(true));
+    expect([...s.game!.result!.winners].sort()).toEqual(members(false));
+  });
+
+  describe("チームごとに別のタワー", () => {
+    const tower = (s: RoomState, i: number) => s.game!.stackRace!.towers[i].tower;
+    const drop = (s: RoomState, i: number, x: number) => {
+      now = Math.max(now, tower(s, i).turnStartAt + 10);
+      return send(s, stackHolder(tower(s, i)), { type: "stackDrop", x });
+    };
+    /** Trims to 20..60, then misses: one more block, then the collapse. */
+    const collapse = (s: RoomState, i: number) => drop(drop(s, i, 0), i, 60);
+
+    it("teams build independently; it ends as soon as the standing tower is higher", () => {
+      let s = startedTeams({ mode: "team", race: true });
+      expect(tower(s, 0).order.slice().sort()).toEqual(["a", "b", "c"]);
+      expect(tower(s, 1).order.slice().sort()).toEqual(["d", "e"]);
+      s = drop(s, 0, 20);
+      s = collapse(s, 0); // A: 2段
+      expect(s.phase).toBe("playing");
+      s = drop(s, 1, 20);
+      s = drop(s, 1, 20); // B: 2段, level, so still going
+      expect(s.phase).toBe("playing");
+      s = drop(s, 1, 20);
+      expect(s.phase).toBe("result");
+      expect([...s.game!.result!.winners].sort()).toEqual(["d", "e"]);
+      expect([...s.game!.result!.losers].sort()).toEqual(["a", "b", "c"]);
+      // 同じゲームを続ける keeps the same way of playing.
+      s = send(s, "a", { type: "openEntry", sameGame: true });
+      expect(s.pendingGame).toEqual({ game: "stack", config: { mode: "team", race: true } });
+    });
+
+    it("a lower second collapse loses, and the same height is a draw", () => {
+      let s = startedTeams({ mode: "team", race: true });
+      s = collapse(drop(s, 0, 20), 0); // 2段
+      s = collapse(s, 1); // 1段
+      expect([...s.game!.result!.winners].sort()).toEqual(["a", "b", "c"]);
+      s = startedTeams({ mode: "team", race: true });
+      s = collapse(collapse(s, 0), 1);
+      expect(s.phase).toBe("result");
+      expect(s.game!.result).toMatchObject({ winners: [], losers: [] });
+    });
+
+    it("a player who doesn't tap has their block dropped when time runs out", () => {
+      let s = startedTeams({ mode: "team", race: true });
+      s = drop(s, 0, 20);
+      const before = tower(s, 0).turn;
+      now = tower(s, 1).turnEndsAt;
+      s = send(s, "a", { type: "roundTimeUp" });
+      expect(tower(s, 1).turn === 1 || tower(s, 1).collapsed).toBeTruthy();
+      expect(tower(s, 0).turn).toBe(before);
+    });
+  });
+
+  it("チーム戦 needs both teams, and rooms saved before it existed still play as 個人戦", () => {
+    expect(() => started(["a", "b"], { game: "stack", config: { mode: "team" } })).toThrow();
+    const s = started(["a", "b"], { game: "stack", config: {} } as unknown as GameSpec);
+    expect(s.game!.config.mode).toBe("solo");
+    expect(s.game!.stack!.teams).toBeNull();
   });
 });
 
