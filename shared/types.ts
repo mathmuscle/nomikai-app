@@ -219,6 +219,8 @@ export interface MatchState {
   index: number;
   /** This round's answers (normalized). Others' are hidden until reveal. */
   answers: Record<string, string>;
+  /** Players rewriting an answer they already sent. The round stays open for them. Missing in rooms saved before this existed. */
+  editing?: string[];
   revealed: boolean;
   scores: Record<string, number>;
   /** Finished rounds: topic and each player's answer. */
@@ -1068,6 +1070,7 @@ export type ClientMessage =
   | { type: "quizAnswer"; choice: number }
   | { type: "quizNext" }
   | { type: "matchAnswer"; text: string }
+  | { type: "matchEdit"; on: boolean }
   | { type: "matchNext" }
   | { type: "mashSubmit"; count: number }
   | { type: "liarWrite"; statements: string[]; lie: number }

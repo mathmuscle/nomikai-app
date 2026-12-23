@@ -51,7 +51,9 @@ export function MatchPlay({ state, me, send }: RoomProps) {
   const playing = g.participants.includes(me);
   const [text, setText] = useState("");
   const mine = m.answers[me];
-  const answered = Object.keys(m.answers).length;
+  const editors = (m.editing ?? []).filter((id) => state.players.find((p) => p.id === id)?.connected);
+  const editing = (m.editing ?? []).includes(me);
+  const answered = Object.keys(m.answers).filter((id) => !editors.includes(id)).length;
   const isLast = m.index + 1 >= m.topics.length;
   const last = m.history[m.history.length - 1];
 
@@ -72,21 +74,40 @@ export function MatchPlay({ state, me, send }: RoomProps) {
       <h2 className="question card">{m.topics[m.index]}</h2>
       {!m.revealed ? (
         <>
-          {playing ? (
+          {playing && mine && !editing ? (
+            <div className="card guess-form">
+              <p>あなたの答え</p>
+              <p className="match-mine">{mine}</p>
+              <button
+                className="btn"
+                onClick={() => {
+                  setText(mine);
+                  send({ type: "matchEdit", on: true });
+                }}
+              >
+                答えを直す
+              </button>
+            </div>
+          ) : playing ? (
+            // Only the button sends: the keyboard's Enter (often tapped to confirm kana) just closes the keyboard.
             <form
               className="card guess-form"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (text.trim()) send({ type: "matchAnswer", text });
+                (document.activeElement as HTMLElement | null)?.blur();
               }}
             >
               <p>みんなと同じ答えを目指そう。答えは発表まで秘密です。</p>
               <p><strong>ひらがなで答えてください。</strong></p>
               <input value={text} onChange={(e) => setText(e.target.value)} maxLength={ANSWER_MAX * 2} placeholder="ひらがなで入力" />
-              <button className="btn primary big" type="submit" disabled={!text.trim()}>
-                {mine ? "答えを直す" : "これで答える"}
+              <button className="btn primary big" type="button" disabled={!text.trim()} onClick={() => send({ type: "matchAnswer", text })}>
+                {editing ? "この答えに直す" : "これで答える"}
               </button>
-              {mine && <p className="hint">あなたの答え：{mine}</p>}
+              {editing && (
+                <button className="btn ghost" type="button" onClick={() => send({ type: "matchEdit", on: false })}>
+                  直さず「{mine}」のままにする
+                </button>
+              )}
             </form>
           ) : (
             <Watching />
@@ -94,9 +115,13 @@ export function MatchPlay({ state, me, send }: RoomProps) {
           <p className="summary">
             回答 {answered}/{g.participants.length}人
           </p>
-          <button className="btn ghost" onClick={() => send({ type: "matchNext" })}>
-            締め切って答えを見る
-          </button>
+          {editors.length > 0 ? (
+            <p className="hint">{editors.map((id) => nameOf(state, id)).join("、")}が書き直し中。終わるまで締め切れません。</p>
+          ) : (
+            <button className="btn ghost" onClick={() => send({ type: "matchNext" })}>
+              締め切って答えを見る
+            </button>
+          )}
         </>
       ) : (
         <>

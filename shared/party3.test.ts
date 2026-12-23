@@ -31,6 +31,38 @@ describe("以心伝心", () => {
     expect(s.game!.result!.losers).toEqual(["c"]);
     expect(normalizeAnswer("ＡＢＣ　リンゴ")).toBe("abcりんご");
   });
+
+  const threeRounds: GameSpec = { game: "match", config: { mode: "solo", rounds: 3 } };
+
+  it("stays open while someone rewrites an answer", () => {
+    let s = started(["a", "b", "c"], threeRounds);
+    s = send(s, "a", { type: "matchAnswer", text: "りんご" });
+    s = send(s, "a", { type: "matchEdit", on: true });
+    s = send(s, "b", { type: "matchAnswer", text: "いちご" });
+    s = send(s, "c", { type: "matchAnswer", text: "いちご" });
+    expect(s.game!.match!.revealed).toBe(false);
+    expect(() => send(s, "b", { type: "matchNext" })).toThrow("書き直している");
+    const kept = send(s, "a", { type: "matchEdit", on: false });
+    expect(kept.game!.match!.history[0].answers.a).toBe("りんご");
+    s = send(s, "a", { type: "matchAnswer", text: "いちご" });
+    expect(s.game!.match!.revealed).toBe(true);
+    expect(s.game!.match!.scores).toEqual({ a: 2, b: 2, c: 2 });
+  });
+
+  it("does not wait for a rewriter whose phone went offline", () => {
+    let s = started(["a", "b", "c"], threeRounds);
+    s = send(s, "a", { type: "matchAnswer", text: "りんご" });
+    s = send(s, "a", { type: "matchEdit", on: true });
+    s.players.find((p) => p.id === "a")!.connected = false;
+    s = send(s, "b", { type: "matchNext" });
+    expect(s.game!.match!.revealed).toBe(true);
+    expect(s.game!.match!.history[0].answers.a).toBe("りんご");
+  });
+
+  it("offers 10 rounds, all with different topics", () => {
+    const s = started(["a", "b", "c"], { game: "match", config: { mode: "solo", rounds: 10 } });
+    expect(new Set(s.game!.match!.topics).size).toBe(10);
+  });
 });
 
 describe("連打バトル", () => {
