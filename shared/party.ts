@@ -46,10 +46,11 @@ export const WOLF_MIN = 3;
 export const WOLF_MINUTE_CHOICES = [2, 3, 5];
 
 /**
- * Each group holds different kinds of things that share one trait (in the comment), so the talk
- * overlaps but your own word doesn't give the other away. A game uses any two words of a group;
- * avoid obvious counterparts (いぬ/ねこ) and words with a common second name, since a caught wolf
- * has to type the citizens' word in kana.
+ * A game uses any two words of one group. Two kinds of groups, about equally likely:
+ * - three different kinds of things that share one trait (in the comment), so the talk overlaps
+ *   but your own word doesn't give the other away
+ * - classic pairs of similar things (いぬ/ねこ)
+ * Written in kana, and without a common second name, since a caught wolf types the citizens' word.
  */
 export const WOLF_GROUPS: string[][] = [
   ["こたつ", "おんせん", "みそしる"], // あたたまる
@@ -82,6 +83,37 @@ export const WOLF_GROUPS: string[][] = [
   ["とうふ", "ゆきだるま", "ソフトクリーム"], // 白くて冷たい
   ["いびき", "あかちゃん", "こうじ"], // うるさくて眠れない
   ["つめ", "ケーキ", "スイカ"], // 切る
+  // Classic pairs
+  ["うどん", "そば"],
+  ["ラーメン", "つけめん"],
+  ["コーヒー", "こうちゃ"],
+  ["ビール", "ハイボール"],
+  ["いぬ", "ねこ"],
+  ["すし", "やきにく"],
+  ["カレー", "シチュー"],
+  ["なつやすみ", "ふゆやすみ"],
+  ["ディズニーランド", "ユニバ"],
+  ["コンビニ", "スーパー"],
+  ["うみ", "プール"],
+  ["サッカー", "バスケ"],
+  ["きのこのやま", "たけのこのさと"],
+  ["からあげ", "とんかつ"],
+  ["マクドナルド", "モスバーガー"],
+  ["インスタ", "ティックトック"],
+  ["おんせん", "サウナ"],
+  ["カラオケ", "ボウリング"],
+  ["パン", "ごはん"],
+  ["いちご", "さくらんぼ"],
+  ["バレンタイン", "クリスマス"],
+  ["ひこうき", "しんかんせん"],
+  ["えいが", "ドラマ"],
+  ["やきとり", "おでん"],
+  ["ゆうえんち", "どうぶつえん"],
+  ["ラブレター", "ねんがじょう"],
+  ["たこやき", "おこのみやき"],
+  ["アイス", "かきごおり"],
+  ["にちようび", "どようび"],
+  ["キャンプ", "バーベキュー"],
 ];
 
 export function startWolf(config: WolfConfig, players: string[], now: number, rand: Rand): WolfState {

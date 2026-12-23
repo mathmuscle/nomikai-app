@@ -52,11 +52,16 @@ describe("ワードウルフ", () => {
     expect(v.majorityWord).toBeNull();
   });
 
-  it("every topic can be typed in kana, and has more than one possible partner", () => {
-    const words = WOLF_GROUPS.flat();
-    for (const w of words) expect(toHiragana(w), w).not.toBeNull();
-    expect(new Set(words.map(toHiragana)).size).toBe(words.length);
-    for (const g of WOLF_GROUPS) expect(g.length).toBeGreaterThanOrEqual(3);
+  it("every topic can be typed in kana, and no pair is listed twice", () => {
+    const pairs: string[] = [];
+    for (const g of WOLF_GROUPS) {
+      for (const w of g) expect(toHiragana(w), w).not.toBeNull();
+      g.forEach((x, i) => g.slice(i + 1).forEach((y) => pairs.push([x, y].sort().join("/"))));
+    }
+    expect(new Set(pairs).size).toBe(pairs.length);
+    expect(pairs).toContain(["いぬ", "ねこ"].sort().join("/"));
+    expect(pairs).toContain(["けっこんしき", "めんせつ"].sort().join("/"));
+    expect(pairs).toHaveLength(120);
   });
 
   it("deals two different words from one group, in every combination", () => {
@@ -67,7 +72,7 @@ describe("ワードウルフ", () => {
       expect(WOLF_GROUPS.some((g) => g.includes(w.majorityWord!) && g.includes(w.minorityWord!))).toBe(true);
       pairs.add(`${w.majorityWord}/${w.minorityWord}`);
     }
-    expect(pairs.size).toBe(WOLF_GROUPS.length * 6);
+    expect(pairs.size).toBe(120 * 2);
   });
 
   it("has two wolves with seven or more players", () => {
