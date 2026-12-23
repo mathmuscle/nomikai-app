@@ -6,7 +6,9 @@ import { CUSTOM_MAX, DRINK_PENALTY, penaltyText, pickPenalty } from "./penalties
 import {
   currentDrawer,
   GRACE_MS,
+  hasPassed,
   judgeShiritori,
+  lastDrawing,
   makeChains,
   MIN_PLAYERS as SHIRITORI_MIN,
   MINUTES_MAX,
@@ -486,6 +488,17 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (!validWord(rawWord)) throw new RoomError("答えはひらがなかカタカナで入力してください");
       const word = toHiragana(rawWord);
       chain.turns.push({ playerId, image, word, missed: !image });
+      chain.turnStartedAt = ctx.now;
+      return s;
+    }
+
+    case "shiritoriPass": {
+      const g = playing(s, "shiritori");
+      if (ctx.now >= g.shiritori!.endsAt) return state; // time is up: nothing left to pass
+      const chain = g.shiritori!.chains.find((c) => currentDrawer(c) === playerId);
+      if (!chain) throw new RoomError("今はあなたの番ではありません");
+      if (hasPassed(chain, playerId)) throw new RoomError("パスは1人1回までです");
+      chain.turns.push({ playerId, image: null, word: null, missed: false, passed: true });
       chain.turnStartedAt = ctx.now;
       return s;
     }
@@ -2329,10 +2342,10 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
       ...g,
       shiritori: {
         ...g.shiritori,
-        chains: g.shiritori.chains.map((c) => ({
-          ...c,
-          turns: c.turns.map((t, i) => ({ ...t, word: null, image: i === c.turns.length - 1 ? t.image : null })),
-        })),
+        chains: g.shiritori.chains.map((c) => {
+          const shown = lastDrawing(c);
+          return { ...c, turns: c.turns.map((t) => ({ ...t, word: null, image: t === shown ? t.image : null })) };
+        }),
       },
     };
   }

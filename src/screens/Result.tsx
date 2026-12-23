@@ -299,6 +299,13 @@ function ShiritoriResult({ state, me }: RoomProps) {
           </div>
           {chain.turns.map((turn, t) => {
             const br = breakAt(c, t);
+            if (turn.passed)
+              return (
+                <div key={t} className={`chain-turn passed ${turn.playerId === me ? "me" : ""}`}>
+                  <span className="chain-name">{nameOf(state, turn.playerId)}</span>
+                  <strong>パス</strong>
+                </div>
+              );
             return (
               <div key={t} className={`chain-turn ${br ? "broken" : ""} ${turn.playerId === me ? "me" : ""}`}>
                 <div className="chain-img">{turn.image ? <img src={turn.image} alt={`${nameOf(state, turn.playerId)}の絵`} /> : <span>白紙</span>}</div>

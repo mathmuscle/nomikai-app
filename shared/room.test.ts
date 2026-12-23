@@ -3,7 +3,7 @@ import { applyMessage, newRoom, publicView, RoomError } from "./room";
 import { allReady } from "./testing";
 import { judgeTiming, rankTiming, resolveTarget } from "./timing";
 import { DRINK_PENALTY, PENALTIES, penaltyText } from "./penalties";
-import { connects, findBreaks, lastSound, toHiragana } from "./shiritori";
+import { connects, currentDrawer, findBreaks, lastDrawing, lastSound, toHiragana } from "./shiritori";
 import type { ClientMessage, RoomState, TimingConfig } from "./types";
 
 const ctx = { now: 1000, rand: () => 0.5 };
@@ -299,6 +299,51 @@ describe("絵しりとり", () => {
     const who = drawer(s);
     s = applyMessage(s, "a", { type: "closeRound" }, ctx);
     expect(s.game!.shiritori!.chains[0].turns[0]).toMatchObject({ playerId: who, missed: true });
+  });
+
+  const submit = (s: RoomState, word: string) => applyMessage(s, drawer(s), { type: "shiritoriSubmit", image: img, word }, ctx);
+  const pass = (s: RoomState, c = 0) => applyMessage(s, drawer(s, c), { type: "shiritoriPass" }, ctx);
+
+  it("a pass hands the previous drawing on to the next person", () => {
+    let s = startShiritori(["a", "b", "c", "d"]);
+    const order = s.game!.shiritori!.chains[0].order;
+    s = pass(submit(s, "ごりら"));
+    const chain = publicView(s).game!.shiritori!.chains[0];
+    expect(currentDrawer(chain)).toBe(order[2]);
+    expect(lastDrawing(chain)).toMatchObject({ playerId: order[0], image: img, word: null });
+  });
+
+  it("only the current drawer can pass", () => {
+    const s = startShiritori(["a", "b", "c", "d"]);
+    const other = s.game!.shiritori!.chains[0].order[1];
+    expect(() => applyMessage(s, other, { type: "shiritoriPass" }, ctx)).toThrow("あなたの番");
+  });
+
+  it("each person can pass only once per game", () => {
+    let s = startShiritori(["a", "b", "c", "d"]);
+    const first = drawer(s);
+    for (let i = 0; i < 4; i++) s = pass(s);
+    expect(currentDrawer(s.game!.shiritori!.chains[0])).toBe(first);
+    expect(() => applyMessage(s, first, { type: "shiritoriPass" }, ctx)).toThrow("1回");
+  });
+
+  it("a pass is not a break, and the next word follows the last drawn one", () => {
+    let s = startShiritori(["a", "b", "c", "d"]);
+    s.game!.shiritori!.chains[0].startWord = "りんご";
+    s = timeUp(submit(pass(submit(s, "ごりら")), "らくだ"));
+    expect(s.game!.result!.breaks).toEqual([]);
+    expect(s.game!.result!.losers).toEqual([]);
+  });
+
+  it("a pass does not count as a drawing in the team score", () => {
+    let s = startShiritori(["a", "b", "c", "d"], "team");
+    s.game!.shiritori!.chains.forEach((c) => (c.startWord = "りんご"));
+    s = submit(pass(s), "ごりら");
+    s = timeUp(s);
+    expect(s.game!.result!.teamLinks).toEqual([
+      { team: "A", ok: 1, total: 1 },
+      { team: "B", ok: 0, total: 0 },
+    ]);
   });
 
   it("team mode runs one chain per team and compares links", () => {
