@@ -81,7 +81,8 @@ export function MatchPlay({ state, me, send }: RoomProps) {
               }}
             >
               <p>みんなと同じ答えを目指そう。答えは発表まで秘密です。</p>
-              <input value={text} onChange={(e) => setText(e.target.value)} maxLength={ANSWER_MAX * 2} placeholder="答えを入力" />
+              <p><strong>ひらがなで答えてください。</strong></p>
+              <input value={text} onChange={(e) => setText(e.target.value)} maxLength={ANSWER_MAX * 2} placeholder="ひらがなで入力" />
               <button className="btn primary big" type="submit" disabled={!text.trim()}>
                 {mine ? "答えを直す" : "これで答える"}
               </button>
