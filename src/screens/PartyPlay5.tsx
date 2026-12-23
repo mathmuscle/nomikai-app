@@ -7,7 +7,7 @@ import { nameOf } from "./common";
 import { Watching } from "./PartyPlay";
 import { Scoreboard, useMsLeft } from "./PartyPlay3";
 import { useTimeUp } from "./PartyPlay4";
-import { NUMTOUCH_COUNT, NUMTOUCH_MISS_MS, STROOP_COLORS, fillCommand, kingSlots, tiltRadius, tiltStanding, tiltWind } from "../../shared/party5";
+import { NUMTOUCH_COUNT, NUMTOUCH_MISS_MS, STROOP_COLORS, fillCommand, kingSlots, tiltRadius, tiltStanding, tiltWind, turnWind } from "../../shared/party5";
 import type { TiltPos } from "../../shared/types";
 import { tiltLive } from "../tiltLive";
 import { playCymbal, playOut, playSuccess, playTap } from "../sound";
@@ -576,7 +576,7 @@ export function TiltPlay({ state, me, send }: RoomProps) {
     return (
       <main className="page tilt-game">
         <h2 className="page-title">傾けバランス</h2>
-        <p className="hint">スマホを平らに持って、傾けてボールを円の中に保とう。風は矢印の方向から吹いてきて、だんだん強くなり、円もだんだん狭くなります。最初に落とした人の負け、最後まで残った人の勝ち。</p>
+        <p className="hint">スマホを平らに持って、傾けてボールを円の中に保とう。風は矢印の方向から吹いてきて、数秒ごとに向きが変わります。風はだんだん強くなり、円もだんだん狭くなります。最初に落とした人の負け、最後まで残った人の勝ち。</p>
         {playing ? (
           <button
             className={`btn big ${ready ? "selected" : "primary"}`}
@@ -689,7 +689,7 @@ function TiltWatch({ state, ids, startAt }: { state: RoomProps["state"]; ids: st
   const els = useRef(new Map<string, HTMLDivElement>());
   useEffect(() => {
     tiltLive.clear(); // nothing left over from the last game
-    const shown = new Map<string, { x: number; y: number }>();
+    const shown = new Map<string, TiltPos>();
     let raf = 0;
     let last = performance.now();
     const step = (ts: number) => {
@@ -699,11 +699,12 @@ function TiltWatch({ state, ids, startAt }: { state: RoomProps["state"]; ids: st
         const live = tiltLive.get(id);
         el.classList.toggle("waiting", !live);
         if (live) {
-          const p = shown.get(id) ?? { x: live.x, y: live.y };
+          const p = shown.get(id) ?? { ...live };
           p.x += (live.x - p.x) * k;
           p.y += (live.y - p.y) * k;
+          p.wind += (live.wind - p.wind) * k;
           shown.set(id, p);
-          paintTilt(el, { ...p, wind: live.wind }, Date.now() - startAt);
+          paintTilt(el, p, Date.now() - startAt);
         } else paintTilt(el, { x: 0, y: 0, wind: 0 }, Date.now() - startAt);
       }
       raf = requestAnimationFrame(step);
@@ -781,7 +782,8 @@ function TiltArena({
     let last = performance.now();
     const p = { x: 0, y: 0 };
     const v = { x: 0, y: 0 };
-    const wind = { angle: Math.random() * Math.PI * 2 };
+    const from = Math.random() * Math.PI * 2;
+    const wind = { angle: from, target: from, nextAt: 0 };
     let done = false;
     let sentAt = 0;
     const step = (ts: number) => {
@@ -800,7 +802,7 @@ function TiltArena({
           ax = drag.current.x;
           ay = drag.current.y;
         }
-        wind.angle += (Math.random() - 0.5) * 1.5 * dt;
+        turnWind(wind, elapsed, dt, Math.random);
         const strength = tiltWind(elapsed);
         ax += Math.cos(wind.angle) * strength;
         ay += Math.sin(wind.angle) * strength;

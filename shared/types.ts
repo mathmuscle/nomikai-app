@@ -778,7 +778,22 @@ export interface DoubtState {
   play: { id: string; cards: string[]; claim: number } | null;
   windowEndsAt: number;
   lastDoubt: { doubter: string; player: string; lie: boolean; taker: string; cards: string[]; count: number } | null;
+  /** How many times ダウト has been called, so phones can tell a new call from the last one. */
+  calls: number;
+  /** The next card can't be played before this, while the cards of a ダウト are being shown. */
+  showUntil: number;
+  /** The latest plays, newest first. `doubter` is null when nobody called. Holds nothing secret. */
+  log: DoubtLog[];
   winner: string | null;
+}
+export interface DoubtLog {
+  player: string;
+  claim: number;
+  count: number;
+  doubter: string | null;
+  lie: boolean;
+  taker: string | null;
+  took: number;
 }
 
 // ---- 大富豪 ----
@@ -1086,6 +1101,8 @@ export type ClientMessage =
   | { type: "openEntry"; sameGame: boolean }
   | { type: "entry"; choice: EntryChoice }
   | { type: "toSelect" }
+  /** Straight to ゲーム選び from any screen but a running game (a game was chosen in ゲーム一覧). */
+  | { type: "openSelect" }
   | { type: "startGame" }
   | { type: "readyOk" }
   /** Starts without the people whose phones are offline, once everyone else is OK. */

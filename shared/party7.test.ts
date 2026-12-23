@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
 import { bingoCurrent, MARU_QUESTIONS, makeBingoCard, startDefuse, startSugo, SUGO_GOAL } from "./party7";
-import { babaActive, canPlayDaifugo, dropPairs, nanaPlayable, strength } from "./cards";
+import { babaActive, canPlayDaifugo, DOUBT_SCENE_MS, doubtNext, dropPairs, nanaPlayable, strength } from "./cards";
 import type { ClientMessage, GameSpec, RoomState, Team } from "./types";
 
 let now = 1000;
@@ -341,5 +341,40 @@ describe("トランプ", () => {
     expect(d.game!.doubt!.lastDoubt).toMatchObject({ lie: true, taker: p });
     expect(d.game!.doubt!.hands[p].length).toBe(before + 1);
     expect(d.game!.doubt!.expect).toBe(2);
+  });
+
+  it("ダウト: after a call the cards are shown first, then the next player plays; each phone knows its next number", () => {
+    let s = started(["a", "b", "c"], { game: "doubt", config: {} });
+    Object.assign(s.game!.doubt!, { order: ["a", "b", "c"], hands: { a: ["S1", "S5"], b: ["S2", "S3"], c: ["H3", "H4"] } });
+    const next = (id: string) => doubtNext(s.game!.doubt!, id);
+    expect([next("a"), next("b"), next("c")]).toEqual([{ rank: 1, away: 0 }, { rank: 2, away: 1 }, { rank: 3, away: 2 }]);
+    s = send(s, "a", { type: "doubtPlay", cards: ["S5"] });
+    expect(next("a")).toEqual({ rank: 4, away: 3 });
+    s = send(s, "c", { type: "doubtCall" });
+    expect(s.game!.doubt!.log[0]).toEqual({ player: "a", claim: 1, count: 1, doubter: "c", lie: true, taker: "a", took: 1 });
+    expect(next("b")).toEqual({ rank: 2, away: 0 });
+    expect(() => send(s, "b", { type: "doubtPlay", cards: ["S2"] })).toThrow();
+    now += DOUBT_SCENE_MS;
+    s = send(s, "b", { type: "doubtPlay", cards: ["S2"] });
+
+    // Nobody calls: straight on to the next player, without saying whether it was true.
+    now += 6000;
+    s = send(s, "a", { type: "roundTimeUp" });
+    expect(s.game!.doubt!.log[0]).toMatchObject({ player: "b", doubter: null, taker: null });
+    s = send(s, "c", { type: "doubtPlay", cards: ["H3"] });
+    expect(s.game!.doubt!.play!.id).toBe("c");
+  });
+
+  it("ダウト: a failed call on the last card is shown before the result", () => {
+    let s = started(["a", "b", "c"], { game: "doubt", config: {} });
+    Object.assign(s.game!.doubt!, { order: ["a", "b", "c"], hands: { a: ["S1"], b: ["S2", "S3"], c: ["H3", "H4"] } });
+    s = send(s, "a", { type: "doubtPlay", cards: ["S1"] });
+    s = send(s, "b", { type: "doubtCall" });
+    s = send(s, "a", { type: "roundTimeUp" });
+    expect(s.phase).toBe("playing");
+    expect(() => send(s, "b", { type: "doubtPlay", cards: ["S2"] })).toThrow();
+    now += DOUBT_SCENE_MS;
+    s = send(s, "a", { type: "roundTimeUp" });
+    expect(s.game!.result).toMatchObject({ winners: ["a"], losers: ["b"] });
   });
 });

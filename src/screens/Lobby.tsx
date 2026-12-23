@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
-import type { RoomProps } from "./RoomScreen";
-import { bestOf, DURATIONS, KINDS, recommend, type Duration, type GameInfo, type Kind } from "../games";
+import type { Jump, RoomProps } from "./RoomScreen";
+import { bestOf, DURATIONS, GAMES, KINDS, maxPlayersOf, recommend, type Duration, type GameInfo, type Kind } from "../games";
 import { maxLosers, TARGET_MAX, TARGET_MIN } from "../../shared/timing";
 import type { Mode, Team, UmigameConfig } from "../../shared/types";
 import { NAME_MAX } from "../../shared/types";
@@ -69,7 +69,7 @@ export default function Lobby({ state, me, send }: RoomProps) {
         {(
           [
             ["members", "メンバー"],
-            ["stats", "成績"],
+            ["stats", "戦績"],
           ] as [LobbyTab, string][]
         ).map(([id, label]) => (
           <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
@@ -174,12 +174,20 @@ function MyPanel({ name, team, send }: { name: string; team: Team | null; send: 
 }
 
 /** ゲーム選び: recommends games for the people who chose to play. */
-export function GamePicker({ state, send }: RoomProps) {
+export function GamePicker({ state, send, jump }: RoomProps & { jump: Jump | null }) {
   const [duration, setDuration] = useState<Duration>(3);
   const [kind, setKind] = useState<Kind | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const playing = joinedPlayers(state).length;
-  const games = recommend(duration, playing, kind);
+  // A game chosen in ゲーム一覧 stands above the filters, already open.
+  const jumped = jump ? GAMES.find((g) => g.id === jump.id) : undefined;
+  const jumpFits = !!jumped && playing >= jumped.minPlayers && playing <= maxPlayersOf(jumped.id);
+  useEffect(() => {
+    if (!jump) return;
+    setSelected(jump.id);
+    window.scrollTo(0, 0);
+  }, [jump]);
+  const games = recommend(duration, playing, kind).filter((g) => g.id !== jumped?.id);
   const [spinName, setSpinName] = useState<string | null>(null);
   const spinning = useRef(false);
 
@@ -213,6 +221,28 @@ export function GamePicker({ state, send }: RoomProps) {
     <section className="picker">
       <h2 className="page-title">何して遊ぶ？</h2>
       <p className="summary">{playing}人で遊ぶ</p>
+      {jumped && (
+        <>
+          <p className="label">一覧で選んだゲーム</p>
+          {jumpFits ? (
+            <GameCard
+              index={0}
+              game={jumped}
+              recommended={false}
+              open={selected === jumped.id}
+              onOpen={() => setSelected(selected === jumped.id ? null : jumped.id)}
+              playerCount={playing}
+              state={state}
+              send={send}
+            />
+          ) : (
+            <p className="hint">
+              {jumped.name}は{jumped.minPlayers}〜{maxPlayersOf(jumped.id)}人で遊べます。
+            </p>
+          )}
+          <h3 className="picker-more">ほかのゲーム</h3>
+        </>
+      )}
       <p className="label">遊べる時間</p>
       <div className="segmented">
         {DURATIONS.map((d) => (

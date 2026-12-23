@@ -1,7 +1,7 @@
 // Card games: ババ抜き, 七並べ, ダウト and 大富豪. Cards are "S1"〜"C13" (suit + rank) and "JK".
 // Each phone sees only its own hand; publicView blanks the rest.
 
-import type { BabaState, DaifugoState, DoubtState, NanaState } from "./types";
+import type { BabaState, DaifugoState, DoubtLog, DoubtState, NanaState } from "./types";
 import { shuffle } from "./party7";
 
 type Rand = () => number;
@@ -186,10 +186,14 @@ export function nanaRanking(n: NanaState): string[] {
 export const DOUBT_MIN = 3;
 export const DOUBT_MAX = 8;
 export const DOUBT_WINDOW_MS = 6_000;
+/** After a call: who called whom, then the cards open, then on to the next player. */
+export const DOUBT_OPEN_MS = 1_300;
+export const DOUBT_SCENE_MS = 5_000;
+const DOUBT_LOG = 4;
 
 export function startDoubt(players: string[], rand: Rand): DoubtState {
   const order = shuffle(players, rand);
-  return { order, hands: deal(shuffle(fullDeck(), rand), order), turn: 0, expect: 1, pile: [], play: null, windowEndsAt: 0, lastDoubt: null, winner: null };
+  return { order, hands: deal(shuffle(fullDeck(), rand), order), turn: 0, expect: 1, pile: [], play: null, windowEndsAt: 0, lastDoubt: null, calls: 0, showUntil: 0, log: [], winner: null };
 }
 
 export function doubtTurn(d: DoubtState): string {
@@ -204,9 +208,22 @@ export function playDoubt(d: DoubtState, id: string, cards: string[], now: numbe
   d.lastDoubt = null;
 }
 
+/** The number this player will have to claim on their next turn, and how many turns away it is (0 = now). */
+export function doubtNext(d: DoubtState, id: string): { rank: number; away: number } {
+  const n = d.order.length;
+  let away = (d.order.indexOf(id) - (d.turn % n) + n) % n;
+  if (away === 0 && d.play) away = n;
+  return { rank: ((d.expect - 1 + away) % 13) + 1, away };
+}
+
+function logDoubt(d: DoubtState, entry: DoubtLog) {
+  d.log = [entry, ...(d.log ?? [])].slice(0, DOUBT_LOG);
+}
+
 /** Ends the doubt window with nobody calling: the player wins if their hand is empty, otherwise the next turn. */
 export function passDoubtWindow(d: DoubtState) {
   const p = d.play!;
+  logDoubt(d, { player: p.id, claim: p.claim, count: p.cards.length, doubter: null, lie: false, taker: null, took: 0 });
   d.play = null;
   if (d.hands[p.id].length === 0) {
     d.winner = p.id;
@@ -216,12 +233,16 @@ export function passDoubtWindow(d: DoubtState) {
   d.expect = (d.expect % 13) + 1;
 }
 
-export function callDoubt(d: DoubtState, doubter: string) {
+export function callDoubt(d: DoubtState, doubter: string, now: number) {
   const p = d.play!;
   const lie = p.cards.some((c) => rankOf(c) !== p.claim);
   const taker = lie ? p.id : doubter;
   d.hands[taker].push(...d.pile);
   d.lastDoubt = { doubter, player: p.id, lie, taker, cards: p.cards, count: d.pile.length };
+  logDoubt(d, { player: p.id, claim: p.claim, count: p.cards.length, doubter, lie, taker, took: d.pile.length });
+  d.calls = (d.calls ?? 0) + 1;
+  // A bit shorter than the scene on the phones, so a tap right after it is never refused.
+  d.showUntil = now + DOUBT_SCENE_MS - 500;
   d.pile = [];
   d.play = null;
   if (!lie && d.hands[p.id].length === 0) {

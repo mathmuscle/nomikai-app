@@ -23,6 +23,7 @@ import { AtoPlay, DarumaPlay, MemoryPlay, StackPlay } from "./PartyPlay6";
 import { SlotPlay } from "./SlotPlay";
 import { LiarPlay, MashPlay, MatchPlay, RoulettePlay, TelPlay, YamanotePlay, YubiPlay } from "./PartyPlay3";
 import { useWakeLock } from "../useWakeLock";
+import TopBar from "../TopBar";
 
 export interface RoomProps {
   state: RoomState;
@@ -30,10 +31,26 @@ export interface RoomProps {
   send: (msg: ClientMessage) => void;
 }
 
+/** A game chosen in ゲーム一覧. A new object each time, so choosing the same game again counts. */
+export interface Jump {
+  id: string;
+}
+
 export default function RoomScreen({ code }: { code: string }) {
   const [name, setName] = useState(getSavedName);
   const [joined, setJoined] = useState(false);
-  const { state, status, error, send, playerId } = useRoom(code, joined ? name : "");
+  const room = useRoom(code, joined ? name : "");
+  const { state, status, error, send, playerId } = room;
+  const [jump, setJump] = useState<Jump | null>(null);
+  // The choice is used up once the group leaves ゲーム選び, or when the server refused to go there.
+  const phase = state?.phase;
+  useEffect(() => {
+    if (phase !== "select") setJump(null);
+  }, [phase]);
+  useEffect(() => {
+    if (error) setJump((j) => (phase === "select" ? j : null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
 
   const inRoom = state?.players.some((p) => p.id === playerId) ?? false;
   useWakeLock(inRoom);
@@ -43,6 +60,44 @@ export default function RoomScreen({ code }: { code: string }) {
   useEffect(() => {
     if (status === "missing" || status === "expired") forgetLastRoom();
   }, [status]);
+
+  const enter = (n: string) => {
+    saveName(n);
+    setName(n);
+    setJoined(true);
+  };
+  const live = inRoom && status !== "replaced" && status !== "expired" && status !== "missing";
+  return (
+    <>
+      <TopBar
+        room={
+          live
+            ? {
+                state: state!,
+                me: playerId,
+                onPlay: (id) => {
+                  setJump({ id });
+                  send({ type: "openSelect" });
+                },
+              }
+            : null
+        }
+      />
+      <RoomBody code={code} name={name} joined={joined} inRoom={inRoom} room={room} jump={jump} onName={enter} />
+    </>
+  );
+}
+
+function RoomBody({ code, name, joined, inRoom, room, jump, onName }: {
+  code: string;
+  name: string;
+  joined: boolean;
+  inRoom: boolean;
+  room: ReturnType<typeof useRoom>;
+  jump: Jump | null;
+  onName: (name: string) => void;
+}) {
+  const { state, status, error, send, playerId } = room;
 
   if (status === "missing" || status === "expired") {
     return (
@@ -77,15 +132,7 @@ export default function RoomScreen({ code }: { code: string }) {
   let body: React.ReactNode;
   if (!inRoom && !joined) {
     body = (
-      <NameForm
-        initial={name}
-        code={code}
-        onSubmit={(n) => {
-          saveName(n);
-          setName(n);
-          setJoined(true);
-        }}
-      />
+      <NameForm initial={name} code={code} onSubmit={onName} />
     );
   } else if (!inRoom) {
     body = <p className="center">参加中…</p>;
@@ -101,7 +148,7 @@ export default function RoomScreen({ code }: { code: string }) {
       case "select":
         body = (
           <main className="page">
-            <GamePicker {...props} />
+            <GamePicker {...props} jump={jump} />
             <button className="btn ghost" onClick={() => send({ type: "openEntry", sameGame: false })}>
               参加確認に戻る
             </button>

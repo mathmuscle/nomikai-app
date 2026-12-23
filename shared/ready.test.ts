@@ -73,3 +73,31 @@ describe("準備OK", () => {
     expect(s.ready!.ok).toEqual([]);
   });
 });
+
+describe("ゲーム一覧からゲームに進む", () => {
+  const jump = (s: RoomState) => send(s, "a", { type: "openSelect" });
+
+  it("goes to ゲーム選び from the lobby and from 準備OK, keeping who watches", () => {
+    let s = choosing(["a", "b", "c"]);
+    s = send(s, "c", { type: "entry", choice: "watch" });
+    s = jump(send(s, "a", { type: "toLobby" }));
+    expect(s.phase).toBe("select");
+    expect(s.entries.c).toBe("watch");
+
+    s = jump(chosen(["a", "b", "c"]));
+    expect(s.phase).toBe("select");
+    expect(s.ready).toBeNull();
+    expect(s.pendingGame).toBeNull();
+  });
+
+  it("never stops a running game", () => {
+    const s = ok(chosen(["a", "b", "c"]), "a", "b", "c");
+    expect(s.phase).toBe("playing");
+    expect(() => jump(s)).toThrow("ゲーム中です");
+  });
+
+  it("stays put when fewer than two phones are online", () => {
+    const s = send(choosing(["a", "b"]), "a", { type: "toLobby" });
+    expect(() => jump(offline(s, "b"))).toThrow("2人以上");
+  });
+});
