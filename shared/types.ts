@@ -663,6 +663,8 @@ export interface MetsuState {
 
 // ---- 罰ゲームすごろく ----
 export interface SugoState {
+  /** This game's board, スタート to ゴール！. Missing in rooms made before boards were random. */
+  squares?: string[];
   order: string[];
   turn: number;
   pos: Record<string, number>;

@@ -8,7 +8,7 @@ import { Scoreboard, useMsLeft } from "./PartyPlay3";
 import { useDue } from "./PartyPlay6";
 import DrawPad, { type DrawPadHandle } from "./DrawPad";
 import Illust from "./Illust";
-import { BINGO_EMPTY_MS, BINGO_SKIP_MS, bingoCurrent, bingoLines, bingoReach, DEFUSE_TRIES, METSU_DRAW_MS, metsuCorrect, SUGO_GOAL, SUGO_SQUARES, sugoTurn } from "../../shared/party7";
+import { BINGO_EMPTY_MS, BINGO_SKIP_MS, bingoCurrent, bingoLines, bingoReach, DEFUSE_TRIES, METSU_DRAW_MS, metsuCorrect, SUGO_GOAL, sugoSquares, sugoTurn } from "../../shared/party7";
 import type { HoiDir } from "../../shared/types";
 import { isMuted, playConfirm, playCymbal, playOut, playSuccess, playTap } from "../sound";
 
@@ -395,7 +395,7 @@ export function SugoPlay({ state, me, send }: RoomProps) {
     <main className="page sugo">
       <div className={`turn-banner ${mine ? "mine" : ""}`}>{mine ? "あなたの番！" : `${nameOf(state, turn)} さんの番`}</div>
       <div className="sugo-board">
-        {SUGO_SQUARES.map((sq, i) => {
+        {sugoSquares(su).map((sq, i) => {
           const here = g.participants.filter((id) => su.pos[id] === i);
           return (
             <div key={i} className={`sugo-sq ${i === 0 ? "start" : i === SUGO_GOAL ? "goal" : ""} ${su.last && su.pos[su.last.id] === i && su.stage === "task" ? "now" : ""}`}>

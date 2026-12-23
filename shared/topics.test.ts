@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { NG_WORDS, SURVEY_QUESTIONS } from "./party";
+import { GESTURE_TOPICS, KOKON_TOPICS } from "./party2";
+import { WARAI_LINES } from "./party4";
+import { BANANA_WORDS, KING_COMMANDS } from "./party5";
+import { METSU_TOPICS, SUGO_TASKS } from "./party7";
+import { lastSound, START_WORDS } from "./shiritori";
+
+describe("お題", () => {
+  it.each([
+    ["匿名アンケート", SURVEY_QUESTIONS, 140],
+    ["NGワード", NG_WORDS, 150],
+    ["古今東西", KOKON_TOPICS, 130],
+    ["ジェスチャー", GESTURE_TOPICS, 190],
+    ["笑ったら負け", WARAI_LINES, 80],
+    ["マジカルバナナ", BANANA_WORDS, 130],
+    ["王様ゲーム", KING_COMMANDS, 70],
+    ["すごろく", SUGO_TASKS, 45],
+    ["目つぶりお絵かき", METSU_TOPICS, 24],
+    ["絵しりとり", START_WORDS, 35],
+  ])("%s: enough topics, none twice", (_, topics: readonly string[], min) => {
+    expect(topics.length).toBeGreaterThanOrEqual(min);
+    expect(new Set(topics).size).toBe(topics.length);
+  });
+
+  it("each fits its game", () => {
+    for (const q of SURVEY_QUESTIONS) expect(q).toMatch(/^この中で一番.+のは？$/);
+    // Each number is filled in once, so a command may use {a} and {b} only once each.
+    for (const c of KING_COMMANDS) {
+      expect(c.split("{a}").length).toBe(2);
+      expect(c.split("{b}").length).toBeLessThanOrEqual(2);
+    }
+    for (const w of START_WORDS) expect(["ん", null]).not.toContain(lastSound(w));
+  });
+});
