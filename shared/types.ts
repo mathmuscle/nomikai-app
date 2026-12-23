@@ -766,6 +766,7 @@ export interface UmigameState {
   dice: number[];
   /** The next egg card comes first, the 7-egg nest last. Phones see only the next one (0 for the rest). Empty: the race is over. */
   deck: number[];
+  /** Each player's egg cards. Phones see only their own until the result. */
   eggs: Record<string, number[]>;
   /** Counts every action, so a double tap or a late one is ignored. */
   step: number;

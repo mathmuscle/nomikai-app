@@ -2337,9 +2337,10 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     };
   }
   if (playingNow && g.umigame) {
-    // Only the next egg card is face up. The last nest is always 7.
+    // Only the next egg card is face up (the last nest is always 7), and each phone sees only its own eggs.
     const u = g.umigame;
-    game = { ...g, umigame: { ...u, deck: u.deck.map((v, i) => (i === 0 ? v : i === u.deck.length - 1 ? LAST_NEST : 0)) } };
+    const eggs = viewerId && u.eggs[viewerId] ? { [viewerId]: u.eggs[viewerId] } : {};
+    game = { ...g, umigame: { ...u, eggs, deck: u.deck.map((v, i) => (i === 0 ? v : i === u.deck.length - 1 ? LAST_NEST : 0)) } };
   }
   if (playingNow && g.bomb) game = { ...g, bomb: { ...g.bomb, bomb: null } };
   if (playingNow && g.wordwolf) {
