@@ -3721,17 +3721,177 @@ button.pcard {
 .doubt-btn {
   background: var(--coral);
 }
-.doubt-result {
+.doubt-btn:disabled {
+  background: #fffdf6;
+  border-style: dashed;
+  color: var(--muted);
+}
+.doubt-btn small,
+.doubt-send small {
+  display: block;
+  font-family: var(--body);
+  font-size: 13px;
+}
+/* Where this turn is: play, call, reveal. */
+.doubt-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: var(--border);
+  background: #fffdf6;
+}
+.doubt-steps li {
+  padding: 4px 2px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.doubt-steps li + li {
+  border-left: 2px solid var(--ink);
+}
+.doubt-steps li.on {
+  background: var(--yellow);
+  color: var(--ink);
+}
+/* Fixed height, so the ダウト button never moves under a finger. */
+.doubt-stage {
+  min-height: 274px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  background: var(--paper-dark);
 }
-.doubt-result.lie {
+.doubt-stage.mine {
+  min-height: 0;
+}
+.doubt-ranks {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(13, 1fr);
+  align-items: center;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.doubt-ranks .on {
+  background: var(--coral);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  font-family: var(--head);
+  font-size: 17px;
+  margin: 0 -5px;
+}
+.doubt-stage .hand {
+  justify-content: center;
+}
+.doubt-scene {
+  display: grid;
+  justify-items: center;
+}
+.doubt-open {
+  display: grid;
+  justify-items: center;
+}
+.doubt-open small {
+  margin-top: 4px;
+  padding: 0 6px;
+  font-size: 13px;
+}
+.doubt-open.true small {
   background: var(--mint);
 }
-.doubt-result.truth {
+.doubt-open.lie small {
   background: var(--pink);
+}
+.doubt-open.true .pcard,
+.doubt-open.lie .pcard {
+  animation: baba-open 0.35s ease-out;
+}
+.doubt-wait {
+  margin: auto 0;
+  text-align: center;
+}
+.doubt-count {
+  margin-top: auto;
+}
+.doubt-verdict {
+  display: grid;
+  justify-items: center;
+  border: var(--border);
+  padding: 2px 14px;
+  transform: rotate(-1.5deg);
+}
+.doubt-verdict strong {
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 22px;
+}
+.doubt-verdict.lie {
+  background: var(--pink);
+}
+.doubt-verdict.truth {
+  background: var(--mint);
+}
+.doubt-last {
+  border: 2px solid var(--ink);
+  background: var(--yellow);
+  padding: 2px 8px;
+  font-size: 14px;
+  text-align: center;
+}
+.doubt-next {
+  margin: 0;
+  min-height: 74px;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  border: var(--border);
+  background: #fffdf6;
+  padding: 8px;
+}
+.doubt-next.me {
+  background: var(--yellow);
+}
+.doubt-next span {
+  font-size: 14px;
+}
+.doubt-real .pcard:not(.selected) {
+  background: var(--mint);
+}
+/* Stays on screen even with a huge hand. */
+.doubt-send {
+  position: sticky;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+}
+.doubt-send .btn {
+  width: 100%;
+}
+.doubt-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.doubt-log li {
+  display: grid;
+}
+.doubt-log li + li {
+  border-top: 2px dashed rgba(30, 30, 36, 0.25);
+  padding-top: 6px;
+}
+.doubt-log small {
+  font-size: 13px;
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .doubt-open .pcard {
+    animation: none !important;
+  }
 }
 .bingo-cell {
   border: 0;
