@@ -784,6 +784,12 @@ export interface DoubtState {
   showUntil: number;
   /** The latest plays, newest first. `doubter` is null when nobody called. Holds nothing secret. */
   log: DoubtLog[];
+  /** Who let the current play through (スルー). Once everyone else has, the next turn starts at once. */
+  passed: string[];
+  /** The game ends after this many turns each. */
+  laps: number;
+  /** Someone ran out of cards, or the last turn is over. */
+  over: boolean;
   winner: string | null;
 }
 export interface DoubtLog {
@@ -1211,6 +1217,7 @@ export type ClientMessage =
   | { type: "nanaPass" }
   | { type: "doubtPlay"; cards: string[] }
   | { type: "doubtCall" }
+  | { type: "doubtPass" }
   | { type: "daifugoPlay"; cards: string[] }
   | { type: "daifugoPass" }
   | { type: "umigamePick"; turtle: string; step: number }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
 import { bingoCurrent, MARU_QUESTIONS, makeBingoCard, startDefuse, startSugo, SUGO_GOAL } from "./party7";
-import { babaActive, canPlayDaifugo, DOUBT_SCENE_MS, doubtNext, dropPairs, nanaPlayable, strength } from "./cards";
+import { babaActive, canPlayDaifugo, DOUBT_SCENE_MS, doubtHandSize, doubtLaps, doubtNext, dropPairs, nanaPlayable, strength } from "./cards";
 import type { ClientMessage, GameSpec, RoomState, Team } from "./types";
 
 let now = 1000;
@@ -363,6 +363,37 @@ describe("トランプ", () => {
     expect(s.game!.doubt!.log[0]).toMatchObject({ player: "b", doubter: null, taker: null });
     s = send(s, "c", { type: "doubtPlay", cards: ["H3"] });
     expect(s.game!.doubt!.play!.id).toBe("c");
+  });
+
+  it("ダウト: 7 cards each, and スルー from everyone else moves on at once", () => {
+    let s = started(["a", "b", "c"], { game: "doubt", config: {} });
+    const d = () => s.game!.doubt!;
+    expect(Object.values(d().hands).map((h) => h.length)).toEqual([7, 7, 7]);
+    expect([3, 4, 5, 6, 7, 8].map(doubtLaps)).toEqual([8, 8, 6, 5, 4, 4]);
+    expect(doubtHandSize(8)).toBe(6);
+    const [p, x, y] = d().order;
+    s = send(s, p, { type: "doubtPlay", cards: [d().hands[p][0]] });
+    s = send(s, p, { type: "doubtPass" }); // not for the one who played
+    s = send(s, x, { type: "doubtPass" });
+    s = send(s, x, { type: "doubtPass" });
+    expect(d().play).not.toBeNull();
+    s = send(s, y, { type: "doubtPass" });
+    expect(d().play).toBeNull();
+    s = send(s, x, { type: "doubtPlay", cards: [d().hands[x][0]] });
+    expect(d().passed).toEqual([]);
+  });
+
+  it("ダウト: ends after the last lap; fewest cards wins, most loses", () => {
+    let s = started(["a", "b", "c"], { game: "doubt", config: {} });
+    const d = () => s.game!.doubt!;
+    Object.assign(d(), { order: ["a", "b", "c"], turn: d().laps * 3 - 1, expect: 1, pile: ["D9"], hands: { a: ["S2"], b: ["S3", "S4"], c: ["S5", "S6"] } });
+    s = send(s, "c", { type: "doubtPlay", cards: ["S5"] });
+    s = send(s, "a", { type: "doubtCall" });
+    expect(d()).toMatchObject({ over: true, winner: null });
+    expect(() => send(s, "a", { type: "doubtPlay", cards: ["S2"] })).toThrow();
+    now += DOUBT_SCENE_MS;
+    s = send(s, "a", { type: "roundTimeUp" });
+    expect(s.game!.result).toMatchObject({ winners: ["a"], losers: ["c"] });
   });
 
   it("ダウト: a failed call on the last card is shown before the result", () => {

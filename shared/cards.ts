@@ -188,12 +188,24 @@ export const DOUBT_MAX = 8;
 export const DOUBT_WINDOW_MS = 6_000;
 /** After a call: who called whom, then the cards open, then on to the next player. */
 export const DOUBT_OPEN_MS = 1_300;
-export const DOUBT_SCENE_MS = 5_000;
+export const DOUBT_SCENE_MS = 4_000;
+/** Cards each at the start; the rest of the deck stays out of the game. */
+export const DOUBT_HAND = 7;
+/** Roughly how many turns a whole game may take, whatever the number of players. */
+const DOUBT_TURNS = 30;
+
+export function doubtHandSize(players: number): number {
+  return Math.min(DOUBT_HAND, Math.floor(52 / Math.max(1, players)));
+}
+export function doubtLaps(players: number): number {
+  return Math.min(8, Math.round(DOUBT_TURNS / Math.max(1, players)));
+}
 const DOUBT_LOG = 4;
 
 export function startDoubt(players: string[], rand: Rand): DoubtState {
   const order = shuffle(players, rand);
-  return { order, hands: deal(shuffle(fullDeck(), rand), order), turn: 0, expect: 1, pile: [], play: null, windowEndsAt: 0, lastDoubt: null, calls: 0, showUntil: 0, log: [], winner: null };
+  const cards = shuffle(fullDeck(), rand).slice(0, doubtHandSize(order.length) * order.length);
+  return { order, hands: deal(cards, order), turn: 0, expect: 1, pile: [], play: null, windowEndsAt: 0, lastDoubt: null, calls: 0, showUntil: 0, log: [], passed: [], laps: doubtLaps(order.length), over: false, winner: null };
 }
 
 export function doubtTurn(d: DoubtState): string {
@@ -205,7 +217,25 @@ export function playDoubt(d: DoubtState, id: string, cards: string[], now: numbe
   d.pile.push(...cards);
   d.play = { id, cards, claim: d.expect };
   d.windowEndsAt = now + DOUBT_WINDOW_MS;
+  d.passed = [];
   d.lastDoubt = null;
+}
+
+/** Which turn each (1〜laps) is being played now. */
+export function doubtLap(d: DoubtState): number {
+  return Math.min(d.laps, Math.floor(d.turn / d.order.length) + 1);
+}
+
+/** On to the next player, or the end: this player is out of cards, or that was the last turn. */
+function advanceDoubt(d: DoubtState, played: string) {
+  if (d.hands[played].length === 0) {
+    d.winner = played;
+    d.over = true;
+    return;
+  }
+  d.turn++;
+  d.expect = (d.expect % 13) + 1;
+  if (d.turn >= d.laps * d.order.length) d.over = true;
 }
 
 /** The number this player will have to claim on their next turn, and how many turns away it is (0 = now). */
@@ -220,17 +250,12 @@ function logDoubt(d: DoubtState, entry: DoubtLog) {
   d.log = [entry, ...(d.log ?? [])].slice(0, DOUBT_LOG);
 }
 
-/** Ends the doubt window with nobody calling: the player wins if their hand is empty, otherwise the next turn. */
+/** Ends the doubt window with nobody calling. */
 export function passDoubtWindow(d: DoubtState) {
   const p = d.play!;
   logDoubt(d, { player: p.id, claim: p.claim, count: p.cards.length, doubter: null, lie: false, taker: null, took: 0 });
   d.play = null;
-  if (d.hands[p.id].length === 0) {
-    d.winner = p.id;
-    return;
-  }
-  d.turn++;
-  d.expect = (d.expect % 13) + 1;
+  advanceDoubt(d, p.id);
 }
 
 export function callDoubt(d: DoubtState, doubter: string, now: number) {
@@ -245,12 +270,7 @@ export function callDoubt(d: DoubtState, doubter: string, now: number) {
   d.showUntil = now + DOUBT_SCENE_MS - 500;
   d.pile = [];
   d.play = null;
-  if (!lie && d.hands[p.id].length === 0) {
-    d.winner = p.id;
-    return;
-  }
-  d.turn++;
-  d.expect = (d.expect % 13) + 1;
+  advanceDoubt(d, p.id);
 }
 
 // ---------------- 大富豪 ----------------
