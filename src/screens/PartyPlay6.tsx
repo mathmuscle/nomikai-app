@@ -5,7 +5,8 @@ import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
 import { Watching } from "./PartyPlay";
 import { Scoreboard, useMsLeft } from "./PartyPlay3";
-import { HAND_LABEL, useTimeUp } from "./PartyPlay4";
+import { HandIcon } from "./HandIcon";
+import { useTimeUp } from "./PartyPlay4";
 import {
   DARUMA_GOAL,
   darumaGreen,
@@ -376,7 +377,9 @@ export function AtoPlay({ state, me, send }: RoomProps) {
       <div className={`card ato-card order-${a.q.order}`}>
         {shown ? (
           <>
-            <span className="ato-hand">{HAND_LABEL[a.q.hand]}</span>
+            <span className="ato-hand">
+              <HandIcon hand={a.q.hand} />
+            </span>
             <span className="ato-order">{ORDER_LABEL[a.q.order]}</span>
           </>
         ) : (
@@ -386,7 +389,8 @@ export function AtoPlay({ state, me, send }: RoomProps) {
       {a.revealed ? (
         <>
           <p className="summary">
-            正解は「{HAND_LABEL[a.q.answer]}」{fastest ? `／一番早かったのは ${nameOf(state, fastest)} さん` : ""}
+            正解は <HandIcon hand={a.q.answer} />
+            {fastest ? `／一番早かったのは ${nameOf(state, fastest)} さん` : ""}
           </p>
           <ul className="ranking">
             {g.participants.map((id) => {
@@ -395,7 +399,7 @@ export function AtoPlay({ state, me, send }: RoomProps) {
               return (
                 <li key={id} className={`${right ? "winner" : x ? "loser" : ""} ${id === me ? "me" : ""}`}>
                   <span className="who">
-                    {nameOf(state, id)} <small className="note">{x ? `${HAND_LABEL[x.hand]}・${(x.ms / 1000).toFixed(2)}秒` : "答えなし"}</small>
+                    {nameOf(state, id)} {x && <HandIcon hand={x.hand} />} <small className="note">{x ? `${(x.ms / 1000).toFixed(2)}秒` : "答えなし"}</small>
                   </span>
                   <span className={`mark ${right ? "win" : "lose"}`}>{right ? (id === fastest ? "+2" : "+1") : x ? "−1" : "0"}</span>
                 </li>
@@ -415,7 +419,7 @@ export function AtoPlay({ state, me, send }: RoomProps) {
               data-sound="none"
               onClick={() => send({ type: "atoAnswer", hand: h })}
             >
-              {HAND_LABEL[h]}
+              <HandIcon hand={h} />
             </button>
           ))}
         </div>

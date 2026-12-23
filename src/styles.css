@@ -2039,6 +2039,33 @@ body:has(.page.mash) #root {
   padding-left: 4px;
   padding-right: 4px;
 }
+/* グー・チョキ・パー pictures: text-sized by default, bigger where the hand is the point */
+.hand-icon {
+  width: 1.9em;
+  height: 1.9em;
+  vertical-align: middle;
+}
+.janken-hands .hand-icon,
+.ato-hands .hand-icon {
+  display: block;
+  width: 100%;
+  max-width: 92px;
+  height: auto;
+  margin: 0 auto;
+}
+.janken-hands .btn.selected,
+.ato-hands .btn.selected {
+  background: var(--yellow);
+}
+.ng-row .hand-icon {
+  width: 60px;
+  height: 60px;
+  margin: -4px 0 -4px auto;
+}
+.hand-of {
+  display: inline-block;
+  margin-right: 10px;
+}
 .kuji-card {
   display: flex;
   flex-direction: column;
@@ -3028,7 +3055,8 @@ body:has(.page.mash) #root {
 
 /* ---------- 後出しジャンケン ---------- */
 .ato-card {
-  min-height: 170px;
+  /* As tall as the picture + order, so the buttons don't move when the countdown ends. */
+  min-height: 228px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3036,10 +3064,10 @@ body:has(.page.mash) #root {
   gap: 6px;
   background: var(--paper-dark);
 }
-.ato-hand {
-  font-family: var(--head);
-  font-size: 64px;
-  line-height: 1.1;
+.ato-hand .hand-icon {
+  display: block;
+  width: 132px;
+  height: 132px;
 }
 .ato-order {
   font-family: var(--head);
