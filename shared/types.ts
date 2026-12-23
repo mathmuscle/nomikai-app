@@ -530,9 +530,14 @@ export interface NumTouchState {
 }
 
 // ---- スマホ積み木 ----
+export interface StackConfig {
+  mode: Mode;
+}
 export interface StackState {
   order: string[];
-  /** Turn count; the holder is order[turn % order.length]. */
+  /** チーム戦: who drops for each team, in turn order. The team listed first starts. null in 個人戦. */
+  teams?: { team: Team; members: string[] }[] | null;
+  /** Turn count; stackHolder() says whose turn it is. */
   turn: number;
   /** Bottom first. x and w are out of 100. */
   blocks: { x: number; w: number; by: string; perfect?: boolean }[];
@@ -919,7 +924,7 @@ export type GameSpec =
   | { game: "banana"; config: Record<string, never> }
   | { game: "stroop"; config: { questions: number } }
   | { game: "numtouch"; config: Record<string, never> }
-  | { game: "stack"; config: Record<string, never> }
+  | { game: "stack"; config: StackConfig }
   | { game: "slot"; config: Record<string, never> }
   | { game: "daruma"; config: Record<string, never> }
   | { game: "ato"; config: { questions: number } }

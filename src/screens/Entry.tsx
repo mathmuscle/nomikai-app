@@ -156,7 +156,7 @@ export function gameSummary(spec: GameSpec): string {
     case "daifugo":
       return "基本ルール";
     case "stack":
-      return "崩した人が負け";
+      return spec.config.mode === "team" ? "チーム戦" : "個人戦";
     case "slot":
       return "1人3回まわす";
     case "daruma":

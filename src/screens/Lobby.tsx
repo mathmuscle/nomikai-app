@@ -13,7 +13,7 @@ import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QU
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
 import { HOI_ROUND_CHOICES } from "../../shared/party7";
-import { jankenRules, kujiRules, pittariRules, RULES, scoreRule, shiritoriRules, TIMING_TEAM_RULE } from "../rules";
+import { jankenRules, kujiRules, pittariRules, RULES, scoreRule, shiritoriRules, stackRules, TIMING_TEAM_RULE } from "../rules";
 import Stats from "./Stats";
 import { PlayerChip } from "./common";
 import { playCymbal, playDrumroll } from "../sound";
@@ -549,9 +549,13 @@ function GameCard(props: {
         />
       )}
       {open && game.id === "stack" && (
-        <SimpleSetup
-          hint={RULES.stack}
-          onStart={() => props.send({ type: "selectGame", game: "stack", config: {} })}
+        <ModeSetup
+          state={props.state}
+          send={props.send}
+          soloLabel="個人戦"
+          rules={stackRules}
+          minPerTeam={1}
+          onStart={(mode) => props.send({ type: "selectGame", game: "stack", config: { mode } })}
         />
       )}
       {open && game.id === "slot" && (
@@ -579,7 +583,16 @@ function GameCard(props: {
           onStart={() => props.send({ type: "selectGame", game: "memory", config: {} })}
         />
       )}
-      {open && game.id === "pittari" && <PittariSetup state={props.state} send={props.send} />}
+      {open && game.id === "pittari" && (
+        <ModeSetup
+          state={props.state}
+          send={props.send}
+          soloLabel="全員で"
+          rules={pittariRules}
+          minPerTeam={2}
+          onStart={(mode) => props.send({ type: "selectGame", game: "pittari", config: { mode } })}
+        />
+      )}
       {open && game.id === "survey" && (
         <ChoiceSetup
           label="質問の数" choices={SURVEY_QUESTION_CHOICES} initial={3} suffix="問"
@@ -700,7 +713,16 @@ function KujiSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps
   );
 }
 
-function PittariSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps["send"] }) {
+/** For games whose only setting is 個人戦（全員で） or チーム戦. */
+function ModeSetup(props: {
+  state: RoomProps["state"];
+  send: RoomProps["send"];
+  soloLabel: string;
+  rules: (mode: Mode) => string;
+  minPerTeam: number;
+  onStart: (mode: Mode) => void;
+}) {
+  const { state, send } = props;
   const [mode, setMode] = useState<Mode>("solo");
   return (
     <div className="setup">
@@ -708,16 +730,16 @@ function PittariSetup({ state, send }: { state: RoomProps["state"]; send: RoomPr
         <span>対戦方法</span>
         <div className="row">
           <button className={`btn small ${mode === "solo" ? "selected" : ""}`} onClick={() => setMode("solo")}>
-            全員で
+            {props.soloLabel}
           </button>
           <button className={`btn small ${mode === "team" ? "selected" : ""}`} onClick={() => setMode("team")}>
             チーム戦
           </button>
         </div>
       </div>
-      <p className="hint">{pittariRules(mode)}</p>
+      <p className="hint">{props.rules(mode)}</p>
       {mode === "team" && <TeamAssign state={state} send={send} />}
-      <StartButton problem={mode === "team" ? teamProblem(state, 2) : null} onClick={() => send({ type: "selectGame", game: "pittari", config: { mode } })} />
+      <StartButton problem={mode === "team" ? teamProblem(state, props.minPerTeam) : null} onClick={() => props.onStart(mode)} />
     </div>
   );
 }

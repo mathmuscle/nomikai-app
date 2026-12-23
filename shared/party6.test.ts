@@ -20,7 +20,7 @@ function started(names: string[], spec: GameSpec): RoomState {
 
 describe("スマホ積み木", () => {
   it("trims the overhang, keeps a perfect drop, and the one who misses collapses it", () => {
-    let s = started(["a", "b"], { game: "stack", config: {} });
+    let s = started(["a", "b"], { game: "stack", config: { mode: "solo" } });
     const st = s.game!.stack!;
     expect(stackX(0, 60, 2000)).toBe(0);
     expect(stackX(1000, 60, 2000)).toBe(40);
@@ -39,6 +39,48 @@ describe("スマホ積み木", () => {
     s = send(s, second, { type: "stackDrop", x: 80 }); // 80..100 on 30..50: miss
     expect(s.phase).toBe("result");
     expect(s.game!.result!.losers).toEqual([second]);
+  });
+
+  it("チーム戦: teams alternate on one tower, uneven teams included, and the collapser's whole team loses", () => {
+    now = 1000;
+    const teams = { a: "A", b: "A", c: "A", d: "B", e: "B" } as const;
+    let s = newRoom("ABCD", 0);
+    for (const [n, team] of Object.entries(teams)) {
+      s = send(s, n, { type: "join", playerId: n, name: n });
+      s = send(s, n, { type: "setTeam", team });
+    }
+    s = send(s, "a", { type: "openEntry", sameGame: false });
+    s = send(s, "a", { type: "toSelect" });
+    s = allReady(send(s, "a", { type: "selectGame", game: "stack", config: { mode: "team" } }), ctx);
+    const holders: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      const st = s.game!.stack!;
+      holders.push(stackHolder(st));
+      now = st.turnStartAt + 10;
+      s = send(s, stackHolder(st), { type: "stackDrop", x: 20 });
+    }
+    const team = (id: string) => teams[id as keyof typeof teams];
+    holders.forEach((id, i) => i > 0 && expect(team(id)).not.toBe(team(holders[i - 1])));
+    const count = (id: string) => holders.filter((h) => h === id).length;
+    expect(["a", "b", "c", "d", "e"].map(count)).toEqual([2, 2, 2, 3, 3]);
+
+    // Trim to a sliver, then miss it.
+    now = s.game!.stack!.turnStartAt + 10;
+    s = send(s, stackHolder(s.game!.stack!), { type: "stackDrop", x: 0 }); // 0..60 on 20..80 → 20..60
+    now = s.game!.stack!.turnStartAt + 10;
+    const loser = stackHolder(s.game!.stack!);
+    s = send(s, loser, { type: "stackDrop", x: 60 }); // 60..100 on 20..60: miss
+    expect(s.phase).toBe("result");
+    const members = (same: boolean) => Object.keys(teams).filter((id) => (team(id) === team(loser)) === same);
+    expect([...s.game!.result!.losers].sort()).toEqual(members(true));
+    expect([...s.game!.result!.winners].sort()).toEqual(members(false));
+  });
+
+  it("チーム戦 needs both teams, and rooms saved before it existed still play as 個人戦", () => {
+    expect(() => started(["a", "b"], { game: "stack", config: { mode: "team" } })).toThrow();
+    const s = started(["a", "b"], { game: "stack", config: {} } as unknown as GameSpec);
+    expect(s.game!.config.mode).toBe("solo");
+    expect(s.game!.stack!.teams).toBeNull();
   });
 });
 

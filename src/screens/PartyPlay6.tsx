@@ -17,6 +17,7 @@ import {
   slotScore,
   slotTotal,
   stackHolder,
+  stackTeamOf,
   stackX,
 } from "../../shared/party6";
 import type { Hand } from "../../shared/types";
@@ -46,6 +47,8 @@ export function StackPlay({ state, me, send }: RoomProps) {
   const st = g.stack!;
   const holder = stackHolder(st);
   const mine = holder === me;
+  const team = stackTeamOf(st, holder);
+  const myTeam = stackTeamOf(st, me);
   const top = st.blocks[st.blocks.length - 1];
   const movingRef = useRef<HTMLDivElement>(null);
   const [sentTurn, setSentTurn] = useState(-1);
@@ -77,33 +80,56 @@ export function StackPlay({ state, me, send }: RoomProps) {
   };
 
   const shown = st.blocks.slice(-STACK_SHOWN);
+  const blockTeam = (id: string) => {
+    const t = stackTeamOf(st, id);
+    return t ? `team-${t}` : "";
+  };
   return (
     <main className="page stack-game">
       <div className="draw-head">
         <p className="label">{height - 1}段目まで</p>
         <span className={`timer ${left <= 3 ? "hurry" : ""}`}>{left}</span>
       </div>
-      <div className={`turn-banner ${mine ? "mine" : ""}`}>{mine ? "あなたの番！タップで落とす" : `${nameOf(state, holder)} さんの番`}</div>
+      <div className={`turn-banner ${mine ? "mine" : ""}`}>
+        {team && <span className={`team-dot team-${team}`}>{team}</span>}
+        {mine ? "あなたの番！タップで落とす" : `${nameOf(state, holder)} さんの番`}
+      </div>
       <button className={`stack-arena ${mine ? "mine" : ""}`} data-sound="none" onPointerDown={drop} disabled={!mine}>
         <div ref={movingRef} className="stack-block moving" style={{ width: `${top.w}%`, bottom: `${shown.length * 34}px` }} />
         {shown.map((b, i) => (
-          <div key={st.blocks.length - shown.length + i} className={`stack-block ${b.perfect ? "perfect" : ""} ${i === 0 && st.blocks.length > STACK_SHOWN ? "" : ""}`} style={{ left: `${b.x}%`, width: `${b.w}%`, bottom: `${i * 34}px` }}>
+          <div key={st.blocks.length - shown.length + i} className={`stack-block ${b.perfect ? "perfect" : ""} ${blockTeam(b.by)}`} style={{ left: `${b.x}%`, width: `${b.w}%`, bottom: `${i * 34}px` }}>
             {b.by && <span>{nameOf(state, b.by)}</span>}
           </div>
         ))}
       </button>
-      <p className="hint">はみ出した分は削れて細くなります。ぴったり重ねると削れません。下の段から外したら崩れて負け。</p>
-      <p className="hint">順番：{st.order.map((id) => nameOf(state, id)).join(" → ")}</p>
+      <p className="hint">はみ出した分は削れて細くなります。ぴったり重ねると削れません。下の段から外したら崩れて{st.teams ? "チーム全員の" : ""}負け。</p>
+      {st.teams ? (
+        <>
+          <p className="hint">AとBが交互に積みます。</p>
+          {st.teams.map((t) => (
+            <p key={t.team} className="hint">
+              <span className={`team-dot team-${t.team}`}>{t.team}</span> {t.members.map((id) => nameOf(state, id)).join(" → ")}
+              {t.team === myTeam ? "（あなたのチーム）" : ""}
+            </p>
+          ))}
+        </>
+      ) : (
+        <p className="hint">順番：{st.order.map((id) => nameOf(state, id)).join(" → ")}</p>
+      )}
     </main>
   );
 }
 
 export function StackResult({ state }: RoomProps) {
   const st = state.game!.stack!;
+  const lost = st.collapsed && stackTeamOf(st, st.collapsed.id);
   return (
-    <p className="summary">
-      {st.collapsed ? `${nameOf(state, st.collapsed.id)} さんが崩した！` : "崩れずに終わりました"}（{st.blocks.length - 1}段）
-    </p>
+    <>
+      <p className="summary">
+        {st.collapsed ? `${nameOf(state, st.collapsed.id)} さんが崩した！` : "崩れずに終わりました"}（{st.blocks.length - 1}段）
+      </p>
+      {lost && <p className="summary">チーム{lost === "A" ? "B" : "A"}の勝ち！</p>}
+    </>
   );
 }
 

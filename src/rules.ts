@@ -1,7 +1,7 @@
 // Rules text, shown both in a game's settings and on the 準備OK screen before it starts.
 import type { GameSpec, JankenConfig, Mode } from "../shared/types";
 
-type FixedRules = Exclude<GameSpec["game"], "timing" | "shiritori" | "kuji" | "pittari" | "janken">;
+type FixedRules = Exclude<GameSpec["game"], "timing" | "shiritori" | "kuji" | "pittari" | "janken" | "stack">;
 
 /** Rules that don't depend on the settings. */
 export const RULES: Record<FixedRules, string> = {
@@ -44,7 +44,6 @@ export const RULES: Record<FixedRules, string> = {
   nana: "7は最初から場に並びます。場のカードのとなりの数字を順番に出していき、パスは3回まで。最初にあがった人の勝ち、最後まで手札が残った人の負け。（3〜8人）",
   doubt: "A→2→…→Kの順に1〜4枚を裏向きで出します。ウソをついてもOK。怪しいと思ったら6秒以内に「ダウト！」。最初に手札がなくなった人の勝ち、一番多く残った人の負け。（3〜8人）",
   daifugo: "ローカルルールなしの基本ルール。3が一番弱く2が一番強い。場と同じ枚数でより強いカードを出し、全員パスで場が流れます。最初にあがった人の勝ち（大富豪）、最後の人の負け（大貧民）。（3〜6人）",
-  stack: "順番に、左右に動くブロックをタップで落として積み上げます。はみ出した分は削れて細くなり、下の段から外して崩した人の負け。",
   slot: "自分のスマホでスロットを3回まわし、リールを1つずつ止めます。合計点が一番高い人の勝ち、一番低い人の負け。",
   daruma: "画面が緑の間だけ長押しで前に進み、赤になったらすぐ指を離す。赤で触っていたらスタートに戻されます。一番早くゴールした人の勝ち、一番遅れた人の負け。",
   ato: "「グー」と「勝て！」のように出るので、正しい手を早押し。一番早い正解は2点、ほかの正解は1点、まちがいは−1点。",
@@ -73,6 +72,13 @@ export function pittariRules(mode: Mode): string {
   return (
     "目標の数字が出ます。話したら負け！相談なしで1〜10をこっそり選び、全員選んだら「結果を見る」。合計がぴったりになるまで何回でも繰り返します。" +
     (mode === "team" ? "チームごとに別の目標で同時にスタート。少ない回数でそろえたチームの勝ち。各チーム2人以上。" : "全員で協力。話した人だけ負けです。")
+  );
+}
+
+export function stackRules(mode: Mode): string {
+  return (
+    "順番に、左右に動くブロックをタップで落として積み上げます。はみ出した分は削れて細くなります。" +
+    (mode === "team" ? "1つのタワーに、チームAとチームBが交互に積みます。下の段から外して崩した人のチームが全員負け。" : "下の段から外して崩した人の負け。")
   );
 }
 
@@ -106,6 +112,8 @@ function rulesText(spec: GameSpec, players: number): string {
       return kujiRules(spec.config.hits, spec.config.misses, players);
     case "pittari":
       return pittariRules(spec.config.mode);
+    case "stack":
+      return stackRules(spec.config.mode);
     case "janken":
       return jankenRules(spec.config.rule);
     case "gesture":

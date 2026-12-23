@@ -211,6 +211,7 @@ import {
   DARUMA_GOAL,
   DARUMA_MIN,
   dropStack,
+  judgeStack,
   flipMemory,
   judgeDaruma,
   MEMORY_MIN,
@@ -1836,7 +1837,7 @@ function specOf(g: Game): GameSpec {
   if (g.banana) return { game: "banana", config: {} };
   if (g.stroop) return { game: "stroop", config: g.stroop.config };
   if (g.numtouch) return { game: "numtouch", config: {} };
-  if (g.stack) return { game: "stack", config: {} };
+  if (g.stack) return { game: "stack", config: { mode: g.config.mode } };
   if (g.slot) return { game: "slot", config: {} };
   if (g.daruma) return { game: "daruma", config: {} };
   if (g.ato) return { game: "ato", config: g.ato.config };
@@ -1975,7 +1976,6 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "nana") return { ...solo, type: "nana", nana: { order: [], hands: {}, board: [], turn: "", passes: {}, finished: [], busted: [], last: null } };
   if (spec.game === "doubt") return { ...solo, type: "doubt", doubt: startDoubt([], () => 0) };
   if (spec.game === "daifugo") return { ...solo, type: "daifugo", daifugo: { order: [], hands: {}, turn: "", field: null, passed: [], finished: [], last: null } };
-  if (spec.game === "stack") return { ...solo, type: "stack", stack: startStack([], 0, () => 0) };
   if (spec.game === "slot") return { ...solo, type: "slot", slot: { spins: {} } };
   if (spec.game === "daruma") return { ...solo, type: "daruma", daruma: startDaruma([], 0, () => 0) };
   if (spec.game === "ato") return { ...solo, type: "ato", ato: startAto(choose(spec.config.questions, ATO_QUESTION_CHOICES, 5), [], 0, () => 0) };
@@ -2001,6 +2001,7 @@ function buildGame(spec: GameSpec): Game {
     return { ...solo, type: "kokon", kokon: { config: { seconds: choose(spec.config.seconds, KOKON_SECOND_CHOICES, 8) }, topic: "", order: [], count: 0, turnEndsAt: 0, loser: null } };
   const mode = spec.config.mode === "team" ? ("team" as const) : ("solo" as const);
   const withMode = { ...base, config: { target: 0, loserCount: 1, mode }, shiritori: null };
+  if (spec.game === "stack") return { ...withMode, type: "stack", stack: startStack([], 0, () => 0) };
   if (spec.game === "pittari") return { ...withMode, type: "pittari", pittari: { config: { mode }, groups: [], talkers: [] } };
   if (spec.game === "gesture")
     return {
@@ -2089,7 +2090,7 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.nana) g.nana = startNana(joined, ctx.rand);
   if (g.doubt) g.doubt = startDoubt(joined, ctx.rand);
   if (g.daifugo) g.daifugo = startDaifugo(joined, ctx.rand);
-  if (g.stack) g.stack = startStack(joined, ctx.now, ctx.rand);
+  if (g.stack) g.stack = startStack(joined, ctx.now, ctx.rand, g.config.mode === "team" ? (id) => findPlayer(s, id).team : undefined);
   if (g.slot) g.slot = { spins: {} };
   if (g.daruma) g.daruma = startDaruma(joined, ctx.now, ctx.rand);
   if (g.ato) g.ato = startAto(g.ato.config.questions, joined, ctx.now, ctx.rand);
@@ -2176,7 +2177,7 @@ function finishRound(s: RoomState, ctx: Context) {
                     : g.daifugo
                     ? { rows: [], winners: daifugoRanking(g.daifugo).slice(0, 1), losers: daifugoRanking(g.daifugo).slice(-1) }
                     : g.stack
-                    ? { rows: [], winners: [], losers: g.stack.collapsed ? [g.stack.collapsed.id] : [] }
+                    ? { rows: [], ...judgeStack(g.stack) }
                     : g.slot
                     ? { rows: [], ...judgeScores(Object.fromEntries(g.participants.map((id) => [id, slotTotal(g.slot!.spins[id])])), g.participants) }
                     : g.daruma
