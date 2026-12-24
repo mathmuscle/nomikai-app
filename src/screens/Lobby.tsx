@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import type { Jump, RoomProps } from "./RoomScreen";
 import { bestOf, DURATIONS, GAMES, KINDS, maxPlayersOf, recommend, type Duration, type GameInfo, type Kind } from "../games";
 import { maxLosers, TARGET_MAX, TARGET_MIN } from "../../shared/timing";
-import type { Mode, Team, UmigameConfig } from "../../shared/types";
+import type { DaifugoRules, Mode, Team, UmigameConfig } from "../../shared/types";
 import { NAME_MAX } from "../../shared/types";
 import { cleanName, joinedPlayers } from "../../shared/room";
 import { MINUTES_MAX, MINUTES_MIN } from "../../shared/shiritori";
@@ -13,7 +13,8 @@ import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QU
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
 import { HOI_ROUND_CHOICES } from "../../shared/hoi";
-import { defuseRules, jankenRules, kujiRules, pittariRules, RULES, scoreRule, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
+import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
+import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, jankenRules, kujiRules, pittariRules, RULES, scoreRule, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
 import Stats from "./Stats";
 import { PlayedCount, playedCount, PlayerChip } from "./common";
 import { playCymbal, playDrumroll } from "../sound";
@@ -572,12 +573,7 @@ function GameCard(props: {
           onStart={() => props.send({ type: "selectGame", game: "doubt", config: {} })}
         />
       )}
-      {open && game.id === "daifugo" && (
-        <SimpleSetup
-          hint={RULES.daifugo}
-          onStart={() => props.send({ type: "selectGame", game: "daifugo", config: {} })}
-        />
-      )}
+      {open && game.id === "daifugo" && <DaifugoSetup state={props.state} send={props.send} />}
       {open && game.id === "stack" && <StackSetup state={props.state} send={props.send} />}
       {open && game.id === "slot" && (
         <SimpleSetup
@@ -827,6 +823,69 @@ function JankenSetup({ send }: { send: RoomProps["send"] }) {
       <p className="hint">{jankenRules(rule)}</p>
       <button className="btn primary big" onClick={() => send({ type: "selectGame", game: "janken", config: { rule } })}>
         このゲームで遊ぶ
+      </button>
+    </div>
+  );
+}
+
+const DAIFUGO_SAVED = "nomikai:daifugo";
+
+/** The rules of this room's last 大富豪, or the last ones chosen on this phone, or just the joker. */
+function lastDaifugoRules(state: RoomProps["state"]): DaifugoRules {
+  if (state.game?.daifugo) return daifugoRules(state.game.daifugo.rules);
+  try {
+    const saved = localStorage.getItem(DAIFUGO_SAVED);
+    if (saved) return daifugoRules(JSON.parse(saved));
+  } catch {}
+  return daifugoRules({ joker: true });
+}
+
+function DaifugoSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps["send"] }) {
+  const [rules, setRules] = useState(() => lastDaifugoRules(state));
+  const toggle = (k: keyof DaifugoRules, on: boolean) => {
+    const next = { ...rules, [k]: on };
+    if (k === "spade3" && on) next.joker = true; // スペ3返し needs the joker, so they switch together
+    if (k === "joker" && !on) next.spade3 = false;
+    setRules(next);
+  };
+  const setAll = (on: boolean) => setRules(daifugoRules(Object.fromEntries(DAIFUGO_RULE_KEYS.map((k) => [k, on]))));
+  const start = () => {
+    try {
+      localStorage.setItem(DAIFUGO_SAVED, JSON.stringify(rules));
+    } catch {}
+    send({ type: "selectGame", game: "daifugo", config: rules });
+  };
+  return (
+    <div className="setup">
+      <div className="field">
+        <span>
+          使うルール（{daifugoRulesOn(rules).length}/{DAIFUGO_RULE_KEYS.length}）
+        </span>
+        <div className="row">
+          <button className="btn small" onClick={() => setAll(true)}>
+            全部入れる
+          </button>
+          <button className="btn small" onClick={() => setAll(false)}>
+            全部なし
+          </button>
+        </div>
+      </div>
+      {DAIFUGO_RULE_GROUPS.map(({ label, keys }) => (
+        <div key={label} className="field">
+          <span>{label}</span>
+          {keys.map((k) => (
+            <label key={k} className="switch rule-switch">
+              <input type="checkbox" checked={rules[k]} onChange={(e) => toggle(k, e.target.checked)} />
+              <span>
+                {DAIFUGO_RULES[k].name}
+                <small>{DAIFUGO_RULES[k].text}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+      ))}
+      <button className="btn primary big" onClick={start}>
+        このルールで遊ぶ
       </button>
     </div>
   );

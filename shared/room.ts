@@ -184,10 +184,6 @@ import {
   babaLocked,
   babaTarget,
   callDoubt,
-  canPlayDaifugo,
-  DAIFUGO_MIN,
-  daifugoActive,
-  daifugoRanking,
   DOUBT_MIN,
   doubtTurn,
   drawBaba,
@@ -195,17 +191,15 @@ import {
   nanaActive,
   nanaPlayable,
   nanaRanking,
-  passDaifugo,
   passDoubtWindow,
   passNana,
-  playDaifugo,
   playDoubt,
   playNana,
   startBaba,
-  startDaifugo,
   startDoubt,
   startNana,
 } from "./cards";
+import { canPlayDaifugo, DAIFUGO_MIN, daifugoActive, daifugoRanking, daifugoRules, dropLateDaifugo, passDaifugo, playDaifugo, startDaifugo, stepDaifugo } from "./daifugo";
 import {
   ATO_MIN,
   ATO_QUESTION_CHOICES,
@@ -925,6 +919,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         // Ended on a ダウト: the cards are shown before the result.
         finishRound(s, ctx);
       }
+      if (g.daifugo && dropLateDaifugo(g.daifugo, ctx.now) && daifugoActive(g.daifugo).length <= 1) finishRound(s, ctx);
       if (g.stack && dropLateStack(g.stack, ctx.now)) finishRound(s, ctx);
       if (g.stackRace) {
         for (const { tower } of g.stackRace.towers) if (!stackRaceDone(g.stackRace)) dropLateStack(tower, ctx.now);
@@ -1646,18 +1641,25 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     }
 
     case "daifugoPlay":
-    case "daifugoPass": {
+    case "daifugoPass":
+    case "daifugoStep": {
       if (s.phase !== "playing") return s;
       const g = playing(s, "daifugo");
       const f = g.daifugo!;
       if (f.turn !== playerId) throw new RoomError("あなたの番ではありません");
-      if (msg.type === "daifugoPlay") {
+      if (msg.type === "daifugoStep") {
+        const list = <T,>(v: T[] | undefined) => (Array.isArray(v) ? v : []);
+        if (!f.step) return s; // time ran out just before the tap
+        if (!stepDaifugo(f, { cards: list(msg.cards), ranks: list(msg.ranks) }, ctx.now)) throw new RoomError("それは選べません");
+      } else if (f.step) {
+        throw new RoomError("先にカードの効果を決めてください");
+      } else if (msg.type === "daifugoPlay") {
         const cards = Array.isArray(msg.cards) ? [...new Set(msg.cards)] : [];
         if (!cards.every((c) => f.hands[playerId].includes(c)) || !canPlayDaifugo(f, cards)) throw new RoomError("そのカードは出せません");
-        playDaifugo(f, playerId, cards);
+        playDaifugo(f, playerId, cards, ctx.now);
       } else {
         if (!f.field) throw new RoomError("場が空のときはパスできません");
-        passDaifugo(f, playerId);
+        passDaifugo(f, playerId, ctx.now);
       }
       if (daifugoActive(f).length <= 1) finishRound(s, ctx);
       return s;
@@ -2027,7 +2029,7 @@ function specOf(g: Game): GameSpec {
   if (g.baba) return { game: "baba", config: {} };
   if (g.nana) return { game: "nana", config: {} };
   if (g.doubt) return { game: "doubt", config: {} };
-  if (g.daifugo) return { game: "daifugo", config: {} };
+  if (g.daifugo) return { game: "daifugo", config: daifugoRules(g.daifugo.rules) };
   if (g.umigame) return { game: "umigame", config: g.umigame.config };
   return { game: "timing", config: g.config };
 }
@@ -2152,7 +2154,7 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "baba") return { ...solo, type: "baba", baba: { order: [], hands: {}, turn: "", finished: [], aim: null, draws: 0, showUntil: 0, last: null } };
   if (spec.game === "nana") return { ...solo, type: "nana", nana: { order: [], hands: {}, board: [], turn: "", passes: {}, finished: [], busted: [], last: null } };
   if (spec.game === "doubt") return { ...solo, type: "doubt", doubt: startDoubt([], () => 0) };
-  if (spec.game === "daifugo") return { ...solo, type: "daifugo", daifugo: { order: [], hands: {}, turn: "", field: null, passed: [], finished: [], last: null } };
+  if (spec.game === "daifugo") return { ...solo, type: "daifugo", daifugo: startDaifugo([], () => 0, daifugoRules(spec.config), 0) };
   if (spec.game === "umigame")
     return { ...solo, type: "umigame", umigame: startUmigame({ length: spec.config.length === "full" ? "full" : "short" }, [], () => 0) };
   if (spec.game === "slot") return { ...solo, type: "slot", slot: { spins: {} } };
@@ -2271,7 +2273,12 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.baba) g.baba = startBaba(joined, ctx.rand);
   if (g.nana) g.nana = startNana(joined, ctx.rand);
   if (g.doubt) g.doubt = startDoubt(joined, ctx.rand);
-  if (g.daifugo) g.daifugo = startDaifugo(joined, ctx.rand);
+  if (g.daifugo) {
+    // s.game is still the game before this one: its places carry over when the same people play 大富豪 again.
+    const before = s.game?.daifugo && s.game.result ? daifugoRanking(s.game.daifugo) : [];
+    const same = before.length === joined.length && joined.every((id) => before.includes(id));
+    g.daifugo = startDaifugo(joined, ctx.rand, daifugoRules(g.daifugo.rules), ctx.now, same ? before : null);
+  }
   if (g.umigame) g.umigame = startUmigame(g.umigame.config, joined, ctx.rand);
   if (g.stack) g.stack = startStack(joined, ctx.now, ctx.rand, g.config.mode === "team" ? (id) => findPlayer(s, id).team : undefined);
   if (g.stackRace) g.stackRace = startStackRace(joined, ctx.now, ctx.rand, (id) => findPlayer(s, id).team);
@@ -2628,7 +2635,10 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     game = { ...game, baba: { ...b, hands: out ? b.hands : blankHands(b.hands), last } };
   }
   if (playingNow && g.nana) game = { ...game, nana: { ...g.nana, hands: blankHands(g.nana.hands) } };
-  if (playingNow && g.daifugo) game = { ...game, daifugo: { ...g.daifugo, hands: blankHands(g.daifugo.hands) } };
+  if (playingNow && g.daifugo) {
+    const f = g.daifugo;
+    game = { ...game, daifugo: { ...f, hands: blankHands(f.hands), swaps: (f.swaps ?? []).filter((x) => x.from === viewerId || x.to === viewerId) } };
+  }
   if (playingNow && g.doubt) {
     const d = g.doubt;
     game = { ...game, doubt: { ...d, hands: blankHands(d.hands), pile: d.pile.map(() => ""), play: d.play ? { ...d.play, cards: d.play.cards.map(() => "") } : null } };

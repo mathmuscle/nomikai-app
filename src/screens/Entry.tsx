@@ -3,7 +3,7 @@ import { PlayerChip } from "./common";
 import { joinedPlayers } from "../../shared/room";
 import { MIN_PLAYERS_BY_GAME } from "../../shared/room";
 import type { GameSpec, TimingConfig } from "../../shared/types";
-import { UMIGAME_LENGTHS } from "../rules";
+import { DAIFUGO_RULES, daifugoRulesOn, UMIGAME_LENGTHS } from "../rules";
 
 export function timingSummary(config: TimingConfig): string {
   const target = config.target ? `目標${config.target}秒` : "目標タイムはランダム";
@@ -67,6 +67,11 @@ const TITLES: Record<GameSpec["game"], string> = {
 
 export function gameTitle(spec: GameSpec): string {
   return TITLES[spec.game];
+}
+
+function daifugoSummary(names: string[]): string {
+  if (names.length === 0) return "ローカルルールなし";
+  return names.length <= 4 ? names.join("・") : `選んだルール${names.length}個`;
 }
 
 export function gameSummary(spec: GameSpec): string {
@@ -156,7 +161,7 @@ export function gameSummary(spec: GameSpec): string {
     case "doubt":
       return "ウソもOK";
     case "daifugo":
-      return "基本ルール";
+      return daifugoSummary(daifugoRulesOn(spec.config).map((k) => DAIFUGO_RULES[k].name));
     case "umigame":
       return `${UMIGAME_LENGTHS[spec.config.length].name}・${UMIGAME_LENGTHS[spec.config.length].time}`;
     case "stack":
