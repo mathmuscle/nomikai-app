@@ -1,0 +1,82 @@
+# パソコンを使わずに公開するための仕組み。
+# 自動では動かない。main に取り込んだだけでは公開されず、下の「Run workflow」か API から動かしたときだけ公開する。
+# 必要な鍵: リポジトリの Secrets の CLOUDFLARE_API_TOKEN
+#   （権限: Workers Scripts 編集 / Cloudflare Pages 編集 / Account Settings 読み取り）
+name: 公開
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 何をするか
+        type: choice
+        required: true
+        default: 公開する
+        options:
+          - 公開する
+          - 鍵の確認だけ
+
+permissions:
+  contents: read
+
+# 公開が重なったら、前の公開が終わるのを待つ
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+  PAGES_URL: https://nomikai-moriage.pages.dev
+
+jobs:
+  deploy:
+    name: ${{ inputs.mode }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: 鍵の確認
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::GitHub の Secrets に CLOUDFLARE_API_TOKEN が登録されていません"
+            exit 1
+          fi
+          npx wrangler deployments list --name nomikai-app > /dev/null \
+            || { echo "::error::この鍵では Worker（部屋の通信）を見られません"; exit 1; }
+          npx wrangler pages deployment list --project-name nomikai-moriage > /dev/null \
+            || { echo "::error::この鍵では Pages（画面）を見られません"; exit 1; }
+          echo "鍵は使えます"
+
+      - name: テスト
+        if: inputs.mode == '公開する'
+        run: npm test
+
+      - name: 公開（ビルド → Worker → Pages）
+        if: inputs.mode == '公開する'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npm run deploy:all
+
+      - name: 公開されたページが新しいか確認
+        if: inputs.mode == '公開する'
+        run: |
+          asset=$(grep -oE '/assets/[^"]+\.js' dist/client/index.html | head -1)
+          test -n "$asset"
+          for i in $(seq 1 12); do
+            if curl -fsS "$PAGES_URL/" | grep -qF "$asset"; then
+              echo "公開できました: $PAGES_URL （${GITHUB_SHA::7}）" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::公開の処理は終わりましたが、$PAGES_URL がまだ古いままです"
+          exit 1

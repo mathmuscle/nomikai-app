@@ -12,6 +12,11 @@ npm run deploy:all  # ビルドして、部屋の通信（Worker）と画面（P
                     # ※ npx wrangler deploy 単体は古いビルドを上げることがあるので使わない
 ```
 
+## パソコンなしで公開する
+
+GitHub の [Actions →「公開」](https://github.com/mathmuscle/nomikai-app/actions/workflows/deploy.yml) の「Run workflow」で、main の内容を公開する。
+main に取り込んだだけでは公開されない。Cloudflare の鍵は、リポジトリの Secrets の `CLOUDFLARE_API_TOKEN` に入れる（鍵の値はコードやチャットに書かない）。
+
 ## 構成
 
 - `worker/index.ts` … API と、部屋ごとの Durable Object（WebSocketで全員をつなぐ）
