@@ -25,9 +25,10 @@ export default function Home() {
 
   const join = (e: React.FormEvent) => {
     e.preventDefault();
-    const code = joinCode.trim().toUpperCase();
-    if (code.length === 4) navigate(`/r/${code}`);
-    else setError("部屋コードは4文字です");
+    // NFKC turns full-width letters from a Japanese keyboard into plain ones.
+    const code = joinCode.normalize("NFKC").trim().toUpperCase();
+    if (/^[A-Z0-9]{4}$/.test(code)) navigate(`/r/${code}`);
+    else setError("部屋コードは英数字4文字です");
   };
 
   return (
@@ -54,7 +55,9 @@ export default function Home() {
           <input
             id="code"
             value={joinCode}
-            onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+            // Keep the raw text: rewriting it mid-IME-composition makes letters repeat.
+            // CSS shows it in capitals, and join() normalizes it.
+            onChange={(e) => setJoinCode(e.target.value)}
             placeholder="ABCD"
             maxLength={4}
             autoCapitalize="characters"
