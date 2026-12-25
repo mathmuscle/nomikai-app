@@ -2127,7 +2127,8 @@ export function joinedPlayers(s: RoomState): string[] {
   return s.players.filter((p) => s.entries[p.id] !== "watch").map((p) => p.id);
 }
 
-function specOf(g: Game): GameSpec {
+/** The game with its settings, as it was chosen. */
+export function specOf(g: Game): GameSpec {
   if (g.shiritori) return { game: "shiritori", config: g.shiritori.config };
   if (g.bomb) return { game: "bomb", config: g.bomb.config };
   if (g.wordwolf) return { game: "wordwolf", config: g.wordwolf.config };
