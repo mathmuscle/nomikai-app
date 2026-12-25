@@ -2540,18 +2540,277 @@ body:has(.page.mash) #root {
   line-height: 1.6;
 }
 /* ---- チンチロ ---- */
-.dice-card {
+/* One screen on a normal phone; the table grows, and the page scrolls, only when it has to. */
+body:has(.page.chinchiro) #root {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.page.chinchiro {
+  flex: 1;
+  width: 100%;
+  gap: 8px;
+  padding: calc(58px + env(safe-area-inset-top)) 12px 6px;
+}
+.chinchiro .turn-banner {
+  min-height: 46px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  font-size: min(17px, 4.4vw);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.chinchiro .turn-banner.mine {
+  transform: none;
+}
+.cc-table {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px;
+}
+.cc-ring {
+  flex: 1;
+  max-height: 520px;
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) 78px;
+  grid-template-rows: auto minmax(150px, 1fr);
+  gap: 6px;
+}
+.duel .cc-ring {
+  grid-template-columns: 0 minmax(0, 1fr) 0;
+}
+/* Clockwise from the near side: up the left, across the top, down the right. */
+.cc-side {
+  min-width: 0;
+  display: flex;
+  justify-content: space-around;
+  gap: 6px;
+}
+.cc-side.top {
+  grid-area: 1 / 1 / 2 / 4;
+}
+.cc-side.left {
+  grid-area: 2 / 1;
+  flex-direction: column-reverse;
+}
+.cc-side.right {
+  grid-area: 2 / 3;
+  flex-direction: column;
+}
+.cc-seat {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  color: #fffdf6;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.cc-side.top .cc-seat {
+  width: 96px;
+}
+/* One line per name, however long: the seats keep their size. */
+.cc-seat .seat-name {
+  min-width: 56px;
+  color: var(--ink);
+  line-height: 1.2;
+}
+.cc-seat .seat-name small {
+  white-space: nowrap;
+}
+.cc-seat.won .seat-name,
+.cc-seat.lost .seat-name {
+  animation: cc-pop 0.3s ease-out;
+}
+/* As tall as the dice that will lie here, so nothing moves when they come. */
+.cc-status {
+  height: 34px;
+}
+.cc-seat .seat-name strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cc-seat .whole-name {
+  display: inline;
+}
+.cc-seat.won .seat-name {
+  background: var(--mint);
+}
+.cc-seat.lost .seat-name {
+  background: var(--pink);
+}
+.cc-parent {
+  position: absolute;
+  top: -6px;
+  left: 0;
+  padding: 0 4px;
+  border: 2px solid var(--ink);
+  background: var(--coral);
+  color: var(--ink);
+  transform: rotate(-8deg);
+}
+/* Room for the tag, so it never covers the first letter of a long name. */
+.cc-side .parent .seat-name {
+  padding-left: 22px;
+}
+.cc-delta {
+  padding: 0 5px;
+  border: 2px solid var(--ink);
+  background: var(--yellow);
+  color: var(--ink);
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 18px;
+  transform: rotate(4deg);
+  animation: cc-pop 0.3s ease-out;
+}
+@keyframes cc-pop {
+  from {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+.seat-dice {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  white-space: nowrap;
+}
+.seat-dice > span {
+  display: flex;
+  gap: 3px;
+}
+.seat-dice .die,
+.seat-dice .cube-throw {
+  --size: 18px;
+  width: var(--size);
+  height: var(--size);
+}
+.seat-dice .die {
+  padding: 2px;
+  border-width: 1.5px;
+  border-radius: 4px;
+  box-shadow: none;
+}
+.cc-center {
+  grid-area: 2 / 2;
+  container-type: size;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  background: var(--yellow);
+  justify-content: center;
+  gap: 4px;
 }
-.dice-row {
-  display: inline-flex;
+.cc-label {
+  height: 46px;
+  margin: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  color: #fffdf6;
+  text-align: center;
+  line-height: 1.2;
+}
+.cc-label small {
+  max-width: 100cqw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.cc-label strong {
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: min(24px, 15cqw);
+  white-space: nowrap;
+}
+/* This phone's own seat lies in one line, so the bowl gets the height. */
+.cc-near .cc-seat {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.cc-near .seat-name {
+  flex: none;
+  min-width: 70px;
+}
+.cc-near .cc-parent {
+  position: static;
+  order: -1;
+}
+.cc-near .cc-status {
+  height: auto;
+}
+.cc-near .seat-dice {
+  display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+}
+.cc-near .seat-dice .die,
+.cc-near .seat-dice .cube-throw {
+  --size: 24px;
+}
+.cc-slot {
+  min-height: 100px;
+  display: grid;
+  align-content: center;
+  gap: 6px;
+}
+.cc-slot p {
+  margin: 0;
+  color: #fffdf6;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.cc-slot > .btn.big {
+  width: 100%;
+  min-height: 60px;
+  padding: 4px 8px;
+  font-size: min(20px, 5vw);
+}
+/* 9 people or more. */
+.crowd,
+.crowd .cc-ring {
+  gap: 4px;
+}
+.crowd .cc-side {
+  gap: 3px;
+}
+.crowd .cc-side .cc-seat {
+  gap: 1px;
+}
+.crowd .cc-slot {
+  min-height: 92px;
+}
+.cc-bets {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.cc-bets .btn {
+  min-height: 44px;
+  padding: 0;
+  font-size: 19px;
+}
+body:has(.page.chinchiro) .abort-bar {
+  padding: 2px 16px calc(4px + env(safe-area-inset-bottom));
+}
+body:has(.page.chinchiro) .abort-bar .btn.ghost {
+  padding: 2px 12px;
+  font-size: 13px;
 }
 .die {
   display: inline-grid;
@@ -2565,11 +2824,6 @@ body:has(.page.mash) #root {
   border-radius: 6px;
   box-shadow: 2px 2px 0 var(--ink);
 }
-.dice-card .die {
-  width: 54px;
-  height: 54px;
-  padding: 7px;
-}
 .die i {
   border-radius: 50%;
   margin: 15%;
@@ -2581,39 +2835,14 @@ body:has(.page.mash) #root {
   background: var(--coral);
   margin: 0;
 }
-.hand-label {
-  font-family: var(--head);
-  font-weight: 400;
-}
-.delta {
-  font-family: var(--head);
-  font-size: 28px;
-}
-.delta.plus {
-  color: #048a67;
-}
-.delta.minus {
-  color: #c2361a;
-}
-.chinchiro .ng-row {
-  flex-wrap: wrap;
-}
-.chinchiro .ng-row .who {
-  flex: 1 0 100%;
-  white-space: nowrap;
-}
-.chinchiro .ng-row .dice-row {
-  flex: 1;
-}
-.chinchiro .ng-row > .note {
-  flex: 1 0 100%;
-}
-
 /* Dice thrown into a bowl. ROLL_MS in Dice.tsx matches the longest of these. */
 .bowl {
+  /* The bowl is drawn 240 units wide and fits the space it is given, less the label under it. */
+  --b: min(100cqw / 240, (100cqh - 56px) / 240, 1.1px);
   position: relative;
-  width: 230px;
-  height: 230px;
+  flex: none;
+  width: calc(var(--b) * 230);
+  height: calc(var(--b) * 230);
   border: var(--border);
   border-radius: 50%;
   background: radial-gradient(circle, #fffdf6 0 52%, var(--coral) 52% 54%, #fffdf6 54% 60%, var(--ink) 60% 61%, var(--mint) 61%);
@@ -2621,11 +2850,6 @@ body:has(.page.mash) #root {
 }
 .bowl.rolling {
   animation: bowl-shake 0.12s 0.3s 9 alternate;
-}
-.bowl-label {
-  font-family: var(--head);
-  font-weight: 400;
-  font-size: 24px;
 }
 .cube-throw {
   --size: 34px;
@@ -2636,7 +2860,7 @@ body:has(.page.mash) #root {
   animation: dice-hop 1.5s linear both;
 }
 .bowl .cube-throw {
-  --size: 54px;
+  --size: calc(var(--b) * 62);
   position: absolute;
   left: calc(50% - var(--size) / 2);
   top: calc(50% - var(--size) / 2);
@@ -2644,27 +2868,32 @@ body:has(.page.mash) #root {
   animation-name: dice-drop;
 }
 .cube-throw.t0 {
-  --x: -34px;
-  --y: -26px;
+  --x: calc(var(--b, 1px) * -34);
+  --y: calc(var(--b, 1px) * -26);
   --tilt: -14deg;
-  --fx: -60px;
-  --fy: 34px;
+  --fx: calc(var(--b, 1px) * -60);
+  --fy: calc(var(--b, 1px) * 34);
 }
 .cube-throw.t1 {
-  --x: 36px;
-  --y: -20px;
+  --x: calc(var(--b, 1px) * 36);
+  --y: calc(var(--b, 1px) * -20);
   --tilt: 18deg;
-  --fx: 48px;
-  --fy: 46px;
+  --fx: calc(var(--b, 1px) * 48);
+  --fy: calc(var(--b, 1px) * 46);
   animation-delay: 0.1s;
 }
 .cube-throw.t2 {
-  --x: 2px;
-  --y: 40px;
+  --x: calc(var(--b, 1px) * 2);
+  --y: calc(var(--b, 1px) * 40);
   --tilt: 6deg;
-  --fx: 8px;
-  --fy: -62px;
+  --fx: calc(var(--b, 1px) * 8);
+  --fy: calc(var(--b, 1px) * -62);
   animation-delay: 0.2s;
+}
+/* Dice that have already stopped just lie there, also when this screen has just opened. */
+.bowl:not(.rolling) .cube-throw,
+.bowl:not(.rolling) .cube {
+  animation: none;
 }
 .cube {
   position: relative;
@@ -2721,10 +2950,10 @@ body:has(.page.mash) #root {
     transform: rotateX(calc(var(--rx) - 990deg)) rotateY(calc(var(--ry) + 900deg));
   }
 }
-/* Falls from above (big), bounces off the far side, then settles. */
+/* Thrown in from the seat (big), bounces off the far side, then settles. */
 @keyframes dice-drop {
   0% {
-    transform: translate(0, -170px) rotate(0) scale(1.9);
+    transform: translate(calc(var(--from-x) * var(--b) * 170), calc(var(--from-y) * var(--b) * 170)) rotate(0) scale(1.9);
     opacity: 0;
   }
   10% {
@@ -2756,13 +2985,13 @@ body:has(.page.mash) #root {
     transform: translateY(0);
   }
   15% {
-    transform: translateY(-14px);
+    transform: translateY(calc(var(--size) * -0.42));
   }
   43% {
-    transform: translateY(-8px);
+    transform: translateY(calc(var(--size) * -0.24));
   }
   65% {
-    transform: translateY(-4px);
+    transform: translateY(calc(var(--size) * -0.12));
   }
 }
 @keyframes bowl-shake {
