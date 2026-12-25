@@ -4089,36 +4089,192 @@ body:has(.page.doubt) #root {
 .doubt .turn-banner.mine {
   transform: none;
 }
-.doubt-stage {
-  height: clamp(94px, 17dvh, 150px);
-  padding: 6px 10px;
+.page.doubt > .doubt-table {
+  flex: 1;
+  min-height: 0;
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px 8px;
+  color: #fffdf6;
+}
+.doubt-table .btn {
+  color: var(--ink);
+}
+.doubt-ring {
+  flex: none;
+  height: clamp(168px, 38dvh, 360px);
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) 68px;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 4px;
+}
+/* Clockwise from the near side: up the left, across the top, down the right. */
+.doubt-side {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  justify-content: space-around;
+}
+.doubt-side.top {
+  grid-area: 1 / 1 / 2 / 4;
+}
+.doubt-side.left {
+  grid-area: 2 / 1;
+  flex-direction: column-reverse;
+}
+.doubt-side.right {
+  grid-area: 2 / 3;
+  flex-direction: column;
+}
+.doubt-center {
+  grid-area: 2 / 2;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  background: var(--paper-dark);
+  gap: 3px;
+}
+.doubt-seat {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  color: var(--ink);
+}
+.doubt-side.top .doubt-seat {
+  max-width: 108px;
+}
+/* One line per name, however long: the seats keep their size. */
+.doubt-seat .seat-name {
+  min-width: 46px;
+  line-height: 1.2;
+}
+.doubt-seat .seat-name strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.doubt-seat .whole-name {
+  display: inline;
+}
+.doubt-side.top .seat-name {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.doubt-side.top .seat-name strong {
+  min-width: 0;
+}
+.doubt-side.top .seat-name small {
+  flex: none;
+}
+.doubt-shout {
+  position: absolute;
+  z-index: 3;
+  bottom: -2px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-4deg);
+  padding: 0 5px;
+  border: 2px solid var(--ink);
+  background: #fffdf6;
+  font-size: 11px;
+  white-space: nowrap;
+  animation: doubt-shout 0.25s ease-out;
+}
+.doubt-shout.hot {
+  background: var(--coral);
+  font-family: var(--head);
+  font-size: 13px;
+}
+@keyframes doubt-shout {
+  from {
+    transform: translateX(-50%) rotate(-4deg) scale(2);
+    opacity: 0;
+  }
+}
+.doubt-center p {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.doubt-center p small {
+  font-size: 11px;
 }
 .page.doubt em {
   margin-left: 4px;
   padding: 0 6px;
   border: 2px solid var(--ink);
   background: #fffdf6;
+  color: var(--ink);
   font-size: 12px;
   font-style: normal;
 }
 .page.doubt em.last {
   background: var(--pink);
 }
-.doubt-stage p {
-  margin: 0;
-  display: grid;
-  justify-items: center;
-  text-align: center;
-  overflow-wrap: anywhere;
+.doubt-backs {
+  display: flex;
+  padding-left: 9px;
 }
-.doubt-stage p small {
-  font-size: 13px;
-  color: var(--muted);
+.doubt-backs i,
+.doubt-pile-art i {
+  width: 14px;
+  height: 20px;
+  margin-left: -9px;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: var(--coral);
+}
+.doubt-field {
+  position: relative;
+  min-width: 100px;
+  height: 66px;
+  display: grid;
+  place-items: center;
+}
+.doubt-pile-art {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.doubt-pile-art i {
+  grid-area: 1 / 1;
+  width: 32px;
+  height: 45px;
+  margin: 0;
+  /* Darker than the cards just played on top. */
+  background: #c9492d;
+}
+.doubt-rank {
+  position: relative;
+  min-width: 46px;
+  padding: 2px 6px;
+  border: var(--border);
+  background: var(--yellow);
+  color: var(--ink);
+  font-family: var(--head);
+  font-size: 26px;
+  line-height: 1.3;
+  text-align: center;
+}
+.doubt-cards.thrown {
+  position: relative;
+  animation: doubt-throw 0.35s ease-out;
+}
+@keyframes doubt-throw {
+  from {
+    transform: translate(calc(var(--way-x) * 110px), calc(var(--way-y) * 90px)) scale(0.5) rotate(20deg);
+  }
 }
 .doubt-cards {
   flex: none;
@@ -4130,6 +4286,7 @@ body:has(.page.doubt) #root {
   height: 56px;
 }
 .doubt-open {
+  color: var(--ink);
   display: grid;
   justify-items: center;
 }
@@ -4138,6 +4295,7 @@ body:has(.page.doubt) #root {
   padding: 0 4px;
   font-size: 12px;
   line-height: 1.4;
+  white-space: nowrap;
 }
 .doubt-open.true small {
   background: var(--mint);
@@ -4150,6 +4308,8 @@ body:has(.page.doubt) #root {
   animation: baba-open 0.35s ease-out;
 }
 .doubt-verdict {
+  color: var(--ink);
+  max-width: 100%;
   min-width: 0;
   display: grid;
   justify-items: center;
@@ -4174,6 +4334,7 @@ body:has(.page.doubt) #root {
   background: var(--mint);
 }
 .doubt-last {
+  color: var(--ink);
   border: 2px solid var(--ink);
   background: var(--yellow);
   padding: 0 6px;
@@ -4207,6 +4368,7 @@ body:has(.page.doubt) #root {
   transform: none;
 }
 .doubt-next {
+  color: var(--ink);
   display: grid;
   place-content: center;
   text-align: center;
@@ -4218,7 +4380,7 @@ body:has(.page.doubt) #root {
 .doubt-next.me {
   background: var(--yellow);
 }
-.page.doubt > .doubt-mine {
+.doubt .doubt-mine {
   flex: 1;
   min-height: 0;
   display: flex;
@@ -4258,31 +4420,6 @@ body:has(.page.doubt) #root {
 .doubt-real .pcard:not(.selected) {
   background: var(--mint);
 }
-/* Up to 8 players in two rows. */
-.doubt-players {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-}
-.doubt-players span {
-  display: flex;
-  justify-content: center;
-  gap: 3px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: #fffdf6;
-  padding: 0 5px;
-  font-size: 12px;
-  white-space: nowrap;
-}
-.doubt-players .on {
-  background: var(--yellow);
-}
-.doubt-players b {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 body:has(.page.doubt) .abort-bar {
   flex: none;
   padding: 2px 16px calc(4px + env(safe-area-inset-bottom));
@@ -4297,9 +4434,30 @@ body:has(.page.doubt) .abort-bar .btn.ghost {
     gap: 4px;
   }
   .page.doubt em {
+  color: var(--ink);
     margin-left: 0;
     padding: 0 3px;
     font-size: 11px;
+  }
+}
+@media (min-height: 700px) {
+  .doubt-ring {
+    height: 44dvh;
+  }
+}
+/* Small phones: the cards on the table shrink before anything overlaps. */
+@media (max-height: 620px) {
+  .doubt-cards .pcard {
+    width: min(36px, 9.4vw);
+    height: 46px;
+  }
+  .doubt-field {
+    height: 58px;
+  }
+  .doubt-verdict {
+    padding: 1px 6px;
+    font-size: 12px;
+    line-height: 1.2;
   }
 }
 /* Very short screens: leave more of it to the hand. */
@@ -4311,8 +4469,16 @@ body:has(.page.doubt) .abort-bar .btn.ghost {
     height: 40px;
     font-size: 14px;
   }
-  .doubt-stage {
-    padding: 2px 8px;
+  .doubt-table .doubt-btn small {
+    font-size: 11px;
+    line-height: 1.1;
+  }
+  .doubt-field {
+    height: 50px;
+  }
+  /* The seats already show who called and who takes the cards. */
+  .doubt-verdict span {
+    display: none;
   }
   .doubt-verdict {
     font-size: 11px;
@@ -4334,6 +4500,8 @@ body:has(.page.doubt) .abort-ask {
   margin: 0 auto;
 }
 @media (prefers-reduced-motion: reduce) {
+  .doubt-shout,
+  .doubt-cards.thrown,
   .doubt-open .pcard {
     animation: none !important;
   }
