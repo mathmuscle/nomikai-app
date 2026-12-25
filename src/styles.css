@@ -2618,11 +2618,13 @@ body:has(.page.chinchiro) #root {
 /* One line per name, however long: the seats keep their size. */
 .cc-seat .seat-name {
   min-width: 56px;
+  padding: 1px 3px;
   color: var(--ink);
   line-height: 1.2;
 }
 .cc-seat .seat-name small {
   white-space: nowrap;
+  letter-spacing: -0.5px;
 }
 .cc-seat.won .seat-name,
 .cc-seat.lost .seat-name {
@@ -2658,8 +2660,8 @@ body:has(.page.chinchiro) #root {
   transform: rotate(-8deg);
 }
 /* Room for the tag, so it never covers the first letter of a long name. */
-.cc-side .parent .seat-name {
-  padding-left: 22px;
+.cc-side .parent .seat-name strong {
+  padding-left: 18px;
 }
 .cc-delta {
   padding: 0 5px;
