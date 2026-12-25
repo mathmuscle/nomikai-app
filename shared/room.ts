@@ -1,6 +1,8 @@
 // Pure room logic. The Durable Object calls `applyMessage` for every message
 // and broadcasts the new state; keeping it pure makes it easy to test.
 
+import { stalledBy } from "./offline";
+import { isGuarded, stepOf } from "./step";
 import { judgeTiming, maxLosers, resolveTarget, TARGET_MAX } from "./timing";
 import { CUSTOM_MAX, DRINK_PENALTY, penaltyText, pickPenalty } from "./penalties";
 import {
@@ -118,6 +120,7 @@ import {
   revealPittari,
   PITTARI_MAX_PICK,
   PITTARI_MIN,
+  PITTARI_OFFLINE_PICK,
   POKER_SWAPS,
   startPittari,
   swapPoker,
@@ -200,7 +203,7 @@ import {
   startDoubt,
   startNana,
 } from "./cards";
-import { canPlayDaifugo, DAIFUGO_MIN, daifugoActive, daifugoRanking, daifugoRules, dropLateDaifugo, passDaifugo, playDaifugo, startDaifugo, stepDaifugo } from "./daifugo";
+import { canPlayDaifugo, DAIFUGO_MIN, daifugoActive, daifugoRanking, daifugoRules, dropLateDaifugo, forceDaifugo, passDaifugo, playDaifugo, startDaifugo, stepDaifugo } from "./daifugo";
 import {
   ATO_MIN,
   ATO_QUESTION_CHOICES,
@@ -335,7 +338,9 @@ export interface Context {
  * Applies one message from `playerId` and returns the new state.
  * Throws RoomError with a user-facing message when the action is not allowed.
  */
-export function applyMessage(state: RoomState, playerId: string, msg: ClientMessage, ctx: Context): RoomState {
+export function applyMessage(state: RoomState, playerId: string, msg: ClientMessage & { at?: string }, ctx: Context): RoomState {
+  // Two people pressed 次へ at once: the room has already moved on for the second one.
+  if (msg.at !== undefined && isGuarded(msg) && msg.at !== stepOf(state)) return state;
   const s: RoomState = structuredClone(state);
 
   switch (msg.type) {
@@ -1723,6 +1728,13 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "skipOffline": {
+      findPlayer(s, playerId);
+      const ids = stalledBy(s);
+      if (ids.length > 0) playForOffline(s, ids, ctx); // empty: they came back, or someone else tapped it first
+      return s;
+    }
+
     case "closeRound": {
       findPlayer(s, playerId);
       const g = s.game;
@@ -1903,6 +1915,73 @@ function playing(s: RoomState, type: Game["type"]): Game {
 
 function requireParticipant(g: Game, playerId: string) {
   if (!g.participants.includes(playerId)) throw new RoomError("このゲームには参加していません");
+}
+
+/** Plays for people whose phones are offline, or goes on without them, so the others can continue. */
+function playForOffline(s: RoomState, ids: string[], ctx: Context) {
+  const g = s.game!;
+  const [id] = ids;
+  if (g.baba) {
+    if (ctx.now < g.baba.showUntil) throw new RoomError("少し待ってから押してください");
+    drawBaba(g.baba, Math.floor(ctx.rand() * g.baba.hands[babaTarget(g.baba)].length), ctx.now, ctx.rand);
+    return; // the phones end the game once the last draw has been shown
+  }
+  if (g.nana) {
+    passNana(g.nana, id);
+    if (nanaActive(g.nana).length <= 1) finishRound(s, ctx);
+    return;
+  }
+  if (g.doubt) {
+    if (ctx.now < g.doubt.showUntil) throw new RoomError("少し待ってから押してください");
+    const hand = g.doubt.hands[id];
+    playDoubt(g.doubt, id, [hand[Math.floor(ctx.rand() * hand.length)]], ctx.now);
+    return;
+  }
+  if (g.daifugo) {
+    forceDaifugo(g.daifugo, ctx.now);
+    if (daifugoActive(g.daifugo).length <= 1) finishRound(s, ctx);
+    return;
+  }
+  if (g.sugo) {
+    // Rolled for them, without the square's task, so they still move towards the goal.
+    rollSugo(g.sugo, ctx.rand);
+    if (sugoOver(g.sugo)) finishRound(s, ctx);
+    else nextSugo(g.sugo);
+    return;
+  }
+  if (g.king) return dealKing(g.king, g.participants, ctx.rand);
+  if (g.unubore) {
+    g.unubore.topic = g.unubore.topicChoices[0];
+    g.unubore.stage = "vote";
+    return;
+  }
+  if (g.kuji) {
+    const k = g.kuji;
+    for (const p of ids) k.picks[p] = k.deck.findIndex((_, i) => !Object.values(k.picks).includes(i));
+    return finishRound(s, ctx);
+  }
+  if (g.pittari) {
+    for (const p of ids) pittariGroupOf(g.pittari, p)!.picks[p] = PITTARI_OFFLINE_PICK;
+    return;
+  }
+  if (g.chinchiro) {
+    const c = g.chinchiro;
+    if (c.stage === "bet") {
+      for (const p of ids) c.bets[p] = BET_MIN;
+      c.stage = "children";
+      return;
+    }
+    for (const p of ids) {
+      const r = (c.rolls[p] ??= []);
+      while (!settled(r)) r.push(rollDice(ctx.rand));
+    }
+    if (c.stage === "parent") afterParentRoll(c, g.participants);
+    else afterChildRoll(c, g.participants);
+    return;
+  }
+  // スロット勝負, インディアンポーカー, ステルス数字: they sit this one out, so it isn't counted as a loss.
+  g.participants = g.participants.filter((p) => !ids.includes(p));
+  finishRound(s, ctx);
 }
 
 function closeWolfVote(s: RoomState, ctx: Context) {

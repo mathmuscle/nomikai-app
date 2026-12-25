@@ -11,7 +11,7 @@ import { UmigameResult } from "./UmigamePlay";
 import { HandIcon } from "./HandIcon";
 import { KUJI_LABEL, RankGroups } from "./PartyPlay4";
 import { chickenDiff, chickenValue, kujiCardOf } from "../../shared/party4";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { HoiResult } from "./HoiPlay";
 import { BingoResult, DefuseResult, MaruResult, MetsuResult } from "./PartyPlay7";
 import { BabaResult, DoubtResult, NanaResult } from "./CardPlay";
@@ -191,15 +191,9 @@ export default function Result(props: RoomProps) {
         <TimingResult {...props} />
       )}
       <Penalties {...props} />
-      <Stats state={state} me={me} />
+      <StatsToggle state={state} me={me} />
       <section className="card next-step">
-        <h3 className="sticker-title tilt">次はどうする？</h3>
-        <button className="btn primary big" onClick={() => send({ type: "replaySame" })}>
-          同じゲームを続ける
-        </button>
-        <button className="btn big" onClick={() => send({ type: "openEntry", sameGame: false })}>
-          別のゲームにする
-        </button>
+        <h3 className="sticker-title tilt">ほかの進め方</h3>
         <button className="btn ghost" onClick={() => send({ type: "openEntry", sameGame: true })}>
           参加する人を変えて同じゲーム
         </button>
@@ -209,7 +203,28 @@ export default function Result(props: RoomProps) {
       <button className="btn ghost" onClick={() => send({ type: "toLobby" })}>
         待合室に戻る
       </button>
+      <div className="result-bar">
+        <button className="btn primary big" onClick={() => send({ type: "replaySame" })}>
+          同じゲーム
+        </button>
+        <button className="btn big" onClick={() => send({ type: "openEntry", sameGame: false })}>
+          別のゲーム
+        </button>
+      </div>
     </main>
+  );
+}
+
+/** 今日の戦績 starts folded, so the result and the penalties fit on fewer screens. */
+function StatsToggle({ state, me }: { state: RoomProps["state"]; me: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "今日の戦績を閉じる" : "今日の戦績を見る"}
+      </button>
+      {open && <Stats state={state} me={me} />}
+    </>
   );
 }
 

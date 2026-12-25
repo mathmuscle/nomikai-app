@@ -25,6 +25,7 @@ import { SlotPlay } from "./SlotPlay";
 import { LiarPlay, MashPlay, MatchPlay, RoulettePlay, TelPlay, YamanotePlay, YubiPlay } from "./PartyPlay3";
 import { useWakeLock } from "../useWakeLock";
 import TopBar from "../TopBar";
+import { nameOf } from "./common";
 
 export interface RoomProps {
   state: RoomState;
@@ -309,6 +310,7 @@ function RoomBody({ code, name, joined, inRoom, room, onName }: {
       {status === "reconnecting" && <div className="banner">再接続中…</div>}
       {error && <div className="toast">{error}</div>}
       {body}
+      {inRoom && state && <OfflineBar state={state} onSkip={() => send({ type: "skipOffline" })} />}
       {inRoom && state?.phase === "playing" && <AbortBar onAbort={() => send({ type: "abortGame" })} />}
     </>
   );
@@ -340,6 +342,20 @@ function NameForm({ initial, code, onSubmit }: { initial: string; code: string; 
         </button>
       </form>
     </main>
+  );
+}
+
+/** Someone's phone went offline and the game is waiting for them: anyone can move it along. */
+function OfflineBar({ state, onSkip }: { state: RoomState; onSkip: () => void }) {
+  const stalled = state.stalled ?? [];
+  if (stalled.length === 0) return null;
+  return (
+    <div className="offline-bar card" role="status">
+      <p>{stalled.map((id) => nameOf(state, id)).join("、")} さんの接続が切れています</p>
+      <button className="btn primary" onClick={onSkip}>
+        待たずに進める
+      </button>
+    </div>
   );
 }
 

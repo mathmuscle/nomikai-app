@@ -276,13 +276,18 @@ export function passDaifugo(f: DaifugoState, id: string, now: number) {
   advanceDaifugo(f, id, now);
 }
 
-/** Takes the turn of someone who ran out of time: nothing chosen, a pass, or their weakest card on an empty field. */
+/** Takes the turn of someone who ran out of time. */
 export function dropLateDaifugo(f: DaifugoState, now: number): boolean {
   if (!f.turnEndsAt || now < f.turnEndsAt) return false;
+  forceDaifugo(f, now);
+  return true;
+}
+
+/** Takes the turn for whoever is up: nothing chosen, a pass, or their weakest card on an empty field. */
+export function forceDaifugo(f: DaifugoState, now: number) {
   if (f.step) stepDaifugo(f, {}, now);
   else if (f.field) passDaifugo(f, f.turn, now);
   else playDaifugo(f, f.turn, sortHand(f.hands[f.turn], (c) => (c !== JOKER && f.revolution ? -strength(c) : strength(c))).slice(0, 1), now);
-  return true;
 }
 
 function clearField(f: DaifugoState) {

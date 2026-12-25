@@ -249,6 +249,8 @@ export function judgePoker(p: PokerState, players: string[]) {
 
 export const PITTARI_MIN = 2;
 export const PITTARI_MAX_PICK = 10;
+/** Counted for someone whose phone is offline. The target can still be reached by the others. */
+export const PITTARI_OFFLINE_PICK = 5;
 
 /** A target that is reachable but not easy: between 3 and 7 per person on average. */
 function pittariTarget(size: number, rand: Rand): number {

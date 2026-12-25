@@ -1142,6 +1142,8 @@ export interface RoomState {
   game: Game | null;
   stats: Record<string, PlayerStats>;
   gamesPlayed: number;
+  /** Filled in when sending to the phones: people whose offline phones are holding up the game. */
+  stalled?: string[];
   /** Who plays in the next game. Kept between rounds so people only change it when they want to. */
   entries: Record<string, EntryChoice>;
   /** The next game: set while waiting for 準備OK, and in the participation check when the group chose "同じゲームを続ける". */
@@ -1294,7 +1296,12 @@ export type ClientMessage =
   | { type: "reroll" }
   | { type: "penaltyDrink" }
   | { type: "penaltyCustom"; text: string }
+  /** Moves on without the people whose offline phones are holding up the game. */
+  | { type: "skipOffline" }
   | { type: "toLobby" };
+
+/** `at`: the step the phone was showing, for the buttons that anyone can press (see step.ts). */
+export type SentMessage = ClientMessage & { at?: string };
 
 export type ServerMessage =
   | { type: "state"; state: RoomState }

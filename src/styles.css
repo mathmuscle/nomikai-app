@@ -4315,11 +4315,29 @@ button.ng-row.pick {
   background: var(--mint);
 }
 /* Stays on screen however long the rules are. */
-.ready-bar {
+.ready-bar,
+.result-bar,
+.offline-bar {
   position: sticky;
   bottom: calc(12px + env(safe-area-inset-bottom));
   display: grid;
   gap: 10px;
+}
+.result-bar {
+  grid-template-columns: 1fr 1fr;
+  z-index: 5;
+}
+.offline-bar {
+  z-index: 6;
+  width: min(448px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 12px 14px;
+  text-align: center;
+  background: var(--yellow);
+}
+.offline-bar p {
+  margin: 0;
+  font-weight: 800;
 }
 .ready-wait {
   margin: 0;
