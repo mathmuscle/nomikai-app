@@ -4,6 +4,7 @@ import { babaActive, doubtTurn } from "./cards";
 import { childrenOf, parentOf, settled } from "./chinchiro";
 import { sugoTurn } from "./party7";
 import { SLOT_SPINS } from "./party6";
+import { traitorWaiting } from "./traitor";
 import type { RoomState } from "./types";
 
 /** Who the game is waiting for, in groups that wait separately (the two teams of ぴったり合計). */
@@ -16,6 +17,7 @@ function waitingOn(s: RoomState): string[][] {
   if (g.doubt) return g.doubt.play || g.doubt.over ? [] : [[doubtTurn(g.doubt)]];
   if (g.daifugo) return [[g.daifugo.turn]];
   if (g.sugo) return g.sugo.stage === "roll" ? [[sugoTurn(g.sugo)]] : [];
+  if (g.traitor) return [traitorWaiting(g.traitor)];
   if (g.king) return g.king.command ? [] : [[g.king.king]];
   if (g.unubore) return g.unubore.stage === "topic" ? [[g.unubore.chooser]] : [];
   if (g.kuji) return missing((id) => g.kuji!.picks[id] !== undefined);

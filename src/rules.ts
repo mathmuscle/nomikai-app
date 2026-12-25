@@ -2,6 +2,7 @@
 import type { DaifugoRules, DefuseConfig, GameSpec, JankenConfig, Mode, StackConfig, UmigameConfig } from "../shared/types";
 import { isSkType, type SkType } from "../shared/shinken";
 import { DAIFUGO_RULE_KEYS } from "../shared/daifugo";
+import { MISSION_KINDS, MISSIONS } from "../shared/traitor";
 import { eggCards, turtlesEach } from "../shared/umigame";
 
 type FixedRules = Exclude<GameSpec["game"], "timing" | "shiritori" | "kuji" | "pittari" | "janken" | "stack" | "umigame" | "defuse" | "daifugo" | SkType>;
@@ -55,6 +56,7 @@ export const RULES: Record<FixedRules, string> = {
   daruma: "画面が緑の間だけ長押しで前に進み、赤になったらすぐ指を離す。赤で触っていたらスタートに戻されます。一番早くゴールした人の勝ち、一番遅れた人の負け。",
   ato: "手の絵と「勝て！」などの指示が出るので、正しい手を早押し。一番早い正解は2点、ほかの正解は1点、まちがいは−1点。",
   memory: "全員のスマホに同じトランプ52枚が並びます。順番に2枚めくって同じ数字のペアを探し、そろったらもう1回。取ったペアが一番少ない人の負け。",
+  traitor: "全員で協力ミッションに挑みますが、1人だけ（8人以上なら2人）ミスのふりをして失敗させる「裏切り者」がいます。役は自分のスマホにだけ出ます。ミッションは15種類からランダムで、成功すると仲間に1点、失敗すると裏切り者に1点。最後に話し合って投票します。一番票を集めた人が裏切り者なら仲間に+2点、外したら仲間の点は0になります。点が多いほうの勝ちで、負けた側は全員負け。",
   survey: "「この中で一番〇〇なのは？」に匿名で投票します。誰が誰に投票したかは誰にも見えません。勝ち負けと罰ゲームはなしです。",
 };
 
@@ -303,6 +305,8 @@ export function listRules(id: string): RuleSection[] {
       return [section(null, kujiRules(1, 1))];
     case "daifugo":
       return [section("基本", DAIFUGO_BASE), ...DAIFUGO_RULE_GROUPS.map(({ label, keys }) => ({ label: `選べるルール（${label}）`, lines: keys.map((k) => `${DAIFUGO_RULES[k].name}：${DAIFUGO_RULES[k].text}`) }))];
+    case "traitor":
+      return [section(null, RULES.traitor), { label: "ミッション", lines: MISSION_KINDS.map((k) => `${MISSIONS[k].name}：${MISSIONS[k].how[0]}`) }];
     case "umigame":
       return [section(null, umigameRules("short"))];
     case "gesture":

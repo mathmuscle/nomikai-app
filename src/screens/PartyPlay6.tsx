@@ -42,7 +42,7 @@ export function useDue(due: number, send: RoomProps["send"]) {
 const STACK_SHOWN = 9;
 
 /** One tower with its moving block. `onDrop` is set only on the phone of whoever's turn it is. */
-function StackArena(props: { state: RoomProps["state"]; tower: StackState; teamOf: (id: string) => Team | null; onDrop?: (x: number) => void; small?: boolean }) {
+export function StackArena(props: { state: RoomProps["state"]; tower: StackState; teamOf: (id: string) => Team | null; onDrop?: (x: number) => void; small?: boolean }) {
   const { state, tower: st, teamOf, onDrop, small } = props;
   const top = st.blocks[st.blocks.length - 1];
   const movingRef = useRef<HTMLDivElement>(null);

@@ -2,6 +2,7 @@
 
 import { SURVEY_QUESTIONS } from "./party";
 import { KOKON_TOPICS } from "./party2";
+import { missionPlayer } from "./traitor";
 import type { ApproxState, KingState, NumTouchState, RelayState, RoomState, StroopQuestion, StroopState, TiltPos, TiltState, UnuboreState } from "./types";
 
 type Rand = () => number;
@@ -465,8 +466,11 @@ export function tiltStanding(t: TiltState, players: string[]): string[] {
 /** Who gets to see `from`'s ball: everyone who isn't balancing themselves. Null when it shouldn't be passed on. */
 export function relayTilt(s: RoomState, from: string, msg: TiltPos): { to: string[]; pos: TiltPos } | null {
   const g = s.game;
-  if (s.phase !== "playing" || !g?.tilt || g.tilt.stage !== "play") return null;
-  const standing = tiltStanding(g.tilt, g.participants);
+  if (s.phase !== "playing" || !g) return null;
+  // In the relay of 裏切り者は誰だ！ one person balances and everyone else watches.
+  const relay = g.traitor?.mission?.kind === "tilt" ? missionPlayer(g.traitor) : null;
+  if (!relay && g.tilt?.stage !== "play") return null;
+  const standing = relay ? [relay] : tiltStanding(g.tilt!, g.participants);
   if (!standing.includes(from)) return null;
   const { x, y, wind } = msg;
   if (![x, y, wind].every((n) => Number.isFinite(n))) return null;

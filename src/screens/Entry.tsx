@@ -71,6 +71,7 @@ const TITLES: Record<GameSpec["game"], string> = {
   ghost: "おばけの仲間はずれ",
   kakehoi: "ドボンあっち向いてホイ",
   kakejan: "手札じゃんけん",
+  traitor: "裏切り者は誰だ！",
 };
 
 export function gameTitle(spec: GameSpec): string {
@@ -170,6 +171,8 @@ export function gameSummary(spec: GameSpec): string {
       return "ウソもOK";
     case "daifugo":
       return daifugoSummary(daifugoRulesOn(spec.config).map((k) => DAIFUGO_RULES[k].name));
+    case "traitor":
+      return `ミッション${spec.config.missions}つ`;
     case "umigame":
       return `${UMIGAME_LENGTHS[spec.config.length].name}・${UMIGAME_LENGTHS[spec.config.length].time}`;
     case "stack":

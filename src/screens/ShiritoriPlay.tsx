@@ -84,12 +84,13 @@ export default function ShiritoriPlay({ state, me, send }: RoomProps) {
   );
 }
 
-function DrawTurn(props: {
+export function DrawTurn(props: {
   prevImage: string | null;
   startWord: string | null;
   left: number;
-  canPass: boolean;
-  onPass: () => void;
+  canPass?: boolean;
+  /** Left out where passing isn't allowed. */
+  onPass?: () => void;
   onSubmit: (image: string, word: string) => void;
 }) {
   const { prevImage, startWord, left, canPass, onPass, onSubmit } = props;
@@ -128,7 +129,7 @@ function DrawTurn(props: {
     if (submitted.current) return;
     if (!askPass) return setAskPass(true);
     submitted.current = true;
-    onPass();
+    onPass?.();
   };
 
   // When time runs out, a drawing that already has a name is sent so it still counts.
@@ -240,10 +241,12 @@ function DrawTurn(props: {
       </div>
 
       <div className="turn-actions">
-        <button className={`btn ${askPass ? "selected" : ""}`} onClick={pass} disabled={!canPass || left === 0}>
-          {!canPass ? "パス済み" : askPass ? "本当に？" : "パス"}
-          <small>{askPass && canPass ? "もう一度押す" : "1人1回"}</small>
-        </button>
+        {onPass && (
+          <button className={`btn ${askPass ? "selected" : ""}`} onClick={pass} disabled={!canPass || left === 0}>
+            {!canPass ? "パス済み" : askPass ? "本当に？" : "パス"}
+            <small>{askPass && canPass ? "もう一度押す" : "1人1回"}</small>
+          </button>
+        )}
         <button className="btn primary big" onClick={submit} disabled={!ok || left === 0}>
           {left === 0 ? "時間切れ" : ok ? "描けた！次の人へ" : "名前を書いてね"}
         </button>

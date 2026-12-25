@@ -5083,3 +5083,185 @@ button.ng-row.pick {
   font-size: 13px;
   padding: 8px 11px;
 }
+
+/* ---------- 裏切り者は誰だ！ ---------- */
+.traitor .page-title.small {
+  font-size: 22px;
+}
+.traitor-role {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 170px;
+  color: var(--paper);
+  background: var(--ink) repeating-linear-gradient(45deg, transparent 0 10px, rgba(255, 248, 231, 0.12) 10px 12px);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+.traitor-role.open {
+  color: var(--ink);
+  background: #fffdf6;
+}
+.traitor-role strong,
+.traitor-reveal > strong {
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 34px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.traitor-tally {
+  display: flex;
+  gap: 8px;
+}
+.traitor-tally span {
+  flex: 1;
+  text-align: center;
+  font-family: var(--head);
+  font-size: 20px;
+  border: var(--border);
+  background: var(--paper-dark);
+}
+.traitor-tally .now {
+  background: var(--yellow);
+}
+.traitor-tally .ok,
+.traitor-stamp.ok {
+  background: var(--mint);
+}
+.traitor-tally .ng,
+.traitor-stamp.ng {
+  background: var(--coral);
+}
+.traitor-goal {
+  background: var(--yellow);
+  font-size: 18px;
+}
+.traitor-stamp {
+  align-self: center;
+  font-family: var(--head);
+  font-size: 28px;
+  padding: 10px 22px;
+  border: var(--border);
+  box-shadow: var(--shadow-lg);
+  transform: rotate(-3deg);
+}
+.traitor-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.traitor-rows li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  border-bottom: 2px dashed rgba(30, 30, 36, 0.25);
+}
+.traitor-rows li.me span::after {
+  content: "（自分）";
+  font-size: 12px;
+}
+.traitor-rows li.bad {
+  background: var(--pink);
+}
+.traitor-rows strong {
+  text-align: right;
+}
+.traitor-past summary {
+  cursor: pointer;
+  min-height: 28px;
+}
+.traitor-past summary .ok,
+.traitor-past summary .ng {
+  display: inline-block;
+  width: 28px;
+  text-align: center;
+  border: 2px solid var(--ink);
+  background: var(--mint);
+}
+.traitor-past summary .ng {
+  background: var(--coral);
+}
+.traitor-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.traitor-choices .btn {
+  min-height: 60px;
+}
+.traitor-numbers {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.traitor-cards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.traitor-cards .memory-card {
+  height: 72px;
+  font-size: 22px;
+}
+.traitor-touch {
+  grid-template-columns: repeat(5, 1fr);
+}
+.traitor-touch .numtouch-cell {
+  font-size: 22px;
+}
+.traitor-drawings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.traitor-drawings figure,
+.traitor-prev {
+  margin: 0;
+  text-align: center;
+}
+.traitor-drawings figure {
+  border: var(--border);
+  background: #fffdf6;
+}
+.traitor-drawings figure.bad {
+  background: var(--pink);
+}
+.traitor-drawings img,
+.traitor-prev img {
+  display: block;
+  width: 100%;
+}
+.traitor-drawings small {
+  display: block;
+  font-size: 12px;
+}
+.traitor-reveal {
+  background: var(--yellow);
+  text-align: center;
+}
+.traitor-reveal > strong {
+  display: block;
+}
+.traitor-score {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  text-align: center;
+}
+.traitor-score .won {
+  background: var(--mint);
+}
+.traitor-score strong {
+  display: block;
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 32px;
+}
+.traitor-score small {
+  font-size: 12px;
+}

@@ -13,6 +13,7 @@ import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QU
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
 import { GHOST_SECS, isSkType, SK_CHOICES, type SkType } from "../../shared/shinken";
+import { TRAITOR_MISSION_CHOICES } from "../../shared/traitor";
 import { HOI_ROUND_CHOICES } from "../../shared/hoi";
 import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
 import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, jankenRules, kujiRules, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
@@ -671,6 +672,13 @@ function GameCard(props: {
         />
       )}
       {open && game.id === "umigame" && <UmigameSetup state={props.state} send={props.send} />}
+      {open && game.id === "traitor" && (
+        <ChoiceSetup
+          label="ミッションの数" choices={TRAITOR_MISSION_CHOICES} initial={3} suffix="つ"
+          hint={RULES.traitor}
+          onStart={(missions) => props.send({ type: "selectGame", game: "traitor", config: { missions } })}
+        />
+      )}
       {open && game.id === "defuse" && <DefuseSetup state={props.state} send={props.send} />}
       {open && isSkType(game.id) && <SkSetup game={game.id} state={props.state} send={props.send} />}
       {open && game.id === "hoi" && (
