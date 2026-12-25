@@ -1,0 +1,29 @@
+/* ---------- 卓（上から見たテーブル。src/screens/Table.tsx） ---------- */
+.felt {
+  position: relative;
+  border: var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  background: #12705a;
+}
+.seat-name {
+  max-width: 100%;
+  padding: 1px 5px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: #fffdf6;
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.seat-name.now {
+  background: var(--yellow);
+}
+.seat-name small {
+  display: block;
+  font-size: 10px;
+}
+.whole-name {
+  display: inline-block;
+}
