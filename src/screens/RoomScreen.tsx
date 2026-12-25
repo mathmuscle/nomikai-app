@@ -23,6 +23,7 @@ import { TraitorPlay } from "./TraitorPlay";
 import { HoiPlay } from "./HoiPlay";
 import { BabaPlay, DoubtPlay, NanaPlay } from "./CardPlay";
 import { DaifugoPlay } from "./DaifugoPlay";
+import { MahjongPlay } from "./MahjongPlay";
 import { AtoPlay, DarumaPlay, MemoryPlay, StackPlay } from "./PartyPlay6";
 import { SlotPlay } from "./SlotPlay";
 import { LiarPlay, MashPlay, MatchPlay, RoulettePlay, TelPlay, YamanotePlay, YubiPlay } from "./PartyPlay3";
@@ -314,6 +315,9 @@ function RoomBody({ code, name, joined, inRoom, room, onName }: {
             break;
           case "daifugo":
             body = <DaifugoPlay {...props} />;
+            break;
+          case "mahjong":
+            body = <MahjongPlay {...props} />;
             break;
           default:
             body = <TimingPlay key={state.game?.startedAt ?? 0} {...props} />;

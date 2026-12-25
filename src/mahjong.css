@@ -1,0 +1,319 @@
+/* ---------- ミニ麻雀 ---------- */
+.page.mahjong {
+  gap: 12px;
+}
+.mj-info {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+}
+.mj-lucky {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mj-tile {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 6px 6px 4px 4px;
+  background: #fffdf6;
+  box-shadow:
+    inset 0 -5px 0 var(--mj),
+    2px 2px 0 var(--ink);
+  color: var(--mj);
+  line-height: 1;
+}
+button.mj-tile {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mj-tile b {
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 24px;
+}
+.mj-tile i {
+  font-style: normal;
+  font-size: 12px;
+}
+.mj-r {
+  --mj: #c81e3a;
+}
+.mj-b {
+  --mj: #1b5fc1;
+}
+.mj-g {
+  --mj: #0b7a4b;
+}
+.mj-tile.back {
+  --mj: var(--ink);
+  background: var(--coral);
+}
+.mj-tile.selected {
+  background: var(--yellow);
+  transform: translateY(-8px);
+}
+.mj-tile > small {
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  transform: translateX(-50%);
+  padding: 1px 3px;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: var(--mint);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.mj-star {
+  position: absolute;
+  top: -8px;
+  right: -7px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--yellow);
+  color: var(--ink);
+  font-style: normal;
+  font-size: 11px;
+}
+.mj-tile.small {
+  width: 25px;
+  height: 32px;
+  gap: 0;
+  border-width: 1.5px;
+  border-radius: 4px;
+  box-shadow: inset 0 -3px 0 var(--mj);
+}
+.mj-tile.small b {
+  font-size: 15px;
+}
+.mj-tile.small i {
+  font-size: 8px;
+}
+.mj-tile.small .mj-star {
+  top: -5px;
+  right: -5px;
+  width: 12px;
+  height: 12px;
+  font-size: 8px;
+}
+/* リーチ was declared with this one. */
+.mj-tile.side {
+  transform: rotate(-90deg);
+  margin: 0 5px;
+  background: var(--yellow);
+}
+.mj-table .mj-tile.hot {
+  background: var(--yellow);
+  outline: 3px solid var(--coral);
+}
+
+.mj-table {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: var(--border);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  background: #fffdf6;
+}
+.mj-table li {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 8px;
+  padding: 7px 8px;
+  min-height: 52px;
+}
+.mj-table li + li {
+  border-top: 2px dashed var(--ink);
+}
+.mj-table li.now {
+  background: #ffefc4;
+}
+.mj-who {
+  font-size: 12px;
+  line-height: 1.35;
+}
+.mj-who strong {
+  display: block;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.mj-who strong span {
+  display: inline-block;
+}
+.mj-who .up {
+  color: #0b7a4b;
+}
+.mj-who .down {
+  color: #c2261b;
+}
+.mj-badge {
+  display: inline-block;
+  margin: 0 0 0 4px;
+  padding: 0 5px;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: var(--mint);
+  font-weight: 800;
+}
+.mj-badge.hot {
+  background: var(--coral);
+}
+.mj-discards {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 4px;
+}
+.mj-discards .hint {
+  margin: 0;
+}
+
+/* Stays in reach at the bottom however long the discards get. */
+.mj-mine {
+  position: sticky;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  z-index: 5;
+  display: grid;
+  gap: 12px;
+  padding: 16px 10px 14px;
+}
+.mj-mine .sticker-title {
+  justify-self: start;
+  margin: -30px 0 0;
+}
+.mj-hand {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) 6px minmax(0, 1fr);
+  gap: 5px;
+  padding: 8px 0 6px;
+}
+.mj-hand .mj-tile {
+  width: 100%;
+  height: 66px;
+}
+/* The drawn tile stands apart from the five in hand. */
+.mj-hand > :nth-child(6) {
+  grid-column: 7;
+}
+.mj-waits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 7px 9px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper-dark);
+  font-size: 13px;
+}
+.mj-waits strong {
+  width: 100%;
+}
+.mj-waits > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.mj-waits small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.mj-mine .btn.big {
+  min-height: 56px;
+  padding: 8px;
+  font-size: 18px;
+}
+.mj-win {
+  animation: mj-glow 0.7s ease-in-out infinite alternate;
+}
+@keyframes mj-glow {
+  from {
+    background: var(--coral);
+  }
+  to {
+    background: var(--yellow);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mj-win {
+    animation: none;
+    background: var(--yellow);
+  }
+}
+
+.mj-won p {
+  margin: 10px 0 0;
+}
+.mj-sets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.mj-sets > div {
+  display: flex;
+  gap: 4px;
+}
+.mj-sets .mj-tile {
+  width: 42px;
+}
+.mj-points {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.mj-points li {
+  display: flex;
+  justify-content: space-between;
+}
+.mj-points .total {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 2px solid var(--ink);
+  font-size: 18px;
+}
+/* Short phones: smaller rows and tiles, so the table and the hand fit together. */
+@media (max-height: 700px) {
+  .page.mahjong {
+    gap: 9px;
+  }
+  .mahjong .turn-banner {
+    padding: 5px;
+    font-size: 17px;
+  }
+  .mj-table li {
+    padding: 4px 8px;
+    min-height: 42px;
+  }
+  .mj-mine {
+    gap: 8px;
+    padding: 14px 10px 10px;
+  }
+  .mj-hand {
+    padding: 4px 0 6px;
+  }
+  .mj-hand .mj-tile {
+    height: 54px;
+  }
+  .mj-mine .btn.big {
+    min-height: 48px;
+  }
+}

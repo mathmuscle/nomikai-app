@@ -20,7 +20,7 @@ export interface PlayerStats {
   games?: Partial<Record<GameType, number>>;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "metsu" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | SkType;
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "metsu" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | SkType;
 
 export type Mode = "solo" | "team";
 
@@ -806,6 +806,61 @@ export interface DoubtLog {
   took: number;
 }
 
+export interface MahjongConfig {
+  /** How often the 親 goes round everyone, or 0 for a single round. */
+  laps: 0 | 1 | 2;
+  /** リーチ can be declared. */
+  riichi: boolean;
+  /** Nobody can win on a tile like one they threw away themselves, so those are safe to throw. */
+  safe: boolean;
+}
+export interface MahjongDiscard {
+  tile: string;
+  /** リーチ was declared with this one. */
+  riichi?: boolean;
+}
+export interface MahjongHand {
+  /** One person, or the two or three who share this hand. */
+  members: string[];
+  /** The five tiles in hand. Tiles are "r1"〜"g9" (red, blue, green), "" when hidden from this phone. */
+  tiles: string[];
+  discards: MahjongDiscard[];
+  riichi: boolean;
+  score: number;
+}
+export interface MahjongWin {
+  hand: number;
+  /** The tile that completed it. */
+  tile: string;
+  sets: [string[], string[]];
+  bonuses: { name: string; points: number }[];
+  /** From each other hand: the points for winning, the bonuses, and the 親's extra. */
+  points: number;
+  /** Won as the 親, with its extra points. */
+  dealer: boolean;
+}
+/** ミニ麻雀. Hands are named by their place in `hands`, which is the turn order. */
+export interface MahjongState {
+  config: MahjongConfig;
+  hands: MahjongHand[];
+  round: number;
+  turn: number;
+  /** auto: a リーチ hand's tile is about to be thrown away. claim: someone can win on the last discard. */
+  stage: "turn" | "auto" | "claim" | "end";
+  drawn: string | null;
+  wall: string[];
+  /** This round's ラッキー牌. */
+  lucky: string;
+  /** The hands that can win on the last discard: null until they answer. */
+  claims: Record<number, boolean | null>;
+  /** When this stage runs out of time; 0 once the round is over. */
+  endsAt: number;
+  /** Goes up with every step. */
+  seq: number;
+  /** How the round ended. No wins when the tiles ran out. */
+  end: { wins: MahjongWin[]; from: number | null; delta: number[] } | null;
+}
+
 // ---- 大富豪 ----
 /** Local rules, each on or off for one game. */
 export interface DaifugoRules {
@@ -1134,6 +1189,7 @@ export interface Game {
   /** The seven 真剣遊戯 games (shinken.ts). */
   sk?: SkState | null;
   traitor?: TraitorState | null;
+  mahjong?: MahjongState | null;
   /** Resolved target seconds once the game starts. */
   targetSec: number | null;
   participants: string[];
@@ -1206,7 +1262,8 @@ export type GameSpec =
   | { game: "daifugo"; config: Partial<DaifugoRules> }
   | { game: "umigame"; config: UmigameConfig }
   | { game: SkType; config: SkConfig }
-  | { game: "traitor"; config: TraitorConfig };
+  | { game: "traitor"; config: TraitorConfig }
+  | { game: "mahjong"; config: MahjongConfig };
 
 export interface RoomSettings {
   /** When true, a loser may choose to drink instead of the penalty. */
@@ -1403,6 +1460,13 @@ export type ClientMessage =
   /** Another mission instead of the one about to start. */
   | { type: "traitorSwap" }
   | { type: "traitorAct"; step: number; act: TraitorAct }
+  /** ミニ麻雀. `seq` is the step the phone was showing, so a press that crosses with a teammate's is ignored. */
+  | { type: "mahjongDiscard"; seq: number; tile: string; riichi: boolean }
+  /** Wins on the tile just drawn. */
+  | { type: "mahjongWin"; seq: number }
+  /** Wins on someone else's discard, or lets it go. */
+  | { type: "mahjongClaim"; seq: number; take: boolean }
+  | { type: "mahjongNext" }
   | { type: "bananaResult"; losers: string[] }
   /** Marks (or unmarks) someone who talked. */
   | { type: "pittariTalk"; target: string }

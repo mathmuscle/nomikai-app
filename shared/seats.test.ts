@@ -129,6 +129,7 @@ describe("部屋での席替え", () => {
     [{ game: "doubt", config: {} }, (g) => g.doubt!.order],
     [{ game: "traitor", config: { missions: 3 } }, (g) => g.traitor!.order],
     [{ game: "daifugo", config: {} }, (g) => g.daifugo!.order],
+    [{ game: "mahjong", config: { laps: 1, riichi: true, safe: true } }, (g) => g.mahjong!.hands.flatMap((h) => h.members)],
   ];
 
   it.each(games.map(([spec, order]) => [spec.game, spec, order] as const))("%s は席の時計回りで回る", (_name, spec, order) => {

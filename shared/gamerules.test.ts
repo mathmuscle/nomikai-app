@@ -31,6 +31,7 @@ describe("ゲーム中のルール", () => {
     { game: "stack", config: { mode: "solo" } },
     { game: "umigame", config: { length: "full" } },
     { game: "daifugo", config: { revolution: true, eight: true } },
+    { game: "mahjong", config: { laps: 0, riichi: false, safe: true } },
   ];
   it.each(specs.map((s) => [s.game, s] as const))("%s: 準備OKの画面と同じルールが、参加者にも見学者にも出る", (_game, spec) => {
     for (const viewer of ["b", "d"]) {
