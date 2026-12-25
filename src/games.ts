@@ -138,19 +138,58 @@ export const GAMES: GameInfo[] = [
   { id: "roulette", name: "ルーレット指名", description: "5秒のカウントダウンで、次に話す人や乾杯の音頭をとる人を決める", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["talk", "hype"], available: true },
 ];
 
+/** Whether this many players is within the recommended range. */
+export function fitsBest(id: string, players: number): boolean {
+  const [lo, hi] = bestOf(id);
+  return players >= lo && players <= hi;
+}
+
 /**
- * Games that can be played within the chosen time with this many players (and of the chosen type), best match first:
- * games whose recommended range includes this many players, then games whose length fits the time chosen.
+ * Games that can be played with this many players (within the chosen time and of the chosen type, when given), best match
+ * first: games whose recommended range includes this many players, then games whose length fits the time chosen.
  */
-export function recommend(duration: Duration, players: number, kind: Kind | null): GameInfo[] {
-  return GAMES.filter((g) => g.available && g.minMinutes <= duration && players >= g.minPlayers && players <= maxPlayersOf(g.id))
+export function recommend(duration: Duration | null, players: number, kind: Kind | null): GameInfo[] {
+  return GAMES.filter((g) => g.available && players >= g.minPlayers && players <= maxPlayersOf(g.id))
+    .filter((g) => duration === null || g.minMinutes <= duration)
     .filter((g) => !kind || kindOf(g.id) === kind)
     .map((g) => {
-      const [lo, hi] = bestOf(g.id);
-      const best = players >= lo && players <= hi ? 10 : 0;
-      const fits = duration <= g.maxMinutes ? 3 : 0;
+      const best = fitsBest(g.id, players) ? 10 : 0;
+      const fits = duration !== null && duration <= g.maxMinutes ? 3 : 0;
       return { g, score: best + fits };
     })
     .sort((a, b) => b.score - a.score)
     .map((x) => x.g);
+}
+
+/** The same text always gives the same number, so every phone shuffles alike. */
+function hash(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+export const SUGGEST_COUNT = 3;
+
+/**
+ * すすめる順: games that suit this many players, the least played by this group first, shuffled by `seed`.
+ * Each set of three has different types as far as possible.
+ */
+export function suggest(players: number, seed: string, playedBy: (id: string) => number, exclude?: string): GameInfo[][] {
+  const rest = recommend(null, players, null)
+    .filter((g) => g.id !== exclude)
+    .map((g) => ({ g, best: fitsBest(g.id, players) ? 0 : 1, played: playedBy(g.id), mix: hash(`${seed}:${g.id}`) }))
+    .sort((a, b) => a.best - b.best || a.played - b.played || a.mix - b.mix)
+    .map((x) => x.g);
+  const sets: GameInfo[][] = [];
+  while (rest.length) {
+    const set: GameInfo[] = [];
+    while (set.length < SUGGEST_COUNT && rest.length) {
+      const other = rest.findIndex((g) => !set.some((x) => kindOf(x.id) === kindOf(g.id)));
+      set.push(...rest.splice(Math.max(other, 0), 1));
+    }
+    sets.push(set);
+  }
+  return sets;
 }
