@@ -65,13 +65,15 @@ function TagButton({ tag, onTag }: { tag: Tag; onTag: (query: string) => void })
   );
 }
 
-/** The tags of one game. Tapping one lists the games that share it. */
+/** The tags of one game, hidden until asked for. Tapping one lists the games that share it. */
 export function GameTags({ game, onTag }: { game: GameInfo; onTag: (query: string) => void }) {
+  const [open, setOpen] = useState(false);
   return (
     <div className="hashtags of-game">
-      {tagsOf(game).map((t) => (
-        <TagButton key={t} tag={t} onTag={onTag} />
-      ))}
+      <button type="button" className="tags-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "タグを隠す" : "#タグを見る"}
+      </button>
+      {open && tagsOf(game).map((t) => <TagButton key={t} tag={t} onTag={onTag} />)}
     </div>
   );
 }

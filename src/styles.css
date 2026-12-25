@@ -4895,6 +4895,18 @@ button.ng-row.pick {
   font-weight: 800;
   cursor: pointer;
 }
+.tags-toggle {
+  min-height: 36px;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 .hashtag:active {
   transform: translate(2px, 2px);
   box-shadow: none;
