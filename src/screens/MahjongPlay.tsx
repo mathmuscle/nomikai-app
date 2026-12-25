@@ -139,11 +139,13 @@ export function MahjongPlay(props: RoomProps) {
   return (
     <main className="page mahjong">
       <Board state={state} m={m} mine={mine} />
-      <div className={`mj-status ${myTurn || claiming ? "mine" : ""}`} role="status">
-        <span>{status}</span>
-        {(claiming || m.stage === "turn") && <b className={left <= 5 ? "hurry" : ""}>{left}</b>}
+      <div className="mj-near">
+        <div className={`mj-status ${myTurn || claiming ? "mine" : ""}`} role="status">
+          <span>{status}</span>
+          {(claiming || m.stage === "turn") && <b className={left <= 5 ? "hurry" : ""}>{left}</b>}
+        </div>
+        {mine < 0 ? <Watching /> : <MyHand key={`${m.round}`} state={state} me={me} send={send} m={m} mine={mine} thrown={claiming ? thrown : null} />}
       </div>
-      {mine < 0 ? <Watching /> : <MyHand key={`${m.round}`} state={state} me={me} send={send} m={m} mine={mine} thrown={claiming ? thrown : null} />}
       <Bonuses m={m} />
     </main>
   );
