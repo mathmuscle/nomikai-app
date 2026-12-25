@@ -1,8 +1,9 @@
 // Rules text, shown both in a game's settings and on the 準備OK screen before it starts.
-import type { DefuseConfig, GameSpec, JankenConfig, Mode, StackConfig, UmigameConfig } from "../shared/types";
+import type { DaifugoRules, DefuseConfig, GameSpec, JankenConfig, Mode, StackConfig, UmigameConfig } from "../shared/types";
+import { DAIFUGO_RULE_KEYS } from "../shared/daifugo";
 import { eggCards, turtlesEach } from "../shared/umigame";
 
-type FixedRules = Exclude<GameSpec["game"], "timing" | "shiritori" | "kuji" | "pittari" | "janken" | "stack" | "umigame" | "defuse">;
+type FixedRules = Exclude<GameSpec["game"], "timing" | "shiritori" | "kuji" | "pittari" | "janken" | "stack" | "umigame" | "defuse" | "daifugo">;
 
 /** Rules that don't depend on the settings. */
 export const RULES: Record<FixedRules, string> = {
@@ -43,7 +44,6 @@ export const RULES: Record<FixedRules, string> = {
   baba: "手札は自分のスマホにだけ表示。順番に前の人の手札から1枚引き、引いたあとは次の人に引かれます。引く人が狙っているカードは相手にも見え、手札はカードを狙われている間以外なら並べ替えOK。同じ数字の2枚は自動で捨てます。あがった人は全員の手札を見られます。最初にあがった人の勝ち、最後にジョーカーを持っていた人の負け。（3〜8人）",
   nana: "7は最初から場に並びます。場のカードのとなりの数字を順番に出していき、パスは3回まで。最初にあがった人の勝ち、最後まで手札が残った人の負け。（3〜8人）",
   doubt: "手札は1人7枚（8人なら6枚）で、残りのカードは使いません。A→2→…→Kの順に1〜4枚を裏向きで出します。ウソをついてもOK。誰かが出したあと6秒間だけ「ダウト！」と言えます。ウソなら出した人、本当ならダウトした人が場の山を全部引き取り、次の人が次の数字から続けます。全員が「スルー」を押せばすぐ次へ進みます。先に手札がなくなった人の勝ち。決まった周数（3人なら8周、4人なら8周、5人なら6周、6人なら5周、7〜8人なら4周）で終わりのときは、一番少ない人の勝ち。一番多く残った人の負け。（3〜8人）",
-  daifugo: "ローカルルールなしの基本ルール。3が一番弱く2が一番強い。場と同じ枚数でより強いカードを出し、全員パスで場が流れます。最初にあがった人の勝ち（大富豪）、最後の人の負け（大貧民）。（3〜6人）",
   slot: "自分のスマホでスロットを3回まわし、リールを1つずつ止めます。合計点が一番高い人の勝ち、一番低い人の負け。",
   daruma: "画面が緑の間だけ長押しで前に進み、赤になったらすぐ指を離す。赤で触っていたらスタートに戻されます。一番早くゴールした人の勝ち、一番遅れた人の負け。",
   ato: "手の絵と「勝て！」などの指示が出るので、正しい手を早押し。一番早い正解は2点、ほかの正解は1点、まちがいは−1点。",
@@ -107,6 +107,47 @@ export function jankenRules(rule: JankenConfig["rule"]): string {
   return how + "3種類の手が出たり全員同じ手だったりしたらあいこで、やり直しです。";
 }
 
+const DAIFUGO_BASE =
+  "ダイヤの3を持っている人から始めます。3が一番弱く2が一番強い。同じ数字ならまとめて出せて、場にカードがあれば同じ枚数でより強いカードを出します。" +
+  "パスしても、誰かが出せばまた参加できます。ほかの全員がパスしたら場が流れ、最後に出した人から再開。最初にあがった人の勝ち（大富豪）、最後の人の負け（大貧民）。";
+
+/** Local rules for 大富豪: `text` is one sentence, shown next to the switch and in the rules. */
+export const DAIFUGO_RULES: Record<keyof DaifugoRules, { name: string; text: string }> = {
+  revolution: { name: "革命", text: "同じ数字を4枚以上出すと、強さがずっと逆になる" },
+  eight: { name: "8切り", text: "8を出すと場が流れて、続けて出せる" },
+  jback: { name: "Jバック", text: "Jを出すと、場が流れるまで強さが逆になる" },
+  skip5: { name: "5スキップ", text: "5を出した枚数だけ、次の人を飛ばす" },
+  give7: { name: "7渡し", text: "7を出した枚数まで、次の人に手札を渡せる" },
+  drop10: { name: "10捨て", text: "10を出した枚数まで、手札を捨てられる" },
+  bombQ: { name: "Qボンバー", text: "Qを出した枚数まで数字を指定し、全員がその数字を捨てる" },
+  joker: { name: "ジョーカー", text: "1枚入る。1枚で出すと最強、ほかのカードの代わりにもなる" },
+  spade3: { name: "スペ3返し", text: "1枚で出たジョーカーに♠3で勝てて、場が流れる" },
+  stairs: { name: "階段", text: "同じマークで3枚以上続いた数字をまとめて出せる" },
+  lock: { name: "しばり", text: "同じマークが続くと、場が流れるまでそのマークしか出せない" },
+  foul: { name: "反則あがり", text: "2（革命中は3）・ジョーカー・8切りの8であがると大貧民" },
+  fall: { name: "都落ち", text: "前回の大富豪は、ほかの人が先にあがると大貧民になる" },
+  swap: { name: "カード交換", text: "2回目から、大貧民の強い2枚と大富豪の弱い2枚を自動で交換（4人以上なら貧民と富豪も1枚）" },
+  timer: { name: "制限時間", text: "1回30秒。時間切れは自動でパス" },
+};
+
+export const DAIFUGO_RULE_GROUPS: { label: string; keys: (keyof DaifugoRules)[] }[] = [
+  { label: "カードの効果", keys: ["revolution", "eight", "jback", "skip5", "give7", "drop10", "bombQ"] },
+  { label: "ジョーカー", keys: ["joker", "spade3"] },
+  { label: "出し方", keys: ["stairs", "lock"] },
+  { label: "あがり方・次のゲーム", keys: ["foul", "fall", "swap"] },
+  { label: "時間", keys: ["timer"] },
+];
+
+export function daifugoRulesOn(rules: Partial<DaifugoRules> | undefined): (keyof DaifugoRules)[] {
+  return DAIFUGO_RULE_KEYS.filter((k) => rules?.[k]);
+}
+
+function daifugoText(rules: Partial<DaifugoRules>): string {
+  const on = daifugoRulesOn(rules);
+  // Each rule stays one line, so the 。 inside its text becomes a comma.
+  return DAIFUGO_BASE + (on.length === 0 ? "ローカルルールはなしです。" : on.map((k) => `【${DAIFUGO_RULES[k].name}】${DAIFUGO_RULES[k].text.replace(/。/g, "、")}。`).join(""));
+}
+
 export const UMIGAME_LENGTHS: Record<UmigameConfig["length"], { name: string; time: string }> = {
   short: { name: "短縮版", time: "約5〜10分" },
   full: { name: "通常版", time: "約20分" },
@@ -152,6 +193,8 @@ function rulesText(spec: GameSpec, players: number): string {
       return jankenRules(spec.config.rule);
     case "umigame":
       return umigameRules(spec.config.length, players);
+    case "daifugo":
+      return daifugoText(spec.config);
     case "gesture":
     case "quiz":
     case "match":
@@ -203,6 +246,8 @@ export function listRules(id: string): RuleSection[] {
       ];
     case "kuji":
       return [section(null, kujiRules(1, 1))];
+    case "daifugo":
+      return [section("基本", DAIFUGO_BASE), ...DAIFUGO_RULE_GROUPS.map(({ label, keys }) => ({ label: `選べるルール（${label}）`, lines: keys.map((k) => `${DAIFUGO_RULES[k].name}：${DAIFUGO_RULES[k].text}`) }))];
     case "umigame":
       return [section(null, umigameRules("short"))];
     case "gesture":

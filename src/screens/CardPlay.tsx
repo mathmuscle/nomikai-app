@@ -1,4 +1,4 @@
-// Play and result screens for ババ抜き, 七並べ, ダウト and 大富豪.
+// Play and result screens for ババ抜き, 七並べ and ダウト (大富豪 is in DaifugoPlay.tsx).
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { BabaState, DoubtLog, DoubtState } from "../../shared/types";
@@ -12,10 +12,6 @@ import {
   babaLocked,
   babaSceneMs,
   babaTarget,
-  canPlayDaifugo,
-  daifugoActive,
-  daifugoRanking,
-  daifugoTitle,
   DOUBT_OPEN_MS,
   DOUBT_SCENE_MS,
   DOUBT_WINDOW_MS,
@@ -29,7 +25,6 @@ import {
   rankLabel,
   rankOf,
   sortHand,
-  strength,
   SUIT_MARK,
   suitOf,
   SUITS,
@@ -58,7 +53,7 @@ export function Card({ c, onClick, selected, dim, small }: { c: string; onClick?
   );
 }
 
-function Others({ state, hands, turn, note }: { state: RoomProps["state"]; hands: Record<string, string[]>; turn: string; note?: (id: string) => string }) {
+export function Others({ state, hands, turn, note }: { state: RoomProps["state"]; hands: Record<string, string[]>; turn: string; note?: (id: string) => string }) {
   return (
     <div className="card-others">
       {Object.keys(hands).map((id) => (
@@ -70,7 +65,7 @@ function Others({ state, hands, turn, note }: { state: RoomProps["state"]; hands
   );
 }
 
-function Ranking({ state, me, order, label }: { state: RoomProps["state"]; me: string; order: string[]; label: (place: number) => string }) {
+export function Ranking({ state, me, order, label }: { state: RoomProps["state"]; me: string; order: string[]; label: (place: number) => string }) {
   const r = state.game!.result!;
   return (
     <ul className="ranking">
@@ -702,75 +697,4 @@ export function DoubtResult(props: RoomProps) {
   const d = props.state.game!.doubt!;
   const order = [...props.state.game!.participants].sort((a, b) => (d.hands[a]?.length ?? 0) - (d.hands[b]?.length ?? 0));
   return <Ranking state={props.state} me={props.me} order={order} label={(i) => (order[i] === d.winner ? "手札がなくなった！" : `残り${d.hands[order[i]]?.length ?? 0}枚`)} />;
-}
-
-// ---------------- 大富豪 ----------------
-
-export function DaifugoPlay({ state, me, send }: RoomProps) {
-  const g = state.game!;
-  const f = g.daifugo!;
-  const mine = f.turn === me;
-  const hand = sortHand(f.hands[me] ?? [], strength);
-  const [sel, setSel] = useState<string[]>([]);
-  const total = g.participants.length;
-  const fieldKey = f.field ? f.field.cards.join() : "";
-  useEffect(() => setSel([]), [f.turn, fieldKey]);
-  useEffect(() => {
-    if (f.last?.cards) playTap();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fieldKey]);
-  const toggle = (c: string) => setSel((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
-  const ok = canPlayDaifugo(f, sel);
-
-  return (
-    <main className="page daifugo">
-      <div className={`turn-banner ${mine ? "mine" : ""}`}>{mine ? "あなたの番！" : `${nameOf(state, f.turn)} さんの番`}</div>
-      <div className="card doubt-pile">
-        <span className="mash-label">{f.field ? `場：${nameOf(state, f.field.by)} さん` : "場は空（好きなカードから出せる）"}</span>
-        {f.field && (
-          <div className="hand">
-            {f.field.cards.map((c) => (
-              <Card key={c} c={c} />
-            ))}
-          </div>
-        )}
-        {f.passed.length > 0 && <small className="hint">パス：{f.passed.map((id) => nameOf(state, id)).join("、")}</small>}
-      </div>
-      {g.participants.includes(me) ? (
-        <section className="card">
-          <span className="sticker-title tilt">あなたの手札（{hand.length}枚）</span>
-          {f.finished.includes(me) ? (
-            <p className="summary">あがり！（{daifugoTitle(f.finished.indexOf(me), total)}）</p>
-          ) : (
-            <div className="hand">
-              {hand.map((c) => (
-                <Card key={c} c={c} selected={sel.includes(c)} onClick={mine ? () => toggle(c) : undefined} />
-              ))}
-            </div>
-          )}
-          {mine && (
-            <div className="hilo-buttons">
-              <button className="btn big" disabled={!f.field} onClick={() => send({ type: "daifugoPass" })}>
-                パス
-              </button>
-              <button className="btn primary big" disabled={!ok} onClick={() => send({ type: "daifugoPlay", cards: sel })}>
-                出す
-              </button>
-            </div>
-          )}
-        </section>
-      ) : (
-        <Watching />
-      )}
-      <Others state={state} hands={Object.fromEntries(daifugoActive(f).map((id) => [id, f.hands[id]]))} turn={f.turn} />
-      <p className="hint">強さは 3＜4＜…＜K＜A＜2。場と同じ枚数で、より強い数字を出せます（同じ数字なら2〜4枚まとめて出せる）。全員パスで場が流れます。最初にあがった人が大富豪、最後まで残った人が大貧民。</p>
-      {f.finished.length > 0 && <p className="hint">あがり：{f.finished.map((id, i) => `${nameOf(state, id)}（${daifugoTitle(i, total)}）`).join("、")}</p>}
-    </main>
-  );
-}
-
-export function DaifugoResult(props: RoomProps) {
-  const f = props.state.game!.daifugo!;
-  const order = daifugoRanking(f);
-  return <Ranking state={props.state} me={props.me} order={order} label={(i) => daifugoTitle(i, order.length)} />;
 }

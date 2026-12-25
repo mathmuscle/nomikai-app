@@ -134,7 +134,7 @@ export const GAMES: GameInfo[] = [
   { id: "baba", name: "ババ抜き", description: "自分の手札はスマホに。前の人から1枚引いて、最後にジョーカーを持っていた人の負け", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["hype", "talk"], available: true },
   { id: "nana", name: "七並べ", description: "場の7から順番にカードを並べる。パスは3回まで", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["brain"], available: true },
   { id: "doubt", name: "ダウト", description: "1から順に裏向きで出す。ウソもOK、怪しいと思ったら「ダウト！」", minMinutes: 3, maxMinutes: 7, minPlayers: 3, team: false, moods: ["brain", "hype"], available: true },
-  { id: "daifugo", name: "大富豪", description: "ローカルルールなしの基本ルール。あがり順で大富豪から大貧民まで", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["brain"], available: true },
+  { id: "daifugo", name: "大富豪", description: "革命や8切りなど、使うルールをゲームごとに選べる。あがり順で大富豪から大貧民まで", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["brain"], available: true },
   { id: "roulette", name: "ルーレット指名", description: "5秒のカウントダウンで、次に話す人や乾杯の音頭をとる人を決める", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["talk", "hype"], available: true },
 ];
 

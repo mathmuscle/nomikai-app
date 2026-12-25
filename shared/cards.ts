@@ -1,7 +1,7 @@
-// Card games: ババ抜き, 七並べ, ダウト and 大富豪. Cards are "S1"〜"C13" (suit + rank) and "JK".
+// Card games: ババ抜き, 七並べ and ダウト (大富豪 is in daifugo.ts). Cards are "S1"〜"C13" (suit + rank) and "JK".
 // Each phone sees only its own hand; publicView blanks the rest.
 
-import type { BabaState, DaifugoState, DoubtLog, DoubtState, NanaState } from "./types";
+import type { BabaState, DoubtLog, DoubtState, NanaState } from "./types";
 import { shuffle } from "./party7";
 
 type Rand = () => number;
@@ -34,12 +34,12 @@ export function deal(deck: string[], players: string[]): Record<string, string[]
   return hands;
 }
 
-/** Sorts a hand by rank then suit, for showing. Daifugo strength order when `strong` is given. */
+/** Sorts a hand by rank then suit, for showing. 大富豪 passes its own strength order. */
 export function sortHand(hand: string[], strength: (c: string) => number = rankOf): string[] {
   return [...hand].sort((a, b) => strength(a) - strength(b) || SUITS.indexOf(suitOf(a) as never) - SUITS.indexOf(suitOf(b) as never));
 }
 
-function nextActive(order: string[], from: string, out: string[]): string {
+export function nextActive(order: string[], from: string, out: string[]): string {
   const i = order.indexOf(from);
   for (let k = 1; k <= order.length; k++) {
     const id = order[(i + k) % order.length];
@@ -271,78 +271,4 @@ export function callDoubt(d: DoubtState, doubter: string, now: number) {
   d.pile = [];
   d.play = null;
   advanceDoubt(d, p.id);
-}
-
-// ---------------- 大富豪 ----------------
-
-export const DAIFUGO_MIN = 3;
-export const DAIFUGO_MAX = 6;
-
-/** 3 is weakest, then 4 … K, A, and 2 is strongest. */
-export function strength(c: string): number {
-  return (rankOf(c) + 10) % 13;
-}
-
-export function startDaifugo(players: string[], rand: Rand): DaifugoState {
-  const order = shuffle(players, rand);
-  const hands = deal(shuffle(fullDeck(), rand), order);
-  const first = order.find((id) => hands[id].includes("D3")) ?? order[0];
-  return { order, hands, turn: first, field: null, passed: [], finished: [], last: null };
-}
-
-export function daifugoActive(f: DaifugoState): string[] {
-  return f.order.filter((id) => !f.finished.includes(id));
-}
-
-export function canPlayDaifugo(f: DaifugoState, cards: string[]): boolean {
-  if (cards.length === 0 || cards.length > 4) return false;
-  if (!cards.every((c) => rankOf(c) === rankOf(cards[0]))) return false;
-  if (!f.field) return true;
-  return cards.length === f.field.cards.length && strength(cards[0]) > strength(f.field.cards[0]);
-}
-
-export function playDaifugo(f: DaifugoState, id: string, cards: string[]) {
-  f.hands[id] = f.hands[id].filter((c) => !cards.includes(c));
-  f.field = { cards, by: id };
-  f.passed = [];
-  f.last = { id, cards };
-  if (f.hands[id].length === 0) f.finished.push(id);
-  advanceDaifugo(f, id);
-}
-
-export function passDaifugo(f: DaifugoState, id: string) {
-  f.passed.push(id);
-  f.last = { id, cards: null };
-  advanceDaifugo(f, id);
-}
-
-/** Next player; if everyone else has passed on the field, it clears and its owner (or the next one) leads. */
-function advanceDaifugo(f: DaifugoState, from: string) {
-  const active = daifugoActive(f);
-  if (active.length <= 1) return;
-  if (f.field) {
-    const waiting = active.filter((id) => id !== f.field!.by && !f.passed.includes(id));
-    if (waiting.length === 0) {
-      const owner = f.field.by;
-      f.field = null;
-      f.passed = [];
-      f.turn = active.includes(owner) ? owner : nextActive(f.order, owner, f.finished);
-      return;
-    }
-  }
-  let next = nextActive(f.order, from, f.finished);
-  while (f.passed.includes(next) && next !== from) next = nextActive(f.order, next, f.finished);
-  f.turn = next;
-}
-
-export function daifugoRanking(f: DaifugoState): string[] {
-  return [...f.finished, ...daifugoActive(f)];
-}
-
-export function daifugoTitle(place: number, total: number): string {
-  if (place === 0) return "大富豪";
-  if (place === total - 1) return "大貧民";
-  if (place === 1 && total >= 4) return "富豪";
-  if (place === total - 2 && total >= 4) return "貧民";
-  return "平民";
 }

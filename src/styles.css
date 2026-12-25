@@ -4547,3 +4547,76 @@ button.ng-row.pick {
   transform: translate(3px, 3px);
   box-shadow: none;
 }
+
+/* ---------- 大富豪 ---------- */
+.rule-switch small {
+  display: block;
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--muted);
+}
+.daifugo-left {
+  margin-left: 10px;
+  font-size: 0.75em;
+}
+.daifugo-left.hurry {
+  background: var(--yellow);
+  color: var(--ink);
+  padding: 0 6px;
+}
+.daifugo-now {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.daifugo-now span {
+  border: 2px solid var(--ink);
+  padding: 2px 10px;
+  font-weight: 800;
+  background: #fffdf6;
+}
+.daifugo-now .hot {
+  background: var(--coral);
+}
+.daifugo-before {
+  margin: 0;
+}
+.daifugo-notes,
+.daifugo-step {
+  font-family: var(--head);
+  font-weight: 400;
+  text-align: center;
+}
+.daifugo-step {
+  margin: 8px 0 0;
+}
+.daifugo-swap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.daifugo-ranks {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin: 8px 0;
+}
+.daifugo-ranks .btn {
+  padding: 8px 0;
+}
+.daifugo-foul {
+  margin: 0 0 8px;
+  color: #d62839;
+  font-weight: 800;
+  text-align: center;
+}
+.daifugo-rules {
+  font-size: 14px;
+}
+.daifugo-rules summary {
+  font-weight: 800;
+  cursor: pointer;
+}
