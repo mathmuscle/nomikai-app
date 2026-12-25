@@ -20,6 +20,7 @@ import {
   numOf,
   roundsOf,
   stageMs,
+  STICK_POINTS,
   tileName,
   waitsOf,
   worth,
@@ -214,7 +215,7 @@ function Board({ state, m, mine }: { state: RoomProps["state"]; m: MahjongState;
       <div className="mj-center">
         {seats.map(({ side, i }) => (
           <div key={i} className={`mj-score ${side} ${i === m.turn ? "now" : ""} ${m.hands[i].riichi ? "riichi" : ""}`}>
-            {m.hands[i].riichi && <span className="mj-stick" role="img" aria-label="リーチ" />}
+            {m.hands[i].paid && <span className="mj-stick" role="img" aria-label="リーチ" />}
             {i === dealerOf(m) && <em>親</em>}
             <b>{m.hands[i].score}</b>
           </div>
@@ -224,6 +225,11 @@ function Board({ state, m, mine }: { state: RoomProps["state"]; m: MahjongState;
             {m.round + 1}/{roundsOf(m)}回目
           </strong>
           <span>残り{m.wall.length}</span>
+          {m.sticks > 0 && (
+            <span className="mj-pot" role="img" aria-label={`リーチ棒${m.sticks}本`}>
+              <i className="mj-stick" />×{m.sticks}
+            </span>
+          )}
           <span className="mj-lucky">
             <Tile t={m.lucky} small />
             <small>ラッキー</small>
@@ -329,6 +335,7 @@ function MyHand({ state, send, m, mine, thrown }: RoomProps & { m: MahjongState;
           {riichiOk && (
             <button className="btn big primary" onClick={() => throwAway(true)}>
               リーチ！
+              <small>棒{STICK_POINTS}点を出す</small>
             </button>
           )}
         </div>
@@ -372,7 +379,7 @@ function RoundEnd({ state, me, send }: RoomProps) {
   return (
     <main className="page mahjong">
       <h2 className="page-title tilt-banner">{wins.length === 0 ? "引き分け" : from === null ? "ツモ！" : "ロン！"}</h2>
-      {wins.length === 0 && <p className="summary">牌がなくなりました。点は動きません</p>}
+      {wins.length === 0 && <p className="summary">牌がなくなりました{m.sticks > 0 && (last ? "。リーチ棒は誰ももらえません" : `。リーチ棒${m.sticks}本は次の回へ`)}</p>}
       {wins.map((w) => (
         <section key={w.hand} className="card mj-won">
           <span className="sticker-title tilt">{handName(state, m.hands[w.hand])}</span>
@@ -404,6 +411,11 @@ function RoundEnd({ state, me, send }: RoomProps) {
               {w.points}点 × {m.hands.length - 1}
               {m.hands.some((h) => h.members.length > 1) ? "組分" : "人分"} <b>+{w.points * (m.hands.length - 1)}点</b>
             </li>
+            {w.sticks > 0 && (
+              <li>
+                リーチ棒{w.sticks / STICK_POINTS}本 <b>+{w.sticks}点</b>
+              </li>
+            )}
           </ul>
         </section>
       ))}

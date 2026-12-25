@@ -353,6 +353,15 @@ button.mj-tile {
   font-size: 11px;
   line-height: 1.35;
 }
+.mj-pot {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.mj-pot .mj-stick {
+  position: static;
+  width: 24px;
+}
 .mj-lucky {
   display: flex;
   align-items: center;
@@ -485,7 +494,7 @@ button.mj-tile {
   padding: 8px;
   font-size: 18px;
 }
-.mj-win small {
+.mj-mine .btn.big small {
   display: block;
   font-family: var(--body);
   font-size: 13px;

@@ -826,6 +826,8 @@ export interface MahjongHand {
   tiles: string[];
   discards: MahjongDiscard[];
   riichi: boolean;
+  /** Has put down a リーチ棒 this round. */
+  paid: boolean;
   score: number;
 }
 export interface MahjongWin {
@@ -838,6 +840,8 @@ export interface MahjongWin {
   points: number;
   /** Won as the 親, with its extra points. */
   dealer: boolean;
+  /** Points from the リーチ棒 on the table, taken on top of `points`. */
+  sticks: number;
 }
 /** ミニ麻雀. Hands are named by their place in `hands`, which is the turn order. */
 export interface MahjongState {
@@ -849,6 +853,8 @@ export interface MahjongState {
   stage: "turn" | "auto" | "claim" | "end";
   drawn: string | null;
   wall: string[];
+  /** リーチ棒 on the table for the next winner. They stay when a round has none. */
+  sticks: number;
   /** This round's ラッキー牌. */
   lucky: string;
   /** The hands that can win on the last discard: null until they answer. */
@@ -857,7 +863,7 @@ export interface MahjongState {
   endsAt: number;
   /** Goes up with every step. */
   seq: number;
-  /** How the round ended. No wins when the tiles ran out. */
+  /** How the round ended, with everything each hand won and paid in it. No wins when the tiles ran out. */
   end: { wins: MahjongWin[]; from: number | null; delta: number[] } | null;
 }
 

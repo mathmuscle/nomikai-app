@@ -79,6 +79,8 @@ export function waitsOf(five: string[]): string[] {
 // ---------------- 点数 ----------------
 
 export const BASE_POINTS = 10;
+/** What declaring リーチ costs. The next winner takes it. */
+export const STICK_POINTS = 10;
 /** What a win by the 親 is multiplied by. */
 export const DEALER_RATE = 1.5;
 
@@ -158,12 +160,13 @@ export function dealerRate(config: MahjongConfig): number {
 export function startMahjong(config: MahjongConfig, order: string[], now: number, rand: Rand): MahjongState {
   const m: MahjongState = {
     config,
-    hands: shareHands(order).map((members) => ({ members, tiles: [], discards: [], riichi: false, score: 0 })),
+    hands: shareHands(order).map((members) => ({ members, tiles: [], discards: [], riichi: false, paid: false, score: 0 })),
     round: 0,
     turn: 0,
     stage: "turn",
     drawn: null,
     wall: [],
+    sticks: 0,
     lucky: "",
     claims: {},
     endsAt: 0,
@@ -181,6 +184,7 @@ function deal(m: MahjongState, now: number, rand: Rand) {
     h.tiles = sortTiles(tiles.splice(0, HAND_SIZE));
     h.discards = [];
     h.riichi = false;
+    h.paid = false;
   }
   m.wall = tiles.slice(0, m.hands.length * Math.min(DRAWS_EACH_MAX, Math.floor(DRAWS_MAX / m.hands.length)));
   m.end = null;
@@ -213,7 +217,7 @@ function draw(m: MahjongState, now: number) {
   if (m.wall.length === 0) {
     m.stage = "end";
     m.drawn = null;
-    m.end = { wins: [], from: null, delta: m.hands.map(() => 0) };
+    m.end = { wins: [], from: null, delta: sticksPaid(m) };
     return;
   }
   m.drawn = m.wall.shift()!;
@@ -260,6 +264,13 @@ export function discardMahjong(m: MahjongState, tile: string, riichi: boolean, n
 }
 
 function nextTurn(m: MahjongState, now: number) {
+  // The リーチ棒 is put down only once nobody has won on the tile リーチ was declared with.
+  const h = m.hands[m.turn];
+  if (h.discards.at(-1)?.riichi) {
+    h.paid = true;
+    h.score -= STICK_POINTS;
+    m.sticks++;
+  }
   m.turn = (m.turn + 1) % m.hands.length;
   draw(m, now);
 }
@@ -283,30 +294,39 @@ export function claimMahjong(m: MahjongState, hand: number, take: boolean, now: 
 }
 
 /** What this hand would win with `tile`, with the 親's extra. */
-export function worth(m: MahjongState, hand: number, tiles: string[], tile: string, riichi: boolean): Omit<MahjongWin, "hand" | "tile"> {
+export function worth(m: MahjongState, hand: number, tiles: string[], tile: string, riichi: boolean): Omit<MahjongWin, "hand" | "tile" | "sticks"> {
   const scored = scoreWin([...tiles, tile], riichi, m.lucky);
   const rate = hand === dealerOf(m) ? dealerRate(m.config) : 1;
   return { ...scored, points: scored.points * rate, dealer: rate > 1 };
 }
 
-/** Each win is worth its points from every other hand; whoever threw the tile pays for all of them alone. */
+function sticksPaid(m: MahjongState): number[] {
+  return m.hands.map((h) => (h.paid ? -STICK_POINTS : 0));
+}
+
+/** Each win is worth its points from every other hand; whoever threw the tile pays for all of them alone. The リーチ棒 go to the first winner in turn order. */
 function endRound(m: MahjongState, winners: number[], tile: string, from: number | null) {
   const others = m.hands.length - 1;
   const delta = m.hands.map(() => 0);
-  const wins = winners.map((hand): MahjongWin => {
+  const n = m.hands.length;
+  const order = [...winners].sort((a, b) => ((a - m.turn + n) % n) - ((b - m.turn + n) % n));
+  const wins = order.map((hand, k): MahjongWin => {
     const h = m.hands[hand];
-    const win = { hand, tile, ...worth(m, hand, h.tiles, tile, h.riichi) };
-    delta[hand] += win.points * others;
+    const win = { hand, tile, ...worth(m, hand, h.tiles, tile, h.riichi), sticks: k === 0 ? m.sticks * STICK_POINTS : 0 };
+    delta[hand] += win.points * others + win.sticks;
     if (from !== null) delta[from] -= win.points * others;
     else delta.forEach((_, i) => i !== hand && (delta[i] -= win.points));
     return win;
   });
   m.hands.forEach((h, i) => (h.score += delta[i]));
+  m.sticks = 0;
   m.seq++;
   m.stage = "end";
   m.endsAt = 0;
   m.drawn = null;
-  m.end = { wins, from, delta };
+  // What was put down this round has already left the scores.
+  const paid = sticksPaid(m);
+  m.end = { wins, from, delta: delta.map((d, i) => d + paid[i]) };
 }
 
 /** On to the next round. False when that was the last one. */

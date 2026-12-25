@@ -130,6 +130,33 @@ describe("進行", () => {
     expect(discardMahjong(none, "g1", true, 0)).toBe(false);
   });
 
+  it("リーチ棒は10点。次に上がった人がまとめてもらい、引き分けなら次の回に残る", () => {
+    const m = set(["r3 r4 r5 b7 b7", JUNK, JUNK], "g1");
+    discardMahjong(m, "g1", true, 0);
+    expect([m.sticks, m.hands[0].score]).toEqual([1, -10]);
+    m.wall = [];
+    discardMahjong(m, m.drawn!, false, 0);
+    expect(m.end).toEqual({ wins: [], from: null, delta: [-10, 0, 0] });
+    nextMahjong(m, 0, seeded(3));
+    expect([m.sticks, m.hands[0].paid]).toEqual([1, false]);
+    m.hands[1].tiles = t("r3 r4 r5 b7 b7");
+    Object.assign(m, { turn: 1, stage: "turn", drawn: "b7", lucky: "g9" });
+    winOnDraw(m);
+    // 親の15点×2人分と、棒の10点
+    expect([m.sticks, m.end!.wins[0].sticks, m.end!.delta]).toEqual([0, 10, [-15, 40, -15]]);
+    expect(m.hands.map((h) => h.score)).toEqual([-25, 40, -15]);
+  });
+
+  it("リーチした牌で上がられたら、棒は出さない。2人上がりの棒は、捨てた人の次に近い人へ", () => {
+    const m = set(["r3 r4 r5 g7 g7", "r3 r4 r5 b7 b7", "g3 g4 g5 b7 b7"], "b7");
+    m.sticks = 2;
+    discardMahjong(m, "b7", true, 0);
+    claimMahjong(m, 2, true, 0);
+    claimMahjong(m, 1, true, 0);
+    expect(m.hands[0]).toMatchObject({ paid: false, score: -40 });
+    expect(m.end!.wins.map((w) => [w.hand, w.sticks])).toEqual([[1, 20], [2, 0]]);
+  });
+
   it("リーチした人の番は、見せてから自動で捨てる", () => {
     const m = set([JUNK, "r3 r4 r5 b7 b7"], "g1");
     m.hands[1].riichi = true;
@@ -212,14 +239,14 @@ describe("部屋で通して遊ぶ", () => {
     return { s, send, rand };
   }
 
-  it.each([2, 3, 4, 5, 6, 7, 9, 12])("%i人で最後まで進み、点の合計はいつも0", (n) => {
+  it.each([2, 3, 4, 5, 6, 7, 9, 12])("%i人で最後まで進み、点とリーチ棒の合計はいつも0", (n) => {
     const r = room(n, n + 40);
     const { send, rand } = r;
     let s = r.s;
     for (let i = 0; i < 5000 && s.phase === "playing"; i++) {
       const m = s.game!.mahjong!;
       const before = stepOf(s);
-      expect(m.hands.reduce((sum, h) => sum + h.score, 0)).toBe(0);
+      expect(m.hands.reduce((sum, h) => sum + h.score, m.sticks * 10)).toBe(0);
       if (m.stage === "end") s = send(s, "p0", { type: "mahjongNext", at: stepOf(s) });
       else if (m.stage === "turn") {
         const h = m.hands[m.turn];

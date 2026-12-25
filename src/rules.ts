@@ -3,7 +3,7 @@ import type { DaifugoRules, DefuseConfig, GameSpec, JankenConfig, MahjongConfig,
 import { isSkType, type SkType } from "../shared/shinken";
 import { DAIFUGO_RULE_KEYS } from "../shared/daifugo";
 import { MISSION_KINDS, MISSIONS } from "../shared/traitor";
-import { BASE_POINTS, bonusesFor, DEALER_RATE, HANDS_MAX, SHARED_TURN_MS, TURN_MS } from "../shared/mahjong";
+import { STICK_POINTS, BASE_POINTS, bonusesFor, DEALER_RATE, HANDS_MAX, SHARED_TURN_MS, TURN_MS } from "../shared/mahjong";
 import { eggCards, turtlesEach } from "../shared/umigame";
 
 type FixedRules = Exclude<GameSpec["game"], "timing" | "shiritori" | "kuji" | "pittari" | "janken" | "stack" | "umigame" | "defuse" | "daifugo" | "mahjong" | SkType>;
@@ -177,7 +177,7 @@ export function mahjongRules(config: MahjongConfig, players?: number): string {
   return (
     MAHJONG_BASICS +
     "上がれるときはボタンが光ります。" +
-    (config.riichi ? `${MAHJONG_OPTIONS.riichi.name}：${MAHJONG_OPTIONS.riichi.text}。` : "") +
+    (config.riichi ? `${MAHJONG_OPTIONS.riichi.name}：${MAHJONG_OPTIONS.riichi.text}。リーチするときは「リーチ棒」として${STICK_POINTS}点を出し、次に上がった人が全部もらう。誰も上がらなければ、次の回に持ち越し。` : "") +
     (config.safe ? `${MAHJONG_OPTIONS.safe.name}：${MAHJONG_OPTIONS.safe.text}。` : "") +
     `自分で引いて上がると、ほかの全員から点をもらいます。人が捨てた牌で上がると、捨てた人が全員分を1人で払います。` +
     `点は、上がりが${BASE_POINTS}点と、次のボーナスです。` +
