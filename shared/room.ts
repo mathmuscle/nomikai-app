@@ -284,7 +284,20 @@ import {
   umigameOver,
   umigameTurn,
 } from "./umigame";
+import {
+  actTraitor,
+  judgeTraitor,
+  nextTraitor,
+  skipTraitor,
+  startTraitor,
+  swapMission,
+  tickTraitor,
+  TRAITOR_MIN,
+  TRAITOR_MISSION_CHOICES,
+  traitorView,
+} from "./traitor";
 import { HOI_DIRS, HOI_MIN, HOI_ROUND_CHOICES, hoiPickers, nextHoi, revealHoi, startHoi } from "./hoi";
+import { actSk, isSkType, judgeSk, SK_MIN, skConfig, startSk, tickSk, viewSk, type SkState, type TeamMap } from "./shinken";
 import { addChair, applyPreset, moveSeat, newSeats, removeChair, seatPerson, shuffleSeats, SEAT_SHUFFLE_MS, turnOrder, unseatPerson } from "./seats";
 import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, Seats, Team } from "./types";
 import { MAX_PLAYERS, NAME_MAX } from "./types";
@@ -959,6 +972,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     case "roundTimeUp": {
       const g = s.game;
       if (s.phase !== "playing" || !g) return s;
+      if (g.sk && tickSk(g.sk, ctx.now, ctx.rand)) finishRound(s, ctx);
       if (g.hilo && g.hilo.stage === "guess" && ctx.now >= g.hilo.endsAt) resolveHilo(g.hilo, null, ctx.rand);
       if (g.janken && g.janken.stage === "pick" && ctx.now >= g.janken.endsAt) resolveJanken(g.janken, ctx.rand);
       if (g.chicken && ctx.now >= g.chicken.startsAt + CHICKEN_END_MS) finishRound(s, ctx);
@@ -975,6 +989,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         g.metsu.stage = "guess";
       }
       if (g.defuse && ctx.now >= g.defuse.endsAt) finishRound(s, ctx);
+      if (g.traitor) tickTraitor(g.traitor, ctx.now, ctx.rand);
       if (g.hoi) {
         const h = g.hoi;
         if (!h.revealed && ctx.now >= h.endsAt) revealHoi(h, ctx.now, ctx.rand);
@@ -1566,6 +1581,23 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "traitorNext":
+    case "traitorSwap": {
+      const g = playing(s, "traitor");
+      requireParticipant(g, playerId);
+      if (msg.type === "traitorNext") nextTraitor(g.traitor!, ctx.now, ctx.rand);
+      else swapMission(g.traitor!, ctx.rand);
+      return s;
+    }
+
+    case "traitorAct": {
+      const g = playing(s, "traitor");
+      requireParticipant(g, playerId);
+      actTraitor(g.traitor!, playerId, msg.step, msg.act, ctx.now, ctx.rand);
+      if (g.traitor!.stage === "done") finishRound(s, ctx);
+      return s;
+    }
+
     case "defuseKey": {
       if (s.phase !== "playing") return s;
       const g = playing(s, "defuse");
@@ -1581,6 +1613,14 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       requireParticipant(g, playerId);
       const bomb = defuseBombOf(g.defuse!, playerId);
       if (bomb && guessDefuse(bomb, playerId, String(msg.code ?? ""))) finishRound(s, ctx);
+      return s;
+    }
+
+    case "sk": {
+      const g = s.game;
+      if (s.phase !== "playing" || !g?.sk) return s;
+      requireParticipant(g, playerId);
+      actSk(g.sk, playerId, g.participants, msg.seq, msg.act, ctx.now, ctx.rand);
       return s;
     }
 
@@ -1796,6 +1836,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       findPlayer(s, playerId);
       const g = s.game;
       if (s.phase !== "playing" || !g) throw new RoomError("ゲーム中ではありません");
+      if (g.traitor) return s; // every mission has its own time limit
       if (g.bomb) {
         // Open a tile for whoever's turn it is (for example, a phone that went offline).
         const b = g.bomb;
@@ -1886,7 +1927,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         revealApprox(g.approx, g.participants);
         return s;
       }
-      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth || g.king || g.relay || g.nyokki || g.unubore || g.approx || g.tilt || g.banana || g.stroop || g.numtouch || g.stack || g.stackRace || g.slot || g.daruma || g.ato || g.memory || g.bingo || g.maru || g.metsu || g.sugo || g.defuse || g.hoi || g.baba || g.nana || g.doubt || g.daifugo) {
+      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth || g.king || g.relay || g.nyokki || g.unubore || g.approx || g.tilt || g.banana || g.stroop || g.numtouch || g.stack || g.stackRace || g.slot || g.daruma || g.ato || g.memory || g.bingo || g.maru || g.metsu || g.sugo || g.defuse || g.hoi || g.baba || g.nana || g.doubt || g.daifugo || g.sk) {
         finishRound(s, ctx);
         return s;
       }
@@ -2014,6 +2055,11 @@ function playForOffline(s: RoomState, ids: string[], ctx: Context) {
     return;
   }
   if (g.king) return dealKing(g.king, g.participants, ctx.rand);
+  if (g.traitor) {
+    skipTraitor(g.traitor, ids);
+    if (g.traitor.stage === "done") finishRound(s, ctx);
+    return;
+  }
   if (g.unubore) {
     g.unubore.topic = g.unubore.topicChoices[0];
     g.unubore.stage = "vote";
@@ -2127,7 +2173,8 @@ export function joinedPlayers(s: RoomState): string[] {
   return s.players.filter((p) => s.entries[p.id] !== "watch").map((p) => p.id);
 }
 
-function specOf(g: Game): GameSpec {
+/** The game with its settings, as it was chosen. */
+export function specOf(g: Game): GameSpec {
   if (g.shiritori) return { game: "shiritori", config: g.shiritori.config };
   if (g.bomb) return { game: "bomb", config: g.bomb.config };
   if (g.wordwolf) return { game: "wordwolf", config: g.wordwolf.config };
@@ -2174,11 +2221,13 @@ function specOf(g: Game): GameSpec {
   if (g.sugo) return { game: "sugo", config: {} };
   if (g.defuse) return { game: "defuse", config: { mode: g.config.mode } };
   if (g.hoi) return { game: "hoi", config: g.hoi.config };
+  if (g.sk) return { game: g.sk.kind, config: g.sk.config };
   if (g.baba) return { game: "baba", config: {} };
   if (g.nana) return { game: "nana", config: {} };
   if (g.doubt) return { game: "doubt", config: {} };
   if (g.daifugo) return { game: "daifugo", config: daifugoRules(g.daifugo.rules) };
   if (g.umigame) return { game: "umigame", config: g.umigame.config };
+  if (g.traitor) return { game: "traitor", config: g.traitor.config };
   return { game: "timing", config: g.config };
 }
 
@@ -2235,6 +2284,14 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   doubt: DOUBT_MIN,
   daifugo: DAIFUGO_MIN,
   umigame: UMIGAME_MIN,
+  gocha: SK_MIN,
+  moji2: SK_MIN,
+  taku2: SK_MIN,
+  limit: SK_MIN,
+  ghost: SK_MIN,
+  kakehoi: SK_MIN,
+  kakejan: SK_MIN,
+  traitor: TRAITOR_MIN,
 };
 
 function buildGame(spec: GameSpec): Game {
@@ -2305,6 +2362,8 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "daifugo") return { ...solo, type: "daifugo", daifugo: startDaifugo([], () => 0, daifugoRules(spec.config), 0) };
   if (spec.game === "umigame")
     return { ...solo, type: "umigame", umigame: startUmigame({ length: spec.config.length === "full" ? "full" : "short" }, [], () => 0) };
+  if (spec.game === "traitor")
+    return { ...solo, type: "traitor", traitor: startTraitor({ missions: choose(spec.config.missions, TRAITOR_MISSION_CHOICES, 3) }, [], () => 0) };
   if (spec.game === "slot") return { ...solo, type: "slot", slot: { spins: {} } };
   if (spec.game === "daruma") return { ...solo, type: "daruma", daruma: startDaruma([], 0, () => 0) };
   if (spec.game === "ato") return { ...solo, type: "ato", ato: startAto(choose(spec.config.questions, ATO_QUESTION_CHOICES, 5), [], 0, () => 0) };
@@ -2328,6 +2387,11 @@ function buildGame(spec: GameSpec): Game {
     return { ...solo, type: "number", number: { config: { minutes: choose(spec.config.minutes, NUMBER_MINUTE_CHOICES, 3) }, topic: "", numbers: {}, stage: "talk", talkEndsAt: 0, order: [] } };
   if (spec.game === "kokon")
     return { ...solo, type: "kokon", kokon: { config: { seconds: choose(spec.config.seconds, KOKON_SECOND_CHOICES, 8) }, topic: "", order: [], count: 0, turnEndsAt: 0, loser: null } };
+  if (isSkType(spec.game)) {
+    const config = skConfig(spec.game, spec.config as Partial<SkState["config"]>);
+    // Only the kind and the settings matter here; startGame deals the real one.
+    return { ...base, type: spec.game, config: { target: 0, loserCount: 1, mode: config.mode }, shiritori: null, sk: { kind: spec.game, config } as SkState };
+  }
   const mode = spec.config.mode === "team" ? ("team" as const) : ("solo" as const);
   const withMode = { ...base, config: { target: 0, loserCount: 1, mode }, shiritori: null };
   if (spec.game === "stack" && mode === "team" && spec.config.race === true) return { ...withMode, type: "stack", stackRace: { towers: [] } };
@@ -2420,6 +2484,10 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.sugo) g.sugo = startSugo(order, ctx.rand);
   if (g.defuse) g.defuse = startDefuse(joined, ctx.now, ctx.rand, g.config.mode === "team" ? (id) => findPlayer(s, id).team : undefined);
   if (g.hoi) g.hoi = startHoi(g.hoi.config.rounds, joined, ctx.now, ctx.rand);
+  if (g.sk) {
+    const teams = g.config.mode === "team" ? (Object.fromEntries(joined.map((id) => [id, findPlayer(s, id).team])) as TeamMap) : null;
+    g.sk = startSk(g.sk.kind, g.sk.config, order, teams, ctx.now, ctx.rand);
+  }
   if (g.baba) g.baba = startBaba(order, ctx.rand);
   if (g.nana) g.nana = startNana(order, ctx.rand);
   if (g.doubt) g.doubt = startDoubt(order, ctx.rand);
@@ -2430,6 +2498,8 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
     g.daifugo = startDaifugo(order, ctx.rand, daifugoRules(g.daifugo.rules), ctx.now, same ? before : null);
   }
   if (g.umigame) g.umigame = startUmigame(g.umigame.config, order, ctx.rand);
+  // s.game is still the game before this one: played twice in a row, the missions change.
+  if (g.traitor) g.traitor = startTraitor(g.traitor.config, order, ctx.rand, s.game?.traitor?.missions);
   if (g.stack) g.stack = startStack(order, ctx.now, ctx.rand, g.config.mode === "team" ? (id) => findPlayer(s, id).team : undefined);
   if (g.stackRace) g.stackRace = startStackRace(order, ctx.now, ctx.rand, (id) => findPlayer(s, id).team);
   if (g.slot) g.slot = { spins: {} };
@@ -2509,6 +2579,8 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], ...judgeDefuse(g.defuse) }
                     : g.hoi
                     ? { rows: [], ...judgeScores(g.hoi.scores, g.participants) }
+                    : g.sk
+                    ? { rows: [], ...judgeSk(g.sk, g.participants) }
                     : g.baba
                     ? { rows: [], winners: g.baba.finished.slice(0, 1), losers: babaActive(g.baba) }
                     : g.nana
@@ -2519,6 +2591,8 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], winners: daifugoRanking(g.daifugo).slice(0, 1), losers: daifugoRanking(g.daifugo).slice(-1) }
                     : g.umigame
                     ? { rows: [], ...judgeUmigame(g.umigame, g.participants) }
+                    : g.traitor
+                    ? { rows: [], ...judgeTraitor(g.traitor, g.participants) }
                     : g.stack
                     ? { rows: [], ...judgeStack(g.stack) }
                     : g.stackRace
@@ -2610,6 +2684,7 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     const eggs = viewerId && u.eggs[viewerId] ? { [viewerId]: u.eggs[viewerId] } : {};
     game = { ...g, umigame: { ...u, eggs, deck: u.deck.map((v, i) => (i === 0 ? v : i === u.deck.length - 1 ? LAST_NEST : 0)) } };
   }
+  if (playingNow && g.traitor) game = { ...g, traitor: traitorView(g.traitor, viewerId) };
   if (playingNow && g.bomb) game = { ...g, bomb: { ...g.bomb, bomb: null } };
   if (playingNow && g.wordwolf) {
     const w = g.wordwolf;
@@ -2775,6 +2850,7 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     const answers: HoiState["answers"] = viewerId && h.answers[viewerId] ? { [viewerId]: h.answers[viewerId] } : {};
     game = { ...game, hoi: { ...h, answers, waiting: hoiPickers(h).filter((id) => !h.answers[id]) } };
   }
+  if (playingNow && g.sk) game = { ...game, sk: viewSk(g.sk, viewerId) };
   if (playingNow && g.baba) {
     const b = g.baba;
     // Whoever has gone out sees every hand and every draw.

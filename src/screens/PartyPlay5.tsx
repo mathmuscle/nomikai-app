@@ -548,7 +548,7 @@ export function ApproxReview({ state, me }: RoomProps) {
 
 type DOE = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<"granted" | "denied"> };
 
-async function askTiltPermission(): Promise<boolean> {
+export async function askTiltPermission(): Promise<boolean> {
   const D = (window as unknown as { DeviceOrientationEvent?: DOE }).DeviceOrientationEvent;
   if (!D) return false;
   if (typeof D.requestPermission === "function") {
@@ -685,7 +685,7 @@ function TiltDisc() {
 }
 
 /** Everyone still balancing, live, for those who have dropped the ball or sat out. */
-function TiltWatch({ state, ids, startAt }: { state: RoomProps["state"]; ids: string[]; startAt: number }) {
+export function TiltWatch({ state, ids, startAt, headStart = 0 }: { state: RoomProps["state"]; ids: string[]; startAt: number; headStart?: number }) {
   const els = useRef(new Map<string, HTMLDivElement>());
   useEffect(() => {
     tiltLive.clear(); // nothing left over from the last game
@@ -704,14 +704,14 @@ function TiltWatch({ state, ids, startAt }: { state: RoomProps["state"]; ids: st
           p.y += (live.y - p.y) * k;
           p.wind += (live.wind - p.wind) * k;
           shown.set(id, p);
-          paintTilt(el, p, Date.now() - startAt);
-        } else paintTilt(el, { x: 0, y: 0, wind: 0 }, Date.now() - startAt);
+          paintTilt(el, p, Date.now() - startAt + headStart);
+        } else paintTilt(el, { x: 0, y: 0, wind: 0 }, Date.now() - startAt + headStart);
       }
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [startAt]);
+  }, [startAt, headStart]);
   if (ids.length === 0) return null;
   return (
     <>
@@ -739,14 +739,17 @@ function TiltWatch({ state, ids, startAt }: { state: RoomProps["state"]; ids: st
 const TILT_SEND_MS = 125;
 
 /** The ball. Tilt (or a finger drag where there's no sensor) pushes it; wind grows stronger and the circle shrinks over time. */
-function TiltArena({
+export function TiltArena({
   startAt,
+  headStart = 0,
   countdown,
   watched,
   onMove,
   onFall,
 }: {
   startAt: number;
+  /** Begin with the wind and circle of this many ms into the game. */
+  headStart?: number;
   countdown: number;
   /** Someone is watching, so the ball's position needs sending. */
   watched: boolean;
@@ -792,7 +795,7 @@ function TiltArena({
       const now = Date.now();
       if (now >= startAt && !done) {
         if (base.current === null && tilt.current) base.current = { ...tilt.current };
-        const elapsed = now - startAt;
+        const elapsed = now - startAt + headStart;
         let ax = 0;
         let ay = 0;
         if (tilt.current && base.current) {
@@ -820,16 +823,16 @@ function TiltArena({
           moveRef.current({ x: round(p.x), y: round(p.y), wind: round(wind.angle) });
         }
       }
-      if (arenaRef.current) paintTilt(arenaRef.current, { ...p, wind: wind.angle }, now - startAt);
+      if (arenaRef.current) paintTilt(arenaRef.current, { ...p, wind: wind.angle }, now - startAt + headStart);
       if (windRef.current) {
-        const text = windText(wind.angle, now - startAt);
+        const text = windText(wind.angle, now - startAt + headStart);
         if (windRef.current.textContent !== text) windRef.current.textContent = text;
       }
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [startAt]);
+  }, [startAt, headStart]);
 
   const onPointer = (e: React.PointerEvent) => {
     if (sensor) return;

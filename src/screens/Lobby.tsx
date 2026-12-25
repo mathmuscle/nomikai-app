@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import type { RoomProps } from "./RoomScreen";
 import { bestOf, DURATIONS, fitsBest, GAMES, KINDS, kindOf, maxPlayersOf, recommend, suggest, type Duration, type GameInfo, type Kind } from "../games";
@@ -12,10 +12,14 @@ import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "..
 import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QUIZ_QUESTION_CHOICES } from "../../shared/party2";
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
+import { GHOST_SECS, isSkType, SK_CHOICES, type SkType } from "../../shared/shinken";
+import { TRAITOR_MISSION_CHOICES } from "../../shared/traitor";
 import { HOI_ROUND_CHOICES } from "../../shared/hoi";
 import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
-import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, jankenRules, kujiRules, pittariRules, RULES, scoreRule, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
+import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, jankenRules, kujiRules, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
 import { SeatLink } from "./Seating";
+import { GameSearch, GameTags } from "../GameSearch";
+import { searchGames } from "../tags";
 import Stats from "./Stats";
 import { PlayedCount, playedCount, PlayerChip } from "./common";
 import { playCymbal, playDrumroll } from "../sound";
@@ -184,6 +188,7 @@ export function GamePicker({ state, me, send }: RoomProps) {
   // A suggested game is in the list below too: this one is open in the suggestions.
   const [openSuggested, setOpenSuggested] = useState<string | null>(null);
   const [page, setPage] = useState(0);
+  const [query, setQueryText] = useState("");
   const playing = joinedPlayers(state).length;
   // A game anyone chose in ゲーム一覧 stands above the filters on every phone, already open.
   const pick = state.pick;
@@ -193,6 +198,7 @@ export function GamePicker({ state, me, send }: RoomProps) {
     if (!pick) return;
     setSelected(pick.game);
     setOpenSuggested(null);
+    setQueryText("");
     window.scrollTo(0, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pick?.at]);
@@ -238,10 +244,68 @@ export function GamePicker({ state, me, send }: RoomProps) {
     setSelected(selected === id ? null : id);
   };
 
-  return (
-    <section className="picker">
+  const setQuery = (q: string) => {
+    setSelected(null);
+    setOpenSuggested(null);
+    setQueryText(q);
+  };
+  // Tags are tapped far down the page, and their games are listed at the top.
+  const searchTag = (tag: string) => {
+    setQuery(tag);
+    window.scrollTo(0, 0);
+  };
+  const found = searchGames(query);
+  const canPlay = (g: GameInfo) => playing >= g.minPlayers && playing <= maxPlayersOf(g.id);
+
+  const head = (
+    <>
       <h2 className="page-title">何して遊ぶ？</h2>
       <p className="summary">{playing}人で遊ぶ</p>
+      <GameSearch query={query} onQuery={setQuery} />
+    </>
+  );
+  if (found) {
+    const playable = found.filter(canPlay);
+    const tooFewOrMany = found.filter((g) => !canPlay(g));
+    return (
+      <section className="picker">
+        {head}
+        <div className="game-rows">
+          <h4>見つかったゲーム（{playable.length}）</h4>
+          {found.length === 0 && <p className="hint">見つかりませんでした。別の言葉か、#タグで探してみてください。</p>}
+          {playable.map((g) => (
+            <GameCard
+              key={g.id}
+              game={g}
+              open={selected === g.id}
+              onOpen={() => toggle(g.id)}
+              onTag={searchTag}
+              playerCount={playing}
+              played={playedCount(state, me, g.id)}
+              state={state}
+              send={send}
+            />
+          ))}
+        </div>
+        {tooFewOrMany.length > 0 && (
+          <div className="game-rows">
+            <h4>{playing}人では遊べないゲーム</h4>
+            <ul className="not-now">
+              {tooFewOrMany.map((g) => (
+                <li key={g.id}>
+                  {g.name}（{g.minPlayers}〜{maxPlayersOf(g.id)}人）
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <section className="picker">
+      {head}
       {jumped && (
         <>
           <p className="label">一覧で選んだゲーム</p>
@@ -250,6 +314,7 @@ export function GamePicker({ state, me, send }: RoomProps) {
               game={jumped}
               open={selected === jumped.id}
               onOpen={() => toggle(jumped.id)}
+              onTag={searchTag}
               playerCount={playing}
               played={playedCount(state, me, jumped.id)}
               state={state}
@@ -288,6 +353,7 @@ export function GamePicker({ state, me, send }: RoomProps) {
                 setSelected(null);
                 setOpenSuggested(openSuggested === g.id ? null : g.id);
               }}
+              onTag={searchTag}
               playerCount={playing}
               played={playedCount(state, me, g.id)}
               state={state}
@@ -350,6 +416,7 @@ export function GamePicker({ state, me, send }: RoomProps) {
                   game={g}
                   open={selected === g.id}
                   onOpen={() => toggle(g.id)}
+                  onTag={searchTag}
                   playerCount={playing}
                   played={playedCount(state, me, g.id)}
                   state={state}
@@ -371,6 +438,7 @@ function GameCard(props: {
   game: GameInfo;
   open: boolean;
   onOpen: () => void;
+  onTag: (query: string) => void;
   playerCount: number;
   played: number;
   state: RoomProps["state"];
@@ -396,6 +464,7 @@ function GameCard(props: {
           </div>
         )}
       </button>
+      {open && <GameTags game={game} onTag={props.onTag} />}
       {open && game.id === "timing" && <TimingSetup playerCount={props.playerCount} state={props.state} send={props.send} />}
       {open && game.id === "shiritori" && <ShiritoriSetup state={props.state} send={props.send} />}
       {open && game.id === "bomb" && (
@@ -603,7 +672,15 @@ function GameCard(props: {
         />
       )}
       {open && game.id === "umigame" && <UmigameSetup state={props.state} send={props.send} />}
+      {open && game.id === "traitor" && (
+        <ChoiceSetup
+          label="ミッションの数" choices={TRAITOR_MISSION_CHOICES} initial={3} suffix="つ"
+          hint={RULES.traitor}
+          onStart={(missions) => props.send({ type: "selectGame", game: "traitor", config: { missions } })}
+        />
+      )}
       {open && game.id === "defuse" && <DefuseSetup state={props.state} send={props.send} />}
+      {open && isSkType(game.id) && <SkSetup game={game.id} state={props.state} send={props.send} />}
       {open && game.id === "hoi" && (
         <ChoiceSetup
           label="指す人の交代" choices={HOI_ROUND_CHOICES} initial={4} suffix="人分"
@@ -1010,6 +1087,33 @@ function ChoiceSetup(props: {
   );
 }
 
+/** The 真剣遊戯 games. おばけ also lets people choose the time for one question. */
+function SkSetup(props: { game: SkType; state: RoomProps["state"]; send: RoomProps["send"] }) {
+  const { game } = props;
+  const [secs, setSecs] = useState(GHOST_SECS[0]);
+  return (
+    <ModeChoiceSetup
+      state={props.state} send={props.send}
+      {...SK_CHOICES[game]}
+      hint="" rule={(mode) => skRules(game, mode)}
+      onStart={(n, mode) => props.send({ type: "selectGame", game, config: game === "ghost" ? { n, mode, secs } : { n, mode } })}
+    >
+      {game === "ghost" && (
+        <div className="field">
+          <span>1問の制限時間</span>
+          <div className="row">
+            {GHOST_SECS.map((c) => (
+              <button key={c} className={`btn small ${secs === c ? "selected" : ""}`} onClick={() => setSecs(c)}>
+                {c}秒
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </ModeChoiceSetup>
+  );
+}
+
 function ModeChoiceSetup(props: {
   state: RoomProps["state"];
   send: RoomProps["send"];
@@ -1018,23 +1122,30 @@ function ModeChoiceSetup(props: {
   initial: number;
   suffix: string;
   hint: string;
+  /** What follows the hint: how it is won. */
+  rule?: (mode: Mode) => string;
   onStart: (value: number, mode: Mode) => void;
+  /** More settings, shown under the first one. */
+  children?: ReactNode;
 }) {
   const [value, setValue] = useState(props.initial);
   const [mode, setMode] = useState<Mode>("solo");
   return (
     <div className="setup">
-      <div className="field">
-        <span>{props.label}</span>
-        <div className="row">
-          {props.choices.map((c) => (
-            <button key={c} className={`btn small ${value === c ? "selected" : ""}`} onClick={() => setValue(c)}>
-              {c}
-              {props.suffix}
-            </button>
-          ))}
+      {props.choices.length > 1 && (
+        <div className="field">
+          <span>{props.label}</span>
+          <div className="row">
+            {props.choices.map((c) => (
+              <button key={c} className={`btn small ${value === c ? "selected" : ""}`} onClick={() => setValue(c)}>
+                {c}
+                {props.suffix}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
+      {props.children}
       <div className="field">
         <span>対戦方法</span>
         <div className="row">
@@ -1048,7 +1159,7 @@ function ModeChoiceSetup(props: {
       </div>
       <p className="hint">
         {props.hint}
-        {scoreRule(mode)}
+        {(props.rule ?? scoreRule)(mode)}
       </p>
       {mode === "team" && <TeamAssign state={props.state} send={props.send} />}
       <StartButton problem={mode === "team" ? teamProblem(props.state, 1) : null} onClick={() => props.onStart(value, mode)} />

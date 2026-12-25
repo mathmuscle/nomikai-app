@@ -1,3 +1,4 @@
+import { GHOST_SECS, SK_CHOICES } from "../../shared/shinken";
 import type { RoomProps } from "./RoomScreen";
 import { PlayerChip } from "./common";
 import { joinedPlayers } from "../../shared/room";
@@ -63,6 +64,14 @@ const TITLES: Record<GameSpec["game"], string> = {
   doubt: "ダウト",
   daifugo: "大富豪",
   umigame: "ウミガメの島",
+  gocha: "バラバラ文字ならべ",
+  moji2: "頭2文字リレー",
+  taku2: "勝ち残り2択",
+  limit: "文字数しばりしりとり",
+  ghost: "おばけの仲間はずれ",
+  kakehoi: "ドボンあっち向いてホイ",
+  kakejan: "手札じゃんけん",
+  traitor: "裏切り者は誰だ！",
 };
 
 export function gameTitle(spec: GameSpec): string {
@@ -162,6 +171,8 @@ export function gameSummary(spec: GameSpec): string {
       return "ウソもOK";
     case "daifugo":
       return daifugoSummary(daifugoRulesOn(spec.config).map((k) => DAIFUGO_RULES[k].name));
+    case "traitor":
+      return `ミッション${spec.config.missions}つ`;
     case "umigame":
       return `${UMIGAME_LENGTHS[spec.config.length].name}・${UMIGAME_LENGTHS[spec.config.length].time}`;
     case "stack":
@@ -179,6 +190,18 @@ export function gameSummary(spec: GameSpec): string {
       return "1〜20を順番に";
     case "quiz":
       return `${spec.config.questions}問／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
+    case "gocha":
+    case "moji2":
+    case "taku2":
+    case "limit":
+    case "ghost":
+    case "kakehoi":
+    case "kakejan": {
+      const { suffix } = SK_CHOICES[spec.game];
+      const unit = { gocha: "", moji2: "1人", taku2: "最大", limit: "最大", ghost: "", kakehoi: "", kakejan: "" }[spec.game];
+      const each = spec.game === "ghost" ? `／1問${spec.config.secs ?? GHOST_SECS[0]}秒` : "";
+      return `${unit}${spec.config.n}${suffix}${each}／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
+    }
     case "timing":
       return timingSummary(spec.config);
   }

@@ -19,7 +19,7 @@ const INK = "#1e1e24";
 const SKIN = "#ffcf9e";
 
 /** A pointing hand. */
-function PointIcon({ dir }: { dir: HoiDir }) {
+export function PointIcon({ dir }: { dir: HoiDir }) {
   return (
     <svg className="hoi-icon" viewBox="0 0 64 64" role="img" aria-label={`${DIR_LABEL[dir]}を指す`}>
       <g transform={`rotate(${TURN[dir]} 32 32)`} stroke={INK} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" fill={SKIN}>
@@ -33,7 +33,7 @@ function PointIcon({ dir }: { dir: HoiDir }) {
 }
 
 /** A face looking straight ahead, or turned one way. */
-function FaceIcon({ dir }: { dir: HoiDir | null }) {
+export function FaceIcon({ dir }: { dir: HoiDir | null }) {
   const [x, y] = dir ? LOOK[dir] : [0, 0];
   return (
     <svg className="hoi-icon" viewBox="0 0 64 64" role="img" aria-label={dir ? `${DIR_LABEL[dir]}を向く` : "正面を向く"}>

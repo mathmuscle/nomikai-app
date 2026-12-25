@@ -1,9 +1,11 @@
 // Rules text, shown both in a game's settings and on the 準備OK screen before it starts.
 import type { DaifugoRules, DefuseConfig, GameSpec, JankenConfig, Mode, StackConfig, UmigameConfig } from "../shared/types";
+import { isSkType, type SkType } from "../shared/shinken";
 import { DAIFUGO_RULE_KEYS } from "../shared/daifugo";
+import { MISSION_KINDS, MISSIONS } from "../shared/traitor";
 import { eggCards, turtlesEach } from "../shared/umigame";
 
-type FixedRules = Exclude<GameSpec["game"], "timing" | "shiritori" | "kuji" | "pittari" | "janken" | "stack" | "umigame" | "defuse" | "daifugo">;
+type FixedRules = Exclude<GameSpec["game"], "timing" | "shiritori" | "kuji" | "pittari" | "janken" | "stack" | "umigame" | "defuse" | "daifugo" | SkType>;
 
 export const SEAT_RULES = [
   "いまの席の並び方を選んで、だれがどこに座っているかを合わせます。",
@@ -54,6 +56,7 @@ export const RULES: Record<FixedRules, string> = {
   daruma: "画面が緑の間だけ長押しで前に進み、赤になったらすぐ指を離す。赤で触っていたらスタートに戻されます。一番早くゴールした人の勝ち、一番遅れた人の負け。",
   ato: "手の絵と「勝て！」などの指示が出るので、正しい手を早押し。一番早い正解は2点、ほかの正解は1点、まちがいは−1点。",
   memory: "全員のスマホに同じトランプ52枚が並びます。順番に2枚めくって同じ数字のペアを探し、そろったらもう1回。取ったペアが一番少ない人の負け。",
+  traitor: "全員で協力ミッションに挑みますが、1人だけ（8人以上なら2人）ミスのふりをして失敗させる「裏切り者」がいます。役は自分のスマホにだけ出ます。ミッションは15種類からランダムで、成功すると仲間に1点、失敗すると裏切り者に1点。最後に話し合って投票します。一番票を集めた人が裏切り者なら仲間に+2点、外したら仲間の点は0になります。点が多いほうの勝ちで、負けた側は全員負け。",
   survey: "「この中で一番〇〇なのは？」に匿名で投票します。誰が誰に投票したかは誰にも見えません。勝ち負けと罰ゲームはなしです。",
 };
 
@@ -171,6 +174,54 @@ export function umigameRules(length: UmigameConfig["length"], players?: number):
   );
 }
 
+const SURVIVAL_SOLO = "最後まで残った人の勝ち、最初に脱落した人の負け。";
+const SURVIVAL_TEAM = "2チームが交互に答えます。残った人数が多いチームの勝ち。";
+
+const LAP_RULE = "1周の全員が脱落したときは、全員復活します。";
+
+/** The 真剣遊戯 games: how to play, then how it is won in 個人戦 and in チーム戦. */
+const SK_RULES: Record<SkType, { how: string; solo: string; team: string }> = {
+  gocha: {
+    how: "バラバラの文字をタップして、ヒントに合う言葉に並べ替えます。問題は3段階。1段階目は全部の文字を使い、2段階目はいらない文字が1つまざり、3段階目は「元の言葉」から1文字抜いて別の言葉を作ります。時間内なら何度でもやり直せて、残り7秒で最初の1文字が出ます。正解で1点、一番早い正解は2点。",
+    solo: scoreRule("solo"),
+    team: scoreRule("team"),
+  },
+  moji2: {
+    how: "お題に合う言葉を、リズムに合わせて口でつなぎます。最初の人は言葉の頭の2文字だけを言い、次の人は続きを言ってから、新しい言葉の頭の2文字を渡します。例：お題が「都道府県」なら「とう」→「きょう、なが」→「さき、ちば」。「ちば」のように2文字で終わる言葉のときは、続きの代わりに「なし」と言います。小さい「っ」は1文字、「きょ」のような文字は合わせて1文字。間違えた人・遅れた人・同じ言葉を言った人は、だれかが「アウト」を押して脱落。脱落するたびにお題が変わります。",
+    solo: SURVIVAL_SOLO,
+    team: SURVIVAL_TEAM,
+  },
+  taku2: {
+    how: "「高いのはどっち？」のような2択に、1人ずつ順番に6秒以内で答えます。正解した方は次の問題にも残ります。間違えた人と時間切れの人は脱落。1周ごとにテーマが変わります。" + LAP_RULE,
+    solo: SURVIVAL_SOLO,
+    team: SURVIVAL_TEAM,
+  },
+  limit: {
+    how: "1周ごとに、くじで1人ずつ文字数が決まります。10秒以内に、その文字数でしりとりを続けて口で答えます。だれかが「言えた」か「アウト」を押して判定します。小さい文字も「ー」も1文字と数え、「ん」で終わったらアウト。後半は「ジャンル」（文字数は自由）と「7文字」のくじが入ります。7文字を言えたら、チーム戦では脱落した仲間が1人復活。個人戦と、復活する人がいないときは、次のアウトを1回だけ防げます。" + LAP_RULE,
+    solo: SURVIVAL_SOLO,
+    team: SURVIVAL_TEAM,
+  },
+  ghost: {
+    how: "5〜6体のおばけがせまってきます。目の前に来る前に、仲間はずれの2体をタップしてたたきます。前半は、4体に共通する「決まり」を見つけて、合わない2体をたたく問題。後半は、いらない2文字をたたいて、残りの文字でヒントに合う言葉を作る問題。たたけるのは1問に1回だけ。正解で1点、一番早い正解は2点。",
+    solo: scoreRule("solo"),
+    team: scoreRule("team"),
+  },
+  kakehoi: {
+    how: "指す人と向く人が、こっそり方向を選んで同時に公開します。向く人は、向いた方向の点をもらえます（右100点、上50点、左30点、下10点）。でも指と同じ方向を向いたら「ドボン」で、それまでにためた点がぜんぶ0点に。",
+    solo: "1人が指す人、ほかの全員が向く人。全員が同じ回数ずつ指す人をやります。" + scoreRule("solo"),
+    team: "各チームから1人ずつ出て勝負し、点はチームでためます。指す側と向く側は毎回交代。点が高いチームの勝ち。",
+  },
+  kakejan: {
+    how: "グー・チョキ・パーのカードが3枚ずつランダムに配られます。好きな手を1枚足し、だれと当たってもあいこになる「強制あいこ」も1枚もらって、全部で5枚。1枚ずつ同時に出して5回勝負し、使ったカードは戻りません。配られるカードは全体で同じ数ずつなので、自分の手札から相手の手札を読めます。",
+    solo: "ランダムに2人組になって同時に勝負（奇数なら1組だけ3人）。組の中で一番多く勝った人の勝ち、一番少ない人の負け。",
+    team: "チームで相談して1枚を選びます。先にタップした人のカードで決まり。多く勝ったチームの勝ち。",
+  },
+};
+
+export function skRules(game: SkType, mode: Mode): string {
+  return SK_RULES[game].how + SK_RULES[game][mode];
+}
+
 /** The rules of the chosen game with its settings, one sentence per line. */
 export function rulesFor(spec: GameSpec, players: number): string[] {
   return sentences(rulesText(spec, players));
@@ -207,7 +258,7 @@ function rulesText(spec: GameSpec, players: number): string {
     case "mash":
       return RULES[spec.game] + scoreRule(spec.config.mode);
     default:
-      return RULES[spec.game];
+      return isSkType(spec.game) ? skRules(spec.game, (spec.config as { mode: Mode }).mode) : RULES[spec.game as FixedRules];
   }
 }
 
@@ -254,6 +305,8 @@ export function listRules(id: string): RuleSection[] {
       return [section(null, kujiRules(1, 1))];
     case "daifugo":
       return [section("基本", DAIFUGO_BASE), ...DAIFUGO_RULE_GROUPS.map(({ label, keys }) => ({ label: `選べるルール（${label}）`, lines: keys.map((k) => `${DAIFUGO_RULES[k].name}：${DAIFUGO_RULES[k].text}`) }))];
+    case "traitor":
+      return [section(null, RULES.traitor), { label: "ミッション", lines: MISSION_KINDS.map((k) => `${MISSIONS[k].name}：${MISSIONS[k].how[0]}`) }];
     case "umigame":
       return [section(null, umigameRules("short"))];
     case "gesture":
@@ -262,6 +315,7 @@ export function listRules(id: string): RuleSection[] {
     case "mash":
       return [section(null, RULES[id] + "個人戦は" + scoreRule("solo") + scoreRule("team"))];
     default: {
+      if (isSkType(id)) return [section("遊び方", SK_RULES[id].how), section("個人戦", SK_RULES[id].solo), section("チーム戦", SK_RULES[id].team)];
       const text = (RULES as Record<string, string | undefined>)[id];
       return text ? [section(null, text)] : [];
     }

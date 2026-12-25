@@ -1,5 +1,7 @@
 // Types shared by the browser app and the Cloudflare Worker.
 
+import type { SkAct, SkConfig, SkState, SkType } from "./shinken";
+
 export type Team = "A" | "B";
 
 export interface Player {
@@ -18,7 +20,7 @@ export interface PlayerStats {
   games?: Partial<Record<GameType, number>>;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "metsu" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame";
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "metsu" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | SkType;
 
 export type Mode = "solo" | "team";
 
@@ -908,6 +910,80 @@ export interface UmigameState {
   last: UmigameMove | null;
 }
 
+// ---- 裏切り者は誰だ！ ----
+export interface TraitorConfig {
+  /** How many missions are played: 3 or 5. */
+  missions: number;
+}
+export type MissionKind =
+  | "stop" | "pose" | "defuse" | "sum" | "stack" | "match" | "memory" | "touch" | "draw" | "number" | "mash" | "average" | "count" | "stroop" | "tilt";
+/** The mission being played. `endsAt` is when the server moves it along by itself. */
+export type TraitorMission =
+  | { kind: "stop"; endsAt: number; target: number; turn: number; /** ms away from the target. */ diffs: Record<string, number> }
+  /** Only the posers' phones get the answer (−1 for the rest). */
+  | { kind: "pose"; endsAt: number; posers: string[]; choices: string[]; answer: number; picks: Record<string, number>; decided?: string[] }
+  | { kind: "defuse"; endsAt: number; bomb: DefuseBomb }
+  /** `sums` is public; who chose what (`log`) comes out in the report. */
+  | { kind: "sum"; endsAt: number; target: number; picks: Record<string, number>; sums: number[]; log: Record<string, number>[]; decided?: string[] }
+  | { kind: "stack"; endsAt: number; goal: number; tower: StackState }
+  /** `best` is how many people agreed on each question so far. */
+  | { kind: "match"; endsAt: number; questions: { q: string; choices: string[] }[]; index: number; picks: Record<string, number>; best: number[]; log: Record<string, number>[]; decided?: string[] }
+  | { kind: "memory"; endsAt: number; deck: string[]; open: number[]; flipped: number[]; turn: number; showing: boolean; misses: string[]; limit: number }
+  | { kind: "touch"; startAt: number; endsAt: number; layout: number[]; next: number; lastAt: number; spent: Record<string, number>; misses: Record<string, number> }
+  | { kind: "draw"; endsAt: number; chain: ShiritoriChain }
+  | { kind: "number"; endsAt: number; topic: string; numbers: Record<string, number>; order: string[]; ok: string[] }
+  | { kind: "mash"; startAt: number; endsAt: number; goal: number; counts: Record<string, number> }
+  | { kind: "average"; endsAt: number; q: string; unit: string; answer: number; picks: Record<string, number>; decided?: string[] }
+  /** `clash` names the two who pressed together in the try before this one. */
+  | { kind: "count"; startAt: number; endsAt: number; pressed: { id: string; at: number }[]; tries: number; clash: string[] | null }
+  | { kind: "stroop"; showAt: number; endsAt: number; q: StroopQuestion; turn: number; total: number; misses: string[]; last: { id: string; ok: boolean } | null }
+  /** `startAt` is 0 until the person whose turn it is taps はじめる. */
+  | { kind: "tilt"; startAt: number; endsAt: number; turn: number; falls: string[] };
+export interface MissionResult {
+  kind: MissionKind;
+  ok: boolean;
+  note: string;
+  /** What each person did, for the discussion. */
+  rows: { id: string; text: string; bad?: boolean }[];
+}
+export interface TraitorState {
+  config: TraitorConfig;
+  /** Turn order for the relay missions. */
+  order: string[];
+  /** Phones see it only when they are one themselves, until the result. */
+  traitors: string[];
+  traitorCount: number;
+  stage: "role" | "brief" | "play" | "report" | "talk" | "vote" | "done";
+  /** Goes up whenever the screen moves on, so a late tap is ignored. */
+  step: number;
+  /** Who has checked their role. */
+  ok: string[];
+  missions: MissionKind[];
+  index: number;
+  mission: TraitorMission | null;
+  results: MissionResult[];
+  talkEndsAt: number;
+  votes: Record<string, string>;
+  /** The people tied in the first vote, during the second. */
+  runoff: string[] | null;
+  votedOut: string | null;
+}
+export type TraitorAct =
+  | { do: "ok" }
+  | { do: "vote"; target: string }
+  | { do: "stop"; ms: number }
+  /** A choice, a card, a number on the board, or an amount. */
+  | { do: "pick"; value: number }
+  | { do: "color"; color: string }
+  | { do: "drop"; x: number }
+  | { do: "key"; key: string }
+  | { do: "code"; code: string }
+  | { do: "draw"; image: string; word: string }
+  | { do: "order"; order: string[] }
+  | { do: "tap" }
+  | { do: "begin" }
+  | { do: "fall" };
+
 // ---- 自己評価ランキング ----
 export interface UnuboreState {
   /** topic: the chooser picks 1 of 3. vote: top picks + own place guess. reveal: announced from the bottom. */
@@ -1055,6 +1131,9 @@ export interface Game {
   doubt?: DoubtState | null;
   daifugo?: DaifugoState | null;
   umigame?: UmigameState | null;
+  /** The seven 真剣遊戯 games (shinken.ts). */
+  sk?: SkState | null;
+  traitor?: TraitorState | null;
   /** Resolved target seconds once the game starts. */
   targetSec: number | null;
   participants: string[];
@@ -1125,7 +1204,9 @@ export type GameSpec =
   | { game: "nana"; config: Record<string, never> }
   | { game: "doubt"; config: Record<string, never> }
   | { game: "daifugo"; config: Partial<DaifugoRules> }
-  | { game: "umigame"; config: UmigameConfig };
+  | { game: "umigame"; config: UmigameConfig }
+  | { game: SkType; config: SkConfig }
+  | { game: "traitor"; config: TraitorConfig };
 
 export interface RoomSettings {
   /** When true, a loser may choose to drink instead of the penalty. */
@@ -1315,6 +1396,13 @@ export type ClientMessage =
   /** Plays one step for someone whose phone went quiet. */
   | { type: "umigameAuto"; step: number }
   | { type: "umigameFinish" }
+  /** A press in one of the 真剣遊戯 games. `seq` is the step the phone was showing. */
+  | { type: "sk"; seq: number; act: SkAct }
+  /** 裏切り者は誰だ！: on to the next screen (starts a mission, leaves a report, opens the vote). Anyone can press it. */
+  | { type: "traitorNext" }
+  /** Another mission instead of the one about to start. */
+  | { type: "traitorSwap" }
+  | { type: "traitorAct"; step: number; act: TraitorAct }
   | { type: "bananaResult"; losers: string[] }
   /** Marks (or unmarks) someone who talked. */
   | { type: "pittariTalk"; target: string }

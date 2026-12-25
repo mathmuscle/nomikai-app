@@ -1918,6 +1918,16 @@ body:has(.tap-zone) .mute-btn {
   transform: translate(3px, 3px);
   box-shadow: none;
 }
+.rules-btn {
+  background: var(--mint);
+}
+/* During a game ルール takes the room that the words ゲーム一覧 had. */
+.top-bar.playing .list-btn {
+  padding: 0 9px;
+}
+.top-bar.playing .list-btn span {
+  display: none;
+}
 .scroll-jump {
   display: flex;
   height: 40px;
@@ -1976,6 +1986,16 @@ body:has(.banner) .top-bar .scroll-jump {
 }
 body:has(.banner) .list-btn,
 body:has(.shiritori-turn) .list-btn {
+  padding: 0 9px;
+}
+/* 絵しりとり: room for one button only, so ルール stays and ゲーム一覧 is a tab inside the panel. */
+body:has(.shiritori-turn) .top-bar.playing .list-btn,
+body:has(.shiritori-turn) .rules-btn span,
+body:has(.banner) .rules-btn span {
+  display: none;
+}
+body:has(.shiritori-turn) .rules-btn,
+body:has(.banner) .rules-btn {
   padding: 0 9px;
 }
 /* 絵しりとり: both buttons shrink to icons so the title and the clock fit between them. */
@@ -2039,6 +2059,15 @@ body:has(.panel) {
   font-size: 14px;
   white-space: nowrap;
   cursor: pointer;
+}
+@media (max-width: 379px) {
+  .panel-tabs button {
+    padding: 8px 7px;
+    font-size: 13px;
+  }
+}
+.panel-top .btn {
+  flex: none;
 }
 .panel-tabs button + button {
   border-left: var(--border);
@@ -4832,6 +4861,92 @@ button.ng-row.pick {
   cursor: pointer;
 }
 
+/* ゲームの検索とハッシュタグ */
+.search {
+  display: grid;
+  gap: 12px;
+}
+.search-box {
+  display: flex;
+  background: #fffdf6;
+  border: var(--border);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.search-box:focus-within {
+  background: #fffbea;
+}
+.search-box input,
+.search-box input:focus {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  /* 16px or more, or iPhones zoom in. */
+  font-size: 17px;
+}
+.search-box input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.search-side {
+  flex: none;
+  min-width: 76px;
+  border: 0;
+  border-left: var(--border);
+  background: var(--mint);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.hashtags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hashtags.of-game {
+  padding: 0 10px 12px;
+}
+.game-list-rules .hashtags.of-game {
+  padding: 0 0 14px;
+}
+.hashtag {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: #fffdf6;
+  box-shadow: 2px 2px 0 var(--ink);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.tags-toggle {
+  min-height: 36px;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.hashtag:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+.not-now {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
 /* ゲーム選び: three suggestions, then one line per game. */
 .suggest,
 .game-rows {
@@ -4967,4 +5082,186 @@ button.ng-row.pick {
 .moods.compact .pill {
   font-size: 13px;
   padding: 8px 11px;
+}
+
+/* ---------- 裏切り者は誰だ！ ---------- */
+.traitor .page-title.small {
+  font-size: 22px;
+}
+.traitor-role {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 170px;
+  color: var(--paper);
+  background: var(--ink) repeating-linear-gradient(45deg, transparent 0 10px, rgba(255, 248, 231, 0.12) 10px 12px);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+.traitor-role.open {
+  color: var(--ink);
+  background: #fffdf6;
+}
+.traitor-role strong,
+.traitor-reveal > strong {
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 34px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.traitor-tally {
+  display: flex;
+  gap: 8px;
+}
+.traitor-tally span {
+  flex: 1;
+  text-align: center;
+  font-family: var(--head);
+  font-size: 20px;
+  border: var(--border);
+  background: var(--paper-dark);
+}
+.traitor-tally .now {
+  background: var(--yellow);
+}
+.traitor-tally .ok,
+.traitor-stamp.ok {
+  background: var(--mint);
+}
+.traitor-tally .ng,
+.traitor-stamp.ng {
+  background: var(--coral);
+}
+.traitor-goal {
+  background: var(--yellow);
+  font-size: 18px;
+}
+.traitor-stamp {
+  align-self: center;
+  font-family: var(--head);
+  font-size: 28px;
+  padding: 10px 22px;
+  border: var(--border);
+  box-shadow: var(--shadow-lg);
+  transform: rotate(-3deg);
+}
+.traitor-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.traitor-rows li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  border-bottom: 2px dashed rgba(30, 30, 36, 0.25);
+}
+.traitor-rows li.me span::after {
+  content: "（自分）";
+  font-size: 12px;
+}
+.traitor-rows li.bad {
+  background: var(--pink);
+}
+.traitor-rows strong {
+  text-align: right;
+}
+.traitor-past summary {
+  cursor: pointer;
+  min-height: 28px;
+}
+.traitor-past summary .ok,
+.traitor-past summary .ng {
+  display: inline-block;
+  width: 28px;
+  text-align: center;
+  border: 2px solid var(--ink);
+  background: var(--mint);
+}
+.traitor-past summary .ng {
+  background: var(--coral);
+}
+.traitor-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.traitor-choices .btn {
+  min-height: 60px;
+}
+.traitor-numbers {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.traitor-cards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.traitor-cards .memory-card {
+  height: 72px;
+  font-size: 22px;
+}
+.traitor-touch {
+  grid-template-columns: repeat(5, 1fr);
+}
+.traitor-touch .numtouch-cell {
+  font-size: 22px;
+}
+.traitor-drawings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.traitor-drawings figure,
+.traitor-prev {
+  margin: 0;
+  text-align: center;
+}
+.traitor-drawings figure {
+  border: var(--border);
+  background: #fffdf6;
+}
+.traitor-drawings figure.bad {
+  background: var(--pink);
+}
+.traitor-drawings img,
+.traitor-prev img {
+  display: block;
+  width: 100%;
+}
+.traitor-drawings small {
+  display: block;
+  font-size: 12px;
+}
+.traitor-reveal {
+  background: var(--yellow);
+  text-align: center;
+}
+.traitor-reveal > strong {
+  display: block;
+}
+.traitor-score {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  text-align: center;
+}
+.traitor-score .won {
+  background: var(--mint);
+}
+.traitor-score strong {
+  display: block;
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 32px;
+}
+.traitor-score small {
+  font-size: 12px;
 }

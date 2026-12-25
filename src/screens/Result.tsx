@@ -12,6 +12,8 @@ import { HandIcon } from "./HandIcon";
 import { KUJI_LABEL, RankGroups } from "./PartyPlay4";
 import { chickenDiff, chickenValue, kujiCardOf } from "../../shared/party4";
 import { useEffect, useRef, useState } from "react";
+import { ShinkenResult } from "./ShinkenPlay";
+import { TraitorResult } from "./TraitorPlay";
 import { HoiResult } from "./HoiPlay";
 import { BingoResult, DefuseResult, MaruResult, MetsuResult } from "./PartyPlay7";
 import { BabaResult, DoubtResult, NanaResult } from "./CardPlay";
@@ -150,10 +152,17 @@ export default function Result(props: RoomProps) {
           <UmigameResult {...props} />
           <WinLose {...props} />
         </>
+      ) : game.traitor ? (
+        <TraitorResult {...props} />
       ) : game.sugo ? (
         <WinLose {...props} />
       ) : game.defuse ? (
         <DefuseResult {...props} />
+      ) : game.sk ? (
+        <>
+          <ShinkenResult {...props} />
+          <WinLose {...props} />
+        </>
       ) : game.hoi ? (
         <>
           <HoiResult {...props} />

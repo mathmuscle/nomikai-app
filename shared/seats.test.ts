@@ -127,6 +127,7 @@ describe("部屋での席替え", () => {
     [{ game: "baba", config: {} }, (g) => g.baba!.order],
     [{ game: "nana", config: {} }, (g) => g.nana!.order],
     [{ game: "doubt", config: {} }, (g) => g.doubt!.order],
+    [{ game: "traitor", config: { missions: 3 } }, (g) => g.traitor!.order],
     [{ game: "daifugo", config: {} }, (g) => g.daifugo!.order],
   ];
 

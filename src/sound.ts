@@ -159,6 +159,17 @@ export function playConfirm() {
   vibrate(20);
 }
 
+/** ドン: a stamp of the foot, for the beat in 頭2文字リレー. */
+export function playStomp() {
+  note(130, 0, 0.16, "sine", 1, 55);
+  hiss(0, 0.05, 0.25, 300, "lowpass");
+}
+
+/** パッ: a clap. */
+export function playClap() {
+  hiss(0, 0.09, 0.8, 1700);
+}
+
 /** Fanfare for a right answer or a win: ド・ミ・ソ・ド. */
 export function playSuccess() {
   [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.09, i === 3 ? 0.4 : 0.14, "triangle", 0.7));
