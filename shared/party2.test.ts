@@ -19,8 +19,8 @@ function started(names: string[], spec: GameSpec, teams?: Record<string, "A" | "
 
 describe("価値観ナンバー", () => {
   it("has 80 different topics, each saying what 1 and 100 mean", () => {
-    expect(NUMBER_TOPICS).toHaveLength(80);
-    expect(new Set(NUMBER_TOPICS.map((t) => t.split("（")[0])).size).toBe(80);
+    expect(NUMBER_TOPICS).toHaveLength(107);
+    expect(new Set(NUMBER_TOPICS.map((t) => t.split("（")[0])).size).toBe(107);
     for (const t of NUMBER_TOPICS) expect(t).toMatch(/^[^（]+（1=[^、]+、100=[^）]+）$/);
   });
 
