@@ -15,6 +15,8 @@ export interface SkConfig {
   mode: Mode;
   /** The one number that can be chosen; what it means depends on the game (see SK_CHOICES). */
   n: number;
+  /** ゴースト only: seconds per question. */
+  secs?: number;
 }
 
 export const SK_MIN = 2;
@@ -558,7 +560,9 @@ export function gochaRight(q: GochaQ, picks: number[]): boolean {
 
 // ---------------- 仲間はずれゴーストパニック ----------------
 
-export const GHOST_MS = 25_000;
+/** Seconds per question. The first one is preselected. */
+export const GHOST_SECS = [25, 40, 60];
+export const ghostMs = (config: SkConfig) => (config.secs ?? GHOST_SECS[0]) * 1000;
 
 export interface GhostQ {
   type: "law" | "word";
@@ -619,7 +623,7 @@ export function startGhost(config: SkConfig, players: string[], teams: TeamMap |
     ...Array.from({ length: half }, () => wordQ(used, rand)),
   ];
   const startAt = now + RACE_LEAD_MS + 1_000;
-  return { kind: "ghost", config, teams, seq: 0, qs, index: 0, stage: "play", startAt, endsAt: startAt + GHOST_MS, answers: {}, scores: zeros(players) };
+  return { kind: "ghost", config, teams, seq: 0, qs, index: 0, stage: "play", startAt, endsAt: startAt + ghostMs(config), answers: {}, scores: zeros(players) };
 }
 
 export function ghostRight(q: GhostQ, picks: number[]): boolean {
@@ -869,7 +873,10 @@ export function isSkType(type: string): type is SkType {
 export function skConfig(type: SkType, config: Partial<SkConfig> | undefined): SkConfig {
   const { choices, initial } = SK_CHOICES[type];
   const n = Number(config?.n);
-  return { mode: config?.mode === "team" ? "team" : "solo", n: choices.includes(n) ? n : initial };
+  const base: SkConfig = { mode: config?.mode === "team" ? "team" : "solo", n: choices.includes(n) ? n : initial };
+  if (type !== "ghost") return base;
+  const secs = Number(config?.secs);
+  return { ...base, secs: GHOST_SECS.includes(secs) ? secs : GHOST_SECS[0] };
 }
 
 /** `order` is the turn order, which follows the seating chart. */
@@ -940,7 +947,7 @@ export function tickSk(g: SkState, now: number, rand: Rand): boolean {
     case "gocha":
       return raceTick(g, g.qs.length, (i) => GOCHA_MS[g.qs[i].level], now);
     case "ghost":
-      return raceTick(g, g.qs.length, () => GHOST_MS, now);
+      return raceTick(g, g.qs.length, () => ghostMs(g.config), now);
     case "moji2":
       return moji2Tick(g, now, rand);
     case "taku2":

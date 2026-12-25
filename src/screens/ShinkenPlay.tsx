@@ -9,7 +9,7 @@ import { useDue } from "./PartyPlay6";
 import { FaceIcon, PointIcon } from "./HoiPlay";
 import { HandIcon } from "./HandIcon";
 import {
-  aliveOf, GHOST_MS, GOCHA_HINT_MS, janSideOf, janWins, KAKEHOI_POINTS, KAKEJAN_ROUNDS, limitHard, limitWho, moji2Turn, moji2Who, raceFastest, skDue, taku2Right, taku2Who,
+  aliveOf, ghostMs, GOCHA_HINT_MS, janSideOf, janWins, KAKEHOI_POINTS, KAKEJAN_ROUNDS, limitHard, limitWho, moji2Turn, moji2Who, raceFastest, skDue, taku2Right, taku2Who,
   type GhostState, type GochaQ, type GochaState, type JanCard, type JanSide, type KakehoiState, type KakejanState, type LimitCard, type LimitState, type Moji2State, type SkAct, type Taku2State, type TeamMap,
 } from "../../shared/shinken";
 import { TAKU_THEMES } from "../../shared/shinkenData";
@@ -535,7 +535,7 @@ function Ghost({ state, me, g, act, inGame }: SkProps<GhostState>) {
   useEffect(() => setHits([]), [g.index]);
   useVerdict(mine && !shown ? `${g.index}` : null, mine?.ok ?? null);
   useVerdict(shown ? `${g.seq}` : null, inGame && !mine ? false : null);
-  const near = shown ? 1 : 1 - left / GHOST_MS;
+  const near = shown ? 1 : 1 - left / ghostMs(g.config);
   const canHit = inGame && !mine && !shown && hits.length < 2;
   const hit = (i: number) => {
     const next = hits.includes(i) ? hits.filter((x) => x !== i) : [...hits, i];

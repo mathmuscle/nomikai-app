@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
 import {
-  aliveOf, ghostRight, ghostWords, gochaRight, janSideOf, kakehoiPickers, kakehoiRounds, limitWho, moji2Turn, moji2Who, SK_CHOICES, SK_TYPES, skDue, taku2Right, taku2Who,
+  aliveOf, ghostRight, ghostWords, gochaRight, janSideOf, kakehoiPickers, kakehoiRounds, limitWho, moji2Turn, moji2Who, SK_CHOICES, SK_TYPES, skConfig, skDue, startSk, tickSk, taku2Right, taku2Who,
   type GhostState, type GochaState, type KakehoiState, type KakejanState, type LimitState, type Moji2State, type SkAct, type SkState, type SkType, type Taku2State,
 } from "./shinken";
 import { DROP_ONE, LAWS, MOJI2_TOPICS, TAKU_THEMES, WORDS } from "./shinkenData";
@@ -305,6 +305,21 @@ describe("仲間はずれゴーストパニック", () => {
         else expect(q.ghosts).toHaveLength(6);
       }
       expect(sk<GhostState>(publicView(s, "a")).qs).toMatchObject([{ odd: [], note: "" }]);
+    }
+  });
+
+  it("uses the chosen seconds for every question, and 25 when none or an odd one is sent", () => {
+    expect(skConfig("ghost", { n: 10, mode: "solo" }).secs).toBe(25);
+    expect(skConfig("ghost", { n: 10, mode: "solo", secs: 1 }).secs).toBe(25);
+    expect(skConfig("gocha", { n: 6, mode: "solo", secs: 60 })).toEqual({ n: 6, mode: "solo" });
+    for (const secs of [25, 40, 60]) {
+      const config = skConfig("ghost", { n: 6, mode: "solo", secs });
+      const g = startSk("ghost", config, ["a", "b"], null, 0, seeded(1)) as GhostState;
+      expect(g.endsAt - g.startAt).toBe(secs * 1000);
+      tickSk(g, g.endsAt, seeded(1));
+      tickSk(g, g.endsAt, seeded(1));
+      expect(g).toMatchObject({ index: 1, stage: "play" });
+      expect(g.endsAt - g.startAt).toBe(secs * 1000);
     }
   });
 

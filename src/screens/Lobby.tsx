@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import type { RoomProps } from "./RoomScreen";
 import { bestOf, DURATIONS, fitsBest, GAMES, KINDS, kindOf, maxPlayersOf, recommend, suggest, type Duration, type GameInfo, type Kind } from "../games";
@@ -12,7 +12,7 @@ import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "..
 import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QUIZ_QUESTION_CHOICES } from "../../shared/party2";
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
-import { isSkType, SK_CHOICES, type SkType } from "../../shared/shinken";
+import { GHOST_SECS, isSkType, SK_CHOICES, type SkType } from "../../shared/shinken";
 import { HOI_ROUND_CHOICES } from "../../shared/hoi";
 import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
 import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, jankenRules, kujiRules, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
@@ -605,11 +605,7 @@ function GameCard(props: {
       )}
       {open && game.id === "umigame" && <UmigameSetup state={props.state} send={props.send} />}
       {open && game.id === "defuse" && <DefuseSetup state={props.state} send={props.send} />}
-      {open && isSkType(game.id) && <ModeChoiceSetup state={props.state} send={props.send}
-        {...SK_CHOICES[game.id]}
-        hint="" rule={(mode) => skRules(game.id as SkType, mode)}
-        onStart={(n, mode) => props.send({ type: "selectGame", game: game.id as SkType, config: { n, mode } })}
-      />}
+      {open && isSkType(game.id) && <SkSetup game={game.id} state={props.state} send={props.send} />}
       {open && game.id === "hoi" && (
         <ChoiceSetup
           label="指す人の交代" choices={HOI_ROUND_CHOICES} initial={4} suffix="人分"
@@ -1016,6 +1012,33 @@ function ChoiceSetup(props: {
   );
 }
 
+/** The 真剣遊戯 games. ゴースト also lets people choose the time for one question. */
+function SkSetup(props: { game: SkType; state: RoomProps["state"]; send: RoomProps["send"] }) {
+  const { game } = props;
+  const [secs, setSecs] = useState(GHOST_SECS[0]);
+  return (
+    <ModeChoiceSetup
+      state={props.state} send={props.send}
+      {...SK_CHOICES[game]}
+      hint="" rule={(mode) => skRules(game, mode)}
+      onStart={(n, mode) => props.send({ type: "selectGame", game, config: game === "ghost" ? { n, mode, secs } : { n, mode } })}
+    >
+      {game === "ghost" && (
+        <div className="field">
+          <span>1問の制限時間</span>
+          <div className="row">
+            {GHOST_SECS.map((c) => (
+              <button key={c} className={`btn small ${secs === c ? "selected" : ""}`} onClick={() => setSecs(c)}>
+                {c}秒
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </ModeChoiceSetup>
+  );
+}
+
 function ModeChoiceSetup(props: {
   state: RoomProps["state"];
   send: RoomProps["send"];
@@ -1027,6 +1050,8 @@ function ModeChoiceSetup(props: {
   /** What follows the hint: how it is won. */
   rule?: (mode: Mode) => string;
   onStart: (value: number, mode: Mode) => void;
+  /** More settings, shown under the first one. */
+  children?: ReactNode;
 }) {
   const [value, setValue] = useState(props.initial);
   const [mode, setMode] = useState<Mode>("solo");
@@ -1045,6 +1070,7 @@ function ModeChoiceSetup(props: {
           </div>
         </div>
       )}
+      {props.children}
       <div className="field">
         <span>対戦方法</span>
         <div className="row">
