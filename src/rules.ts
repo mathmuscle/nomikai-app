@@ -298,6 +298,72 @@ function rulesText(spec: GameSpec, players: number): string {
   }
 }
 
+const HIGH_SCORE = (mode: Mode) => (mode === "team" ? "平均点が高いチームの勝ち" : "一番点が高い人の勝ち、低い人の負け");
+const LAST_ONE = (mode: Mode) => (mode === "team" ? "残った人数が多いチームの勝ち" : "最後まで残った人の勝ち、最初に脱落した人の負け");
+
+/**
+ * The three things to know before a game with long rules: what you do, what to watch out for, how it is won.
+ * null for games whose rules are short enough to show whole (5 lines or more need an entry; see rules.test.ts).
+ */
+export function pointsFor(spec: GameSpec): string[] | null {
+  switch (spec.game) {
+    case "traitor":
+      return ["全員で協力ミッションに挑戦", "ミスのふりをして失敗させる「裏切り者」がまざっている。役は自分のスマホで確認", "最後に話し合って投票。点が多い側の勝ち"];
+    case "chicken":
+      return ["増えていく数字を、好きなところでタップして止める", "どこかに隠れた上限がある。超えてもすぐ負けにはならない", "上限に一番近い人の勝ち、一番遠い人の負け"];
+    case "pittari":
+      return ["1〜10をこっそり1つ選んで、合計を目標の数字にぴったり合わせる", "相談は禁止。話したら負け！", spec.config.mode === "team" ? "少ない回数でそろえたチームの勝ち" : "ぴったりになるまで、全員で協力して繰り返す"];
+    case "chinchiro":
+      return ["子が1〜10点を賭けてサイコロを振り、最後に親が振る", "親と子で1対1の勝負。強い役の勝ちで、役によって点が2〜5倍になる", "親が全員に回って、一番点が多い人の勝ち、少ない人の負け"];
+    case "tilt":
+      return ["スマホを傾けて、ボールを円の中に保つ", "風の向きが変わり、円もだんだん狭くなる", "最初に落とした人の負け"];
+    case "bingo":
+      return ["出た数字が自分のカードにあったら、タップして空ける", "空ける人が全員空けたら、次の数字へ進む", "最初にビンゴした人の勝ち、最後までできなかった人の負け"];
+    case "maru":
+      return ["問題に、10秒以内に○か×で答える", "時間内なら選び直せる。みんなの選択も見える", "間違えたら脱落。最後の1人の勝ち、最初に脱落した人の負け"];
+    case "stack":
+      return spec.config.mode === "team" && spec.config.race
+        ? ["動くブロックをタップで落として、チームごとに積み上げる", "はみ出した分は削れて細くなる", "崩れたらそこまで。高く積んだチームの勝ち"]
+        : null;
+    case "umigame":
+      return ["サイコロを最大3個まで振って進む。合計が8以上になったら失敗", "ほかのカメの上に乗ると、一緒に運んでもらえる", "巣に着いたとき一番上のカメがたまごをもらう。たまごが一番多い人の勝ち"];
+    case "defuse":
+      return ["1人ずつ違うヒントを口で伝え合って、4けたのコードを当てる", "制限時間は3分、番号を試せるのは3回まで", spec.config.mode === "team" ? "先に解除したチームの勝ち" : "成功なら全員の勝ち、失敗なら全員の負け"];
+    case "hoi":
+      return ["1人が指す人、ほかの全員が向く人。方向をこっそり選んで一斉に公開", "指した方向を向いた人はアウト", "かわした人と、当てた指す人に1点。一番点が低い人の負け"];
+    case "baba":
+      return ["順番に、前の人の手札から1枚引く", "同じ数字の2枚は自動で捨てる", "最初にあがった人の勝ち、最後にジョーカーを持っていた人の負け"];
+    case "doubt":
+      return ["A→2→…→Kの順に、1〜4枚を裏向きで出す。ウソをついてもOK", "6秒以内に「ダウト！」と言える。ウソなら出した人、本当ならダウトした人が山を引き取る", "先に手札がなくなった人の勝ち。周数が終わったら、一番少ない人の勝ち"];
+    case "daifugo": {
+      const on = daifugoRulesOn(spec.config);
+      return [
+        "場より強いカードを、同じ枚数で出す。強さは 3＜4＜…＜K＜A＜2",
+        "最初にあがった人の勝ち、最後の人の負け",
+        on.length > 0 ? `今回のローカルルール：${on.map((k) => DAIFUGO_RULES[k].name).join("・")}` : "今回はローカルルールなし",
+      ];
+    }
+    case "mahjong":
+      return ["1枚引いて、いらない1枚を捨てる", "3枚組（同じ牌3枚か、同じ色の続き番号）を2つそろえたら上がり。上がれるときはボタンが光る", "最後に一番点が多い人の勝ち、一番少ない人の負け"];
+    case "gocha":
+      return ["バラバラの文字をタップして、ヒントに合う言葉に並べ替える", "後半は、いらない文字がまざったり、1文字抜いたりする問題になる", `正解で1点、一番早いと2点。${HIGH_SCORE(spec.config.mode)}`];
+    case "moji2":
+      return ["前の人の言葉の続きを言ってから、新しい言葉の頭の2文字を渡す", "例（都道府県）：「とう」→「きょう、なが」→「さき、ちば」", `遅れたり間違えたりしたら脱落。${LAST_ONE(spec.config.mode)}`];
+    case "taku2":
+      return ["2択の問題に、1人ずつ6秒以内で答える", "正解した方は、次の問題にも残る", `間違いと時間切れは脱落。${LAST_ONE(spec.config.mode)}`];
+    case "limit":
+      return ["くじで決まった文字数で、10秒以内にしりとりを続ける", "だれかが「言えた」か「アウト」を押して判定する", `言えなければ脱落。${LAST_ONE(spec.config.mode)}`];
+    case "ghost":
+      return ["おばけが目の前に来る前に、仲間はずれの2体をたたく", "たたけるのは1問に1回だけ", `正解で1点、一番早いと2点。${HIGH_SCORE(spec.config.mode)}`];
+    case "kakehoi":
+      return ["指す人と向く人が、方向をこっそり選んで同時に公開", "向いた方向の点がもらえる。指と同じ方向だと、ためた点が全部0点に", spec.config.mode === "team" ? "点が高いチームの勝ち" : HIGH_SCORE("solo")];
+    case "kakejan":
+      return ["配られた3枚に好きな手を1枚足し、「強制あいこ」と合わせた5枚で5回勝負", "使ったカードは戻らない。相手の残りを読んで出す", spec.config.mode === "team" ? "多く勝ったチームの勝ち" : "組の中で一番多く勝った人の勝ち、少ない人の負け"];
+    default:
+      return null;
+  }
+}
+
 function sentences(text: string): string[] {
   return text.match(/[^。]+。?/g) ?? [text];
 }

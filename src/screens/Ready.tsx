@@ -1,8 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { PlayerChip } from "./common";
 import { gameSummary, gameTitle } from "./Entry";
-import { rulesFor } from "../rules";
+import { pointsFor, rulesFor } from "../rules";
 import { SeatOrder } from "./Seating";
 
 /** 準備OK: shows the rules, and the game starts once every participant has tapped OK. */
@@ -13,12 +13,14 @@ export default function Ready({ state, me, send }: RoomProps) {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
+  const [details, setDetails] = useState(false);
   if (!spec || !ready) return null;
 
   const players = state.players.filter((p) => ready.participants.includes(p.id));
   const waiting = players.filter((p) => !ready.ok.includes(p.id));
   const plays = ready.participants.includes(me);
   const done = ready.ok.includes(me);
+  const points = pointsFor(spec);
   // Only people whose phones are offline are left: offer to go ahead without them.
   const canSkip = waiting.length > 0 && ready.ok.length > 0 && waiting.every((p) => !p.connected);
 
@@ -30,10 +32,15 @@ export default function Ready({ state, me, send }: RoomProps) {
       <section className="card">
         <h3 className="sticker-title tilt">ルール</h3>
         <ul className="ready-rules">
-          {rulesFor(spec, ready.participants.length).map((line) => (
+          {(points && !details ? points : rulesFor(spec, ready.participants.length)).map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>
+        {points && (
+          <button className="btn small rules-more" aria-expanded={details} onClick={() => setDetails(!details)}>
+            {details ? "要点だけにする" : "詳しく見る"}
+          </button>
+        )}
       </section>
 
       <SeatOrder state={state} players={ready.participants} />

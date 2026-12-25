@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMessage, newRoom } from "./room";
+import { applyMessage, newRoom, OMAKASE_MS } from "./room";
 import type { ClientMessage, RoomState } from "./types";
 
 const ctx = { now: 1000, rand: () => 0.5 };
@@ -114,5 +114,27 @@ describe("ゲーム一覧からゲームに進む", () => {
     expect(send(started, "a", { type: "toSelect" }).pick ?? null).toBeNull();
     s = send(s, "a", { type: "openEntry", sameGame: false });
     expect(send(s, "a", { type: "toSelect" }).pick ?? null).toBeNull();
+  });
+
+  it("おまかせの結果は全員に伝わり、抽選中の2回目と、ゲームが決まった後の押し遅れは無視する", () => {
+    const draw = (t: RoomState, id: string, game: "kuji" | "slot", now: number) => applyMessage(t, id, { type: "openSelect", game, omakase: true }, { ...ctx, now });
+    let s = send(choosing(["a", "b"]), "a", { type: "openSelect" });
+    s = draw(s, "a", "kuji", 5000);
+    expect(s.pick).toEqual({ game: "kuji", at: 5000, omakase: true });
+    expect(draw(s, "b", "slot", 5000 + OMAKASE_MS - 1).pick!.game).toBe("kuji");
+    expect(draw(s, "b", "slot", 5000 + OMAKASE_MS).pick!.game).toBe("slot");
+    const chosen = send(s, "a", { type: "selectGame", game: "kuji", config: { hits: 1, misses: 1 } });
+    const late = draw(chosen, "b", "slot", 9000);
+    expect(late.phase).toBe("ready");
+    expect(late.pendingGame).toEqual(chosen.pendingGame);
+  });
+});
+
+describe("人数の上限", () => {
+  it.each([["baba", 8], ["doubt", 8], ["daifugo", 6]] as const)("%s は%i人まで。人が増えてから同じゲームを選んでも始まらない", (game, max) => {
+    const ids = Array.from({ length: max + 1 }, (_, i) => `p${i}`);
+    const start = (n: number) => send(send(choosing(ids.slice(0, n)), "p0", { type: "openSelect" }), "p0", { type: "selectGame", game, config: {} } as ClientMessage);
+    expect(start(max).phase).toBe("ready");
+    expect(() => start(max + 1)).toThrow(`${max}人まで`);
   });
 });

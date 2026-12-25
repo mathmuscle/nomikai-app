@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
-import { nameOf } from "./common";
+import { ConfirmButton, nameOf } from "./common";
 import { bombTurn, ngAlive } from "../../shared/party";
 import { playCymbal, playOut } from "../sound";
 
@@ -87,9 +87,21 @@ export function WolfPlay({ state, me, send }: RoomProps) {
         {wordCard}
         {!playing && <Watching />}
         <p className="hint">お題について話そう。1人だけ（7人以上なら2人）違うお題の「ウルフ」がいます。自分がウルフかもしれません。</p>
-        <button className="btn primary big" onClick={() => send({ type: "wolfStartVote" })}>
-          {left === 0 ? "時間です！投票へ" : "投票に進む"}
-        </button>
+        {playing &&
+          (left === 0 ? (
+            <button className="btn primary big" onClick={() => send({ type: "wolfStartVote" })}>
+              時間です！投票へ
+            </button>
+          ) : (
+            <ConfirmButton
+              className="btn primary big"
+              ask="話し合いを終わりにして、全員で投票に進みますか？"
+              yes="投票に進む"
+              onConfirm={() => send({ type: "wolfStartVote" })}
+            >
+              投票に進む
+            </ConfirmButton>
+          ))}
       </main>
     );
   }

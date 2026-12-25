@@ -45,20 +45,20 @@ export function SeatOrder({ state, players }: { state: RoomState; players: strin
 }
 
 /** True while the names flash: only when the shuffle happens in front of us, not on opening the page. */
-function useShuffling(at: number | undefined): boolean {
+export function useShuffling(at: number | undefined, ms = SEAT_SHUFFLE_MS): boolean {
   const seen = useRef(at);
   const [doneAt, setDoneAt] = useState(at);
   useEffect(() => {
     if (at === seen.current) return;
     seen.current = at;
     if (at === undefined) return;
-    playDrumroll(SEAT_SHUFFLE_MS);
+    playDrumroll(ms);
     const timer = window.setTimeout(() => {
       setDoneAt(at);
       playCymbal();
-    }, SEAT_SHUFFLE_MS);
+    }, ms);
     return () => window.clearTimeout(timer);
-  }, [at]);
+  }, [at, ms]);
   return at !== undefined && at !== doneAt;
 }
 

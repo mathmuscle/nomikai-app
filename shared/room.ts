@@ -458,12 +458,14 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       findPlayer(s, playerId);
       if (s.phase === "playing") throw new RoomError("ゲーム中です");
       if (msg.game !== undefined && !Object.hasOwn(MIN_PLAYERS_BY_GAME, msg.game)) throw new RoomError("不明なゲームです");
+      // A late tap on おまかせ must not call off a game someone has chosen, or restart a draw that is still running.
+      if (msg.omakase && (s.phase !== "select" || (s.pick?.omakase && ctx.now < s.pick.at + OMAKASE_MS))) return s;
       if (s.phase === "lobby" || s.phase === "result" || s.phase === "seating") benchOffline(s);
       if (joinedPlayers(s).length < 2) throw new RoomError("参加者が2人以上必要です");
       s.pendingGame = null;
       s.ready = null;
       s.phase = "select";
-      s.pick = msg.game ? { game: msg.game, at: ctx.now } : null;
+      s.pick = msg.game ? { game: msg.game, at: ctx.now, ...(msg.omakase && { omakase: true }) } : null;
       return s;
     }
 
@@ -2276,6 +2278,12 @@ export function specOf(g: Game): GameSpec {
   return { game: "timing", config: g.config };
 }
 
+/** Most players a game can take, where it is fewer than the app's 12. */
+export const MAX_PLAYERS_BY_GAME: Partial<Record<Game["type"], number>> = { baba: 8, nana: 8, doubt: 8, daifugo: 6, umigame: UMIGAME_MAX };
+
+/** How long the names flash by before おまかせ shows its game. */
+export const OMAKASE_MS = 2200;
+
 /** Minimum players for each game. */
 export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   timing: 2,
@@ -2472,7 +2480,8 @@ function buildGame(spec: GameSpec): Game {
 function checkPlayers(s: RoomState, g: Game, joined: string[]) {
   const minPlayers = MIN_PLAYERS_BY_GAME[g.type] ?? 2;
   if (joined.length < minPlayers) throw new RoomError(`このゲームは参加者が${minPlayers}人以上必要です`);
-  if (g.type === "umigame" && joined.length > UMIGAME_MAX) throw new RoomError(`このゲームは${UMIGAME_MAX}人までです。見学する人を決めてください`);
+  const maxPlayers = MAX_PLAYERS_BY_GAME[g.type] ?? MAX_PLAYERS;
+  if (joined.length > maxPlayers) throw new RoomError(`このゲームは${maxPlayers}人までです。見学する人を決めてください`);
   if (g.config.mode === "team") {
     const teamOf = (id: string): Team | null => findPlayer(s, id).team;
     if (joined.some((id) => teamOf(id) === null)) throw new RoomError("チーム戦では、参加者全員がチームAかBに入ってください");

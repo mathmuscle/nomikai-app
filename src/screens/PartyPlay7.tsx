@@ -321,28 +321,30 @@ export function MetsuPlay({ state, me, send }: RoomProps) {
 
   if (m.stage === "draw") {
     const topic = m.topic[me];
+    const drawing = playing && !sent && !done;
     return (
-      <main className="page metsu">
+      // While drawing, the whole turn is pinned to one screen like in 絵しりとり: nobody can scroll with their eyes closed.
+      <main className={`page metsu ${drawing ? "shiritori-turn" : ""}`}>
         <div className="draw-head">
           <h2 className="page-title">目つぶりお絵かき</h2>
           <span className={`timer ${left <= 5 ? "hurry" : ""}`}>{toDraw > 0 ? "--" : left}</span>
         </div>
         {!playing ? (
           <Watching />
-        ) : sent || done ? (
+        ) : !drawing ? (
           <p className="summary">
             描けた！みんなを待っています（{(m.decided ?? []).length} / {g.participants.length}人）
           </p>
         ) : (
           <>
-            <div className="card metsu-topic">
+            <div className={`card metsu-topic ${toDraw > 0 ? "" : "go"}`}>
               <Illust name={topic} />
               <div>
-                <span className="sticker-title tilt">お題（あなたにだけ見えます）</span>
+                <p>お題（あなたにだけ見えます）</p>
                 <strong className="secret-word">{topic}</strong>
+                <p className="metsu-cue">{toDraw > 0 ? `見本を覚えて！${Math.ceil(toDraw / 1000)}秒後に目を閉じて描きます` : "目を閉じて描こう！"}</p>
               </div>
             </div>
-            <p className={`turn-banner ${toDraw > 0 ? "" : "mine"}`}>{toDraw > 0 ? `見本を覚えて！${Math.ceil(toDraw / 1000)}秒後に目を閉じて描きます` : "目を閉じて描こう！"}</p>
             <DrawPad ref={pad} />
             <button
               className="btn primary big"
