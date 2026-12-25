@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addFolder, EMPTY, isSaved, nameProblem, parseSaved, quickSave, removeFolder, renameFolder, toggleGame } from "./saved";
+import { handleKeep } from "./keep";
+import { addFolder, cleanSaved, EMPTY, isPristine, isSaved, mergeSaved, nameProblem, parseSaved, quickSave, readSaveCode, removeFolder, renameFolder, showSaveCode, toggleGame } from "./saved";
 
 const games = (s: typeof EMPTY) => s.folders.map((f) => [f.name, f.games]);
 
@@ -39,5 +40,49 @@ describe("気になるゲームの保存", () => {
   it("壊れたデータでも落ちない", () => {
     for (const t of [null, "", "{", "3", '{"folders":1}']) expect(parseSaved(t)).toEqual(EMPTY);
     expect(parseSaved('{"folders":[null,{"id":"a","name":"n","games":["x","x",1]}]}').folders).toEqual([{ id: "a", name: "n", games: ["x"] }]);
+  });
+});
+
+describe("サーバーの控え", () => {
+  const id = () => "new";
+  const base = addFolder(quickSave(EMPTY, "baba", "x"), "b", "家", "slot");
+
+  it("同じリストどうしは、どちらの保存も残り、名前の変更も残る", () => {
+    const server = toggleGame(base, "b", "nana");
+    const local = renameFolder(toggleGame(base, "b", "kuji"), "b", "実家");
+    expect(games(mergeSaved(server, local, true, id))).toEqual([["気になる", ["baba"]], ["実家", ["slot", "nana", "kuji"]]]);
+  });
+
+  it("別のスマホのリストは、フォルダの名前で合わせる", () => {
+    const other = addFolder(renameFolder(quickSave(EMPTY, "hoi", "x"), "first", "2人用"), "c", "家", "daruma");
+    const m = mergeSaved(base, other, false, id);
+    expect(games(m)).toEqual([["気になる", ["baba"]], ["家", ["slot", "daruma"]], ["2人用", ["hoi"]]]);
+    expect(new Set(m.folders.map((f) => f.id)).size).toBe(3);
+  });
+
+  it("変なデータは受け取らない", () => {
+    expect(cleanSaved(base)).toEqual(base);
+    for (const v of [null, 1, {}, { folders: [{ id: "a", name: "あ".repeat(13), games: [] }] }, { folders: [{ id: "a", name: "n", games: ["<b>"] }] }]) {
+      expect(cleanSaved(v)).toBeNull();
+    }
+    expect(isPristine(EMPTY)).toBe(true);
+    expect(isPristine(base)).toBe(false);
+  });
+
+  it("コードは小文字・全角・ハイフンつきでも読める", () => {
+    expect(showSaveCode("ABCDEFGH2345")).toBe("ABCD-EFGH-2345");
+    expect(readSaveCode("ａｂｃｄ-efgh 2345")).toBe("ABCDEFGH2345");
+    expect(readSaveCode("ABCD")).toBeNull();
+  });
+
+  it("コードをクッキーに残し、次に開いたときに返す", async () => {
+    const url = "https://example.com/keep";
+    const post = (type: string) => handleKeep(new Request(url, { method: "POST", headers: { "content-type": type }, body: '{"code":"ABCDEFGH2345"}' }));
+    const cookie = (await post("application/json")).headers.get("set-cookie")!;
+    expect(cookie).toMatch(/HttpOnly.*Secure/);
+    const back = await handleKeep(new Request(url, { headers: { cookie: `a=1; ${cookie.split(";")[0]}` } }));
+    expect(await back.json()).toEqual({ code: "ABCDEFGH2345" });
+    expect((await post("text/plain")).headers.get("set-cookie")).toBeNull();
+    expect(await (await handleKeep(new Request(url))).json()).toEqual({ code: null });
   });
 });

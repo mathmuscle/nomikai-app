@@ -1,4 +1,5 @@
-// 気になるゲーム: the games this phone has saved, in folders its owner names. Never sent to the room.
+// 気になるゲーム: the games this phone has saved, in folders its owner names. Never sent to the room,
+// but backed up on the server under a secret code (src/savedStore.ts and SavedList in worker/index.ts).
 
 export const FOLDER_NAME_MAX = 12;
 export const FOLDERS_MAX = 20;
@@ -67,3 +68,49 @@ export function renameFolder(s: Saved, id: string, name: string): Saved {
 export function removeFolder(s: Saved, id: string): Saved {
   return { ...s, folders: s.folders.filter((f) => f.id !== id) };
 }
+
+export const hasGames = (s: Saved) => s.folders.some((f) => f.games.length > 0);
+/** Nothing worth keeping yet: no games, and only the folder everyone starts with. */
+export const isPristine = (s: Saved) => !hasGames(s) && s.folders.length === 1 && s.folders[0].name === FIRST_FOLDER;
+
+/**
+ * Puts two versions together without losing a saved game.
+ * `sameList`: both grew from one list (this phone and its backup), so folders are matched by id.
+ * Otherwise they are two people's or two phones' own lists, where only the names mean anything.
+ */
+export function mergeSaved(server: Saved, local: Saved, sameList: boolean, newId: () => string): Saved {
+  const folders = server.folders.map((f) => ({ ...f }));
+  for (const mine of local.folders) {
+    const match = (sameList && folders.find((f) => f.id === mine.id)) || folders.find((f) => f.name === mine.name);
+    if (match) {
+      if (match.id === mine.id && sameList) match.name = mine.name;
+      match.games = [...new Set([...match.games, ...mine.games])];
+    } else if (sameList || mine.games.length) {
+      folders.push(folders.some((f) => f.id === mine.id) ? { ...mine, id: newId() } : { ...mine });
+    }
+  }
+  return { folders, last: folders.some((f) => f.id === local.last) && sameList ? local.last : server.last };
+}
+
+/** What the server is willing to keep, or null when it isn't a list from this app. */
+export function cleanSaved(v: unknown): Saved | null {
+  if (!v || typeof v !== "object" || !Array.isArray((v as Saved).folders)) return null;
+  const s = parseSaved(JSON.stringify(v));
+  // Merging two phones can go past FOLDERS_MAX, so the server allows more than the screen does.
+  if (s.folders.length > FOLDERS_MAX * 5) return null;
+  const ok = s.folders.every(
+    (f) => f.id.length <= 64 && f.name.length <= FOLDER_NAME_MAX && f.games.length <= 300 && f.games.every((g) => /^[a-z0-9]{1,24}$/i.test(g)),
+  );
+  return ok && s.last.length <= 64 ? s : null;
+}
+
+// The code that opens a backup: 12 letters and digits, without the ones that look alike.
+export const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const SAVE_CODE_RE = new RegExp(`^[${CODE_LETTERS}]{12}$`);
+
+/** "abcd-efgh jkmn", full-width letters and so on become the plain code. null when it can't be one. */
+export function readSaveCode(text: string): string | null {
+  const code = text.normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return SAVE_CODE_RE.test(code) ? code : null;
+}
+export const showSaveCode = (code: string) => code.replace(/(.{4})(?=.)/g, "$1-");

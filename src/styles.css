@@ -5410,3 +5410,18 @@ button.ng-row.pick {
     align-items: center;
   }
 }
+.backup {
+  margin-top: 12px;
+}
+.backup > .hint {
+  margin: 0;
+}
+.save-code {
+  padding: 6px 12px;
+  background: var(--yellow);
+  border: 2px solid var(--ink);
+  font-size: 22px;
+  letter-spacing: 0.04em;
+  user-select: all;
+  -webkit-user-select: all;
+}

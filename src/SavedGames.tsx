@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { GAMES, type GameInfo } from "./games";
-import { addFolder, FOLDER_NAME_MAX, FOLDERS_MAX, isSaved, nameProblem, quickSave, removeFolder, renameFolder, toggleGame, type Folder } from "../shared/saved";
-import { canStore, newFolderId, updateSaved, useSaved } from "./savedStore";
+import { addFolder, FOLDER_NAME_MAX, FOLDERS_MAX, isSaved, nameProblem, quickSave, removeFolder, renameFolder, showSaveCode, toggleGame, type Folder } from "../shared/saved";
+import { canStore, joinBackup, newFolderId, updateSaved, useBackupCode, useBackupFailed, useSaved } from "./savedStore";
 
 /** Saved games that still exist: one may have been taken out of the app since. */
 const gamesIn = (f: Folder) => f.games.flatMap((id) => GAMES.find((g) => g.id === id && g.available) ?? []);
@@ -148,12 +148,12 @@ export function SavedView({ card }: { card: (game: GameInfo, index: number, plac
           }}
         />
       )}
-      <p className="hint">保存した内容はこのスマホの中だけに残り、ほかの人には見えません。</p>
       {(only ? [only] : saved.folders).map((f) => (
         <FolderSection key={f.id} folder={f}>
           {gamesIn(f).map((g, i) => card(g, i, f.id))}
         </FolderSection>
       ))}
+      <Backup />
     </>
   );
 }
@@ -201,6 +201,87 @@ function FolderSection({ folder, children }: { folder: Folder; children: ReactNo
         </div>
       )}
       {children.length ? children : <p className="folder-empty">まだ空です。「すべてのゲーム」で、ゲームの右にある「保存」を押すと入ります。</p>}
+    </section>
+  );
+}
+
+/** The list is backed up by itself. The code is for a new phone, or when even the browser's data was cleared. */
+function Backup() {
+  const code = useBackupCode();
+  const failed = useBackupFailed();
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  return (
+    <section className="folder backup">
+      <div className="folder-head">
+        <h3>引き継ぎコード</h3>
+        <button className="btn small" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "閉じる" : "開く"}
+        </button>
+      </div>
+      <p className="hint">
+        {failed
+          ? "いまは通信できていません。つながったら、保存した内容を自動でサーバーにも残します。"
+          : "保存した内容はサーバーにも残ります。機種変更や別のスマホで使うときは、引き継ぎコードを使ってください。"}
+      </p>
+      {open && (
+        <div className="folder-edit">
+          {code ? (
+            <>
+              <p>このスマホのコード（スクリーンショットなどで残しておくと安心です）</p>
+              <strong className="save-code">{showSaveCode(code)}</strong>
+              <button
+                className="btn small mint"
+                onClick={() => {
+                  navigator.clipboard?.writeText(showSaveCode(code)).then(
+                    () => setCopied(true),
+                    () => {},
+                  );
+                }}
+              >
+                {copied ? "コピーしました" : "コピー"}
+              </button>
+              <p className="hint">コードを知っている人は、この保存を見たり変えたりできます。</p>
+            </>
+          ) : (
+            <p>ゲームを1つ保存すると、ここにコードが出ます。</p>
+          )}
+          <form
+            className="folder-form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (busy) return;
+              setBusy(true);
+              const problem = await joinBackup(text);
+              setBusy(false);
+              setMessage(problem ? { ok: false, text: problem } : { ok: true, text: "引き継ぎました。このスマホの保存も一緒になっています。" });
+              if (!problem) setText("");
+            }}
+          >
+            <input
+              // Raw text, as rewriting it mid-IME-composition makes letters repeat. joinBackup() normalizes it.
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                setMessage(null);
+              }}
+              placeholder="別のスマホのコード"
+              aria-label="別のスマホの引き継ぎコード"
+              maxLength={20}
+              autoCapitalize="characters"
+              autoComplete="off"
+              autoCorrect="off"
+            />
+            <button type="submit" className="btn small" disabled={busy}>
+              {busy ? "確認中…" : "このコードで引き継ぐ"}
+            </button>
+            {message && <p className={message.ok ? "" : "error-text"}>{message.text}</p>}
+          </form>
+        </div>
+      )}
     </section>
   );
 }

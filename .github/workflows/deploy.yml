@@ -73,6 +73,9 @@ jobs:
           test -n "$asset"
           for i in $(seq 1 12); do
             if curl -fsS "$PAGES_URL/" | grep -qF "$asset"; then
+              # 気になるゲームの保存を長く残すための /keep（functions/keep.ts）も一緒に公開されているか
+              curl -fsS "$PAGES_URL/keep" | grep -qF '"code"' \
+                || { echo "::error::ページは新しくなりましたが、$PAGES_URL/keep が動いていません"; exit 1; }
               echo "公開できました: $PAGES_URL （${GITHUB_SHA::7}）" | tee -a "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
