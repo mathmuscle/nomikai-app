@@ -12,12 +12,12 @@ describe("お題", () => {
     ["NGワード", NG_WORDS, 150],
     ["古今東西", KOKON_TOPICS, 130],
     ["ジェスチャー", GESTURE_TOPICS, 190],
-    ["笑ったら負け", WARAI_LINES, 80],
+    ["笑ったら負け", WARAI_LINES, 101],
     ["マジカルバナナ", BANANA_WORDS, 130],
-    ["王様ゲーム", KING_COMMANDS, 70],
-    ["すごろく", SUGO_TASKS, 45],
-    ["目つぶりお絵かき", METSU_TOPICS, 24],
-    ["絵しりとり", START_WORDS, 35],
+    ["王様ゲーム", KING_COMMANDS, 101],
+    ["すごろく", SUGO_TASKS, 101],
+    ["目つぶりお絵かき", METSU_TOPICS, 101],
+    ["絵しりとり", START_WORDS, 101],
   ])("%s: enough topics, none twice", (_, topics: readonly string[], min) => {
     expect(topics.length).toBeGreaterThanOrEqual(min);
     expect(new Set(topics).size).toBe(topics.length);
