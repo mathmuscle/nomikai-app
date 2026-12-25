@@ -179,6 +179,30 @@ button.mj-tile {
 .mj-seat.right .seat-name {
   right: 0;
 }
+.mj-seat .seat-name small {
+  margin: 1px -5px -1px;
+  padding: 0 5px;
+  border-top: 2px solid var(--ink);
+  background: var(--coral);
+  font-weight: 800;
+}
+/* Across the table the tag hangs over the face-down tiles, so the table does not move when it appears. */
+.mj-seat.top .seat-name,
+.mj-seat.top2 .seat-name {
+  position: relative;
+  z-index: 1;
+}
+.mj-seat.top .seat-name small,
+.mj-seat.top2 .seat-name small {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin: 0;
+  border: 2px solid var(--ink);
+  border-radius: 0 0 4px 4px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
 
 /* Other people's tiles, from behind. */
 .mj-backs {
@@ -361,6 +385,15 @@ button.mj-tile {
 .mj-pot .mj-stick {
   position: static;
   width: 24px;
+}
+/* Five hands leave the middle less height, so the round and the tiles left share a line. */
+.hands-5 .mj-middle {
+  grid-template-columns: auto auto;
+  column-gap: 5px;
+}
+.hands-5 .mj-pot,
+.hands-5 .mj-lucky {
+  grid-column: 1 / -1;
 }
 .mj-lucky {
   display: flex;

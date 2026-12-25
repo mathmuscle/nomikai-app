@@ -187,7 +187,7 @@ function Board({ state, m, mine }: { state: RoomProps["state"]; m: MahjongState;
         const rows = Math.max(n <= 3 ? 3 : 2, Math.ceil(h.discards.length / per));
         return (
           <div key={i} className={`mj-seat ${side}`}>
-            {(side !== "bottom" || mine < 0) && <NameTag names={namesOf(state, h)} now={i === m.turn} />}
+            {(side !== "bottom" || mine < 0) && <NameTag names={namesOf(state, h)} now={i === m.turn} note={h.riichi ? "リーチ中" : undefined} />}
             {side !== "bottom" && (
               <div className="mj-backs" aria-hidden>
                 {h.tiles.map((_, k) => (
