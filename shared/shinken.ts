@@ -558,7 +558,7 @@ export function gochaRight(q: GochaQ, picks: number[]): boolean {
 
 // ---------------- 仲間はずれゴーストパニック ----------------
 
-export const GHOST_MS = 14_000;
+export const GHOST_MS = 25_000;
 
 export interface GhostQ {
   type: "law" | "word";
