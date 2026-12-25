@@ -476,7 +476,7 @@ function fitCards(n: number, width: number, height: number): { cols: number; w: 
 }
 
 /** A hand that always fits the space it is given: the more cards, the smaller they get. */
-function FitHand({ hand, sel, real, onTap }: { hand: string[]; sel: string[]; real: number | null; onTap?: (c: string) => void }) {
+export function FitHand({ hand, sel, real, onTap }: { hand: string[]; sel: string[]; real: number | null; onTap?: (c: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
@@ -512,13 +512,13 @@ type Side = "left" | "top" | "right";
 const DOUBT_SIDES: Record<number, [number, number, number]> = { 2: [1, 0, 1], 3: [1, 1, 1], 4: [1, 2, 1], 5: [1, 3, 1], 6: [2, 2, 2], 7: [2, 3, 2] };
 
 /** Which side each of the others sits at, in the order of clockwiseFrom (this phone's own seat left out). */
-function doubtSides(others: number): Side[] {
+export function doubtSides(others: number): Side[] {
   const [left, top, right] = DOUBT_SIDES[others] ?? [1, Math.max(0, others - 2), 1];
   return [...Array<Side>(left).fill("left"), ...Array<Side>(top).fill("top"), ...Array<Side>(right).fill("right")];
 }
 
 /** Which way a seat is from the middle (-1〜1), so that its cards fly in from there. `k` is -1 for the near side. */
-function wayFrom(sides: Side[], k: number): React.CSSProperties {
+export function wayFrom(sides: Side[], k: number): React.CSSProperties {
   const top = sides.filter((s) => s === "top").length;
   const side = k < 0 ? null : sides[k];
   const x = side === "left" ? -1 : side === "right" ? 1 : side === "top" && top > 1 ? (2 * (k - sides.indexOf("top"))) / (top - 1) - 1 : 0;
@@ -526,7 +526,7 @@ function wayFrom(sides: Side[], k: number): React.CSSProperties {
 }
 
 /** Someone else's hand, face down. Only as many as fit in front of a seat. */
-function Backs({ n }: { n: number }) {
+export function Backs({ n }: { n: number }) {
   return (
     <span className="doubt-backs" aria-hidden="true">
       {Array.from({ length: Math.min(n, 10) }, (_, i) => (

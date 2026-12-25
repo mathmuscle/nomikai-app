@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import type { DaifugoState } from "../../shared/types";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
-import { Watching } from "./PartyPlay";
 import { useDue } from "./PartyPlay6";
-import { Card, Others, Ranking } from "./CardPlay";
-import { rankLabel, sortHand, SUIT_MARK } from "../../shared/cards";
+import { Backs, doubtSides, FitHand, Ranking, wayFrom } from "./CardPlay";
+import { clockwiseFrom, Felt, NameTag } from "./Table";
+import { JOKER, rankLabel, rankOf, sortHand, SUIT_MARK, suitOf } from "../../shared/cards";
 import {
   canPlayDaifugo,
   DAIFUGO_TURN_MS,
@@ -20,7 +20,6 @@ import {
   daifugoTitle,
   strength,
 } from "../../shared/daifugo";
-import { DAIFUGO_RULES, daifugoRulesOn } from "../rules";
 import { playConfirm, playCymbal, playTap, vibrate } from "../sound";
 
 /** Weakest number first, as in 大富豪. */
@@ -46,6 +45,8 @@ function stepTitle(f: DaifugoState, receiver: string): string {
   if (kind === "drop") return `10捨て：${n}枚まで捨てられる`;
   return `Qボンバー：数字を${n}つまで指定`;
 }
+
+const cardText = (c: string) => (c === JOKER ? "ジョーカー" : `${SUIT_MARK[suitOf(c)]}${rankLabel(rankOf(c))}`);
 
 export function DaifugoPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
@@ -88,131 +89,164 @@ export function DaifugoPlay({ state, me, send }: RoomProps) {
   const why = f.bottom?.find((b) => b.id === me)?.why;
   // カード交換 and 7渡し stay on screen for one lap.
   const swaps = (f.swaps ?? []).filter((x) => turns - x.at < f.order.length);
-  const on = daifugoRulesOn(f.rules);
+  const partners = [...new Set(swaps.map((x) => (x.to === me ? x.from : x.to)))];
+  const swapped = (id: string) => {
+    const got = swaps.filter((x) => x.from === id).flatMap((x) => x.cards.map(cardText));
+    const gave = swaps.filter((x) => x.to === id).flatMap((x) => x.cards.map(cardText));
+    return [got.length > 0 && `から ${got.join(" ")}`, gave.length > 0 && `渡した ${gave.join(" ")}`].filter(Boolean).join("／");
+  };
+  const joined = f.order.includes(me);
+  const bombing = mine && step?.kind === "bomb";
 
-  return (
-    <main className="page daifugo">
-      <div className={`turn-banner ${mine ? "mine" : ""}`}>
-        {mine ? "あなたの番！" : `${nameOf(state, f.turn)} さんの番`}
-        {!!f.turnEndsAt && <span className={`daifugo-left ${left <= 5 ? "hurry" : ""}`}>あと{left}秒</span>}
+  const [near, ...others] = clockwiseFrom(f.order.indexOf(me), f.order.length).map((i) => f.order[i]);
+  const sides = doubtSides(others.length);
+  const fate = (id: string) => {
+    const lost = f.bottom?.find((b) => b.id === id)?.why;
+    return lost === "foul" ? "反則あがり" : lost === "fall" ? "都落ち" : "あがり";
+  };
+  const seat = (id: string) => {
+    const out = outs.includes(id);
+    return (
+      <div key={id} className={`doubt-seat ${out ? "daifugo-gone" : ""}`}>
+        <NameTag names={[nameOf(state, id)]} now={id === f.turn} note={out ? title(id) : `${f.hands[id].length}枚`} />
+        {!out && <Backs n={f.hands[id].length} />}
+        {out ? (
+          <span className="daifugo-fate">{fate(id)}</span>
+        ) : (
+          // Being skipped counts as a pass, and the two can't be told apart afterwards.
+          f.passed.includes(id) && <span className="doubt-shout">{f.rules?.skip5 ? "お休み" : "パス"}</span>
+        )}
       </div>
+    );
+  };
+
+  // After 8切り and the like the field is already empty, but what was played is still shown, faded.
+  const laid = f.field?.cards ?? f.last?.cards ?? null;
+  const laidBy = f.field?.by ?? f.last?.id ?? "";
+  const reversed = daifugoReversed(f);
+  const active = daifugoActive(f);
+  const away = active.includes(me) ? (active.indexOf(me) - active.indexOf(f.turn) + active.length) % active.length : 0;
+
+  const center = (
+    <>
       {(f.revolution || f.jback || f.lock) && (
         <div className="daifugo-now">
           {f.revolution && <span className="hot">革命中</span>}
-          {f.jback && <span className="hot">Jバック中</span>}
-          {(f.revolution || f.jback) && <span>{daifugoReversed(f) ? "弱い数字ほど強い" : "強さはふつう"}</span>}
+          {f.jback && <span className="hot">Jバック</span>}
           {f.lock && <span>{f.lock.map((s) => SUIT_MARK[s]).join("")}しばり</span>}
         </div>
       )}
-      <div className="card doubt-pile">
-        <span className="mash-label">{f.field ? `場：${nameOf(state, f.field.by)} さん` : "場は空（何でも出せる）"}</span>
-        {f.field && (
-          <div className="hand">
-            {f.field.cards.map((c) => (
-              <Card key={c} c={c} />
-            ))}
-          </div>
-        )}
-        {!f.field && f.last?.cards && (
-          <div className="hand daifugo-before">
-            {f.last.cards.map((c) => (
-              <Card key={c} c={c} small dim />
-            ))}
-          </div>
-        )}
-        {notes.length > 0 && (
-          <strong className="daifugo-notes">
-            {who(f.last!.id)}：{notes.join("・")}！
-          </strong>
-        )}
-        {f.passed.length > 0 && (
-          <small className="hint">
-            {f.rules?.skip5 ? "パス・スキップ" : "パス"}：{f.passed.map((id) => nameOf(state, id)).join("、")}
-          </small>
-        )}
-        {step && !mine && <small className="hint">{nameOf(state, f.turn)} さんがカードを選んでいます</small>}
+      {laid ? (
+        <div key={laid.join()} className={`daifugo-field ${f.field ? "" : "gone"}`} style={wayFrom(sides, others.indexOf(laidBy))}>
+          <FitHand hand={laid} sel={[]} real={null} />
+        </div>
+      ) : (
+        <span className="daifugo-empty">場は空</span>
+      )}
+      {notes.length > 0 && <strong className="daifugo-notes">{notes.join("・")}！</strong>}
+      <p className="daifugo-by">{f.field ? `${who(laidBy)}のカード` : "何でも出せる"}</p>
+    </>
+  );
+
+  const action = !joined ? (
+    <div className="doubt-next">
+      <span>見学中です</span>
+    </div>
+  ) : outs.includes(me) ? (
+    <div className="doubt-next me">
+      <strong>
+        {fate(me)}
+        {why ? "…" : "！"}（{title(me)}）
+      </strong>
+    </div>
+  ) : !mine ? (
+    <div className="doubt-next">
+      <strong>{step ? `${nameOf(state, f.turn)} さんがカードを選んでいます` : f.passed.includes(me) ? "お休み中" : away === 1 ? "次があなたの番" : `あなたの番まであと${away}人`}</strong>
+      {f.passed.includes(me) && <span>誰かが出せばまた参加できます</span>}
+    </div>
+  ) : step ? (
+    <button className="btn primary big doubt-btn" onClick={() => send(step.kind === "bomb" ? { type: "daifugoStep", ranks } : { type: "daifugoStep", cards: sel })}>
+      {step.kind === "bomb"
+        ? ranks.length > 0
+          ? `「${ranks.map(rankLabel).join("・")}」を捨てさせる`
+          : "指定しない"
+        : sel.length > 0
+          ? `${sel.length}枚${step.kind === "give" ? "渡す" : "捨てる"}`
+          : step.kind === "give"
+            ? "渡さない"
+            : "捨てない"}
+      <small>{stepTitle(f, who(daifugoReceiver(f)))}</small>
+    </button>
+  ) : (
+    <div className="doubt-choice">
+      <button className={`btn big doubt-btn ${foul ? "danger" : "primary"}`} disabled={!ok} onClick={() => send({ type: "daifugoPlay", cards: sel })}>
+        {sel.length > 0 ? `${sel.length}枚出す` : "出す"}
+        <small>{foul ? "反則あがりで大貧民になります" : ok ? "これで出せます" : sel.length > 0 ? "出せない組み合わせ" : f.field ? `場より強い${f.field.cards.length}枚を選んでね` : "カードを選んでね"}</small>
+      </button>
+      <button className="btn big doubt-btn pass" disabled={!f.field} onClick={() => send({ type: "daifugoPass" })}>
+        パス
+      </button>
+    </div>
+  );
+
+  // `doubt` pins the page to one screen and lays out the table (see .page.doubt in styles.css).
+  return (
+    <main className="page doubt daifugo">
+      <div className={`turn-banner ${mine ? "mine" : ""}`} aria-live="polite">
+        <span>
+          {mine ? "あなたの番！" : `${nameOf(state, f.turn)} さんの番`}
+          {!!f.turnEndsAt && (
+            <span className={`daifugo-left ${left <= 5 ? "hurry" : ""}`} aria-live="off">
+              あと{left}秒
+            </span>
+          )}
+        </span>
       </div>
-      {swaps.map((x, i) => (
-        <p key={i} className="summary daifugo-swap">
-          {x.to === me ? `${nameOf(state, x.from)} さんからもらった：` : `${nameOf(state, x.to)} さんに渡した：`}
-          {x.cards.map((c) => (
-            <Card key={c} c={c} small />
-          ))}
-        </p>
-      ))}
-      {g.participants.includes(me) ? (
-        <section className="card">
-          <span className="sticker-title tilt">あなたの手札（{hand.length}枚）</span>
-          {outs.includes(me) ? (
-            <p className="summary">
-              {why === "foul" ? "反則あがり…" : why === "fall" ? "都落ち…" : "あがり！"}（{title(me)}）
-            </p>
+
+      <Felt className={`doubt-table ${!joined || outs.includes(me) ? "no-hand" : ""}`}>
+        <div className="doubt-ring">
+          {bombing ? (
+            <div className="daifugo-ranks">
+              <strong>みんなに捨てさせる数字</strong>
+              {RANKS.map((r) => (
+                <button key={r} className={`btn small ${ranks.includes(r) ? "selected" : ""}`} onClick={() => toggleRank(r)}>
+                  {rankLabel(r)}
+                </button>
+              ))}
+            </div>
           ) : (
             <>
-              {mine && step && <p className="daifugo-step">{stepTitle(f, who(daifugoReceiver(f)))}</p>}
-              {mine && step?.kind === "bomb" && (
-                <div className="daifugo-ranks">
-                  {RANKS.map((r) => (
-                    <button key={r} className={`btn small ${ranks.includes(r) ? "selected" : ""}`} onClick={() => toggleRank(r)}>
-                      {rankLabel(r)}
-                    </button>
-                  ))}
+              {(["top", "left", "right"] as const).map((side) => (
+                <div key={side} className={`doubt-side ${side}`}>
+                  {others.filter((_, k) => sides[k] === side).map(seat)}
                 </div>
+              ))}
+              <div className="doubt-center">{center}</div>
+            </>
+          )}
+        </div>
+        {action}
+        {joined && !outs.includes(me) && (
+          <section className="doubt-mine">
+            <p>
+              <strong>手札{hand.length}枚</strong>
+              {partners.length > 0 ? (
+                // カード交換 and 7渡し, in place of the usual hint so that the hand keeps its room.
+                partners.map((id) => (
+                  <span key={id} className="daifugo-swap">
+                    <span>{nameOf(state, id)}</span>
+                    {swapped(id)}
+                  </span>
+                ))
+              ) : (
+                <span>{reversed ? "今は弱い数字ほど強い" : `強さ 3＜…＜K＜A＜2${f.rules?.joker ? "＜ジョーカー" : ""}`}</span>
               )}
-              <div className="hand">
-                {hand.map((c) => (
-                  <Card key={c} c={c} selected={sel.includes(c)} onClick={mine && step?.kind !== "bomb" ? () => toggle(c) : undefined} />
-                ))}
-              </div>
-            </>
-          )}
-          {mine && step && (
-            <button className="btn primary big" onClick={() => send(step.kind === "bomb" ? { type: "daifugoStep", ranks } : { type: "daifugoStep", cards: sel })}>
-              {step.kind === "bomb"
-                ? ranks.length > 0
-                  ? `「${ranks.map(rankLabel).join("・")}」を捨てさせる`
-                  : "指定しない"
-                : sel.length > 0
-                  ? `${sel.length}枚${step.kind === "give" ? "渡す" : "捨てる"}`
-                  : step.kind === "give"
-                    ? "渡さない"
-                    : "捨てない"}
-            </button>
-          )}
-          {mine && !step && (
-            <>
-              {foul && <p className="daifugo-foul">このカードであがると反則で、大貧民になります</p>}
-              <div className="hilo-buttons">
-                <button className="btn big" disabled={!f.field} onClick={() => send({ type: "daifugoPass" })}>
-                  パス
-                </button>
-                <button className={`btn big ${foul ? "danger" : "primary"}`} disabled={!ok} onClick={() => send({ type: "daifugoPlay", cards: sel })}>
-                  出す
-                </button>
-              </div>
-            </>
-          )}
-        </section>
-      ) : (
-        <Watching />
-      )}
-      <Others state={state} hands={Object.fromEntries(daifugoActive(f).map((id) => [id, f.hands[id]]))} turn={f.turn} />
-      {outs.length > 0 && <p className="hint">あがり：{outs.map((id) => `${nameOf(state, id)}（${title(id)}）`).join("、")}</p>}
-      <p className="hint">
-        強さは 3＜4＜…＜K＜A＜2{f.rules?.joker ? "＜ジョーカー" : ""}。場と同じ枚数で、より強いカードを出せます。パスしても、誰かが出せばまた参加できます。
-      </p>
-      {on.length > 0 && (
-        <details className="daifugo-rules">
-          <summary>今回のルール：{on.map((k) => DAIFUGO_RULES[k].name).join("・")}</summary>
-          <ul>
-            {on.map((k) => (
-              <li key={k}>
-                <b>{DAIFUGO_RULES[k].name}</b>：{DAIFUGO_RULES[k].text}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+            </p>
+            <FitHand hand={hand} sel={sel} real={null} onTap={mine && step?.kind !== "bomb" ? toggle : undefined} />
+          </section>
+        )}
+        {!joined && seat(near)}
+      </Felt>
     </main>
   );
 }
