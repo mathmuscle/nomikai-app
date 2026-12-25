@@ -3886,13 +3886,59 @@ button.pcard {
   /* Clear of the labels under the top seats. */
   padding-top: 10px;
 }
-.baba-ring .baba-backs {
-  width: 100%;
-  margin: 0;
-  max-height: 170px;
+/* One seat at each side: the row of cards gets the full width below them. */
+.baba-ring.wide {
+  grid-template-rows: auto auto minmax(0, 1fr);
 }
-.baba-backs > div {
-  align-content: center;
+.baba-ring.wide .doubt-center {
+  grid-area: 3 / 1 / 4 / 4;
+}
+.baba-fan {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+.baba-ring .baba-fan {
+  max-height: 100px;
+}
+.baba-fan > div {
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding-bottom: 3px;
+}
+.baba-fan > div > span {
+  flex: none;
+}
+.baba-fan > div > span + span {
+  margin-left: var(--card-gap);
+}
+.baba-fan .pcard {
+  width: var(--card-w);
+  height: var(--card-h);
+}
+.baba-fan .pcard.selected {
+  transform: translateY(-14px);
+}
+/* The number stays in the part that the next card leaves uncovered. */
+.baba-own {
+  /* In order, so that a lifted card stays behind the next one. */
+  position: relative;
+}
+.baba-own .pcard {
+  align-items: flex-start;
+}
+.baba-own .pcard > span {
+  width: calc(var(--card-strip) - 3px);
+  text-align: center;
+  font-size: var(--card-font);
+  white-space: nowrap;
+}
+.baba-own .pcard .card-joker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .baba-slot {
   position: relative;
@@ -3911,7 +3957,7 @@ button.pcard {
   background: var(--yellow) repeating-linear-gradient(45deg, transparent 0 5px, rgba(30, 30, 36, 0.2) 5px 7px);
 }
 .baba-slot:has(.selected) small {
-  transform: translateY(-8px);
+  transform: translateY(-14px);
 }
 .baba-own.aimed .pcard {
   background: var(--coral);
@@ -3949,12 +3995,8 @@ button.pcard {
 .baba-match {
   animation: baba-match 0.45s 0.35s ease-out both;
 }
-.baba-backs .pcard,
-.baba-own .pcard {
-  overflow: hidden;
-}
-.baba-own .card-joker {
-  font-size: min(9px, calc(var(--card-font) * 0.5));
+.baba-own .pcard .card-joker {
+  font-size: min(12px, calc(var(--card-h) * 0.16));
 }
 .baba-out {
   white-space: nowrap;
@@ -4019,9 +4061,13 @@ button.pcard {
   .doubt-table .baba-ring {
     height: 50dvh;
   }
+  /* Room for the arrow between the top seats and the side ones. */
+  .baba-ring.wide .doubt-side:not(.top) {
+    margin-top: 34px;
+  }
 }
 .baba.out .baba-ring {
-  height: clamp(130px, 28dvh, 260px);
+  height: clamp(150px, 36dvh, 280px);
 }
 .baba.out .baba-recap {
   display: none;
@@ -4068,6 +4114,9 @@ button.pcard {
   .baba-recap {
     display: none;
   }
+  .doubt-mine .baba-fan {
+    margin-top: -8px;
+  }
   .baba-table .pcard {
     width: 42px;
     height: 58px;
@@ -4080,6 +4129,9 @@ button.pcard {
   .baba-ring {
     height: 150px;
   }
+  .baba .baba-ring.wide {
+    height: 130px;
+  }
   .baba .doubt-btn.btn.big,
   .baba .doubt-next {
     height: 46px;
@@ -4088,9 +4140,6 @@ button.pcard {
     min-height: 30px;
     padding: 0 10px;
     font-size: 13px;
-  }
-  .baba .fit-hand {
-    margin-top: 5px;
   }
   /* The seats and the cards in the middle already show it. */
   .baba.out .doubt-next {

@@ -139,6 +139,37 @@ function useBabaScene(b: BabaState): "idle" | "slide" | "open" {
   return !b.last || seen === b.draws ? "idle" : opened === b.draws ? "open" : "slide";
 }
 
+/** One row of cards, overlapping as much as it takes to fit the width. `spread`: the most each card shows, as a share of its width. */
+function Fan({ n, spread, className = "", children }: { n: number; spread: number; className?: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const measure = () => setSize({ width: el.clientWidth, height: el.clientHeight });
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const h = Math.max(0, Math.min(FAN_MAX_H, size.height - FAN_LIFT - 3));
+  const w = h / 1.42;
+  // 3px stays free for the shadow of the last card.
+  const step = n > 1 ? Math.min(w * spread, (size.width - w - 3) / (n - 1)) : w;
+  const strip = Math.min(step, w);
+  const style = {
+    "--card-w": `${w}px`,
+    "--card-h": `${h}px`,
+    "--card-gap": `${step - w}px`,
+    "--card-strip": `${strip}px`,
+    "--card-font": `${Math.min(strip * 0.6, w * 0.46, h * 0.38)}px`,
+  } as React.CSSProperties;
+  return (
+    <div className={`baba-fan ${className}`} ref={box} style={style}>
+      <div>{children}</div>
+    </div>
+  );
+}
+
 /** An arrow on the felt from one seat to another. Remeasured when the seats or the table change size. */
 function SeatArrow({ from, to }: { from: string; to: string }) {
   const svg = useRef<SVGSVGElement>(null);
@@ -149,14 +180,17 @@ function SeatArrow({ from, to }: { from: string; to: string }) {
     const measure = () => {
       const base = el.getBoundingClientRect();
       const box = (id: string) => {
-        const r = table.querySelector(`[data-seat="${id}"]`)?.getBoundingClientRect();
-        return r && { x: (r.left + r.right) / 2 - base.left, top: r.top - base.top, bottom: r.bottom - base.top };
+        const seat = table.querySelector(`[data-seat="${id}"]`);
+        const r = seat?.getBoundingClientRect();
+        return r && { x: (r.left + r.right) / 2 - base.left, half: r.width / 2, top: r.top - base.top, bottom: r.bottom - base.top, isTop: seat!.closest(".doubt-side.top") !== null };
       };
       const [a, b] = [box(from), box(to)];
-      const isTop = (s: typeof a) => s !== undefined && s.top < 8;
-      // It leaves a seat below its label, or above the seat when the other one is higher up. No seat = this phone's own near side.
+      const isTop = (s: typeof a) => s?.isTop ?? false;
+      // It leaves a seat below its label, above it when the next seat up is on the same side, or at its inner edge
+      // when the other one is at the top. No seat = this phone's own near side.
       const end = (s: typeof a, other: typeof a) => {
         if (!s) return { x: base.width / 2, y: base.height - 4 };
+        if (!isTop(s) && isTop(other)) return { x: s.x + (s.x < base.width / 2 ? 1 : -1) * (s.half + 5), y: s.top + 16 };
         return { x: s.x, y: !isTop(s) && other && other.top < s.top - 8 ? s.top - 5 : Math.min(s.bottom + 18, base.height - 4) };
       };
       const [p, q] = [end(a, b), end(b, a)];
@@ -166,7 +200,11 @@ function SeatArrow({ from, to }: { from: string; to: string }) {
           ? { x: (p.x + q.x) / 2, y: p.y + 28 }
           : a && b && !isTop(a) && !isTop(b) && Math.abs(p.x - q.x) > 8
             ? { x: (p.x + q.x) / 2, y: base.height + 20 }
-            : { x: !a || isTop(a) ? q.x : p.x, y: !a || isTop(a) ? p.y : q.y };
+            : isTop(a) || isTop(b)
+              ? { x: isTop(a) ? p.x : q.x, y: isTop(a) ? q.y : p.y }
+              : { x: a ? p.x : q.x, y: a ? q.y : p.y };
+      // Neighbours that touch need no arrow.
+      if (Math.hypot(p.x - q.x, p.y - q.y) < 28) return setPath("");
       setPath(`M${p.x} ${p.y} Q${bend.x} ${bend.y} ${q.x} ${q.y}`);
     };
     measure();
@@ -181,7 +219,7 @@ function SeatArrow({ from, to }: { from: string; to: string }) {
           <path d="M0 0 L10 5 L0 10 Z" />
         </marker>
       </defs>
-      <path d={path} markerEnd="url(#baba-arrowhead)" />
+      {path && <path d={path} markerEnd="url(#baba-arrowhead)" />}
     </svg>
   );
 }
@@ -292,14 +330,14 @@ export function BabaPlay({ state, me, send }: RoomProps) {
   ) : (
     !over && (
       <>
-        <FitGrid n={targetHand.length} className="baba-backs">
+        <Fan n={targetHand.length} spread={targetHand.length === 2 ? 1.2 : 0.65} className="baba-backs">
           {targetHand.map((_, i) => (
             <span key={i} className="baba-slot">
               <Card c="" selected={aim === i} onClick={canDraw ? () => send({ type: "babaAim", index: aim === i ? null : i }) : undefined} />
               {targetHand.length === 2 && <small>{i === 0 ? "左" : "右"}</small>}
             </span>
           ))}
-        </FitGrid>
+        </Fan>
         {last && text && (
           <p className="baba-recap">
             <small>
@@ -322,7 +360,7 @@ export function BabaPlay({ state, me, send }: RoomProps) {
       </div>
 
       <Felt className="doubt-table">
-        <div className="doubt-ring baba-ring">
+        <div className={`doubt-ring baba-ring ${others.length < 6 ? "wide" : ""}`}>
           {!(over && !showing) && <SeatArrow from={from} to={to} />}
           {(["top", "left", "right"] as const).map((side) => (
             <div key={side} className={`doubt-side ${side}`}>
@@ -383,13 +421,13 @@ export function BabaPlay({ state, me, send }: RoomProps) {
                 混ぜる
               </button>
             </p>
-            <FitGrid n={hand.length}>
+            <Fan n={hand.length} spread={1.1}>
               {hand.map((c) => (
                 <span key={c} className={`baba-own ${c === aimedAtMe ? "aimed" : ""} ${c === holding ? "held" : ""}`}>
                   <Card c={c} selected={c === fresh || c === aimedAtMe} onClick={locked ? undefined : () => tapOwn(c)} />
                 </span>
               ))}
-            </FitGrid>
+            </Fan>
           </section>
         )}
       </Felt>
@@ -542,8 +580,8 @@ function fitCards(n: number, width: number, height: number): { cols: number; w: 
   return best;
 }
 
-/** Lays out `n` cards so that they always fit the space given: the more cards, the smaller they get. */
-function FitGrid({ n, className = "", children }: { n: number; className?: string; children: ReactNode }) {
+/** A hand that always fits the space it is given: the more cards, the smaller they get. */
+function FitHand({ hand, sel, real, onTap }: { hand: string[]; sel: string[]; real: number | null; onTap?: (c: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
@@ -554,7 +592,7 @@ function FitGrid({ n, className = "", children }: { n: number; className?: strin
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
-  const { cols, w, h } = fitCards(n, size.width, size.height);
+  const { cols, w, h } = fitCards(hand.length, size.width, size.height);
   const style = {
     gridTemplateColumns: `repeat(${cols}, ${w}px)`,
     gridAutoRows: `${h}px`,
@@ -562,24 +600,21 @@ function FitGrid({ n, className = "", children }: { n: number; className?: strin
     "--card-font": `${Math.min(w * 0.46, h * 0.38, 20)}px`,
   } as React.CSSProperties;
   return (
-    <div className={`fit-hand ${className}`} ref={box}>
-      <div style={style}>{children}</div>
+    <div className="fit-hand" ref={box}>
+      <div style={style}>
+        {hand.map((c) => (
+          <span key={c} className={real !== null && rankOf(c) === real ? "doubt-real" : ""}>
+            <Card c={c} selected={sel.includes(c)} onClick={onTap ? () => onTap(c) : undefined} />
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
 
-/** This phone's own hand. */
-function FitHand({ hand, sel, real, onTap }: { hand: string[]; sel: string[]; real: number | null; onTap?: (c: string) => void }) {
-  return (
-    <FitGrid n={hand.length}>
-      {hand.map((c) => (
-        <span key={c} className={real !== null && rankOf(c) === real ? "doubt-real" : ""}>
-          <Card c={c} selected={sel.includes(c)} onClick={onTap ? () => onTap(c) : undefined} />
-        </span>
-      ))}
-    </FitGrid>
-  );
-}
+/** Fan: the tallest a card gets, and the room above for a lifted one. */
+const FAN_MAX_H = 82;
+const FAN_LIFT = 14;
 
 type Side = "left" | "top" | "right";
 /** How many of the others sit at the left, top and right, by how many there are. */
