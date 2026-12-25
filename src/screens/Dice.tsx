@@ -39,29 +39,25 @@ function Cube({ n, i }: { n: number; i: number }) {
   );
 }
 
-export function DiceRow({ rolls, rolling = false }: { rolls: number[][] | undefined; rolling?: boolean }) {
-  if (!rolls?.length) return <span className="note">まだ</span>;
+/** Small dice in front of a seat, with the hand they made. */
+export function SeatDice({ rolls, rolling }: { rolls: number[][]; rolling: boolean }) {
   const last = rolls[rolls.length - 1];
   return (
-    <span className="dice-row">
-      {last.map((n, i) => (rolling ? <Cube key={`${rolls.length}-${i}`} n={n} i={i} /> : <Die key={i} n={n} />))}
-      {rolling ? <span className="note">コロコロ…</span> : <b className="hand-label">{handLabel(finalHand(rolls))}</b>}
-      {rolls.length > 1 && <small className="note">{rolls.length}投目</small>}
+    <span className="seat-dice">
+      <span>{last.map((n, i) => (rolling ? <Cube key={`${rolls.length}-${i}`} n={n} i={i} /> : <Die key={i} n={n} />))}</span>
+      <b>{rolling ? "コロコロ" : handLabel(finalHand(rolls))}</b>
     </span>
   );
 }
 
-/** The bowl, seen from above. Each throw drops three dice into it. */
-export function DiceBowl({ rolls, rolling }: { rolls: number[][] | undefined; rolling: boolean }) {
+/** The bowl, seen from above. Each throw drops three dice into it, from the side the thrower sits at (-1〜1). */
+export function DiceBowl({ rolls, rolling, from }: { rolls: number[][] | undefined; rolling: boolean; from: [number, number] }) {
   const last = rolls?.[rolls.length - 1];
+  const style = { "--from-x": from[0], "--from-y": from[1] } as React.CSSProperties;
   return (
-    <>
-      <div className={`bowl ${rolling ? "rolling" : ""}`}>{last?.map((n, i) => <Cube key={`${rolls!.length}-${i}`} n={n} i={i} />)}</div>
-      <strong className="bowl-label" aria-live="polite">
-        {!last ? "まだ振っていません" : rolling ? "コロコロ…" : handLabel(finalHand(rolls!))}
-        {last && rolls!.length > 1 && <small className="note">（{rolls!.length}投目）</small>}
-      </strong>
-    </>
+    <div className={`bowl ${rolling ? "rolling" : ""}`} style={style}>
+      {last?.map((n, i) => <Cube key={`${rolls!.length}-${i}`} n={n} i={i} />)}
+    </div>
   );
 }
 
