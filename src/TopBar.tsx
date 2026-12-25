@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { GameType, RoomState } from "../shared/types";
 import GameList from "./GameList";
+import GameRules from "./GameRules";
 import ScrollJump from "./ScrollJump";
 import Stats from "./screens/Stats";
 
@@ -13,10 +14,13 @@ export interface TopBarRoom {
   onSeats: () => void;
 }
 
-type Tab = "games" | "stats";
+type Tab = "rules" | "games" | "stats";
+
+const TAB_NAMES: Record<Tab, string> = { rules: "ルール", games: "ゲーム一覧", stats: "戦績" };
 
 /**
  * The buttons at the top of every screen: ゲーム一覧, 戦績 and the jumps to the top and bottom of the page.
+ * During a game ルール comes first, so anyone who is lost can read the rules again.
  * The panel only covers the screen of this phone: the room and the game underneath keep running.
  * Outside a room (`room` is null) there are no results to show.
  */
@@ -46,8 +50,9 @@ export default function TopBar({ room }: { room: TopBarRoom | null }) {
     };
   }, [open]);
 
-  // Someone chose a game, or it is starting: show it on this phone too.
+  // Someone chose a game, or it is starting: show it on this phone too. Rules close when their game ends.
   const phase = room?.state.phase;
+  const playing = phase === "playing";
   const pickedAt = room?.state.pick?.at;
   const seen = useRef({ phase, pickedAt });
   useEffect(() => {
@@ -56,7 +61,8 @@ export default function TopBar({ room }: { room: TopBarRoom | null }) {
     if (!open || !before.phase) return;
     const picked = pickedAt !== undefined && pickedAt !== before.pickedAt;
     const starting = phase !== before.phase && (phase === "ready" || phase === "playing" || phase === "seating");
-    if (picked || starting) close();
+    const ended = tab === "rules" && !playing;
+    if (picked || starting || ended) close();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, pickedAt]);
 
@@ -66,9 +72,20 @@ export default function TopBar({ room }: { room: TopBarRoom | null }) {
     setTab(t);
   };
 
-  if (tab) return <Panel tab={room ? tab : "games"} onTab={setTab} room={room} onClose={close} />;
+  if (tab) {
+    const tabs: Tab[] = !room ? ["games"] : playing ? ["rules", "games", "stats"] : ["games", "stats"];
+    return <Panel tab={tabs.includes(tab) ? tab : "games"} tabs={tabs} onTab={setTab} room={room} onClose={close} />;
+  }
   return (
-    <div className="top-bar">
+    <div className={playing ? "top-bar playing" : "top-bar"}>
+      {playing && (
+        <button className="top-btn rules-btn" aria-label="このゲームのルールを見る" onClick={() => show("rules")}>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M8 8.5a4 4 0 1 1 5.6 3.7c-1 .5-1.6 1.2-1.6 2.3v.5M12 20v.1" stroke="currentColor" strokeWidth="3.2" fill="none" strokeLinecap="round" />
+          </svg>
+          <span>ルール</span>
+        </button>
+      )}
       <button className="top-btn list-btn" aria-label="ゲーム一覧を見る" onClick={() => show("games")}>
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
           <path d="M4 6h2M10 6h10M4 12h2M10 12h10M4 18h2M10 18h10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
@@ -85,27 +102,26 @@ export default function TopBar({ room }: { room: TopBarRoom | null }) {
   );
 }
 
-function Panel({ tab, onTab, room, onClose }: { tab: Tab; onTab: (t: Tab) => void; room: TopBarRoom | null; onClose: () => void }) {
+function Panel({ tab, tabs, onTab, room, onClose }: { tab: Tab; tabs: Tab[]; onTab: (t: Tab) => void; room: TopBarRoom | null; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     box.current?.scrollTo(0, 0);
   }, [tab]);
 
   return (
-    <div className="panel" ref={box} role="dialog" aria-modal="true" aria-label={tab === "games" ? "ゲーム一覧" : "戦績"}>
+    <div className="panel" ref={box} role="dialog" aria-modal="true" aria-label={TAB_NAMES[tab]}>
       <header className="panel-top">
         <div>
-          {room ? (
+          {tabs.length > 1 ? (
             <div className="panel-tabs">
-              <button aria-pressed={tab === "games"} onClick={() => onTab("games")}>
-                ゲーム一覧
-              </button>
-              <button aria-pressed={tab === "stats"} onClick={() => onTab("stats")}>
-                戦績
-              </button>
+              {tabs.map((t) => (
+                <button key={t} aria-pressed={tab === t} onClick={() => onTab(t)}>
+                  {TAB_NAMES[t]}
+                </button>
+              ))}
             </div>
           ) : (
-            <h2>ゲーム一覧</h2>
+            <h2>{TAB_NAMES[tab]}</h2>
           )}
           <button className="btn small" autoFocus onClick={onClose}>
             閉じる
@@ -113,7 +129,9 @@ function Panel({ tab, onTab, room, onClose }: { tab: Tab; onTab: (t: Tab) => voi
         </div>
       </header>
       <div className="panel-body">
-        {tab === "stats" && room ? (
+        {tab === "rules" && room ? (
+          <GameRules state={room.state} />
+        ) : tab === "stats" && room ? (
           <Stats state={room.state} me={room.me} />
         ) : (
           <GameList

@@ -1918,6 +1918,16 @@ body:has(.tap-zone) .mute-btn {
   transform: translate(3px, 3px);
   box-shadow: none;
 }
+.rules-btn {
+  background: var(--mint);
+}
+/* During a game ルール takes the room that the words ゲーム一覧 had. */
+.top-bar.playing .list-btn {
+  padding: 0 9px;
+}
+.top-bar.playing .list-btn span {
+  display: none;
+}
 .scroll-jump {
   display: flex;
   height: 40px;
@@ -1976,6 +1986,16 @@ body:has(.banner) .top-bar .scroll-jump {
 }
 body:has(.banner) .list-btn,
 body:has(.shiritori-turn) .list-btn {
+  padding: 0 9px;
+}
+/* 絵しりとり: room for one button only, so ルール stays and ゲーム一覧 is a tab inside the panel. */
+body:has(.shiritori-turn) .top-bar.playing .list-btn,
+body:has(.shiritori-turn) .rules-btn span,
+body:has(.banner) .rules-btn span {
+  display: none;
+}
+body:has(.shiritori-turn) .rules-btn,
+body:has(.banner) .rules-btn {
   padding: 0 9px;
 }
 /* 絵しりとり: both buttons shrink to icons so the title and the clock fit between them. */
@@ -2039,6 +2059,15 @@ body:has(.panel) {
   font-size: 14px;
   white-space: nowrap;
   cursor: pointer;
+}
+@media (max-width: 379px) {
+  .panel-tabs button {
+    padding: 8px 7px;
+    font-size: 13px;
+  }
+}
+.panel-top .btn {
+  flex: none;
 }
 .panel-tabs button + button {
   border-left: var(--border);
