@@ -159,7 +159,7 @@ export function playConfirm() {
   vibrate(20);
 }
 
-/** ドン: a stamp of the foot, for the beat in 2文字つなぎ. */
+/** ドン: a stamp of the foot, for the beat in 頭2文字リレー. */
 export function playStomp() {
   note(130, 0, 0.16, "sine", 1, 55);
   hiss(0, 0.05, 0.25, 300, "lowpass");

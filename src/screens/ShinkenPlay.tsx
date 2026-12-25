@@ -105,7 +105,7 @@ function useVerdict(key: string | null, good: boolean | null) {
 
 const names = (state: RoomProps["state"], ids: string[]) => ids.map((id) => `${nameOf(state, id)} さん`).join("、");
 
-// ---------------- 2文字つなぎサバイバル ----------------
+// ---------------- 頭2文字リレー ----------------
 
 function Moji2({ state, me, send, g, act, inGame }: SkProps<Moji2State>) {
   const [now, setNow] = useState(Date.now());
@@ -206,7 +206,7 @@ function Moji2({ state, me, send, g, act, inGame }: SkProps<Moji2State>) {
   );
 }
 
-// ---------------- 2択つなぎサバイバル ----------------
+// ---------------- 勝ち残り2択 ----------------
 
 function Taku2({ state, me, send, g, act, inGame }: SkProps<Taku2State>) {
   const left = useMsLeft(g.endsAt);
@@ -266,7 +266,7 @@ function Taku2({ state, me, send, g, act, inGame }: SkProps<Taku2State>) {
   );
 }
 
-// ---------------- 制限しりとりサバイバル ----------------
+// ---------------- 文字数しばりしりとり ----------------
 
 function cardText(c: LimitCard): string {
   return c.genre ? `ジャンル：${c.genre}` : `${c.len}文字`;
@@ -371,7 +371,7 @@ function Limit({ state, me, send, g, act, inGame }: SkProps<LimitState>) {
   );
 }
 
-// ---------------- Questions for everyone (ゴチャ文字さん, 仲間はずれゴースト) ----------------
+// ---------------- Questions for everyone (バラバラ文字ならべ, おばけの仲間はずれ) ----------------
 
 function RaceAnswers({ state, me, g }: { state: RoomProps["state"]; me: string; g: GochaState | GhostState }) {
   const fastest = raceFastest(g.answers);
@@ -592,7 +592,7 @@ function Ghost({ state, me, g, act, inGame }: SkProps<GhostState>) {
   );
 }
 
-// ---------------- カケヒキあっち向いてホイ ----------------
+// ---------------- ドボンあっち向いてホイ ----------------
 
 function Kakehoi({ state, me, g, act, inGame }: SkProps<KakehoiState>) {
   const { pointer, faces } = g.rounds[g.round];
@@ -665,7 +665,7 @@ function Kakehoi({ state, me, g, act, inGame }: SkProps<KakehoiState>) {
   );
 }
 
-// ---------------- カケヒキじゃんけんカードバトル ----------------
+// ---------------- 手札じゃんけん ----------------
 
 function JanCardFace({ card }: { card: JanCard | "" }) {
   if (card === "") return <span className="sk-back" aria-label="裏向きのカード" />;

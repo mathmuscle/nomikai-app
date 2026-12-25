@@ -1012,7 +1012,7 @@ function ChoiceSetup(props: {
   );
 }
 
-/** The 真剣遊戯 games. ゴースト also lets people choose the time for one question. */
+/** The 真剣遊戯 games. おばけ also lets people choose the time for one question. */
 function SkSetup(props: { game: SkType; state: RoomProps["state"]; send: RoomProps["send"] }) {
   const { game } = props;
   const [secs, setSecs] = useState(GHOST_SECS[0]);

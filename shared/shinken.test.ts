@@ -129,7 +129,7 @@ describe("どのゲームも最後まで進む", () => {
       });
 });
 
-describe("2文字つなぎサバイバル", () => {
+describe("頭2文字リレー", () => {
   it("turns go round on the clock, and a miss takes that person out until the next topic", () => {
     let s = started("moji2", 3);
     const g = sk<Moji2State>(s);
@@ -175,7 +175,7 @@ describe("2文字つなぎサバイバル", () => {
   });
 });
 
-describe("2択つなぎサバイバル", () => {
+describe("勝ち残り2択", () => {
   it("hides the values until the answer, and the right one stays on", () => {
     let s = due(started("taku2", 3));
     const g = sk<Taku2State>(s);
@@ -211,7 +211,7 @@ describe("2択つなぎサバイバル", () => {
   });
 });
 
-describe("制限しりとりサバイバル", () => {
+describe("文字数しばりしりとり", () => {
   it("anyone can judge, time running out is a miss, and two presses count once", () => {
     let s = due(started("limit", 3));
     const g = sk<LimitState>(s);
@@ -251,7 +251,7 @@ describe("制限しりとりサバイバル", () => {
   });
 });
 
-describe("ゴチャ文字さんが並んだ", () => {
+describe("バラバラ文字ならべ", () => {
   it("makes solvable questions of three kinds and hides the answer", () => {
     for (let seed = 1; seed < 40; seed++) {
       const s = started("gocha", 2, "solo", 9, seed);
@@ -292,7 +292,7 @@ describe("ゴチャ文字さんが並んだ", () => {
   });
 });
 
-describe("仲間はずれゴーストパニック", () => {
+describe("おばけの仲間はずれ", () => {
   it("half rules, half words with only one answer, all hidden", () => {
     for (let seed = 1; seed < 40; seed++) {
       const s = started("ghost", 2, "solo", 10, seed);
@@ -336,7 +336,7 @@ describe("仲間はずれゴーストパニック", () => {
   });
 });
 
-describe("カケヒキあっち向いてホイ", () => {
+describe("ドボンあっち向いてホイ", () => {
   const face = (s: RoomState, dirs: Record<string, HoiDir>) => Object.entries(dirs).reduce((r, [id, dir]) => act(r, id, { act: "face", dir }), s);
 
   it("points by direction, and ドボン takes away everything saved up", () => {
@@ -378,7 +378,7 @@ describe("カケヒキあっち向いてホイ", () => {
   });
 });
 
-describe("カケヒキじゃんけんカードバトル", () => {
+describe("手札じゃんけん", () => {
   it("deals three cards each, adds one of your choice and 強制あいこ, and hides them from the other side", () => {
     let s = started("kakejan", 2);
     const dealt = sk<KakejanState>(s).groups[0].sides.flatMap((x) => x.dealt);

@@ -1,5 +1,5 @@
 // Logic for the seven games modelled on the TV show 「真剣遊戯！THEバトルSHOW」:
-// ゴチャ文字さんが並んだ, 2文字つなぎ, 2択つなぎ, 制限しりとり, 仲間はずれゴースト, カケヒキあっち向いてホイ, カケヒキじゃんけんカード.
+// バラバラ文字ならべ, 頭2文字リレー, 勝ち残り2択, 文字数しばりしりとり, おばけの仲間はずれ, ドボンあっち向いてホイ, 手札じゃんけん.
 // They share one slot in the game state (`sk`), one message type and one set of hooks in room.ts.
 
 import { DROP_ONE, LAWS, LIMIT_GENRES, MOJI2_TOPICS, TAKU_THEMES, WORDS } from "./shinkenData";
@@ -15,7 +15,7 @@ export interface SkConfig {
   mode: Mode;
   /** The one number that can be chosen; what it means depends on the game (see SK_CHOICES). */
   n: number;
-  /** ゴースト only: seconds per question. */
+  /** おばけ only: seconds per question. */
   secs?: number;
 }
 
@@ -50,7 +50,7 @@ interface Common {
   seq: number;
 }
 
-// ---------------- Survival (2文字つなぎ, 2択つなぎ, 制限しりとり) ----------------
+// ---------------- Survival (頭2文字リレー, 勝ち残り2択, 文字数しばりしりとり) ----------------
 
 interface Survival extends Common {
   /** Turn order. In チーム戦 the two teams alternate. */
@@ -122,7 +122,7 @@ function judgePoints(scores: Record<string, number>, players: string[], teams: T
 
 const zeros = (ids: string[]): Record<string, number> => Object.fromEntries(ids.map((id) => [id, 0]));
 
-// ---------------- 2文字つなぎサバイバル ----------------
+// ---------------- 頭2文字リレー ----------------
 
 export const MOJI2_LEAD_MS = 6_000;
 export const MOJI2_OUT_MS = 5_000;
@@ -196,7 +196,7 @@ function moji2Tick(g: Moji2State, now: number, rand: Rand): boolean {
   return false;
 }
 
-// ---------------- Laps (2択つなぎ, 制限しりとり) ----------------
+// ---------------- Laps (勝ち残り2択, 文字数しばりしりとり) ----------------
 
 /** After a lap: if everyone in it went out, they all come back, so nobody loses just by going first. */
 function settleLap(g: Survival & { lapOrder: string[]; revived: boolean }) {
@@ -204,7 +204,7 @@ function settleLap(g: Survival & { lapOrder: string[]; revived: boolean }) {
   if (g.revived) for (const id of g.lapOrder) delete g.out[id];
 }
 
-// ---------------- 2択つなぎサバイバル ----------------
+// ---------------- 勝ち残り2択 ----------------
 
 export const TAKU2_LEAD_MS = 4_000;
 export const TAKU2_ASK_MS = 6_000;
@@ -329,7 +329,7 @@ function taku2Tick(g: Taku2State, now: number, rand: Rand): boolean {
   return false;
 }
 
-// ---------------- 制限しりとりサバイバル ----------------
+// ---------------- 文字数しばりしりとり ----------------
 
 export const LIMIT_DRAW_MS = 7_000;
 export const LIMIT_TURN_MS = 10_000;
@@ -451,7 +451,7 @@ function limitTick(g: LimitState, now: number, rand: Rand): boolean {
   return false;
 }
 
-// ---------------- Questions for everyone at once (ゴチャ文字さん, 仲間はずれゴースト) ----------------
+// ---------------- Questions for everyone at once (バラバラ文字ならべ, おばけの仲間はずれ) ----------------
 
 export const RACE_LEAD_MS = 2_500;
 export const RACE_SHOW_MS = 5_000;
@@ -497,7 +497,7 @@ function raceTick(g: Race, count: number, timeFor: (index: number) => number, no
   return false;
 }
 
-// ---------------- ゴチャ文字さんが並んだ ----------------
+// ---------------- バラバラ文字ならべ ----------------
 
 /** Normal, with one letter too many, and 「one letter out, another word」. Longer than on TV, since the letters are tapped. */
 export const GOCHA_MS = [20_000, 25_000, 35_000];
@@ -558,7 +558,7 @@ export function gochaRight(q: GochaQ, picks: number[]): boolean {
   return said.join("") === q.word || (said.length === q.len && (WORDS[q.hint] ?? []).includes(said.join("")));
 }
 
-// ---------------- 仲間はずれゴーストパニック ----------------
+// ---------------- おばけの仲間はずれ ----------------
 
 /** Seconds per question. The first one is preselected. */
 export const GHOST_SECS = [25, 40, 60];
@@ -632,7 +632,7 @@ export function ghostRight(q: GhostQ, picks: number[]): boolean {
   return picks.every((i) => q.odd.includes(i));
 }
 
-// ---------------- カケヒキあっち向いてホイ ----------------
+// ---------------- ドボンあっち向いてホイ ----------------
 
 export const KAKEHOI_POINTS: Record<HoiDir, number> = { up: 50, right: 100, down: 10, left: 30 };
 export const KAKEHOI_PICK_MS = 15_000;
@@ -731,7 +731,7 @@ function kakehoiTick(g: KakehoiState, now: number, rand: Rand): boolean {
   return false;
 }
 
-// ---------------- カケヒキじゃんけんカードバトル ----------------
+// ---------------- 手札じゃんけん ----------------
 
 export const KAKEJAN_ROUNDS = 5;
 export const KAKEJAN_PICK_MS = 25_000;
@@ -854,11 +854,11 @@ function judgeKakejan(g: KakejanState, players: string[]) {
 export type SkState = Moji2State | Taku2State | LimitState | GochaState | GhostState | KakehoiState | KakejanState;
 
 export type SkAct =
-  /** 2文字つなぎ: this person's turn was a miss. */
+  /** 頭2文字リレー: this person's turn was a miss. */
   | { act: "mojiOut"; id: string; turn: number }
   | { act: "mojiUndo" }
   | { act: "takuPick"; side: 0 | 1 }
-  /** 制限しりとり: anyone judges whoever's turn it is. */
+  /** 文字数しばりしりとり: anyone judges whoever's turn it is. */
   | { act: "limit"; ok: boolean }
   | { act: "gocha"; picks: number[] }
   | { act: "ghost"; picks: number[] }

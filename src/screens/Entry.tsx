@@ -64,13 +64,13 @@ const TITLES: Record<GameSpec["game"], string> = {
   doubt: "ダウト",
   daifugo: "大富豪",
   umigame: "ウミガメの島",
-  gocha: "ゴチャ文字さんが並んだ",
-  moji2: "2文字つなぎサバイバル",
-  taku2: "2択つなぎサバイバル",
-  limit: "制限しりとりサバイバル",
-  ghost: "仲間はずれゴーストパニック",
-  kakehoi: "カケヒキあっち向いてホイ",
-  kakejan: "カケヒキじゃんけんカードバトル",
+  gocha: "バラバラ文字ならべ",
+  moji2: "頭2文字リレー",
+  taku2: "勝ち残り2択",
+  limit: "文字数しばりしりとり",
+  ghost: "おばけの仲間はずれ",
+  kakehoi: "ドボンあっち向いてホイ",
+  kakejan: "手札じゃんけん",
 };
 
 export function gameTitle(spec: GameSpec): string {

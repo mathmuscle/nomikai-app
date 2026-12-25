@@ -2,7 +2,7 @@
 
 import { KOKON_TOPICS } from "./party2";
 
-/** Hiragana words by genre. Each kana (small ones and ー too) is one tile. 3〜4 kana: ghosts. 5〜6 kana: ゴチャ文字さん. */
+/** Hiragana words by genre. Each kana (small ones and ー too) is one tile. 3〜4 kana: ghosts. 5〜6 kana: バラバラ文字ならべ. */
 const WORD_LISTS: [string, string][] = [
   ["食べ物・料理", "うどん そうめん らーめん ぎょうざ おでん かれー たこやき やきそば やきとり からあげ てんぷら ちゃーはん おむらいす はんばーぐ すきやき しゃぶしゃぶ おにぎり おこのみやき なぽりたん えびふらい ころっけ なっとう とうふ たまごやき ぐらたん にくじゃが ちらしずし やきざかな みそしる おちゃづけ はるまき しゅうまい かつどん ぎゅうどん おやこどん すぱげってぃ かるぼなーら どらいかれー はやしらいす ちきんかつ"],
   ["野菜・果物", "りんご みかん ぶどう いちご ばなな すいか めろん れもん さくらんぼ きゃべつ にんじん だいこん たまねぎ じゃがいも さつまいも ほうれんそう ぶろっこりー かぼちゃ ぴーまん きゅうり とまと れんこん もやし れたす はくさい ごぼう とうもろこし えだまめ まんごー さといも にんにく しいたけ あすぱら ぱいなっぷる ぶるーべりー かりふらわー"],
@@ -19,7 +19,7 @@ const WORD_LISTS: [string, string][] = [
 ];
 export const WORDS: Record<string, string[]> = Object.fromEntries(WORD_LISTS.map(([g, w]) => [g, w.split(" ")]));
 
-/** ゴチャ文字さん, hardest level: drop one kana from the first word and rearrange the rest into the second. [first, second, hint] */
+/** バラバラ文字ならべ, hardest level: drop one kana from the first word and rearrange the rest into the second. [first, second, hint] */
 export const DROP_ONE: [string, string, string][] = (
   "みんかん みかん 果物|まんさい さんま 魚|かいすう すいか 夏の食べ物|かいるい いるか 海の生き物|きんりん きりん 動物|こうたい たいこ 楽器|たこつぼ こたつ 冬の家具|けいとう とけい 身につけるもの" +
   "|ごたまぜ たまご 食べ物|とうさん さとう 調味料|ゆうしょう しょうゆ 調味料|ふうとう とうふ 食べ物|うんどう うどん 食べ物|どうぶつ ぶどう 果物|ざんぎょう ぎょうざ 食べ物|しおかぜ おかし おやつ" +
@@ -196,7 +196,7 @@ export const TAKU_THEMES: TakuTheme[] = [
   theme("先に始まったサービスは？", "low", "年", "Yahoo! JAPAN:1996,楽天市場:1997,Google:1998,Amazon（日本）:2000,Suica:2001,Facebook:2004,YouTube:2005,Twitter:2006,Instagram:2010,LINE:2011,メルカリ:2013,Netflix（日本）:2015,Spotify（日本）:2016,PayPay:2018,ChatGPT:2022"),
 ];
 
-/** 2文字つなぎ needs a long list of names, so the 古今東西 topics about letters, 「〜といえば」 and the like are left out. */
+/** 頭2文字リレー needs a long list of names, so the 古今東西 topics about letters, 「〜といえば」 and the like are left out. */
 export const MOJI2_TOPICS: string[] = [
   ...KOKON_TOPICS.filter((t) => !/始まる|終わる|といえば|漢字|四字|ことわざ|文字|もの$|すること|方法|言葉|プレゼント|英語/.test(t)),
   "星座の名前", "インドカレー屋のメニュー", "コーヒーショップのメニュー", "ハンバーガーショップのメニュー", "お好み焼き・もんじゃの具", "ピザの具", "サラダに入れるもの", "お味噌汁の具", "おでんの具",
@@ -204,7 +204,7 @@ export const MOJI2_TOPICS: string[] = [
   "駅にあるもの", "台所の道具", "大工道具", "化粧品", "アクセサリー", "服の種類", "靴の種類", "雑誌の名前", "妖怪・おばけ", "世界遺産", "宝石の名前", "木の名前", "きのこの名前", "恐竜の名前", "天気に関係するもの", "お茶の種類", "カクテルの名前", "ドーナツ・ケーキの種類",
 ];
 
-/** 制限しりとり: the genre card. Any length is fine, so these are wide enough for any first letter. */
+/** 文字数しばりしりとり: the genre card. Any length is fine, so these are wide enough for any first letter. */
 export const LIMIT_GENRES = [
   "食べ物・飲み物", "生き物", "地名", "人の名前（有名人）", "家にあるもの", "お店で売っているもの", "カタカナの言葉", "学校に関係するもの", "仕事に関係するもの", "自然に関係するもの",
   "体に関係するもの", "乗り物に関係するもの", "スポーツに関係するもの", "音楽に関係するもの", "映画・アニメ・ゲームに関係するもの", "旅行に関係するもの", "季節に関係するもの", "歴史に関係するもの", "手で持てるもの", "自分より大きいもの",
