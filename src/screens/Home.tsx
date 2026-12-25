@@ -1,6 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { navigate } from "../App";
 import { apiUrl } from "../api";
+import { GAMES } from "../games";
+import { useSavedCount } from "../SavedGames";
+import TopBar, { type TopBarHandle } from "../TopBar";
 import { getLastRoom } from "../useRoom";
 
 export default function Home() {
@@ -8,6 +11,8 @@ export default function Home() {
   const [joinCode, setJoinCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [lastRoom] = useState(getLastRoom);
+  const list = useRef<TopBarHandle>(null);
+  const savedCount = useSavedCount();
 
   const create = async () => {
     setBusy(true);
@@ -32,45 +37,59 @@ export default function Home() {
   };
 
   return (
-    <main className="page home">
-      <h1 className="logo">
-        <span className="logo-sub tilt">みんなで遊ぶ</span>
-        <span className="logo-accent">モリアゲ！</span>
-      </h1>
-      <p className="lead">全員のスマホで参加。飲み会でも、家でも、みんなで楽しめるゲーム集。</p>
+    <>
+      <TopBar room={null} ref={list} />
+      <main className="page home">
+        <h1 className="logo">
+          <span className="logo-sub tilt">みんなで遊ぶ</span>
+          <span className="logo-accent">モリアゲ！</span>
+        </h1>
+        <p className="lead">全員のスマホで参加。飲み会でも、家でも、みんなで楽しめるゲーム集。</p>
 
-      {lastRoom && (
-        <button className="btn big back-room" onClick={() => navigate(`/r/${lastRoom}`)}>
-          さっきの部屋（{lastRoom}）に戻る
-        </button>
-      )}
-
-      <button className="btn primary big" onClick={create} disabled={busy}>
-        {busy ? "作成中…" : "部屋を作る"}
-      </button>
-
-      <form className="card join" onSubmit={join}>
-        <label htmlFor="code">部屋コードで参加</label>
-        <div className="row">
-          <input
-            id="code"
-            value={joinCode}
-            // Keep the raw text: rewriting it mid-IME-composition makes letters repeat.
-            // CSS shows it in capitals, and join() normalizes it.
-            onChange={(e) => setJoinCode(e.target.value)}
-            placeholder="ABCD"
-            maxLength={4}
-            autoCapitalize="characters"
-            autoComplete="off"
-            inputMode="text"
-          />
-          <button className="btn" type="submit">
-            参加
+        {lastRoom && (
+          <button className="btn big back-room" onClick={() => navigate(`/r/${lastRoom}`)}>
+            さっきの部屋（{lastRoom}）に戻る
           </button>
-        </div>
-      </form>
-      {error && <p className="error-text">{error}</p>}
-      <p className="hint">QRコードを読み取った人は、このページを飛ばして部屋に入れます。</p>
-    </main>
+        )}
+
+        <button className="btn primary big" onClick={create} disabled={busy}>
+          {busy ? "作成中…" : "部屋を作る"}
+        </button>
+
+        <form className="card join" onSubmit={join}>
+          <label htmlFor="code">部屋コードで参加</label>
+          <div className="row">
+            <input
+              id="code"
+              value={joinCode}
+              // Keep the raw text: rewriting it mid-IME-composition makes letters repeat.
+              // CSS shows it in capitals, and join() normalizes it.
+              onChange={(e) => setJoinCode(e.target.value)}
+              placeholder="ABCD"
+              maxLength={4}
+              autoCapitalize="characters"
+              autoComplete="off"
+              inputMode="text"
+            />
+            <button className="btn" type="submit">
+              参加
+            </button>
+          </div>
+        </form>
+        {error && <p className="error-text">{error}</p>}
+
+        <section className="browse">
+          <h2>どんなゲームがある？</h2>
+          <p>部屋を作らなくても、1人で全{GAMES.filter((g) => g.available).length}種類のルールを見られます。</p>
+          <button className="btn" onClick={() => list.current?.showGames(false)}>
+            ゲームを見てみる
+          </button>
+          <button className="btn" onClick={() => list.current?.showGames(true)}>
+            気になるゲーム（{savedCount}）
+          </button>
+        </section>
+        <p className="hint">QRコードを読み取った人は、このページを飛ばして部屋に入れます。</p>
+      </main>
+    </>
   );
 }

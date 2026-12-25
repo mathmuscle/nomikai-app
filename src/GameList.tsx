@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { joinedPlayers } from "../shared/room";
 import type { GameType, RoomState } from "../shared/types";
 import { bestOf, GAMES, KINDS, kindOf, maxPlayersOf, type GameInfo, type Kind } from "./games";
 import { GameSearch, GameTags } from "./GameSearch";
 import { listRules, SEAT_RULES } from "./rules";
+import { FolderPicker, SaveButton, SavedView, useSavedCount } from "./SavedGames";
 import { PlayedCount, playedCount } from "./screens/common";
 import { gameTitle } from "./screens/Entry";
 import { fold, searchGames } from "./tags";
@@ -11,8 +12,18 @@ import type { TopBarRoom } from "./TopBar";
 
 const LISTED = GAMES.filter((g) => g.available);
 
-/** Every game with its rules, how often this person has played it, and a way to go and play it. */
-export default function GameList({ room, onPlay, onSeats }: { room: TopBarRoom | null; onPlay: (id: GameType) => void; onSeats: () => void }) {
+interface GameListProps {
+  room: TopBarRoom | null;
+  /** Open on the saved games instead of all of them. */
+  savedFirst: boolean;
+  onPlay: (id: GameType) => void;
+  onSeats: () => void;
+}
+
+/** Every game with its rules, how often this person has played it, and a way to save it or go and play it. */
+export default function GameList({ room, savedFirst, onPlay, onSeats }: GameListProps) {
+  const [savedOnly, setSavedOnly] = useState(savedFirst);
+  const savedCount = useSavedCount();
   const [kind, setKind] = useState<Kind | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQueryText] = useState("");
@@ -20,30 +31,56 @@ export default function GameList({ room, onPlay, onSeats }: { room: TopBarRoom |
     setSelected(null);
     setQueryText(q);
   };
-  const top = useRef<HTMLDivElement>(null);
   const kinds = KINDS.filter((k) => !kind || k.id === kind);
-  const card = (g: GameInfo, i: number) => (
+  const card = (g: GameInfo, i: number, place = "") => (
     <ListCard
       key={g.id}
       game={g}
       index={i}
       played={room ? playedCount(room.state, room.me, g.id) : null}
       state={room?.state ?? null}
-      open={selected === g.id}
-      onToggle={() => setSelected(selected === g.id ? null : g.id)}
+      open={selected === place + g.id}
+      onToggle={() => setSelected(selected === place + g.id ? null : place + g.id)}
       onPlay={() => onPlay(g.id as GameType)}
       onTag={(q) => {
+        setSavedOnly(false);
         setQuery(q);
         // The panel scrolls, not the page.
-        top.current?.closest(".panel")?.scrollTo(0, 0);
+        document.querySelector(".panel")?.scrollTo(0, 0);
       }}
     />
   );
 
-  const search = (
-    <div ref={top}>
-      <GameSearch query={query} onQuery={setQuery} />
+  const views = (
+    <div className="list-views">
+      {[false, true].map((saved) => (
+        <button
+          key={String(saved)}
+          aria-pressed={savedOnly === saved}
+          onClick={() => {
+            setSelected(null);
+            setSavedOnly(saved);
+          }}
+        >
+          {saved ? `気になるゲーム（${savedCount}）` : "すべてのゲーム"}
+        </button>
+      ))}
     </div>
+  );
+  if (savedOnly) {
+    return (
+      <>
+        {views}
+        <SavedView card={card} />
+      </>
+    );
+  }
+
+  const search = (
+    <>
+      {views}
+      <GameSearch query={query} onQuery={setQuery} />
+    </>
   );
   const found = searchGames(query);
   if (found) {
@@ -54,7 +91,7 @@ export default function GameList({ room, onPlay, onSeats }: { room: TopBarRoom |
         <h3>見つかったゲーム（{found.length + (seats ? 1 : 0)}）</h3>
         {found.length === 0 && !seats && <p className="hint">見つかりませんでした。別の言葉か、#タグで探してみてください。</p>}
         {seats && <SeatCard room={room} onSeats={onSeats} />}
-        {found.map(card)}
+        {found.map((g, i) => card(g, i))}
       </>
     );
   }
@@ -74,7 +111,7 @@ export default function GameList({ room, onPlay, onSeats }: { room: TopBarRoom |
       </div>
       <p className="hint">
         全{LISTED.length}種類。タップするとルールが見られます。
-        {room ? "回数は、この部屋であなたが遊んだ数です。" : "部屋に入ると、ここからゲームに進めます。"}
+        {room ? "回数は、この部屋であなたが遊んだ数です。" : "気になったら「保存」で残しておけます。"}
       </p>
       {!kind && <SeatCard room={room} onSeats={onSeats} />}
       {kinds.map((k) => {
@@ -83,7 +120,7 @@ export default function GameList({ room, onPlay, onSeats }: { room: TopBarRoom |
           <h3 key={k.id}>
             {k.label}（{games.length}）
           </h3>,
-          ...games.map(card),
+          ...games.map((g, i) => card(g, i)),
         ];
       })}
     </>
@@ -164,22 +201,27 @@ function ListCard(props: {
 }) {
   const { game, index, played, state, open, onToggle, onPlay, onTag } = props;
   const [from, to] = bestOf(game.id);
+  const [picking, setPicking] = useState(false);
   return (
     <div className={`game-card variant-${index % 3}`}>
-      <button className="game-head" aria-expanded={open} onClick={onToggle}>
-        <div>
-          <div className="game-name">{game.name}</div>
-          <div className="game-desc">{game.description}</div>
-          {played !== null && <PlayedCount count={played} />}
-        </div>
-        <div className="game-meta">
-          {game.minMinutes === game.maxMinutes ? `${game.minMinutes}分` : `${game.minMinutes}〜${game.maxMinutes}分`}
-          <span className="tag">
-            おすすめ{from}〜{to}人
-          </span>
-          {game.team && <span className="tag">チーム戦OK</span>}
-        </div>
-      </button>
+      <div className="game-line">
+        <button className="game-head" aria-expanded={open} onClick={onToggle}>
+          <div>
+            <div className="game-name">{game.name}</div>
+            <div className="game-desc">{game.description}</div>
+            {played !== null && <PlayedCount count={played} />}
+          </div>
+          <div className="game-meta">
+            {game.minMinutes === game.maxMinutes ? `${game.minMinutes}分` : `${game.minMinutes}〜${game.maxMinutes}分`}
+            <span className="tag">
+              おすすめ{from}〜{to}人
+            </span>
+            {game.team && <span className="tag">チーム戦OK</span>}
+          </div>
+        </button>
+        <SaveButton game={game} open={picking} onOpen={setPicking} />
+      </div>
+      {picking && <FolderPicker game={game} />}
       {open && (
         <div className="game-list-rules">
           <GameTags game={game} onTag={onTag} />

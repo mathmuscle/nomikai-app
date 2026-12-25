@@ -11,5 +11,5 @@
     "types": ["@cloudflare/workers-types"],
     "tsBuildInfoFile": "./node_modules/.tmp/worker.tsbuildinfo"
   },
-  "include": ["worker", "shared"]
+  "include": ["worker", "functions", "shared"]
 }

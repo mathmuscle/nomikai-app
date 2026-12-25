@@ -2,10 +2,13 @@ import { DurableObject } from "cloudflare:workers";
 import { applyMessage, newRoom, publicView, RoomError } from "../shared/room";
 import { relayTilt } from "../shared/party5";
 import { stalledBy } from "../shared/offline";
+import { handleKeep } from "../shared/keep";
+import { cleanSaved, CODE_LETTERS, readSaveCode, type Saved } from "../shared/saved";
 import type { SentMessage, RoomState, ServerMessage } from "../shared/types";
 
 interface Env {
   ROOM: DurableObjectNamespace<Room>;
+  SAVED: DurableObjectNamespace<SavedList>;
   ASSETS: Fetcher;
 }
 
@@ -23,7 +26,7 @@ function randomCode(): string {
 // No cookies or credentials are used, so any origin is safe.
 const CORS = {
   "access-control-allow-origin": "*",
-  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "access-control-allow-methods": "GET, POST, PUT, OPTIONS",
   "access-control-allow-headers": "content-type",
 };
 
@@ -57,10 +60,53 @@ export default {
       return (await stub.exists()) ? json({ code }) : json({ error: "部屋が見つかりません" }, 404);
     }
 
+    if (url.pathname === "/keep") return handleKeep(request);
+    if (url.pathname === "/api/saved" || url.pathname.startsWith("/api/saved/")) return savedApi(request, url, env);
+
     if (url.pathname.startsWith("/api/")) return json({ error: "not found" }, 404);
     return env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Env>;
+
+const SAVED_BYTES_MAX = 64 * 1024;
+
+/** The backups of 気になるゲーム. Whoever has the code can read and change the list, so the code is long and random. */
+async function savedApi(request: Request, url: URL, env: Env): Promise<Response> {
+  const notFound = () => json({ error: "コードが見つかりません" }, 404);
+  let input: { base?: unknown; saved: Saved } | null = null;
+  if (request.method === "POST" || request.method === "PUT") {
+    const text = await request.text();
+    if (text.length > SAVED_BYTES_MAX) return json({ error: "too large" }, 413);
+    try {
+      const body = JSON.parse(text) as { base?: unknown; saved?: unknown };
+      const saved = cleanSaved(body.saved);
+      if (saved) input = { base: body.base, saved };
+    } catch {}
+    if (!input) return json({ error: "bad list" }, 400);
+  }
+
+  if (url.pathname === "/api/saved") {
+    if (request.method !== "POST" || !input) return json({ error: "not found" }, 404);
+    const bytes = crypto.getRandomValues(new Uint8Array(12));
+    const code = Array.from(bytes, (b) => CODE_LETTERS[b % CODE_LETTERS.length]).join("");
+    const made = await env.SAVED.get(env.SAVED.idFromName(code)).create(input.saved);
+    return made ? json({ code, rev: 1 }, 201) : json({ error: "もう一度お試しください" }, 503);
+  }
+
+  const code = readSaveCode(url.pathname.slice("/api/saved/".length));
+  if (!code) return notFound();
+  const list = env.SAVED.get(env.SAVED.idFromName(code));
+  if (request.method === "GET") {
+    const found = await list.read();
+    return found ? json(found) : notFound();
+  }
+  if (request.method === "PUT" && input) {
+    const rev = await list.replace(Number(input.base), input.saved);
+    if (rev === null) return notFound();
+    return rev === false ? json({ error: "changed" }, 409) : json({ rev });
+  }
+  return json({ error: "not found" }, 404);
+}
 
 interface Attachment {
   playerId: string;
@@ -202,5 +248,33 @@ export class Room extends DurableObject<Env> {
         ws.send(JSON.stringify({ type: "state", state: this.view(playerId, closing) } satisfies ServerMessage));
       } catch {}
     }
+  }
+}
+
+interface Backup {
+  saved: Saved;
+  /** Goes up with every change, so a phone can tell that another one was faster. */
+  rev: number;
+}
+
+/** One Durable Object per backup code. Kept for good: there is no alarm. */
+export class SavedList extends DurableObject<Env> {
+  async read(): Promise<Backup | null> {
+    return (await this.ctx.storage.get<Backup>("backup")) ?? null;
+  }
+
+  async create(saved: Saved): Promise<boolean> {
+    if (await this.read()) return false;
+    await this.ctx.storage.put("backup", { saved, rev: 1 } satisfies Backup);
+    return true;
+  }
+
+  /** The new rev, false when the list changed since `base`, null when there is no such list. */
+  async replace(base: number, saved: Saved): Promise<number | false | null> {
+    const now = await this.read();
+    if (!now) return null;
+    if (now.rev !== base) return false;
+    await this.ctx.storage.put("backup", { saved, rev: base + 1 } satisfies Backup);
+    return base + 1;
   }
 }
