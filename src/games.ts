@@ -125,7 +125,7 @@ export const GAMES: GameInfo[] = [
   { id: "ato", name: "後出しジャンケン", description: "出てきた手に「勝て！」なら何を出す？正しい手を早押し", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype", "brain"], available: true },
   { id: "memory", name: "みんなで神経衰弱", description: "全員のスマホに同じトランプ52枚。順番にめくって同じ数字のペアを集める", minMinutes: 5, maxMinutes: 15, minPlayers: 2, team: false, moods: ["brain", "talk"], available: true },
   { id: "bingo", name: "5×5ビンゴ", description: "読み上げた数字を自分で空ける。最後までビンゴできなかった人の負け", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: false, moods: ["hype"], available: true },
-  { id: "maru", name: "○×サバイバル", description: "○か×かに全員で答える。間違えても脱落なし、間違いが一番多い人の負け", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: false, moods: ["talk", "brain"], available: true },
+  { id: "maru", name: "○×サバイバル", description: "○か×かに全員で答える。間違えたらその場で脱落、最後の1人の勝ち", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: false, moods: ["talk", "brain"], available: true },
   { id: "metsu", name: "目つぶりお絵かき", description: "見本を見てから目を閉じて描く。何の絵か当ててもらえなかった人の負け", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: false, moods: ["hype", "talk"], available: true },
   { id: "sugo", name: "罰ゲームすごろく", description: "止まったマスの軽いお題をこなしながらゴールを目指す", minMinutes: 5, maxMinutes: 20, minPlayers: 2, team: false, moods: ["hype", "talk"], available: true },
   { id: "umigame", name: "ウミガメの島", description: "カメに乗って島を一周。一番上に乗ったカメだけがたまごをもらえる。短縮版と通常版", minMinutes: 5, maxMinutes: 20, minPlayers: 2, team: false, moods: ["hype", "brain"], available: true },

@@ -639,14 +639,16 @@ export interface BingoState {
 export interface MaruState {
   items: { q: string; a: boolean; note: string }[];
   index: number;
+  /** Everyone sees these live, so they can watch each other waver. */
   answers: Record<string, boolean>;
+  /** The answer to the current question is on show. */
   revealed: boolean;
+  /** End of the answering time, or of the answer being shown. */
   endsAt: number;
-  /** Hidden until the end, like the answers. */
-  miss: Record<string, number>;
-  /** Everyone's answer to each question asked, shown only at the end. */
+  /** Player → index of the question that knocked them out. */
+  out: Record<string, number>;
+  /** Everyone's answers to each question asked. */
   history: Record<string, boolean>[];
-  decided?: string[];
 }
 
 // ---- 目つぶりお絵かき ----

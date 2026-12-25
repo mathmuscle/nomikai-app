@@ -3331,15 +3331,67 @@ body:has(.page.mash) #root {
 }
 
 /* ---------- ○×サバイバル ---------- */
-.maru-buttons {
+.maru-sides {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px;
 }
-.maru-btn {
-  font-size: 64px;
+.maru-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 190px;
+}
+.maru-side .maru-btn {
+  width: 100%;
   min-height: 120px;
-  line-height: 1;
+  font-size: 64px;
+}
+.maru-side > .maru-mark {
+  width: 100%;
+  min-height: 120px;
+  display: grid;
+  place-items: center;
+  border: var(--border);
+  background: #fffdf6;
+}
+.maru-side.right > .maru-mark {
+  background: var(--mint);
+}
+.maru-side.wrong > .maru-mark {
+  opacity: 0.35;
+}
+.maru-side .chips,
+.maru-undecided .chips {
+  justify-content: center;
+}
+.maru-undecided {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+/* A name pops each time it lands on a side, so changes of mind catch the eye. */
+.maru-chip {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  animation: maru-land 0.3s ease-out;
+}
+.maru-chip.gone {
+  background: var(--coral);
+  text-decoration: line-through;
+}
+@keyframes maru-land {
+  0% { transform: scale(0.5); }
+  60% { transform: scale(1.2) rotate(-4deg); }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .maru-chip {
+    animation: none;
+  }
 }
 .maru-answer {
   display: flex;

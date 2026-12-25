@@ -71,22 +71,69 @@ describe("5×5ビンゴ", () => {
 });
 
 describe("○×サバイバル", () => {
-  it("tells nobody right or wrong until the end; goes until everyone has missed once; fewest misses win", () => {
-    let s = started(["a", "b"], { game: "maru", config: {} });
-    for (let i = 0; i < 15 && s.phase === "playing"; i++) {
-      const right = s.game!.maru!.items[s.game!.maru!.index].a;
-      s = send(s, "a", { type: "maruAnswer", value: i === 2 ? !right : right }); // a misses once
-      const v = publicView(s, "b").game!.maru!;
-      expect(v.items[v.index].note).toBe("");
-      expect(v.miss).toEqual({});
-      expect(v.answers).toEqual({});
-      s = send(s, "b", { type: "maruAnswer", value: i < 4 ? !right : right }); // b misses from the start
-    }
+  /** Everyone still in answers (true = correctly, null = not at all), then the time runs out. */
+  function question(s: RoomState, answers: Record<string, boolean | null>): RoomState {
+    const m = s.game!.maru!;
+    const right = m.items[m.index].a;
+    for (const [id, ok] of Object.entries(answers)) if (ok !== null) s = send(s, id, { type: "maruAnswer", value: ok ? right : !right });
+    now = s.game!.maru!.endsAt;
+    return send(s, "a", { type: "roundTimeUp" });
+  }
+  function next(s: RoomState): RoomState {
+    now = s.game!.maru!.endsAt;
+    return send(s, "a", { type: "roundTimeUp" });
+  }
+
+  it("a wrong answer, or none, knocks you out at once; the last one left wins and the first one out loses", () => {
+    let s = started(abcd, { game: "maru", config: {} });
+    s = question(s, { a: true, b: false, c: true, d: true });
+    expect(s.game!.maru!.revealed).toBe(true);
+    expect(s.game!.maru!.out).toEqual({ b: 0 });
+    s = next(s);
+    expect(s.game!.maru!.index).toBe(1);
+    expect(s.game!.maru!.revealed).toBe(false);
+    s = send(s, "b", { type: "maruAnswer", value: true }); // already out
+    expect(s.game!.maru!.answers).toEqual({});
+    s = question(s, { a: true, c: null, d: false });
+    expect(s.game!.maru!.out).toEqual({ b: 0, c: 1, d: 1 });
+    expect(s.phase).toBe("playing"); // the last answer is shown before the result
+    s = next(s);
     expect(s.phase).toBe("result");
     expect(s.game!.result!.winners).toEqual(["a"]);
-    expect(s.game!.maru!.miss).toEqual({ a: 1, b: 3 }); // ends once both have missed
-    expect(s.game!.maru!.history.length).toBe(3);
-    expect(publicView(s, "b").game!.maru!.history.length).toBe(3);
+    expect(s.game!.result!.losers).toEqual(["b"]);
+  });
+
+  it("everyone sees who is on which side, and can change until the time is up", () => {
+    let s = started(["a", "b", "c"], { game: "maru", config: {} });
+    for (const id of ["a", "b", "c"]) s = send(s, id, { type: "maruAnswer", value: true });
+    expect(s.game!.maru!.revealed).toBe(false); // everyone has answered, but they can still waver
+    s = send(s, "a", { type: "maruAnswer", value: false });
+    const v = publicView(s, "b").game!.maru!;
+    expect(v.answers).toEqual({ a: false, b: true, c: true });
+    expect(v.items[0].note).toBe(""); // the answer itself stays secret
+    now = s.game!.maru!.endsAt;
+    s = send(s, "a", { type: "maruAnswer", value: true }); // too late
+    expect(s.game!.maru!.answers.a).toBe(false);
+    s = send(s, "a", { type: "roundTimeUp" });
+    expect(publicView(s, "b").game!.maru!.items[0].note).not.toBe("");
+    expect(publicView(s, "b").game!.maru!.items[1].note).toBe("");
+  });
+
+  it("nobody is out when everyone left is wrong together; survivors share the win after the last question", () => {
+    let s = started(["a", "b", "c"], { game: "maru", config: {} });
+    s = next(question(s, { a: false, b: false, c: false }));
+    expect(s.game!.maru!.out).toEqual({});
+    s = next(question(s, { a: true, b: true, c: false }));
+    while (s.phase === "playing") s = next(question(s, { a: false, b: false }));
+    expect(s.game!.maru!.history.length).toBe(15);
+    expect(s.game!.result!.winners).toEqual(["a", "b"]);
+    expect(s.game!.result!.losers).toEqual(["c"]);
+  });
+
+  it("ending early before anyone is out leaves no winner or loser", () => {
+    const s = send(started(["a", "b"], { game: "maru", config: {} }), "a", { type: "closeRound" });
+    expect(s.game!.result!.winners).toEqual([]);
+    expect(s.game!.result!.losers).toEqual([]);
   });
 });
 
