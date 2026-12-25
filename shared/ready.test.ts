@@ -100,4 +100,19 @@ describe("ゲーム一覧からゲームに進む", () => {
     const s = send(choosing(["a", "b"]), "a", { type: "toLobby" });
     expect(() => jump(offline(s, "b"))).toThrow("2人以上");
   });
+
+  it("tells every phone which game was chosen, until the group moves on", () => {
+    const pick = (t: RoomState, game: "kuji" | "slot", now: number) => applyMessage(t, "b", { type: "openSelect", game }, { ...ctx, now });
+    let s = pick(choosing(["a", "b"]), "kuji", 2000);
+    expect(s.pick).toEqual({ game: "kuji", at: 2000 });
+    s = pick(s, "slot", 3000); // chosen while already on ゲーム選び
+    expect(s.phase).toBe("select");
+    expect(s.pick).toEqual({ game: "slot", at: 3000 });
+    expect(() => send(s, "a", { type: "openSelect", game: "nope" as "kuji" })).toThrow("不明なゲーム");
+
+    const started = send(s, "a", { type: "selectGame", game: "kuji", config: { hits: 1, misses: 1 } });
+    expect(send(started, "a", { type: "toSelect" }).pick ?? null).toBeNull();
+    s = send(s, "a", { type: "openEntry", sameGame: false });
+    expect(send(s, "a", { type: "toSelect" }).pick ?? null).toBeNull();
+  });
 });

@@ -18,7 +18,8 @@ import { ChickenPlay, HiloPlay, JankenPlay, KujiPlay, PittariPlay, PokerPlay, St
 import { ApproxPlay, BananaPlay, KingPlay, NumTouchPlay, NyokkiPlay, RelayPlay, StroopPlay, TiltPlay, UnuborePlay } from "./PartyPlay5";
 import { BingoPlay, DefusePlay, MaruPlay, MetsuPlay, SugoPlay } from "./PartyPlay7";
 import { HoiPlay } from "./HoiPlay";
-import { BabaPlay, DaifugoPlay, DoubtPlay, NanaPlay } from "./CardPlay";
+import { BabaPlay, DoubtPlay, NanaPlay } from "./CardPlay";
+import { DaifugoPlay } from "./DaifugoPlay";
 import { AtoPlay, DarumaPlay, MemoryPlay, StackPlay } from "./PartyPlay6";
 import { SlotPlay } from "./SlotPlay";
 import { LiarPlay, MashPlay, MatchPlay, RoulettePlay, TelPlay, YamanotePlay, YubiPlay } from "./PartyPlay3";
@@ -31,26 +32,11 @@ export interface RoomProps {
   send: (msg: ClientMessage) => void;
 }
 
-/** A game chosen in ゲーム一覧. A new object each time, so choosing the same game again counts. */
-export interface Jump {
-  id: string;
-}
-
 export default function RoomScreen({ code }: { code: string }) {
   const [name, setName] = useState(getSavedName);
   const [joined, setJoined] = useState(false);
   const room = useRoom(code, joined ? name : "");
-  const { state, status, error, send, playerId } = room;
-  const [jump, setJump] = useState<Jump | null>(null);
-  // The choice is used up once the group leaves ゲーム選び, or when the server refused to go there.
-  const phase = state?.phase;
-  useEffect(() => {
-    if (phase !== "select") setJump(null);
-  }, [phase]);
-  useEffect(() => {
-    if (error) setJump((j) => (phase === "select" ? j : null));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [error]);
+  const { state, status, send, playerId } = room;
 
   const inRoom = state?.players.some((p) => p.id === playerId) ?? false;
   useWakeLock(inRoom);
@@ -76,25 +62,23 @@ export default function RoomScreen({ code }: { code: string }) {
                 state: state!,
                 me: playerId,
                 onPlay: (id) => {
-                  setJump({ id });
-                  send({ type: "openSelect" });
+                  send({ type: "openSelect", game: id });
                 },
               }
             : null
         }
       />
-      <RoomBody code={code} name={name} joined={joined} inRoom={inRoom} room={room} jump={jump} onName={enter} />
+      <RoomBody code={code} name={name} joined={joined} inRoom={inRoom} room={room} onName={enter} />
     </>
   );
 }
 
-function RoomBody({ code, name, joined, inRoom, room, jump, onName }: {
+function RoomBody({ code, name, joined, inRoom, room, onName }: {
   code: string;
   name: string;
   joined: boolean;
   inRoom: boolean;
   room: ReturnType<typeof useRoom>;
-  jump: Jump | null;
   onName: (name: string) => void;
 }) {
   const { state, status, error, send, playerId } = room;
@@ -148,7 +132,7 @@ function RoomBody({ code, name, joined, inRoom, room, jump, onName }: {
       case "select":
         body = (
           <main className="page">
-            <GamePicker {...props} jump={jump} />
+            <GamePicker {...props} />
             <button className="btn ghost" onClick={() => send({ type: "openEntry", sameGame: false })}>
               参加確認に戻る
             </button>

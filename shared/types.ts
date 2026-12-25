@@ -803,14 +803,68 @@ export interface DoubtLog {
 }
 
 // ---- 大富豪 ----
+/** Local rules, each on or off for one game. */
+export interface DaifugoRules {
+  /** 革命: four or more of a number turn the strength upside down for the rest of the game. */
+  revolution: boolean;
+  /** 8切り: an 8 clears the field and its player leads. */
+  eight: boolean;
+  /** 階段: three or more in a row of one suit. */
+  stairs: boolean;
+  /** しばり: the same suits twice in a row lock the field to those suits. */
+  lock: boolean;
+  /** Jバック: a J turns the strength upside down until the field clears. */
+  jback: boolean;
+  /** ジョーカー: one joker, strongest alone and standing in for any card. */
+  joker: boolean;
+  /** スペ3返し: the 3 of spades beats a joker played alone, and clears the field. */
+  spade3: boolean;
+  /** 5スキップ: each 5 skips one player. */
+  skip5: boolean;
+  /** 7渡し: hand the next player up to as many cards as 7s played. */
+  give7: boolean;
+  /** 10捨て: throw away up to as many cards as 10s played. */
+  drop10: boolean;
+  /** Qボンバー: name as many numbers as Qs played; everyone throws those cards away. */
+  bombQ: boolean;
+  /** 反則あがり: going out on the strongest number, an 8 (with 8切り) or the joker means last place. */
+  foul: boolean;
+  /** 都落ち: last game's 大富豪 drops to 大貧民 as soon as someone else goes out first. */
+  fall: boolean;
+  /** カード交換: from the second game with the same people. */
+  swap: boolean;
+  /** 制限時間: 30 seconds a turn. */
+  timer: boolean;
+}
+export type DaifugoStepKind = "give" | "drop" | "bomb";
 export interface DaifugoState {
+  /** Missing in rooms saved before the rules could be chosen. */
+  rules?: DaifugoRules;
   order: string[];
   hands: Record<string, string[]>;
   turn: string;
-  field: { cards: string[]; by: string } | null;
+  /** `low` is the strength of a 階段's weakest card. */
+  field: { cards: string[]; by: string; low?: number } | null;
   passed: string[];
   finished: string[];
-  last: { id: string; cards: string[] | null } | null;
+  /** Out by 反則あがり or 都落ち, last place first. */
+  bottom?: { id: string; why: "foul" | "fall" }[];
+  /** `notes` names what the play set off, such as 革命. */
+  last: { id: string; cards: string[] | null; notes?: string[] } | null;
+  revolution?: boolean;
+  jback?: boolean;
+  /** Suits the field is locked to. */
+  lock?: string[] | null;
+  /** Last game's 大富豪, when the same people play again. */
+  king?: string | null;
+  /** Cards that changed hands (カード交換, 7渡し) and the turn it happened on. Each phone gets only its own. */
+  swaps?: { from: string; to: string; cards: string[]; at: number }[];
+  /** What the player still has to choose before the turn moves on: the first of `queue`, then the rest. */
+  step?: { queue: { kind: DaifugoStepKind; n: number }[]; cut: boolean; skip: number } | null;
+  /** Turns taken so far. */
+  turns?: number;
+  /** 0 without a time limit. */
+  turnEndsAt?: number;
 }
 
 // ---- ウミガメの島 ----
@@ -1068,7 +1122,7 @@ export type GameSpec =
   | { game: "baba"; config: Record<string, never> }
   | { game: "nana"; config: Record<string, never> }
   | { game: "doubt"; config: Record<string, never> }
-  | { game: "daifugo"; config: Record<string, never> }
+  | { game: "daifugo"; config: Partial<DaifugoRules> }
   | { game: "umigame"; config: UmigameConfig };
 
 export interface RoomSettings {
@@ -1092,6 +1146,8 @@ export interface RoomState {
   pendingGame: GameSpec | null;
   /** Set only while phase is "ready". */
   ready: ReadyState | null;
+  /** The game someone chose in ゲーム一覧, while the group is on ゲーム選び. `at` tells two choices apart. */
+  pick?: { game: GameType; at: number } | null;
 }
 
 // ---- Messages ----
@@ -1108,7 +1164,7 @@ export type ClientMessage =
   | { type: "entry"; choice: EntryChoice }
   | { type: "toSelect" }
   /** Straight to ゲーム選び from any screen but a running game (a game was chosen in ゲーム一覧). */
-  | { type: "openSelect" }
+  | { type: "openSelect"; game?: GameType }
   | { type: "startGame" }
   | { type: "readyOk" }
   /** Starts without the people whose phones are offline, once everyone else is OK. */
@@ -1220,6 +1276,8 @@ export type ClientMessage =
   | { type: "doubtPass" }
   | { type: "daifugoPlay"; cards: string[] }
   | { type: "daifugoPass" }
+  /** Answers 7渡し and 10捨て with cards, Qボンバー with ranks (1〜13). */
+  | { type: "daifugoStep"; cards?: string[]; ranks?: number[] }
   | { type: "umigamePick"; turtle: string; step: number }
   | { type: "umigameRoll"; step: number }
   | { type: "umigameStop"; step: number }

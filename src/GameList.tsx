@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { joinedPlayers } from "../shared/room";
-import type { RoomState } from "../shared/types";
+import type { GameType, RoomState } from "../shared/types";
 import { bestOf, GAMES, KINDS, kindOf, maxPlayersOf, type GameInfo, type Kind } from "./games";
 import { listRules } from "./rules";
 import { PlayedCount, playedCount } from "./screens/common";
@@ -10,7 +10,7 @@ import type { TopBarRoom } from "./TopBar";
 const LISTED = GAMES.filter((g) => g.available);
 
 /** Every game with its rules, how often this person has played it, and a way to go and play it. */
-export default function GameList({ room, onPlay }: { room: TopBarRoom | null; onPlay: (id: string) => void }) {
+export default function GameList({ room, onPlay }: { room: TopBarRoom | null; onPlay: (id: GameType) => void }) {
   const [kind, setKind] = useState<Kind | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const kinds = KINDS.filter((k) => !kind || k.id === kind);
@@ -46,7 +46,7 @@ export default function GameList({ room, onPlay }: { room: TopBarRoom | null; on
               state={room?.state ?? null}
               open={selected === g.id}
               onToggle={() => setSelected(selected === g.id ? null : g.id)}
-              onPlay={() => onPlay(g.id)}
+              onPlay={() => onPlay(g.id as GameType)}
             />
           )),
         ];

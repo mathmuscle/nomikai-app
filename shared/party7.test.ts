@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
 import { bingoCurrent, MARU_QUESTIONS, makeBingoCard, startDefuse, startSugo, SUGO_GOAL } from "./party7";
-import { babaActive, canPlayDaifugo, DOUBT_SCENE_MS, doubtHandSize, doubtLaps, doubtNext, dropPairs, nanaPlayable, strength } from "./cards";
+import { babaActive, DOUBT_SCENE_MS, doubtHandSize, doubtLaps, doubtNext, dropPairs, nanaPlayable } from "./cards";
+import { canPlayDaifugo, strength } from "./daifugo";
 import type { ClientMessage, GameSpec, RoomState, Team } from "./types";
 
 let now = 1000;
