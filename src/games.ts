@@ -23,7 +23,7 @@ export const KINDS: { id: Kind; label: string }[] = [
 ];
 
 const KIND_OF: Record<string, Kind> = {
-  poker: "mind", chicken: "mind", wordwolf: "mind", number: "mind", stealth: "mind", doubt: "mind", unubore: "mind", hoi: "mind", kakehoi: "mind", kakejan: "mind", traitor: "mind",
+  mahjong: "mind", poker: "mind", chicken: "mind", wordwolf: "mind", number: "mind", stealth: "mind", doubt: "mind", unubore: "mind", hoi: "mind", kakehoi: "mind", kakejan: "mind", traitor: "mind",
   chinchiro: "luck", kuji: "luck", hilo: "luck", bomb: "luck", janken: "luck", slot: "luck", roulette: "luck", bingo: "luck", sugo: "luck", umigame: "luck",
   baba: "cards", nana: "cards", daifugo: "cards", memory: "cards",
   timing: "speed", mash: "speed", quiz: "speed", stroop: "speed", numtouch: "speed", ato: "speed", daruma: "speed", tilt: "speed", stack: "speed", gocha: "speed", ghost: "speed",
@@ -38,7 +38,7 @@ const BEST: Record<string, [number, number]> = {
   janken: [3, 12], poker: [3, 8], chicken: [2, 10], pittari: [3, 8], warai: [3, 8], stealth: [4, 10], chinchiro: [3, 8], roulette: [3, 12],
   king: [4, 10], relay: [4, 10], nyokki: [4, 8], banana: [3, 8], tilt: [2, 8], stroop: [2, 8], numtouch: [2, 10], unubore: [5, 10],
   approx: [3, 10], stack: [2, 6], slot: [2, 8], daruma: [2, 10], ato: [2, 8], memory: [2, 5], bingo: [3, 12], maru: [3, 12],
-  metsu: [3, 8], sugo: [3, 6], defuse: [3, 6], hoi: [3, 10], baba: [3, 6], nana: [3, 6], doubt: [3, 6], daifugo: [4, 6], umigame: [3, 6], traitor: [5, 10],
+  metsu: [3, 8], sugo: [3, 6], defuse: [3, 6], hoi: [3, 10], baba: [3, 6], nana: [3, 6], doubt: [3, 6], daifugo: [4, 6], umigame: [3, 6], traitor: [5, 10], mahjong: [3, 5],
   gocha: [2, 12], moji2: [3, 10], taku2: [3, 12], limit: [3, 10], ghost: [2, 12], kakehoi: [2, 8], kakejan: [2, 12],
 };
 
@@ -144,6 +144,7 @@ export const GAMES: GameInfo[] = [
   { id: "nana", name: "七並べ", description: "場の7から順番にカードを並べる。パスは3回まで", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["brain"], available: true },
   { id: "doubt", name: "ダウト", description: "1から順に裏向きで出す。ウソもOK、怪しいと思ったら「ダウト！」", minMinutes: 3, maxMinutes: 7, minPlayers: 3, team: false, moods: ["brain", "hype"], available: true },
   { id: "daifugo", name: "大富豪", description: "革命や8切りなど、使うルールをゲームごとに選べる。あがり順で大富豪から大貧民まで", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["brain"], available: true },
+  { id: "mahjong", name: "ミニ麻雀", description: "手持ち5枚で、3枚組を2つそろえたら上がり。麻雀を知らなくても遊べる。6人以上は2〜3人で1つの手を相談", minMinutes: 3, maxMinutes: 15, minPlayers: 2, team: false, moods: ["brain", "hype"], available: true },
   { id: "roulette", name: "ルーレット指名", description: "5秒のカウントダウンで、次に話す人や乾杯の音頭をとる人を決める", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["talk", "hype"], available: true },
 ];
 

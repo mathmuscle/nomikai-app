@@ -18,6 +18,7 @@ import { HoiResult } from "./HoiPlay";
 import { BingoResult, DefuseResult, MaruResult, MetsuResult } from "./PartyPlay7";
 import { BabaResult, DoubtResult, NanaResult } from "./CardPlay";
 import { DaifugoResult } from "./DaifugoPlay";
+import { MahjongResult } from "./MahjongPlay";
 import { AtoResult, DarumaResult, MemoryResult, StackResult } from "./PartyPlay6";
 import { SlotResult } from "./SlotPlay";
 import { ApproxResult, ApproxReview, NumTouchResult, RelayResult, StroopResult, TiltResult, UnuboreResult } from "./PartyPlay5";
@@ -176,6 +177,8 @@ export default function Result(props: RoomProps) {
         <DoubtResult {...props} />
       ) : game.daifugo ? (
         <DaifugoResult {...props} />
+      ) : game.mahjong ? (
+        <MahjongResult {...props} />
       ) : game.stack || game.stackRace ? (
         <>
           <StackResult {...props} />

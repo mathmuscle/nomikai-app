@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./styles.css";
 import "./shinken.css";
+import "./table.css";
+import "./mahjong.css";
 import { installButtonSounds } from "./sound";
 
 installButtonSounds();

@@ -1,11 +1,12 @@
 // Rules text, shown both in a game's settings and on the 準備OK screen before it starts.
-import type { DaifugoRules, DefuseConfig, GameSpec, JankenConfig, Mode, StackConfig, UmigameConfig } from "../shared/types";
+import type { DaifugoRules, DefuseConfig, GameSpec, JankenConfig, MahjongConfig, Mode, StackConfig, UmigameConfig } from "../shared/types";
 import { isSkType, type SkType } from "../shared/shinken";
 import { DAIFUGO_RULE_KEYS } from "../shared/daifugo";
 import { MISSION_KINDS, MISSIONS } from "../shared/traitor";
+import { STICK_POINTS, BASE_POINTS, bonusesFor, DEALER_RATE, HANDS_MAX, SHARED_TURN_MS, TURN_MS } from "../shared/mahjong";
 import { eggCards, turtlesEach } from "../shared/umigame";
 
-type FixedRules = Exclude<GameSpec["game"], "timing" | "shiritori" | "kuji" | "pittari" | "janken" | "stack" | "umigame" | "defuse" | "daifugo" | SkType>;
+type FixedRules = Exclude<GameSpec["game"], "timing" | "shiritori" | "kuji" | "pittari" | "janken" | "stack" | "umigame" | "defuse" | "daifugo" | "mahjong" | SkType>;
 
 export const SEAT_RULES = [
   "いまの席の並び方を選んで、だれがどこに座っているかを合わせます。",
@@ -157,6 +158,39 @@ function daifugoText(rules: Partial<DaifugoRules>): string {
   return DAIFUGO_BASE + (on.length === 0 ? "ローカルルールはなしです。" : on.map((k) => `【${DAIFUGO_RULES[k].name}】${DAIFUGO_RULES[k].text.replace(/。/g, "、")}。`).join(""));
 }
 
+export const MAHJONG_LAPS: Record<MahjongConfig["laps"], string> = { 0: "1回だけ", 1: "親が1周", 2: "親が2周" };
+
+/** The rules that can be left out of ミニ麻雀. */
+export const MAHJONG_OPTIONS: Record<"riichi" | "safe", { name: string; text: string }> = {
+  riichi: { name: "リーチ", text: "あと1枚で上がれるときに宣言できる。上がると点が増えるが、全員に知られて手牌も変えられなくなる" },
+  safe: { name: "自分が捨てた牌では人から上がれない", text: "その人が前に捨てたのと同じ牌は、その人には安全に捨てられる" },
+};
+
+export const MAHJONG_BASICS =
+  "牌は赤・青・緑の1〜9だけ。手持ちは5枚です。自分の番に1枚引いて、いらない1枚を捨てます。" +
+  "3枚組を2つそろえたら上がり。3枚組は、同じ牌3枚か、同じ色の続き番号3枚（3・4・5など）です。" +
+  "ほかの人が捨てた牌でも上がれます。";
+
+/** `players` is left out in the game list, where nobody has been chosen yet. */
+export function mahjongRules(config: MahjongConfig, players?: number): string {
+  const shared = "2〜3人で1つの手牌を一緒に見て、相談しながら遊びます。先に捨てた人の操作で決まり。勝ち負けも一緒です。";
+  return (
+    MAHJONG_BASICS +
+    "上がれるときはボタンが光ります。" +
+    (config.riichi ? `${MAHJONG_OPTIONS.riichi.name}：${MAHJONG_OPTIONS.riichi.text}。リーチするときは「リーチ棒」として${STICK_POINTS}点を出し、次に上がった人が全部もらう。誰も上がらなければ、次の回に持ち越し。` : "") +
+    (config.safe ? `${MAHJONG_OPTIONS.safe.name}：${MAHJONG_OPTIONS.safe.text}。` : "") +
+    `自分で引いて上がると、ほかの全員から点をもらいます。人が捨てた牌で上がると、捨てた人が全員分を1人で払います。` +
+    `点は、上がりが${BASE_POINTS}点と、次のボーナスです。` +
+    bonusesFor(config).map((b) => `${b.name}（+${b.points}点）：${b.how}。`).join("") +
+    `持ち時間は1回${TURN_MS / 1000}秒で、過ぎると引いた牌を自動で捨てます。` +
+    (players === undefined ? `${HANDS_MAX + 1}人以上のときは、${shared.replace("。", `（持ち時間は${SHARED_TURN_MS / 1000}秒）。`)}` : players > HANDS_MAX ? shared.replace("。", `（持ち時間は${SHARED_TURN_MS / 1000}秒）。`) : "") +
+    (config.laps === 0
+      ? "1回だけの勝負です。"
+      : `最初に引く人が「親」で、1回ごとに交代します。親が上がると点は${DEALER_RATE}倍。${config.laps === 2 ? "全員が2回ずつ" : "全員が1回ずつ"}親をやったら終わりです。`) +
+    "最後に一番点が多い人の勝ち、一番少ない人の負け。"
+  );
+}
+
 export const UMIGAME_LENGTHS: Record<UmigameConfig["length"], { name: string; time: string }> = {
   short: { name: "短縮版", time: "約5〜10分" },
   full: { name: "通常版", time: "約20分" },
@@ -250,6 +284,8 @@ function rulesText(spec: GameSpec, players: number): string {
       return jankenRules(spec.config.rule);
     case "umigame":
       return umigameRules(spec.config.length, players);
+    case "mahjong":
+      return mahjongRules(spec.config, players);
     case "daifugo":
       return daifugoText(spec.config);
     case "gesture":
@@ -307,6 +343,8 @@ export function listRules(id: string): RuleSection[] {
       return [section("基本", DAIFUGO_BASE), ...DAIFUGO_RULE_GROUPS.map(({ label, keys }) => ({ label: `選べるルール（${label}）`, lines: keys.map((k) => `${DAIFUGO_RULES[k].name}：${DAIFUGO_RULES[k].text}`) }))];
     case "traitor":
       return [section(null, RULES.traitor), { label: "ミッション", lines: MISSION_KINDS.map((k) => `${MISSIONS[k].name}：${MISSIONS[k].how[0]}`) }];
+    case "mahjong":
+      return [section(null, mahjongRules({ laps: 1, riichi: true, safe: true }))];
     case "umigame":
       return [section(null, umigameRules("short"))];
     case "gesture":

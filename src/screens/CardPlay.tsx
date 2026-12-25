@@ -1,9 +1,10 @@
 // Play and result screens for ババ抜き, 七並べ and ダウト (大富豪 is in DaifugoPlay.tsx).
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { BabaState, DoubtLog, DoubtState } from "../../shared/types";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
+import { clockwiseFrom, Felt, NameTag } from "./Table";
 import { Watching } from "./PartyPlay";
 import { useDue } from "./PartyPlay6";
 import {
@@ -138,6 +139,91 @@ function useBabaScene(b: BabaState): "idle" | "slide" | "open" {
   return !b.last || seen === b.draws ? "idle" : opened === b.draws ? "open" : "slide";
 }
 
+/** One row of cards, overlapping as much as it takes to fit the width. `spread`: the most each card shows, as a share of its width. */
+function Fan({ n, spread, className = "", children }: { n: number; spread: number; className?: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const measure = () => setSize({ width: el.clientWidth, height: el.clientHeight });
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const h = Math.max(0, Math.min(FAN_MAX_H, size.height - FAN_LIFT - 3));
+  const w = h / 1.42;
+  // 3px stays free for the shadow of the last card.
+  const step = n > 1 ? Math.min(w * spread, (size.width - w - 3) / (n - 1)) : w;
+  const strip = Math.min(step, w);
+  const style = {
+    "--card-w": `${w}px`,
+    "--card-h": `${h}px`,
+    "--card-gap": `${step - w}px`,
+    "--card-strip": `${strip}px`,
+    "--card-font": `${Math.min(strip * 0.6, w * 0.46, h * 0.38)}px`,
+  } as React.CSSProperties;
+  return (
+    <div className={`baba-fan ${className}`} ref={box} style={style}>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+/** An arrow on the felt from one seat to another. Remeasured when the seats or the table change size. */
+function SeatArrow({ from, to }: { from: string; to: string }) {
+  const svg = useRef<SVGSVGElement>(null);
+  const [path, setPath] = useState("");
+  useLayoutEffect(() => {
+    const el = svg.current!;
+    const table = el.parentElement!;
+    const measure = () => {
+      const base = el.getBoundingClientRect();
+      const box = (id: string) => {
+        const seat = table.querySelector(`[data-seat="${id}"]`);
+        const r = seat?.getBoundingClientRect();
+        return r && { x: (r.left + r.right) / 2 - base.left, half: r.width / 2, top: r.top - base.top, bottom: r.bottom - base.top, isTop: seat!.closest(".doubt-side.top") !== null };
+      };
+      const [a, b] = [box(from), box(to)];
+      const isTop = (s: typeof a) => s?.isTop ?? false;
+      // It leaves a seat below its label, above it when the next seat up is on the same side, or at its inner edge
+      // when the other one is at the top. No seat = this phone's own near side.
+      const end = (s: typeof a, other: typeof a) => {
+        if (!s) return { x: base.width / 2, y: base.height - 4 };
+        if (!isTop(s) && isTop(other)) return { x: s.x + (s.x < base.width / 2 ? 1 : -1) * (s.half + 5), y: s.top + 16 };
+        return { x: s.x, y: !isTop(s) && other && other.top < s.top - 8 ? s.top - 5 : Math.min(s.bottom + 18, base.height - 4) };
+      };
+      const [p, q] = [end(a, b), end(b, a)];
+      // It bends around the cards in the middle: into the corner, under the top seats, or along the near edge.
+      const bend =
+        isTop(a) && isTop(b)
+          ? { x: (p.x + q.x) / 2, y: p.y + 28 }
+          : a && b && !isTop(a) && !isTop(b) && Math.abs(p.x - q.x) > 8
+            ? { x: (p.x + q.x) / 2, y: base.height + 20 }
+            : isTop(a) || isTop(b)
+              ? { x: isTop(a) ? p.x : q.x, y: isTop(a) ? q.y : p.y }
+              : { x: a ? p.x : q.x, y: a ? q.y : p.y };
+      // Neighbours that touch need no arrow.
+      if (Math.hypot(p.x - q.x, p.y - q.y) < 28) return setPath("");
+      setPath(`M${p.x} ${p.y} Q${bend.x} ${bend.y} ${q.x} ${q.y}`);
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(table);
+    return () => watch.disconnect();
+  }, [from, to]);
+  return (
+    <svg className="baba-arrow" ref={svg} aria-hidden="true">
+      <defs>
+        <marker id="baba-arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto">
+          <path d="M0 0 L10 5 L0 10 Z" />
+        </marker>
+      </defs>
+      {path && <path d={path} markerEnd="url(#baba-arrowhead)" />}
+    </svg>
+  );
+}
+
 export function BabaPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const b = g.baba!;
@@ -203,145 +289,165 @@ export function BabaPlay({ state, me, send }: RoomProps) {
         ? `${who(from)}から1枚引いて！`
         : `${who(to)}が ${who(from)}から引く番`;
 
-  return (
-    <main className="page baba">
-      <div className={`turn-banner ${to === me ? "mine" : ""}`}>{banner}</div>
-      <section className="card baba-stage">
-        <div className="baba-pair">
-          <div className={`baba-seat from ${from === me ? "me" : ""}`}>
-            <small>引かれる人</small>
-            <strong>{from === me ? "あなた" : nameOf(state, from)}</strong>
-          </div>
-          <span className="baba-arrow" aria-hidden="true">
-            ➜
-          </span>
-          <div className={`baba-seat to ${to === me ? "me" : ""}`}>
-            <small>引く人</small>
-            <strong>{to === me ? "あなた" : nameOf(state, to)}</strong>
-          </div>
+  const joined = g.participants.includes(me);
+  const [near, ...others] = clockwiseFrom(b.order.indexOf(me), b.order.length).map((i) => b.order[i]);
+  const sides = doubtSides(others.length);
+  const seat = (id: string) => {
+    const gone = hands[id].length === 0;
+    const role = over && !showing ? "" : id === to ? "to" : id === from ? "from" : "";
+    return (
+      <div key={id} data-seat={id} className={`doubt-seat baba-seat ${role} ${gone ? "gone" : ""}`}>
+        <NameTag names={[nameOf(state, id)]} note={gone ? `${b.finished.indexOf(id) + 1}位` : `${hands[id].length}枚`} />
+        {gone ? <span className="baba-gone">あがり</span> : <Backs n={hands[id].length} />}
+        {role && <span className="doubt-shout baba-role">{role === "to" ? "引く" : "引かれる"}</span>}
+      </div>
+    );
+  };
+
+  // Out of the game: the table gives way to everyone's cards.
+  const watchingHands = joined && hand.length === 0;
+
+  const center = showing ? (
+    <>
+      <div className="baba-table" key={b.draws}>
+        {/* From the seat it was drawn from, and on to the seat of whoever drew it. */}
+        <div className={`baba-drawn ${scene} ${last.match ? "paired" : ""}`} style={wayFrom(sides, others.indexOf(scene === "slide" ? from : to))}>
+          <Card c={scene === "open" ? last.card : ""} />
         </div>
-        {showing ? (
-          <div className="baba-scene" key={b.draws}>
-            <div className="baba-table">
-              <div className={`baba-drawn ${scene} ${last.match ? "paired" : ""}`}>
-                <Card c={scene === "open" ? last.card : ""} />
-              </div>
-              {scene === "open" && last.match && (
-                <div className="baba-match">
-                  <Card c={last.match} />
-                </div>
-              )}
+        {scene === "open" && last.match && (
+          <div className="baba-match" style={wayFrom(sides, others.indexOf(to))}>
+            <Card c={last.match} />
+          </div>
+        )}
+      </div>
+      {scene === "open" &&
+        last.out.map((id) => (
+          <span key={id} className="baba-out">
+            {who(id)} あがり！
+          </span>
+        ))}
+    </>
+  ) : (
+    !over && (
+      <>
+        <Fan n={targetHand.length} spread={targetHand.length === 2 ? 1.2 : 0.65} className="baba-backs">
+          {targetHand.map((_, i) => (
+            <span key={i} className="baba-slot">
+              <Card c="" selected={aim === i} onClick={canDraw ? () => send({ type: "babaAim", index: aim === i ? null : i }) : undefined} />
+              {targetHand.length === 2 && <small>{i === 0 ? "左" : "右"}</small>}
+            </span>
+          ))}
+        </Fan>
+        {last && text && (
+          <p className="baba-recap">
+            <small>
+              さっき：{who(last.from)} → {who(last.to)}
+              <br />
+              {text.main}
+              {last.match && "（ペア）"}
+            </small>
+          </p>
+        )}
+      </>
+    )
+  );
+
+  return (
+    // "doubt" is the one-screen table layout shared with ダウト.
+    <main className={`page doubt baba ${watchingHands ? "out" : ""}`}>
+      <div className={`turn-banner ${to === me ? "mine" : ""}`}>
+        <span>{banner}</span>
+      </div>
+
+      <Felt className="doubt-table">
+        <div className={`doubt-ring baba-ring ${others.length < 6 ? "wide" : ""}`}>
+          {!(over && !showing) && <SeatArrow from={from} to={to} />}
+          {(["top", "left", "right"] as const).map((side) => (
+            <div key={side} className={`doubt-side ${side}`}>
+              {others.filter((_, k) => sides[k] === side).map(seat)}
             </div>
-            <div className="baba-text" aria-live="polite">
-              {scene === "open" && (
+          ))}
+          <div className="doubt-center">{center}</div>
+        </div>
+
+        {/* One slot for whatever is going on or this phone can do now, always in the same place. */}
+        {canDraw ? (
+          <button className="btn primary big doubt-btn" disabled={aim === null} onClick={() => aim !== null && send({ type: "babaDraw", index: aim })}>
+            {aim === null ? "引くカードをタップ" : `${babaPlace(aim, targetHand.length)}を引く`}
+            <small>{aim === null ? `選んだカードは${who(from)}にも見えます` : "もう一度タップで戻せます"}</small>
+          </button>
+        ) : (
+          <div className="doubt-next" aria-live="polite">
+            {showing ? (
+              scene === "open" ? (
                 <>
                   <strong>{text!.main}</strong>
                   <span>{text!.sub}</span>
-                  {last.out.map((id) => (
-                    <span key={id} className="baba-out">
-                      {who(id)} あがり！
-                    </span>
-                  ))}
-                </>
-              )}
-            </div>
-          </div>
-        ) : (
-          !over && (
-            <>
-              <div className={`hand fan ${targetHand.length <= 4 ? "few" : ""}`}>
-                {targetHand.map((_, i) => (
-                  <span key={i} className="baba-slot">
-                    <Card c="" selected={aim === i} onClick={canDraw ? () => send({ type: "babaAim", index: aim === i ? null : i }) : undefined} />
-                    {targetHand.length === 2 && <small>{i === 0 ? "左" : "右"}</small>}
-                  </span>
-                ))}
-              </div>
-              {canDraw ? (
-                <>
-                  <p className="hint">タップで1枚持ち上げる（もう一度タップで戻す）。{who(from)}にも見えます</p>
-                  <button className="btn primary" disabled={aim === null} onClick={() => aim !== null && send({ type: "babaDraw", index: aim })}>
-                    {aim === null ? "カードを選んでね" : `${babaPlace(aim, targetHand.length)}を引く`}
-                  </button>
                 </>
               ) : (
-                <p className="hint">
-                  {aim === null ? `${who(to)}がカードを選んでいます` : `${who(to)}が${babaPlace(aim, targetHand.length)}を狙っている…！`}
-                </p>
-              )}
-            </>
-          )
+                <strong>何を引いたかな…</strong>
+              )
+            ) : over ? (
+              <strong>結果発表へ</strong>
+            ) : aim === null ? (
+              <span>{who(to)}がカードを選んでいます</span>
+            ) : (
+              <strong>
+                {who(to)}が{babaPlace(aim, targetHand.length)}を狙っている…！
+              </strong>
+            )}
+          </div>
         )}
-      </section>
-      {!showing && last && text && (
-        <p className="summary baba-recap">
-          さっき：{who(last.to)}が {who(last.from)}の{babaPlace(last.index, last.of)}を引いた
-          <br />
-          {text.main}（{text.sub}）
-        </p>
-      )}
-      {g.participants.includes(me) ? (
-        <section className="card">
-          {hand.length === 0 ? (
-            <>
-              <span className="sticker-title tilt">みんなの手札</span>
-              <p className="hint">あがったので全員の手札が見えます。ジョーカーの場所は言わないでね</p>
-              {b.order
-                .filter((id) => hands[id].length > 0)
-                .map((id) => (
-                  <div key={id} className="baba-open-hand">
-                    <strong>{nameOf(state, id)}</strong>
-                    <div className="hand">
-                      {hands[id].map((c, i) => (
-                        <Card key={`${c}-${i}`} c={c} small selected={scene === "open" && last?.to === id && !last.match && c === last.card} />
-                      ))}
-                    </div>
-                  </div>
-                ))}
-            </>
-          ) : (
-            <>
-              <span className="sticker-title tilt">あなたの手札（{hand.length}枚）</span>
-              <div className="hand">
-                {hand.map((c, i) => (
-                  <span key={`${c}-${i}`} className={`baba-own ${c === aimedAtMe ? "aimed" : ""} ${c === holding ? "held" : ""}`}>
-                    <Card c={c} selected={c === fresh || c === aimedAtMe} onClick={locked ? undefined : () => tapOwn(c)} />
-                  </span>
-                ))}
-              </div>
-              <p className="hint">
-                {holding !== null
-                  ? "入れ替えたいカードをタップ"
-                  : aimedAtMe !== null
-                    ? "浮いているカードが狙われています！この間は並べ替えできません"
-                    : "引く人にも同じ並びで裏向きに見えます。2枚タップで入れ替え"}
-              </p>
+
+        {!joined ? (
+          <>
+            {seat(near)}
+            <p className="baba-watching">見学中です</p>
+          </>
+        ) : watchingHands ? (
+          <section className="doubt-mine">
+            <p>
+              <strong>みんなの手札</strong>
+              <span>ジョーカーの場所は言わないでね</span>
+            </p>
+            <BabaOpenHands hands={b.order.filter((id) => hands[id].length > 0).map((id) => ({ name: nameOf(state, id), cards: hands[id], fresh: scene === "open" && last?.to === id && !last.match ? last.card : null }))} />
+          </section>
+        ) : (
+          <section className="doubt-mine">
+            <p className="baba-mine-head">
+              <strong>手札{hand.length}枚</strong>
+              <span>{holding !== null ? "入れ替えたいカードをタップ" : aimedAtMe !== null ? "狙われ中は動かせません" : "2枚タップで入れ替え"}</span>
               <button className="btn small" disabled={locked} onClick={() => send({ type: "babaShuffle" })}>
-                手札を混ぜる
+                混ぜる
               </button>
-            </>
-          )}
-        </section>
-      ) : (
-        <Watching />
-      )}
-      <div className="card-others">
-        {b.order
-          .filter((id) => hands[id].length > 0 || id === from || id === to)
-          .map((id) => (
-            <span key={id} className={`chip ${id === to ? "baba-to" : id === from ? "baba-from" : ""}`}>
-              {id === me ? "あなた" : nameOf(state, id)}{" "}
-              <small className="note">
-                {hands[id].length}枚{id === to ? "・引く" : id === from ? "・引かれる" : ""}
-              </small>
-            </span>
-          ))}
-      </div>
-      <p className="hint">
-        同じ数字の2枚は自動で捨てます。最後にジョーカーを持っていた人の負け。あがり：
-        {b.finished.filter((id) => hands[id].length === 0).map((id) => nameOf(state, id)).join("、") || "まだ"}
-      </p>
+            </p>
+            <Fan n={hand.length} spread={1.1}>
+              {hand.map((c) => (
+                <span key={c} className={`baba-own ${c === aimedAtMe ? "aimed" : ""} ${c === holding ? "held" : ""}`}>
+                  <Card c={c} selected={c === fresh || c === aimedAtMe} onClick={locked ? undefined : () => tapOwn(c)} />
+                </span>
+              ))}
+            </Fan>
+          </section>
+        )}
+      </Felt>
     </main>
+  );
+}
+
+/** Everyone's cards, one row each, for players who have gone out. */
+function BabaOpenHands({ hands }: { hands: { name: string; cards: string[]; fresh: string | null }[] }) {
+  return (
+    <div className={`baba-open ${hands.length > 3 ? "many" : ""}`}>
+      {hands.map(({ name, cards, fresh }, i) => (
+        <div key={i}>
+          <strong>{name}</strong>
+          {cards.map((c) => (
+            <Card key={c} c={c} selected={c === fresh} />
+          ))}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -460,20 +566,22 @@ const FIT_MAX_W = 54;
 
 /** The biggest card size at which `n` cards fit in a box, and how many go in a row. */
 function fitCards(n: number, width: number, height: number): { cols: number; w: number; h: number } {
-  let best = { cols: 1, w: 0, h: 0 };
+  let best = { cols: 1, w: 0, h: 0, score: 0 };
   for (let cols = 1; cols <= n; cols++) {
     const rows = Math.ceil(n / cols);
     const cellW = Math.min(FIT_MAX_W, (width - FIT_GAP * (cols - 1)) / cols);
     const cellH = (height - FIT_GAP * (rows - 1)) / rows;
     const h = Math.min(cellW * 1.42, cellH);
     const w = Math.min(cellW, h * 1.15);
-    if (w * h >= best.w * best.h) best = { cols, w, h };
+    // One row reads best, so it wins unless the cards get much smaller.
+    const score = w * h * (rows === 1 && w >= 34 ? 1.5 : 1);
+    if (score >= best.score) best = { cols, w, h, score };
   }
   return best;
 }
 
 /** A hand that always fits the space it is given: the more cards, the smaller they get. */
-function FitHand({ hand, sel, real, onTap }: { hand: string[]; sel: string[]; real: number | null; onTap?: (c: string) => void }) {
+export function FitHand({ hand, sel, real, onTap }: { hand: string[]; sel: string[]; real: number | null; onTap?: (c: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
@@ -501,6 +609,50 @@ function FitHand({ hand, sel, real, onTap }: { hand: string[]; sel: string[]; re
         ))}
       </div>
     </div>
+  );
+}
+
+/** Fan: the tallest a card gets, and the room above for a lifted one. */
+const FAN_MAX_H = 82;
+const FAN_LIFT = 14;
+
+type Side = "left" | "top" | "right";
+/** How many of the others sit at the left, top and right, by how many there are. */
+const DOUBT_SIDES: Record<number, [number, number, number]> = { 2: [1, 0, 1], 3: [1, 1, 1], 4: [1, 2, 1], 5: [1, 3, 1], 6: [2, 2, 2], 7: [2, 3, 2] };
+
+/** Which side each of the others sits at, in the order of clockwiseFrom (this phone's own seat left out). */
+export function doubtSides(others: number): Side[] {
+  const [left, top, right] = DOUBT_SIDES[others] ?? [1, Math.max(0, others - 2), 1];
+  return [...Array<Side>(left).fill("left"), ...Array<Side>(top).fill("top"), ...Array<Side>(right).fill("right")];
+}
+
+/** Which way a seat is from the middle (-1〜1), so that its cards fly in from there. `k` is -1 for the near side. */
+export function wayFrom(sides: Side[], k: number): React.CSSProperties {
+  const top = sides.filter((s) => s === "top").length;
+  const side = k < 0 ? null : sides[k];
+  const x = side === "left" ? -1 : side === "right" ? 1 : side === "top" && top > 1 ? (2 * (k - sides.indexOf("top"))) / (top - 1) - 1 : 0;
+  return { "--way-x": x, "--way-y": side === null ? 1 : side === "top" ? -1 : 0 } as React.CSSProperties;
+}
+
+/** Someone else's hand, face down. Only as many as fit in front of a seat. */
+export function Backs({ n }: { n: number }) {
+  return (
+    <span className="doubt-backs" aria-hidden="true">
+      {Array.from({ length: Math.min(n, 10) }, (_, i) => (
+        <i key={i} />
+      ))}
+    </span>
+  );
+}
+
+/** The cards lying in the middle, a little untidy. */
+function Pile({ n }: { n: number }) {
+  return (
+    <span className="doubt-pile-art" aria-hidden="true">
+      {Array.from({ length: Math.min(n, 14) }, (_, i) => (
+        <i key={i} style={{ transform: `translate(${((i * 23) % 31) - 15}px, ${((i * 17) % 15) - 7}px) rotate(${((i * 47) % 70) - 35}deg)` }} />
+      ))}
+    </span>
   );
 }
 
@@ -575,120 +727,145 @@ export function DoubtPlay({ state, me, send }: RoomProps) {
   const turnsLeft = d.laps * d.order.length - d.turn;
   const whenMine = !next || d.over ? "" : next.away >= turnsLeft ? "もうありません" : next.away === 0 ? "このあとすぐ" : next.away === 1 ? "次" : `${next.away}人あと`;
 
+  const [near, ...others] = clockwiseFrom(d.order.indexOf(me), d.order.length).map((i) => d.order[i]);
+  const sides = doubtSides(others.length);
+  const seat = (id: string) => {
+    const takes = scene === "open" && last!.taker === id;
+    const calls = showing && last!.doubter === id;
+    const call = takes ? `＋${last!.count}枚` : calls ? "ダウト！" : d.play && d.passed.includes(id) ? "スルー" : null;
+    return (
+      <div key={id} className="doubt-seat">
+        <NameTag names={[nameOf(state, id)]} now={id === actor} note={`${hands[id].length}枚`} />
+        <Backs n={hands[id].length} />
+        {call && <span className={`doubt-shout ${takes || calls ? "hot" : ""}`}>{call}</span>}
+      </div>
+    );
+  };
+  const pile = scene === "call" ? last!.count - last!.cards.length : d.pile.length - (d.play?.cards.length ?? 0);
+
+  const center = showing ? (
+    <>
+      <div className="doubt-cards" key={d.calls}>
+        {last!.cards.map((c) => (
+          <span key={c} className={`doubt-open ${scene === "open" ? (rankOf(c) === rank ? "true" : "lie") : ""}`}>
+            <Card c={scene === "open" ? c : ""} />
+            <small>{scene === "open" ? (rankOf(c) === rank ? "本当" : "ウソ") : "？"}</small>
+          </span>
+        ))}
+      </div>
+      {scene === "open" ? (
+        <div className={`doubt-verdict ${last!.lie ? "lie" : "truth"}`}>
+          <strong>{last!.lie ? "ウソだった！" : "本当だった！"}</strong>
+          <span>
+            {who(last!.taker)}が{last!.count}枚引き取り
+          </span>
+        </div>
+      ) : (
+        <p>「{rankLabel(rank)}」は本当？</p>
+      )}
+    </>
+  ) : (
+    <>
+      <div className="doubt-field">
+        <Pile n={pile} />
+        {d.play ? (
+          <div className="doubt-cards thrown" key={d.turn} style={wayFrom(sides, others.indexOf(d.play.id))}>
+            {d.play.cards.map((_, i) => (
+              <Card key={i} c="" />
+            ))}
+          </div>
+        ) : (
+          <span className="doubt-rank" aria-label={`いまの数字は${rankLabel(rank)}`}>
+            {rankLabel(rank)}
+          </span>
+        )}
+      </div>
+      <p>
+        場の山 {d.pile.length}枚
+        {d.play && hands[d.play.id].length === 0 ? (
+          <span className="doubt-last">最後のカード！通れば勝ち</span>
+        ) : (
+          !d.play && d.log[0] && <small>{doubtRecap(d.log[0], who)}</small>
+        )}
+      </p>
+    </>
+  );
+
   return (
     <main className="page doubt">
       <div className={`turn-banner ${mine ? "mine" : ""}`} aria-live="polite">
         <span>{banner}</span>
       </div>
 
-      <section className="card doubt-stage">
+      <Felt className="doubt-table">
+        <div className="doubt-ring">
+          {(["top", "left", "right"] as const).map((side) => (
+            <div key={side} className={`doubt-side ${side}`}>
+              {others.filter((_, k) => sides[k] === side).map(seat)}
+            </div>
+          ))}
+          <div className="doubt-center">{center}</div>
+        </div>
+        {/* One slot for whatever this phone can do now, always in the same place. */}
         {showing ? (
-          <>
-            <div className="doubt-cards" key={d.calls}>
-              {last!.cards.map((c) => (
-                <span key={c} className={`doubt-open ${scene === "open" ? (rankOf(c) === rank ? "true" : "lie") : ""}`}>
-                  <Card c={scene === "open" ? c : ""} />
-                  <small>{scene === "open" ? (rankOf(c) === rank ? "本当" : "ウソ") : "？"}</small>
-                </span>
-              ))}
-            </div>
-            {scene === "open" ? (
-              <div className={`doubt-verdict ${last!.lie ? "lie" : "truth"}`}>
-                <strong>{last!.lie ? "ウソだった！" : "本当だった！"}</strong>
-                <span>
-                  {who(last!.taker)}が場の{last!.count}枚を引き取り
-                </span>
-              </div>
+          <div className={`doubt-next ${turn === me && !d.over ? "me" : ""}`}>
+            {d.over ? (
+              <strong>{scene !== "open" ? "結果は…" : d.winner ? `${who(d.winner)}の手札がなくなった！` : "これで終了！手札が一番少ない人の勝ち"}</strong>
             ) : (
-              <p>「{rankLabel(rank)}」は本当？</p>
+              <>
+                <strong>
+                  このあと、{who(turn)}が「{rankLabel(d.expect)}」を出す番
+                </strong>
+                <span>あと{left}秒で出せます</span>
+              </>
             )}
-          </>
-        ) : d.play ? (
-          <>
-            <div className="doubt-cards">
-              {d.play.cards.map((_, i) => (
-                <Card key={i} c="" />
-              ))}
-            </div>
-            <p>
-              場の山 {d.pile.length}枚
-              {hands[d.play.id].length === 0 && <span className="doubt-last">最後のカード！通れば勝ち</span>}
-            </p>
-          </>
+          </div>
+        ) : !joined ? (
+          <div className="doubt-next">
+            <span>見学中です {lapTag}</span>
+          </div>
+        ) : mine ? (
+          <button className="btn primary big doubt-btn" disabled={sel.length === 0} onClick={() => send({ type: "doubtPlay", cards: sel })}>
+            {sel.length === 0 ? "手札から1〜4枚選んでね" : `「${rankLabel(d.expect)}」として${sel.length}枚出す`}
+            {sel.length > 0 && <small>{lies === 0 ? "ぜんぶ本物" : `ウソが${lies}枚まざっています`}</small>}
+          </button>
+        ) : d.play?.id === me ? (
+          <div className="doubt-next">
+            <strong>ダウトされるかな…（{windowLeft}）</strong>
+            <span>スルーした人 {d.passed.length}／{d.order.length - 1}</span>
+          </div>
         ) : (
-          <p>
-            場の山 {d.pile.length}枚{d.log?.[0] && <small>さっき：{doubtRecap(d.log[0], who)}</small>}
-          </p>
+          <div className="doubt-choice">
+            <button className="btn primary big doubt-btn" data-sound="none" disabled={!canCall} onClick={() => send({ type: "doubtCall" })}>
+              {canCall ? `ダウト！（${windowLeft}）` : "ダウト！"}
+              {!d.play && <small>カードが出たら押せます</small>}
+            </button>
+            <button className="btn big doubt-btn pass" disabled={!canCall || d.passed.includes(me)} onClick={() => send({ type: "doubtPass" })}>
+              スルー
+              {d.play && <small>{d.passed.includes(me) ? "みんな待ち" : "全員で次へ"}</small>}
+            </button>
+          </div>
         )}
-      </section>
 
-      {/* One slot for whatever this phone can do now, always in the same place. */}
-      {showing ? (
-        <div className={`doubt-next ${turn === me && !d.over ? "me" : ""}`}>
-          {d.over ? (
-            <strong>{scene !== "open" ? "結果は…" : d.winner ? `${who(d.winner)}の手札がなくなった！` : "これで終了！手札が一番少ない人の勝ち"}</strong>
-          ) : (
-            <>
+        {joined && (
+          <section className="doubt-mine">
+            <p>
               <strong>
-                このあと、{who(turn)}が「{rankLabel(d.expect)}」を出す番
+                手札{hand.length}枚 {lapTag}
               </strong>
-              <span>あと{left}秒で出せます</span>
-            </>
-          )}
-        </div>
-      ) : !joined ? (
-        <div className="doubt-next">
-          <span>見学中です {lapTag}</span>
-        </div>
-      ) : mine ? (
-        <button className="btn primary big doubt-btn" disabled={sel.length === 0} onClick={() => send({ type: "doubtPlay", cards: sel })}>
-          {sel.length === 0 ? "手札から1〜4枚選んでね" : `「${rankLabel(d.expect)}」として${sel.length}枚出す`}
-          {sel.length > 0 && <small>{lies === 0 ? "ぜんぶ本物" : `ウソが${lies}枚まざっています`}</small>}
-        </button>
-      ) : d.play?.id === me ? (
-        <div className="doubt-next">
-          <strong>ダウトされるかな…（{windowLeft}）</strong>
-          <span>スルーした人 {d.passed.length}／{d.order.length - 1}</span>
-        </div>
-      ) : (
-        <div className="doubt-choice">
-          <button className="btn primary big doubt-btn" data-sound="none" disabled={!canCall} onClick={() => send({ type: "doubtCall" })}>
-            {canCall ? `ダウト！（${windowLeft}）` : "ダウト！"}
-            {!d.play && <small>カードが出たら押せます</small>}
-          </button>
-          <button className="btn big doubt-btn pass" disabled={!canCall || d.passed.includes(me)} onClick={() => send({ type: "doubtPass" })}>
-            スルー
-            {d.play && <small>{d.passed.includes(me) ? "みんな待ち" : "全員で次へ"}</small>}
-          </button>
-        </div>
-      )}
-
-      {joined && (
-        <section className="doubt-mine">
-          <p>
-            <strong>
-              手札{hand.length}枚 {lapTag}
-            </strong>
-            <span>
-              {mine
-                ? real > 0
-                  ? `ミント色が本物の「${rankLabel(d.expect)}」`
-                  : `「${rankLabel(d.expect)}」はなし。ウソで出そう！`
-                : whenMine && `あなたの番は${whenMine}${next!.away < turnsLeft ? `「${rankLabel(next!.rank)}」` : ""}`}
-            </span>
-          </p>
-          <FitHand hand={hand} sel={sel} real={mine ? d.expect : null} onTap={mine ? toggle : undefined} />
-        </section>
-      )}
-
-      <div className="doubt-players">
-        {d.order.map((id) => (
-          <span key={id} className={id === actor ? "on" : ""}>
-            <b>{id === me ? "あなた" : nameOf(state, id)}</b>
-            {hands[id].length}枚
-          </span>
-        ))}
-      </div>
+              <span>
+                {mine
+                  ? real > 0
+                    ? `ミント色が本物の「${rankLabel(d.expect)}」`
+                    : `「${rankLabel(d.expect)}」はなし。ウソで出そう！`
+                  : whenMine && `あなたの番は${whenMine}${next!.away < turnsLeft ? `「${rankLabel(next!.rank)}」` : ""}`}
+              </span>
+            </p>
+            <FitHand hand={hand} sel={sel} real={mine ? d.expect : null} onTap={mine ? toggle : undefined} />
+          </section>
+        )}
+        {!joined && seat(near)}
+      </Felt>
     </main>
   );
 }

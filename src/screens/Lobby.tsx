@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import type { RoomProps } from "./RoomScreen";
 import { bestOf, DURATIONS, fitsBest, GAMES, KINDS, kindOf, maxPlayersOf, recommend, suggest, type Duration, type GameInfo, type Kind } from "../games";
 import { maxLosers, TARGET_MAX, TARGET_MIN } from "../../shared/timing";
-import type { DaifugoRules, Mode, Team, UmigameConfig } from "../../shared/types";
+import type { DaifugoRules, MahjongConfig, Mode, Team, UmigameConfig } from "../../shared/types";
 import { NAME_MAX } from "../../shared/types";
 import { cleanName, joinedPlayers } from "../../shared/room";
 import { MINUTES_MAX, MINUTES_MIN } from "../../shared/shiritori";
@@ -16,7 +16,8 @@ import { GHOST_SECS, isSkType, SK_CHOICES, type SkType } from "../../shared/shin
 import { TRAITOR_MISSION_CHOICES } from "../../shared/traitor";
 import { HOI_ROUND_CHOICES } from "../../shared/hoi";
 import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
-import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, jankenRules, kujiRules, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
+import { HANDS_MAX, MAHJONG_LAP_CHOICES, mahjongConfig, shareHands } from "../../shared/mahjong";
+import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, jankenRules, kujiRules, MAHJONG_BASICS, MAHJONG_LAPS, MAHJONG_OPTIONS, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
 import { SeatLink } from "./Seating";
 import { GameSearch, GameTags } from "../GameSearch";
 import { searchGames } from "../tags";
@@ -707,6 +708,7 @@ function GameCard(props: {
         />
       )}
       {open && game.id === "daifugo" && <DaifugoSetup state={props.state} send={props.send} />}
+      {open && game.id === "mahjong" && <MahjongSetup state={props.state} send={props.send} />}
       {open && game.id === "stack" && <StackSetup state={props.state} send={props.send} />}
       {open && game.id === "slot" && (
         <SimpleSetup
@@ -1019,6 +1021,43 @@ function DaifugoSetup({ state, send }: { state: RoomProps["state"]; send: RoomPr
       ))}
       <button className="btn primary big" onClick={start}>
         このルールで遊ぶ
+      </button>
+    </div>
+  );
+}
+
+function MahjongSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps["send"] }) {
+  // Starts from this room's last ミニ麻雀.
+  const [config, setConfig] = useState<MahjongConfig>(() => mahjongConfig(state.game?.mahjong?.config));
+  const ids = joinedPlayers(state);
+  return (
+    <div className="setup">
+      <div className="field">
+        <span>長さ</span>
+        <div className="row">
+          {MAHJONG_LAP_CHOICES.map((laps) => (
+            <button key={laps} className={`btn small ${config.laps === laps ? "selected" : ""}`} onClick={() => setConfig({ ...config, laps })}>
+              {MAHJONG_LAPS[laps]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="field">
+        <span>使うルール</span>
+        {(["riichi", "safe"] as const).map((k) => (
+          <label key={k} className="switch rule-switch">
+            <input type="checkbox" checked={config[k]} onChange={(e) => setConfig({ ...config, [k]: e.target.checked })} />
+            <span>
+              {MAHJONG_OPTIONS[k].name}
+              <small>{MAHJONG_OPTIONS[k].text}</small>
+            </span>
+          </label>
+        ))}
+      </div>
+      {ids.length > HANDS_MAX && <p className="hint">{ids.length}人なので、{shareHands(ids).length}組に分かれて遊びます。組は席の隣どうし（席を決めていなければランダム）です。</p>}
+      <p className="hint">{MAHJONG_BASICS}点数やボーナスは、次の画面で全員に出ます。</p>
+      <button className="btn primary big" onClick={() => send({ type: "selectGame", game: "mahjong", config })}>
+        このゲームで遊ぶ
       </button>
     </div>
   );

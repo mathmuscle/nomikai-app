@@ -4,6 +4,7 @@ import { babaActive, doubtTurn } from "./cards";
 import { childrenOf, parentOf, settled } from "./chinchiro";
 import { sugoTurn } from "./party7";
 import { SLOT_SPINS } from "./party6";
+import { mahjongWaiting } from "./mahjong";
 import { traitorWaiting } from "./traitor";
 import type { RoomState } from "./types";
 
@@ -18,6 +19,7 @@ function waitingOn(s: RoomState): string[][] {
   if (g.daifugo) return [[g.daifugo.turn]];
   if (g.sugo) return g.sugo.stage === "roll" ? [[sugoTurn(g.sugo)]] : [];
   if (g.traitor) return [traitorWaiting(g.traitor)];
+  if (g.mahjong) return mahjongWaiting(g.mahjong);
   if (g.king) return g.king.command ? [] : [[g.king.king]];
   if (g.unubore) return g.unubore.stage === "topic" ? [[g.unubore.chooser]] : [];
   if (g.kuji) return missing((id) => g.kuji!.picks[id] !== undefined);
