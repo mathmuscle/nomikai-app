@@ -190,7 +190,7 @@ function SeatArrow({ from, to }: { from: string; to: string }) {
       // when the other one is at the top. No seat = this phone's own near side.
       const end = (s: typeof a, other: typeof a) => {
         if (!s) return { x: base.width / 2, y: base.height - 4 };
-        if (!isTop(s) && isTop(other)) return { x: s.x + (s.x < base.width / 2 ? 1 : -1) * (s.half + 5), y: s.top + 16 };
+        if (!isTop(s) && other?.isTop && Math.abs(s.x - other.x) > s.half + 10) return { x: s.x + (s.x < base.width / 2 ? 1 : -1) * (s.half + 5), y: s.top + 16 };
         return { x: s.x, y: !isTop(s) && other && other.top < s.top - 8 ? s.top - 5 : Math.min(s.bottom + 18, base.height - 4) };
       };
       const [p, q] = [end(a, b), end(b, a)];
