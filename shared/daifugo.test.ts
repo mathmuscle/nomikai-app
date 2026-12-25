@@ -269,5 +269,6 @@ describe("大富豪のルール", () => {
       }
     }
     rand = () => 0.5;
-  });
+    // 600 whole games take close to the default 5 seconds.
+  }, 30_000);
 });

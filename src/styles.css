@@ -4292,7 +4292,9 @@ button.pcard {
   .doubt-table .baba-ring {
     height: 50dvh;
   }
-  /* Room for the arrow between the top seats and the side ones. */
+}
+/* Room for the arrow, and the labels under the top seats, above the side ones. */
+@media (min-height: 621px) {
   .baba-ring.wide .doubt-side:not(.top) {
     margin-top: 34px;
   }
