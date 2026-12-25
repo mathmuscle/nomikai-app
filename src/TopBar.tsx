@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import type { GameType, RoomState } from "../shared/types";
 import GameList from "./GameList";
 import GameRules from "./GameRules";
@@ -14,6 +14,11 @@ export interface TopBarRoom {
   onSeats: () => void;
 }
 
+/** Lets the page under the bar open the list with a button of its own. */
+export interface TopBarHandle {
+  showGames: (savedFirst: boolean) => void;
+}
+
 type Tab = "rules" | "games" | "stats";
 
 const TAB_NAMES: Record<Tab, string> = { rules: "ルール", games: "ゲーム一覧", stats: "戦績" };
@@ -24,7 +29,8 @@ const TAB_NAMES: Record<Tab, string> = { rules: "ルール", games: "ゲーム�
  * The panel only covers the screen of this phone: the room and the game underneath keep running.
  * Outside a room (`room` is null) there are no results to show.
  */
-export default function TopBar({ room }: { room: TopBarRoom | null }) {
+export default function TopBar({ room, ref }: { room: TopBarRoom | null; ref?: Ref<TopBarHandle> }) {
+  const [savedFirst, setSavedFirst] = useState(false);
   const [tab, setTab] = useState<Tab | null>(null);
   const open = tab !== null;
   // Going back takes a moment, and a second one would leave the room.
@@ -66,15 +72,17 @@ export default function TopBar({ room }: { room: TopBarRoom | null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, pickedAt]);
 
-  const show = (t: Tab) => {
+  const show = (t: Tab, saved = false) => {
     closing.current = false;
+    setSavedFirst(saved);
     history.pushState(null, "", location.href);
     setTab(t);
   };
+  useImperativeHandle(ref, () => ({ showGames: (saved) => show("games", saved) }));
 
   if (tab) {
     const tabs: Tab[] = !room ? ["games"] : playing ? ["rules", "games", "stats"] : ["games", "stats"];
-    return <Panel tab={tabs.includes(tab) ? tab : "games"} tabs={tabs} onTab={setTab} room={room} onClose={close} />;
+    return <Panel tab={tabs.includes(tab) ? tab : "games"} tabs={tabs} onTab={setTab} room={room} savedFirst={savedFirst} onClose={close} />;
   }
   return (
     <div className={playing ? "top-bar playing" : "top-bar"}>
@@ -102,7 +110,16 @@ export default function TopBar({ room }: { room: TopBarRoom | null }) {
   );
 }
 
-function Panel({ tab, tabs, onTab, room, onClose }: { tab: Tab; tabs: Tab[]; onTab: (t: Tab) => void; room: TopBarRoom | null; onClose: () => void }) {
+interface PanelProps {
+  tab: Tab;
+  tabs: Tab[];
+  onTab: (t: Tab) => void;
+  room: TopBarRoom | null;
+  savedFirst: boolean;
+  onClose: () => void;
+}
+
+function Panel({ tab, tabs, onTab, room, savedFirst, onClose }: PanelProps) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     box.current?.scrollTo(0, 0);
@@ -136,6 +153,7 @@ function Panel({ tab, tabs, onTab, room, onClose }: { tab: Tab; tabs: Tab[]; onT
         ) : (
           <GameList
             room={room}
+            savedFirst={savedFirst}
             onPlay={(id) => {
               room?.onPlay(id);
               onClose();

@@ -5265,3 +5265,148 @@ button.ng-row.pick {
 .traitor-score small {
   font-size: 12px;
 }
+
+/* 気になるゲーム: saving to folders */
+.browse {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: var(--yellow);
+  border: var(--border);
+  border-radius: 4px;
+  box-shadow: var(--shadow-lg);
+}
+.browse h2 {
+  font-size: 20px;
+}
+.browse p {
+  margin: 0;
+  font-size: 14px;
+}
+.list-views {
+  display: flex;
+  border: var(--border);
+  border-radius: 8px;
+  background: #fffdf6;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.list-views button {
+  flex: 1 1 auto;
+  min-height: 46px;
+  padding: 8px 6px;
+  border: none;
+  background: none;
+  font-family: var(--head);
+  font-size: 14px;
+  cursor: pointer;
+}
+.list-views button + button {
+  border-left: var(--border);
+}
+.list-views button[aria-pressed="true"] {
+  background: var(--coral);
+}
+.game-line {
+  display: flex;
+}
+.game-line .game-head {
+  flex: 1;
+  min-width: 0;
+  padding-right: 10px;
+}
+.save-btn {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 54px;
+  padding: 0;
+  border: none;
+  border-left: 2px solid var(--ink);
+  background: none;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.save-btn.on {
+  background: var(--yellow);
+}
+.save-btn:active {
+  background: var(--mint);
+}
+.folder-picker {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-top: 2px solid var(--ink);
+  background: var(--paper-dark);
+}
+.folder-picker p,
+.folder-edit p {
+  margin: 0;
+  font-size: 14px;
+}
+.pill.add {
+  border-style: dashed;
+  box-shadow: none;
+}
+.folder-form {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.folder-form input {
+  flex: 1 1 100%;
+  min-width: 0;
+  /* 16px or more, or iPhones zoom in. */
+  font-size: 17px;
+}
+.folder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.folder-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+.panel-body .folder-head h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.folder-head .btn {
+  flex: none;
+}
+.folder-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 14px;
+  padding: 12px;
+  border: var(--border);
+  border-radius: 4px;
+  background: var(--paper-dark);
+}
+.folder-empty {
+  margin: 0;
+  padding: 14px;
+  border: 2px dashed var(--ink);
+  border-radius: 4px;
+  font-size: 14px;
+}
+@media (max-width: 359px) {
+  .game-line .game-head {
+    flex-wrap: wrap;
+  }
+  .game-line .game-meta {
+    flex-direction: row;
+    align-items: center;
+  }
+}
