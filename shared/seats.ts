@@ -15,7 +15,7 @@ export const SEAT_SHUFFLE_MS = 2600;
 /** Games where people take turns; with a seating chart they go clockwise. */
 export const TURN_GAMES: GameType[] = [
   "shiritori", "bomb", "kokon", "gesture", "hilo", "warai", "chinchiro", "relay", "memory", "stack", "sugo", "umigame", "baba", "nana", "doubt", "daifugo",
-  "moji2", "taku2", "limit", "kakehoi", "traitor",
+  "moji2", "taku2", "limit", "kakehoi", "traitor", "mahjong",
   // The phones don't show whose turn it is in these two, but people still go round the table.
   "banana", "yubi",
 ];

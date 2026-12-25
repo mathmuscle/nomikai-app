@@ -33,6 +33,7 @@ describe("検索", () => {
     ["ばばb", "baba"],
     ["○×", "maru"],
     ["人狼", "wordwolf"],
+    ["まーじゃん", "mahjong"],
   ])("「%s」で見つかる", (q, id) => {
     expect(ids(q)).toContain(id);
   });

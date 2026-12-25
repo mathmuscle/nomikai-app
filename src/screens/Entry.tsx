@@ -4,7 +4,7 @@ import { PlayerChip } from "./common";
 import { joinedPlayers } from "../../shared/room";
 import { MIN_PLAYERS_BY_GAME } from "../../shared/room";
 import type { GameSpec, TimingConfig } from "../../shared/types";
-import { DAIFUGO_RULES, daifugoRulesOn, UMIGAME_LENGTHS } from "../rules";
+import { DAIFUGO_RULES, daifugoRulesOn, MAHJONG_LAPS, UMIGAME_LENGTHS } from "../rules";
 
 export function timingSummary(config: TimingConfig): string {
   const target = config.target ? `目標${config.target}秒` : "目標タイムはランダム";
@@ -72,6 +72,7 @@ const TITLES: Record<GameSpec["game"], string> = {
   kakehoi: "ドボンあっち向いてホイ",
   kakejan: "手札じゃんけん",
   traitor: "裏切り者は誰だ！",
+  mahjong: "ミニ麻雀",
 };
 
 export function gameTitle(spec: GameSpec): string {
@@ -171,6 +172,8 @@ export function gameSummary(spec: GameSpec): string {
       return "ウソもOK";
     case "daifugo":
       return daifugoSummary(daifugoRulesOn(spec.config).map((k) => DAIFUGO_RULES[k].name));
+    case "mahjong":
+      return MAHJONG_LAPS[spec.config.laps];
     case "traitor":
       return `ミッション${spec.config.missions}つ`;
     case "umigame":

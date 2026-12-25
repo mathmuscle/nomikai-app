@@ -296,6 +296,20 @@ import {
   TRAITOR_MISSION_CHOICES,
   traitorView,
 } from "./traitor";
+import {
+  claimMahjong,
+  discardMahjong,
+  handOf,
+  MAHJONG_MIN,
+  mahjongConfig,
+  mahjongScores,
+  nextMahjong,
+  skipMahjong,
+  startMahjong,
+  tickMahjong,
+  viewMahjong,
+  winOnDraw,
+} from "./mahjong";
 import { HOI_DIRS, HOI_MIN, HOI_ROUND_CHOICES, hoiPickers, nextHoi, revealHoi, startHoi } from "./hoi";
 import { actSk, isSkType, judgeSk, SK_MIN, skConfig, startSk, tickSk, viewSk, type SkState, type TeamMap } from "./shinken";
 import { addChair, applyPreset, moveSeat, newSeats, removeChair, seatPerson, shuffleSeats, SEAT_SHUFFLE_MS, turnOrder, unseatPerson } from "./seats";
@@ -989,6 +1003,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         g.metsu.stage = "guess";
       }
       if (g.defuse && ctx.now >= g.defuse.endsAt) finishRound(s, ctx);
+      if (g.mahjong) tickMahjong(g.mahjong, ctx.now);
       if (g.traitor) tickTraitor(g.traitor, ctx.now, ctx.rand);
       if (g.hoi) {
         const h = g.hoi;
@@ -1772,6 +1787,34 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "mahjongDiscard":
+    case "mahjongWin":
+    case "mahjongClaim": {
+      if (s.phase !== "playing") return s;
+      const m = playing(s, "mahjong").mahjong!;
+      const hand = handOf(m, playerId);
+      if (hand < 0) throw new RoomError("このゲームには参加していません");
+      if (msg.seq !== m.seq) return s; // a teammate, or the time limit, got there first
+      if (msg.type === "mahjongClaim") {
+        if (!claimMahjong(m, hand, msg.take === true, ctx.now)) throw new RoomError("この牌では上がれません");
+        return s;
+      }
+      if (m.turn !== hand) throw new RoomError("あなたの番ではありません");
+      if (msg.type === "mahjongWin") {
+        if (!winOnDraw(m)) throw new RoomError("まだ上がれません");
+      } else if (!discardMahjong(m, msg.tile, msg.riichi === true, ctx.now)) throw new RoomError("その牌は捨てられません");
+      return s;
+    }
+
+    case "mahjongNext": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "mahjong");
+      requireParticipant(g, playerId);
+      if (g.mahjong!.stage !== "end") return s;
+      if (!nextMahjong(g.mahjong!, ctx.now, ctx.rand)) finishRound(s, ctx);
+      return s;
+    }
+
     case "bananaNext": {
       const g = playing(s, "banana");
       requireParticipant(g, playerId);
@@ -1927,7 +1970,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         revealApprox(g.approx, g.participants);
         return s;
       }
-      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth || g.king || g.relay || g.nyokki || g.unubore || g.approx || g.tilt || g.banana || g.stroop || g.numtouch || g.stack || g.stackRace || g.slot || g.daruma || g.ato || g.memory || g.bingo || g.maru || g.metsu || g.sugo || g.defuse || g.hoi || g.baba || g.nana || g.doubt || g.daifugo || g.sk) {
+      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth || g.king || g.relay || g.nyokki || g.unubore || g.approx || g.tilt || g.banana || g.stroop || g.numtouch || g.stack || g.stackRace || g.slot || g.daruma || g.ato || g.memory || g.bingo || g.maru || g.metsu || g.sugo || g.defuse || g.hoi || g.baba || g.nana || g.doubt || g.daifugo || g.sk || g.mahjong) {
         finishRound(s, ctx);
         return s;
       }
@@ -2047,6 +2090,7 @@ function playForOffline(s: RoomState, ids: string[], ctx: Context) {
     if (daifugoActive(g.daifugo).length <= 1) finishRound(s, ctx);
     return;
   }
+  if (g.mahjong) return skipMahjong(g.mahjong, ids, ctx.now);
   if (g.sugo) {
     // Rolled for them, without the square's task, so they still move towards the goal.
     rollSugo(g.sugo, ctx.rand);
@@ -2228,6 +2272,7 @@ export function specOf(g: Game): GameSpec {
   if (g.daifugo) return { game: "daifugo", config: daifugoRules(g.daifugo.rules) };
   if (g.umigame) return { game: "umigame", config: g.umigame.config };
   if (g.traitor) return { game: "traitor", config: g.traitor.config };
+  if (g.mahjong) return { game: "mahjong", config: g.mahjong.config };
   return { game: "timing", config: g.config };
 }
 
@@ -2292,6 +2337,7 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   kakehoi: SK_MIN,
   kakejan: SK_MIN,
   traitor: TRAITOR_MIN,
+  mahjong: MAHJONG_MIN,
 };
 
 function buildGame(spec: GameSpec): Game {
@@ -2360,6 +2406,7 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "nana") return { ...solo, type: "nana", nana: { order: [], hands: {}, board: [], turn: "", passes: {}, finished: [], busted: [], last: null } };
   if (spec.game === "doubt") return { ...solo, type: "doubt", doubt: startDoubt([], () => 0) };
   if (spec.game === "daifugo") return { ...solo, type: "daifugo", daifugo: startDaifugo([], () => 0, daifugoRules(spec.config), 0) };
+  if (spec.game === "mahjong") return { ...solo, type: "mahjong", mahjong: startMahjong(mahjongConfig(spec.config), [], 0, () => 0) };
   if (spec.game === "umigame")
     return { ...solo, type: "umigame", umigame: startUmigame({ length: spec.config.length === "full" ? "full" : "short" }, [], () => 0) };
   if (spec.game === "traitor")
@@ -2497,6 +2544,7 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
     const same = before.length === joined.length && joined.every((id) => before.includes(id));
     g.daifugo = startDaifugo(order, ctx.rand, daifugoRules(g.daifugo.rules), ctx.now, same ? before : null);
   }
+  if (g.mahjong) g.mahjong = startMahjong(g.mahjong.config, order, ctx.now, ctx.rand);
   if (g.umigame) g.umigame = startUmigame(g.umigame.config, order, ctx.rand);
   // s.game is still the game before this one: played twice in a row, the missions change.
   if (g.traitor) g.traitor = startTraitor(g.traitor.config, order, ctx.rand, s.game?.traitor?.missions);
@@ -2589,6 +2637,8 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], ...doubtJudge(g.doubt, g.participants) }
                     : g.daifugo
                     ? { rows: [], winners: daifugoRanking(g.daifugo).slice(0, 1), losers: daifugoRanking(g.daifugo).slice(-1) }
+                    : g.mahjong
+                    ? { rows: [], ...judgeScores(mahjongScores(g.mahjong), g.participants) }
                     : g.umigame
                     ? { rows: [], ...judgeUmigame(g.umigame, g.participants) }
                     : g.traitor
@@ -2684,6 +2734,7 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     const eggs = viewerId && u.eggs[viewerId] ? { [viewerId]: u.eggs[viewerId] } : {};
     game = { ...g, umigame: { ...u, eggs, deck: u.deck.map((v, i) => (i === 0 ? v : i === u.deck.length - 1 ? LAST_NEST : 0)) } };
   }
+  if (playingNow && g.mahjong) game = { ...g, mahjong: viewMahjong(g.mahjong, viewerId) };
   if (playingNow && g.traitor) game = { ...g, traitor: traitorView(g.traitor, viewerId) };
   if (playingNow && g.bomb) game = { ...g, bomb: { ...g.bomb, bomb: null } };
   if (playingNow && g.wordwolf) {
