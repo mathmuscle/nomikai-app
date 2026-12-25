@@ -1310,7 +1310,7 @@ export interface RoomState {
   /** Set only while phase is "ready". */
   ready: ReadyState | null;
   /** The game someone chose in ゲーム一覧, while the group is on ゲーム選び. `at` tells two choices apart. */
-  pick?: { game: GameType; at: number } | null;
+  pick?: { game: GameType; at: number; omakase?: boolean } | null;
   /** The seating chart. While there is one, turn games go clockwise around it. */
   seats?: Seats | null;
 }
@@ -1329,7 +1329,8 @@ export type ClientMessage =
   | { type: "entry"; choice: EntryChoice }
   | { type: "toSelect" }
   /** Straight to ゲーム選び from any screen but a running game (a game was chosen in ゲーム一覧). */
-  | { type: "openSelect"; game?: GameType }
+  /** `omakase`: the game was drawn by おまかせ, and every phone plays the draw. */
+  | { type: "openSelect"; game?: GameType; omakase?: boolean }
   /** 席替えチェンジ！: shows the seating chart on every phone. */
   | { type: "openSeating" }
   | { type: "seatPreset"; preset: "face" | "square" | "line" | "round" }

@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
-import { nameOf } from "./common";
+import { ConfirmButton, nameOf } from "./common";
 import { Watching } from "./PartyPlay";
 import { Scoreboard, useMsLeft } from "./PartyPlay3";
 import { useTimeUp } from "./PartyPlay4";
@@ -113,9 +113,9 @@ export function KingPlay({ state, me, send }: RoomProps) {
           次のラウンド
         </button>
       )}
-      <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
+      <ConfirmButton className="btn ghost" ask="王様ゲームを全員分終わりにしますか？" yes="終わる" onConfirm={() => send({ type: "closeRound" })}>
         終わる
-      </button>
+      </ConfirmButton>
     </main>
   );
 }

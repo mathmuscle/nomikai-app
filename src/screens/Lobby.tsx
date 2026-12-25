@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import type { RoomProps } from "./RoomScreen";
 import { bestOf, DURATIONS, fitsBest, GAMES, KINDS, kindOf, maxPlayersOf, recommend, suggest, type Duration, type GameInfo, type Kind } from "../games";
 import { maxLosers, TARGET_MAX, TARGET_MIN } from "../../shared/timing";
-import type { DaifugoRules, MahjongConfig, Mode, Team, UmigameConfig } from "../../shared/types";
+import type { DaifugoRules, GameType, MahjongConfig, Mode, Team, UmigameConfig } from "../../shared/types";
 import { NAME_MAX } from "../../shared/types";
-import { cleanName, joinedPlayers } from "../../shared/room";
+import { cleanName, joinedPlayers, OMAKASE_MS } from "../../shared/room";
 import { MINUTES_MAX, MINUTES_MIN } from "../../shared/shiritori";
 import { BOMB_TILE_CHOICES, NG_MINUTE_CHOICES, SURVEY_QUESTION_CHOICES, WOLF_MINUTE_CHOICES } from "../../shared/party";
 import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "../../shared/party3";
@@ -18,12 +18,12 @@ import { HOI_ROUND_CHOICES } from "../../shared/hoi";
 import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
 import { HANDS_MAX, MAHJONG_LAP_CHOICES, mahjongConfig, shareHands } from "../../shared/mahjong";
 import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, jankenRules, kujiRules, MAHJONG_BASICS, MAHJONG_LAPS, MAHJONG_OPTIONS, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
-import { SeatLink } from "./Seating";
+import { SeatLink, useShuffling } from "./Seating";
+import { useSavedIds } from "../SavedGames";
 import { GameSearch, GameTags } from "../GameSearch";
 import { searchGames } from "../tags";
 import Stats from "./Stats";
 import { PlayedCount, playedCount, PlayerChip } from "./common";
-import { playCymbal, playDrumroll } from "../sound";
 
 type LobbyTab = "members" | "stats";
 
@@ -189,9 +189,11 @@ export function GamePicker({ state, me, send }: RoomProps) {
   // A suggested game is in the list below too: this one is open in the suggestions.
   const [openSuggested, setOpenSuggested] = useState<string | null>(null);
   const [page, setPage] = useState(0);
+  const [savedOnly, setSavedOnly] = useState(false);
+  const saved = useSavedIds();
   const [query, setQueryText] = useState("");
   const playing = joinedPlayers(state).length;
-  // A game anyone chose in ゲーム一覧 stands above the filters on every phone, already open.
+  // A game anyone chose in ゲーム一覧, or drew with おまかせ, stands above the filters on every phone, already open.
   const pick = state.pick;
   const jumped = pick ? GAMES.find((g) => g.id === pick.game) : undefined;
   const jumpFits = !!jumped && playing >= jumped.minPlayers && playing <= maxPlayersOf(jumped.id);
@@ -203,41 +205,18 @@ export function GamePicker({ state, me, send }: RoomProps) {
     window.scrollTo(0, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pick?.at]);
-  const games = recommend(duration, playing, kind).filter((g) => g.id !== jumped?.id);
+  const spinning = useShuffling(pick?.omakase ? pick.at : undefined, OMAKASE_MS);
+  const games = recommend(duration, playing, kind).filter((g) => g.id !== jumped?.id && (!savedOnly || saved.has(g.id)));
   // Suggestions are the same on every phone, and change after each game.
   const joined = joinedPlayers(state);
   const playedByGroup = (id: string) => Math.max(0, ...joined.map((p) => playedCount(state, p, id)));
   const rounds = Math.max(0, ...joined.map((p) => state.stats[p]?.played ?? 0));
   const sets = suggest(playing, `${state.code}:${rounds}`, playedByGroup, jumped?.id);
   const suggested = sets.length ? sets[page % sets.length] : [];
-  const [spinName, setSpinName] = useState<string | null>(null);
-  const spinning = useRef(false);
-
-  // おまかせ: names flash by like a roulette, then one game is picked and opened.
+  // おまかせ: this phone draws the game, and the room shows the draw on every phone.
+  const pool = games.filter((g) => g.available);
   const omakase = () => {
-    const pool = games.filter((g) => g.available);
-    if (!pool.length || spinning.current) return;
-    spinning.current = true;
-    setSelected(null);
-    setOpenSuggested(null);
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    const total = 2200;
-    playDrumroll(total);
-    const started = Date.now();
-    const tick = () => {
-      const t = Date.now() - started;
-      if (t >= total) {
-        setSpinName(pick.name);
-        playCymbal();
-        spinning.current = false;
-        setSelected(pick.id);
-        window.setTimeout(() => document.getElementById(`game-${pick.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 600);
-        return;
-      }
-      setSpinName(pool[Math.floor(Math.random() * pool.length)].name);
-      window.setTimeout(tick, 60 + (t / total) * 200);
-    };
-    tick();
+    if (pool.length && !spinning) send({ type: "openSelect", game: pool[Math.floor(Math.random() * pool.length)].id as GameType, omakase: true });
   };
 
   const toggle = (id: string) => {
@@ -265,6 +244,14 @@ export function GamePicker({ state, me, send }: RoomProps) {
       <GameSearch query={query} onQuery={setQuery} />
     </>
   );
+  if (spinning) {
+    return (
+      <section className="picker">
+        <h2 className="page-title">何して遊ぶ？</h2>
+        <SpinningNames names={GAMES.filter((g) => g.available && canPlay(g)).map((g) => g.name)} />
+      </section>
+    );
+  }
   if (found) {
     const playable = found.filter(canPlay);
     const tooFewOrMany = found.filter((g) => !canPlay(g));
@@ -309,7 +296,7 @@ export function GamePicker({ state, me, send }: RoomProps) {
       {head}
       {jumped && (
         <>
-          <p className="label">一覧で選んだゲーム</p>
+          <p className="label">{pick?.omakase ? "おまかせで決まったゲーム" : "一覧で選んだゲーム"}</p>
           {jumpFits ? (
             <GameCard
               game={jumped}
@@ -365,6 +352,13 @@ export function GamePicker({ state, me, send }: RoomProps) {
       )}
 
       <h3 className="picker-more">自分で選ぶ</h3>
+      <div className="list-views">
+        {[false, true].map((on) => (
+          <button key={String(on)} aria-pressed={savedOnly === on} onClick={() => setSavedOnly(on)}>
+            {on ? `気になるゲーム（${saved.size}）` : "すべてのゲーム"}
+          </button>
+        ))}
+      </div>
       <p className="label">遊べる時間（分）</p>
       <div className="minutes">
         <button className={duration === null ? "active" : ""} aria-pressed={duration === null} onClick={() => setDuration(null)}>
@@ -393,16 +387,17 @@ export function GamePicker({ state, me, send }: RoomProps) {
           <button className="btn primary" onClick={omakase}>
             この{games.length}個からおまかせ
           </button>
-          {spinName && (
-            <div className="card omakase-card tilt">
-              <span className="sticker-title">次のゲームは…</span>
-              <strong>{spinName}</strong>
-            </div>
-          )}
+          <p className="hint">決まったゲームは全員のスマホに出ます。</p>
         </div>
       )}
 
-      {games.length === 0 && <p className="hint">この時間・人数・タイプで遊べるゲームはありません。</p>}
+      {games.length === 0 && (
+        <p className="hint">
+          {savedOnly && saved.size === 0
+            ? "まだ保存したゲームがありません。画面上の「ゲーム一覧」で「保存」を押すと、ここに出ます。"
+            : `この時間・人数・タイプで遊べる${savedOnly ? "気になる" : ""}ゲームはありません。`}
+        </p>
+      )}
       {KINDS.map((k) => ({ ...k, list: games.filter((g) => kindOf(g.id) === k.id) })).map(
         ({ id, label, list }) =>
           list.length > 0 && (
@@ -413,7 +408,6 @@ export function GamePicker({ state, me, send }: RoomProps) {
               {list.map((g) => (
                 <GameCard
                   key={g.id}
-                  anchor
                   game={g}
                   open={selected === g.id}
                   onOpen={() => toggle(g.id)}
@@ -432,10 +426,23 @@ export function GamePicker({ state, me, send }: RoomProps) {
   );
 }
 
+/** おまかせ: names flash by until the draw ends. The game itself is already decided. */
+function SpinningNames({ names }: { names: string[] }) {
+  const [at, setAt] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setAt((i) => i + 1 + Math.floor(Math.random() * Math.max(1, names.length - 1))), 110);
+    return () => window.clearInterval(t);
+  }, [names.length]);
+  return (
+    <div className="card omakase-card tilt" role="status" aria-label="おまかせで選んでいます">
+      <span className="sticker-title">次のゲームは…</span>
+      <strong aria-hidden="true">{names[at % names.length]}</strong>
+    </div>
+  );
+}
+
 /** One line per game, so many fit on a screen. The full description and the settings show when it is opened. */
 function GameCard(props: {
-  /** Can be scrolled to by おまかせ. Only the copy in the list has it. */
-  anchor?: boolean;
   game: GameInfo;
   open: boolean;
   onOpen: () => void;
@@ -448,7 +455,7 @@ function GameCard(props: {
   const { game, open, onOpen } = props;
   const [from, to] = bestOf(game.id);
   return (
-    <div id={props.anchor ? `game-${game.id}` : undefined} className={`game-card row-card kind-${kindOf(game.id)} ${open ? "open" : ""}`}>
+    <div className={`game-card row-card kind-${kindOf(game.id)} ${open ? "open" : ""}`}>
       <button className="game-head" aria-expanded={open} onClick={onOpen}>
         <div className="row-top">
           <span className="game-name">{game.name}</span>

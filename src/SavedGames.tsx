@@ -108,7 +108,12 @@ function NameForm(props: { button: string; initial?: string; self?: string; onNa
 
 /** How many different games are saved, for the tab and the top page. */
 export function useSavedCount(): number {
-  return new Set(useSaved().folders.flatMap((f) => gamesIn(f).map((g) => g.id))).size;
+  return useSavedIds().size;
+}
+
+/** The games saved in any folder. */
+export function useSavedIds(): Set<string> {
+  return new Set(useSaved().folders.flatMap((f) => gamesIn(f).map((g) => g.id)));
 }
 
 /** The saved games, folder by folder. `card` draws one game; `place` tells copies in different folders apart. */

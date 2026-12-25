@@ -46,34 +46,36 @@ const DrawPad = forwardRef<DrawPadHandle>(function DrawPad(_props, ref) {
 
   return (
     <>
-      <div className="canvas-wrap">
-        <canvas
-          ref={canvasRef}
-          width={SIZE}
-          height={SIZE}
-          onPointerDown={(e) => {
-            e.preventDefault();
-            (e.target as HTMLElement).setPointerCapture(e.pointerId);
-            drawing.current = true;
-            last.current = point(e);
-            stroke(last.current, last.current);
-            if (!eraser) drew.current = true;
-          }}
-          onPointerMove={(e) => {
-            if (!drawing.current || !last.current) return;
-            const p = point(e);
-            stroke(last.current, p);
-            last.current = p;
-          }}
-          onPointerUp={() => {
-            drawing.current = false;
-            last.current = null;
-          }}
-          onPointerCancel={() => {
-            drawing.current = false;
-            last.current = null;
-          }}
-        />
+      <div className="canvas-space">
+        <div className="canvas-wrap">
+          <canvas
+            ref={canvasRef}
+            width={SIZE}
+            height={SIZE}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              (e.target as HTMLElement).setPointerCapture(e.pointerId);
+              drawing.current = true;
+              last.current = point(e);
+              stroke(last.current, last.current);
+              if (!eraser) drew.current = true;
+            }}
+            onPointerMove={(e) => {
+              if (!drawing.current || !last.current) return;
+              const p = point(e);
+              stroke(last.current, p);
+              last.current = p;
+            }}
+            onPointerUp={() => {
+              drawing.current = false;
+              last.current = null;
+            }}
+            onPointerCancel={() => {
+              drawing.current = false;
+              last.current = null;
+            }}
+          />
+        </div>
       </div>
       <div className="tools">
         {COLORS.map((c) => (

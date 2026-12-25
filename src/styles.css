@@ -1212,14 +1212,14 @@ body:has(.shiritori-turn) #root {
   white-space: nowrap;
 }
 /* The canvas is the biggest square that fits in the space left over. */
-.canvas-space {
+.shiritori-turn .canvas-space {
   flex: 1;
   min-height: 0;
   container-type: size;
   display: grid;
   place-items: center;
 }
-.canvas-space .canvas-wrap {
+.shiritori-turn .canvas-space .canvas-wrap {
   width: min(100cqw, 100cqh);
 }
 .turn-actions {
@@ -3817,10 +3817,37 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
   border: var(--border);
 }
 .metsu-topic {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
+  padding: 8px;
   background: var(--yellow);
+}
+.metsu-topic.go {
+  background: var(--coral);
+}
+.metsu-topic .illust {
+  width: clamp(92px, 17dvh, 130px);
+  height: clamp(92px, 17dvh, 130px);
+}
+.metsu-topic > div {
+  flex: 1;
+  min-width: 0;
+}
+.metsu-topic p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.metsu-topic .secret-word {
+  display: block;
+  font-size: 24px;
+  line-height: 1.3;
+}
+.metsu-topic .metsu-cue {
+  font-size: 15px;
+  font-weight: 800;
 }
 .metsu-guess {
   display: flex;
@@ -4957,6 +4984,11 @@ button.ng-row.pick {
   padding: 14px;
   text-align: center;
 }
+.confirm-ask {
+  padding: 14px;
+  text-align: center;
+}
+.confirm-ask p,
 .abort-ask p {
   margin: 0 0 12px;
   font-size: 14px;
@@ -5001,6 +5033,9 @@ button.ng-row.pick {
 }
 .ready-rules li::marker {
   color: var(--coral);
+}
+.rules-more {
+  margin-top: 12px;
 }
 .ready-chip {
   display: inline-flex;

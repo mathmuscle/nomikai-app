@@ -1,6 +1,9 @@
 // Catalog of games shown on the game-selection screen.
 // Games with available: false are listed as coming soon.
 
+import { MAX_PLAYERS_BY_GAME } from "../shared/room";
+import { MAX_PLAYERS } from "../shared/types";
+
 export const DURATIONS = [1, 3, 5, 10, 15, 20, 30] as const;
 export type Duration = (typeof DURATIONS)[number];
 
@@ -42,9 +45,6 @@ const BEST: Record<string, [number, number]> = {
   gocha: [2, 12], moji2: [3, 10], taku2: [3, 12], limit: [3, 10], ghost: [2, 12], kakehoi: [2, 8], kakejan: [2, 12],
 };
 
-/** Most players a game can take, where it is fewer than the app's 12. */
-const MAX_PLAYERS: Record<string, number> = { baba: 8, nana: 8, doubt: 8, daifugo: 6, umigame: 7 };
-
 export function kindOf(id: string): Kind {
   return KIND_OF[id] ?? "together";
 }
@@ -52,7 +52,7 @@ export function bestOf(id: string): [number, number] {
   return BEST[id] ?? [2, 12];
 }
 export function maxPlayersOf(id: string): number {
-  return MAX_PLAYERS[id] ?? 12;
+  return (MAX_PLAYERS_BY_GAME as Record<string, number | undefined>)[id] ?? MAX_PLAYERS;
 }
 
 export interface GameInfo {
