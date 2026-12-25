@@ -11,7 +11,7 @@ import { UmigameResult } from "./UmigamePlay";
 import { HandIcon } from "./HandIcon";
 import { KUJI_LABEL, RankGroups } from "./PartyPlay4";
 import { chickenDiff, chickenValue, kujiCardOf } from "../../shared/party4";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { HoiResult } from "./HoiPlay";
 import { BingoResult, DefuseResult, MaruResult, MetsuResult } from "./PartyPlay7";
 import { BabaResult, DoubtResult, NanaResult } from "./CardPlay";
@@ -47,6 +47,7 @@ const BREAK_LABEL: Record<BreakReason, string> = {
 export default function Result(props: RoomProps) {
   const { state, me, send } = props;
   const game = state.game!;
+  const penaltyEnd = useRef<HTMLDivElement>(null);
   useResultSound(game.startedAt, game.result!.winners.includes(me), game.result!.losers.includes(me));
 
   return (
@@ -191,6 +192,7 @@ export default function Result(props: RoomProps) {
         <TimingResult {...props} />
       )}
       <Penalties {...props} />
+      <div ref={penaltyEnd} />
       <StatsToggle state={state} me={me} />
       <section className="card next-step">
         <h3 className="sticker-title tilt">ほかの進め方</h3>
@@ -203,15 +205,61 @@ export default function Result(props: RoomProps) {
       <button className="btn ghost" onClick={() => send({ type: "toLobby" })}>
         待合室に戻る
       </button>
-      <div className="result-bar">
-        <button className="btn primary big" onClick={() => send({ type: "replaySame" })}>
-          同じゲーム
-        </button>
-        <button className="btn big" onClick={() => send({ type: "openEntry", sameGame: false })}>
-          別のゲーム
-        </button>
-      </div>
+      <NextBar {...props} penaltyEnd={penaltyEnd} />
     </main>
+  );
+}
+
+/**
+ * The buttons that stay at the bottom. Choosing the next game takes everyone off this screen, so with
+ * 罰ゲーム they come only after this phone has shown them all and someone says they are done.
+ */
+function NextBar({ state, send, penaltyEnd }: RoomProps & { penaltyEnd: React.RefObject<HTMLDivElement | null> }) {
+  const [seen, setSeen] = useState(false);
+  const [done, setDone] = useState(state.game!.result!.penalties.length === 0);
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (done || seen) return;
+    const check = () => {
+      // Seen once the end of the list has come up above this bar.
+      if (penaltyEnd.current!.getBoundingClientRect().top <= bar.current!.getBoundingClientRect().top + 20) setSeen(true);
+    };
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    return () => {
+      window.removeEventListener("scroll", check);
+      window.removeEventListener("resize", check);
+    };
+  }, [done, seen, penaltyEnd]);
+
+  /** To the first 罰ゲーム; when the list is longer than the screen, the next press goes further down. */
+  const showPenalties = () => {
+    const top = penaltyEnd.current!.previousElementSibling!.getBoundingClientRect().top - 72;
+    window.scrollBy({ top: top > 8 ? top : window.innerHeight * 0.6, behavior: "smooth" });
+  };
+
+  return (
+    <div className="result-bar" ref={bar}>
+      {done ? (
+        <>
+          <button className="btn primary big" onClick={() => send({ type: "replaySame" })}>
+            同じゲーム
+          </button>
+          <button className="btn big" onClick={() => send({ type: "openEntry", sameGame: false })}>
+            別のゲーム
+          </button>
+        </>
+      ) : seen ? (
+        <button className="btn big wide" onClick={() => setDone(true)}>
+          罰ゲームが終わったら次へ
+        </button>
+      ) : (
+        <button className="btn primary big wide" onClick={showPenalties}>
+          罰ゲームを見る
+        </button>
+      )}
+    </div>
   );
 }
 
