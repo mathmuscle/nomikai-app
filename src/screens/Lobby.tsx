@@ -16,6 +16,8 @@ import { HOI_ROUND_CHOICES } from "../../shared/hoi";
 import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
 import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, jankenRules, kujiRules, pittariRules, RULES, scoreRule, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
 import { SeatLink } from "./Seating";
+import { GameSearch, GameTags } from "../GameSearch";
+import { searchGames } from "../tags";
 import Stats from "./Stats";
 import { PlayedCount, playedCount, PlayerChip } from "./common";
 import { playCymbal, playDrumroll } from "../sound";
@@ -184,6 +186,7 @@ export function GamePicker({ state, me, send }: RoomProps) {
   // A suggested game is in the list below too: this one is open in the suggestions.
   const [openSuggested, setOpenSuggested] = useState<string | null>(null);
   const [page, setPage] = useState(0);
+  const [query, setQueryText] = useState("");
   const playing = joinedPlayers(state).length;
   // A game anyone chose in ゲーム一覧 stands above the filters on every phone, already open.
   const pick = state.pick;
@@ -193,6 +196,7 @@ export function GamePicker({ state, me, send }: RoomProps) {
     if (!pick) return;
     setSelected(pick.game);
     setOpenSuggested(null);
+    setQueryText("");
     window.scrollTo(0, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pick?.at]);
@@ -238,10 +242,68 @@ export function GamePicker({ state, me, send }: RoomProps) {
     setSelected(selected === id ? null : id);
   };
 
-  return (
-    <section className="picker">
+  const setQuery = (q: string) => {
+    setSelected(null);
+    setOpenSuggested(null);
+    setQueryText(q);
+  };
+  // Tags are tapped far down the page, and their games are listed at the top.
+  const searchTag = (tag: string) => {
+    setQuery(tag);
+    window.scrollTo(0, 0);
+  };
+  const found = searchGames(query);
+  const canPlay = (g: GameInfo) => playing >= g.minPlayers && playing <= maxPlayersOf(g.id);
+
+  const head = (
+    <>
       <h2 className="page-title">何して遊ぶ？</h2>
       <p className="summary">{playing}人で遊ぶ</p>
+      <GameSearch query={query} onQuery={setQuery} />
+    </>
+  );
+  if (found) {
+    const playable = found.filter(canPlay);
+    const tooFewOrMany = found.filter((g) => !canPlay(g));
+    return (
+      <section className="picker">
+        {head}
+        <div className="game-rows">
+          <h4>見つかったゲーム（{playable.length}）</h4>
+          {found.length === 0 && <p className="hint">見つかりませんでした。別の言葉か、#タグで探してみてください。</p>}
+          {playable.map((g) => (
+            <GameCard
+              key={g.id}
+              game={g}
+              open={selected === g.id}
+              onOpen={() => toggle(g.id)}
+              onTag={searchTag}
+              playerCount={playing}
+              played={playedCount(state, me, g.id)}
+              state={state}
+              send={send}
+            />
+          ))}
+        </div>
+        {tooFewOrMany.length > 0 && (
+          <div className="game-rows">
+            <h4>{playing}人では遊べないゲーム</h4>
+            <ul className="not-now">
+              {tooFewOrMany.map((g) => (
+                <li key={g.id}>
+                  {g.name}（{g.minPlayers}〜{maxPlayersOf(g.id)}人）
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <section className="picker">
+      {head}
       {jumped && (
         <>
           <p className="label">一覧で選んだゲーム</p>
@@ -250,6 +312,7 @@ export function GamePicker({ state, me, send }: RoomProps) {
               game={jumped}
               open={selected === jumped.id}
               onOpen={() => toggle(jumped.id)}
+              onTag={searchTag}
               playerCount={playing}
               played={playedCount(state, me, jumped.id)}
               state={state}
@@ -288,6 +351,7 @@ export function GamePicker({ state, me, send }: RoomProps) {
                 setSelected(null);
                 setOpenSuggested(openSuggested === g.id ? null : g.id);
               }}
+              onTag={searchTag}
               playerCount={playing}
               played={playedCount(state, me, g.id)}
               state={state}
@@ -350,6 +414,7 @@ export function GamePicker({ state, me, send }: RoomProps) {
                   game={g}
                   open={selected === g.id}
                   onOpen={() => toggle(g.id)}
+                  onTag={searchTag}
                   playerCount={playing}
                   played={playedCount(state, me, g.id)}
                   state={state}
@@ -371,6 +436,7 @@ function GameCard(props: {
   game: GameInfo;
   open: boolean;
   onOpen: () => void;
+  onTag: (query: string) => void;
   playerCount: number;
   played: number;
   state: RoomProps["state"];
@@ -396,6 +462,7 @@ function GameCard(props: {
           </div>
         )}
       </button>
+      {open && <GameTags game={game} onTag={props.onTag} />}
       {open && game.id === "timing" && <TimingSetup playerCount={props.playerCount} state={props.state} send={props.send} />}
       {open && game.id === "shiritori" && <ShiritoriSetup state={props.state} send={props.send} />}
       {open && game.id === "bomb" && (

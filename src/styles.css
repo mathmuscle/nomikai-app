@@ -4968,3 +4968,77 @@ button.ng-row.pick {
   font-size: 13px;
   padding: 8px 11px;
 }
+
+/* ゲームの検索とハッシュタグ */
+.search {
+  display: grid;
+  gap: 12px;
+}
+.search-box {
+  display: flex;
+  background: #fffdf6;
+  border: var(--border);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.search-box:focus-within {
+  background: #fffbea;
+}
+.search-box input,
+.search-box input:focus {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  /* 16px or more, or iPhones zoom in. */
+  font-size: 17px;
+}
+.search-box input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.search-side {
+  flex: none;
+  min-width: 76px;
+  border: 0;
+  border-left: var(--border);
+  background: var(--mint);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.hashtags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hashtags.of-game {
+  padding: 0 10px 12px;
+}
+.game-list-rules .hashtags.of-game {
+  padding: 0 0 14px;
+}
+.hashtag {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: #fffdf6;
+  box-shadow: 2px 2px 0 var(--ink);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.hashtag:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+.not-now {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 14px;
+}

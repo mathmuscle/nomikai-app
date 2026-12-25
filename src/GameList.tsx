@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { joinedPlayers } from "../shared/room";
 import type { GameType, RoomState } from "../shared/types";
 import { bestOf, GAMES, KINDS, kindOf, maxPlayersOf, type GameInfo, type Kind } from "./games";
+import { GameSearch, GameTags } from "./GameSearch";
 import { listRules, SEAT_RULES } from "./rules";
 import { PlayedCount, playedCount } from "./screens/common";
 import { gameTitle } from "./screens/Entry";
+import { fold, searchGames } from "./tags";
 import type { TopBarRoom } from "./TopBar";
 
 const LISTED = GAMES.filter((g) => g.available);
@@ -13,10 +15,53 @@ const LISTED = GAMES.filter((g) => g.available);
 export default function GameList({ room, onPlay, onSeats }: { room: TopBarRoom | null; onPlay: (id: GameType) => void; onSeats: () => void }) {
   const [kind, setKind] = useState<Kind | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [query, setQueryText] = useState("");
+  const setQuery = (q: string) => {
+    setSelected(null);
+    setQueryText(q);
+  };
+  const top = useRef<HTMLDivElement>(null);
   const kinds = KINDS.filter((k) => !kind || k.id === kind);
+  const card = (g: GameInfo, i: number) => (
+    <ListCard
+      key={g.id}
+      game={g}
+      index={i}
+      played={room ? playedCount(room.state, room.me, g.id) : null}
+      state={room?.state ?? null}
+      open={selected === g.id}
+      onToggle={() => setSelected(selected === g.id ? null : g.id)}
+      onPlay={() => onPlay(g.id as GameType)}
+      onTag={(q) => {
+        setQuery(q);
+        // The panel scrolls, not the page.
+        top.current?.closest(".panel")?.scrollTo(0, 0);
+      }}
+    />
+  );
+
+  const search = (
+    <div ref={top}>
+      <GameSearch query={query} onQuery={setQuery} />
+    </div>
+  );
+  const found = searchGames(query);
+  if (found) {
+    const seats = !query.includes("#") && SEAT_WORDS.some((w) => w.includes(fold(query)));
+    return (
+      <>
+        {search}
+        <h3>見つかったゲーム（{found.length + (seats ? 1 : 0)}）</h3>
+        {found.length === 0 && !seats && <p className="hint">見つかりませんでした。別の言葉か、#タグで探してみてください。</p>}
+        {seats && <SeatCard room={room} onSeats={onSeats} />}
+        {found.map(card)}
+      </>
+    );
+  }
 
   return (
     <>
+      {search}
       <div className="moods">
         <button className={`pill ${kind === null ? "active" : ""}`} onClick={() => setKind(null)}>
           すべて
@@ -38,23 +83,14 @@ export default function GameList({ room, onPlay, onSeats }: { room: TopBarRoom |
           <h3 key={k.id}>
             {k.label}（{games.length}）
           </h3>,
-          ...games.map((g, i) => (
-            <ListCard
-              key={g.id}
-              game={g}
-              index={i}
-              played={room ? playedCount(room.state, room.me, g.id) : null}
-              state={room?.state ?? null}
-              open={selected === g.id}
-              onToggle={() => setSelected(selected === g.id ? null : g.id)}
-              onPlay={() => onPlay(g.id as GameType)}
-            />
-          )),
+          ...games.map(card),
         ];
       })}
     </>
   );
 }
+
+const SEAT_WORDS = ["席替えチェンジ", "せきがえチェンジ"].map(fold);
 
 /** 席替えチェンジ！ has no winner, so it stands apart from the games. */
 function SeatCard({ room, onSeats }: { room: TopBarRoom | null; onSeats: () => void }) {
@@ -124,8 +160,9 @@ function ListCard(props: {
   open: boolean;
   onToggle: () => void;
   onPlay: () => void;
+  onTag: (query: string) => void;
 }) {
-  const { game, index, played, state, open, onToggle, onPlay } = props;
+  const { game, index, played, state, open, onToggle, onPlay, onTag } = props;
   const [from, to] = bestOf(game.id);
   return (
     <div className={`game-card variant-${index % 3}`}>
@@ -145,6 +182,7 @@ function ListCard(props: {
       </button>
       {open && (
         <div className="game-list-rules">
+          <GameTags game={game} onTag={onTag} />
           {state && <PlayButton game={game} state={state} onPlay={onPlay} />}
           {listRules(game.id).map(({ label, lines }) => [
             label && <h4 key={`${label}-head`}>{label}</h4>,
