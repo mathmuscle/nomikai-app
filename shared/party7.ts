@@ -106,7 +106,9 @@ export function judgeBingo(b: BingoState, players: string[]) {
 
 export const MARU_MIN = 2;
 export const MARU_MAX_QUESTIONS = 15;
-export const MARU_ANSWER_MS = 12_000;
+/** Always runs to the end, so people can keep changing sides. */
+export const MARU_ANSWER_MS = 10_000;
+export const MARU_REVEAL_MS = 5_000;
 
 /** Only statements that are plainly true or false: no 「〜とされることが多い」「〜ことがある」「約〜」 and no known exceptions. */
 export const MARU_QUESTIONS: { q: string; a: boolean; note: string }[] = [
@@ -275,43 +277,53 @@ export const MARU_QUESTIONS: { q: string; a: boolean; note: string }[] = [
   { q: "十二支の最後は犬", a: false, note: "最後はいのしし。犬は11番目です" },
 ];
 
-export function startMaru(players: string[], now: number, rand: Rand): MaruState {
+export function startMaru(now: number, rand: Rand): MaruState {
   return {
     items: shuffle(MARU_QUESTIONS, rand).slice(0, MARU_MAX_QUESTIONS),
     index: 0,
     answers: {},
     revealed: false,
     endsAt: now + MARU_ANSWER_MS,
-    miss: Object.fromEntries(players.map((id) => [id, 0])),
+    out: {},
     history: [],
   };
 }
 
-/** Closes the current question without telling anyone. No answer counts as wrong. Returns true when the game is over. */
-export function closeMaruQuestion(m: MaruState, players: string[], now: number): boolean {
-  const right = m.items[m.index].a;
-  for (const id of players) if (m.answers[id] !== right) m.miss[id] = (m.miss[id] ?? 0) + 1;
+/** Players not knocked out yet. */
+export function maruAlive(m: MaruState, players: string[]): string[] {
+  return players.filter((id) => m.out[id] === undefined);
+}
+
+/** Shows the answer and knocks out whoever was wrong. No answer counts as wrong. If everyone left was wrong, nobody goes out. */
+export function closeMaruQuestion(m: MaruState, players: string[], now: number) {
+  const alive = maruAlive(m, players);
+  const wrong = alive.filter((id) => m.answers[id] !== m.items[m.index].a);
+  if (wrong.length < alive.length) for (const id of wrong) m.out[id] = m.index;
   m.history.push({ ...m.answers });
-  if (maruOver(m, players)) {
-    m.revealed = true;
-    return true;
-  }
-  m.index++;
-  m.answers = {};
-  m.endsAt = now + MARU_ANSWER_MS;
-  return false;
+  m.revealed = true;
+  m.endsAt = now + MARU_REVEAL_MS;
 }
 
 export function maruOver(m: MaruState, players: string[]): boolean {
-  return m.index + 1 >= m.items.length || players.every((id) => (m.miss[id] ?? 0) >= 1);
+  return m.index + 1 >= m.items.length || maruAlive(m, players).length <= 1;
 }
 
+/** Moves on from a shown answer. Returns false when the game is over. */
+export function nextMaru(m: MaruState, players: string[], now: number): boolean {
+  if (maruOver(m, players)) return false;
+  m.index++;
+  m.answers = {};
+  m.revealed = false;
+  m.endsAt = now + MARU_ANSWER_MS;
+  return true;
+}
+
+/** Whoever is left wins; whoever went out first loses. */
 export function judgeMaru(m: MaruState, players: string[]) {
-  const vals = players.map((id) => m.miss[id] ?? 0);
-  const min = Math.min(...vals);
-  const max = Math.max(...vals);
-  if (min === max) return { winners: [], losers: [] };
-  return { winners: players.filter((id) => (m.miss[id] ?? 0) === min), losers: players.filter((id) => (m.miss[id] ?? 0) === max) };
+  const alive = maruAlive(m, players);
+  if (alive.length === players.length) return { winners: [], losers: [] };
+  const first = Math.min(...Object.values(m.out));
+  return { winners: alive, losers: players.filter((id) => m.out[id] === first) };
 }
 
 // ---------------- 目つぶりお絵かき ----------------

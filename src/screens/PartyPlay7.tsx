@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
 import { clock, Watching } from "./PartyPlay";
-import { Scoreboard, useMsLeft } from "./PartyPlay3";
+import { useMsLeft } from "./PartyPlay3";
 import { useDue } from "./PartyPlay6";
 import DrawPad, { type DrawPadHandle } from "./DrawPad";
 import Illust from "./Illust";
-import { BINGO_EMPTY_MS, BINGO_SKIP_MS, bingoCurrent, bingoLines, bingoReach, canPressDefuse, DEFUSE_TRIES, defuseBlown, defuseBombOf, METSU_DRAW_MS, metsuCorrect, SUGO_GOAL, sugoSquares, sugoTurn } from "../../shared/party7";
+import { BINGO_EMPTY_MS, BINGO_SKIP_MS, bingoCurrent, bingoLines, bingoReach, canPressDefuse, DEFUSE_TRIES, defuseBlown, defuseBombOf, maruAlive, METSU_DRAW_MS, metsuCorrect, SUGO_GOAL, sugoSquares, sugoTurn } from "../../shared/party7";
 import type { DefuseBomb } from "../../shared/types";
 import { isMuted, playConfirm, playCymbal, playOut, playSuccess, playTap } from "../sound";
 
@@ -161,41 +161,88 @@ export function MaruPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const m = g.maru!;
   const item = m.items[m.index];
-  const playing = g.participants.includes(me);
-  const mine = m.answers[me];
+  const inGame = g.participants.includes(me);
+  const alive = maruAlive(m, g.participants);
+  const wentOut = g.participants.filter((id) => m.out[id] === m.index);
+  // Those who faced this question, including anyone it has just knocked out.
+  const facing = [...alive, ...wentOut];
+  const canAnswer = alive.includes(me) && !m.revealed;
+  const undecided = facing.filter((id) => m.answers[id] === undefined);
   const left = Math.ceil(useMsLeft(m.endsAt) / 1000);
   useDue(m.endsAt, send);
+  useEffect(() => {
+    if (!m.revealed || !facing.includes(me)) return;
+    (m.answers[me] === item.a ? playSuccess : playOut)();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [m.revealed, m.index]);
+
+  const chip = (id: string) => (
+    <span key={id} className={`chip maru-chip ${id === me ? "me" : ""} ${wentOut.includes(id) ? "gone" : ""}`}>
+      {nameOf(state, id)}
+    </span>
+  );
+  const side = (value: boolean) => {
+    const mark = value ? "○" : "×";
+    const picked = m.answers[me] === value;
+    return (
+      <div className={`maru-side ${m.revealed ? (item.a === value ? "right" : "wrong") : ""}`}>
+        {canAnswer ? (
+          <button className={`btn big maru-btn ${picked ? "selected" : ""}`} aria-pressed={picked} onClick={() => send({ type: "maruAnswer", value })}>
+            {mark}
+          </button>
+        ) : (
+          <span className="maru-mark">{mark}</span>
+        )}
+        <div className="chips">{facing.filter((id) => m.answers[id] === value).map(chip)}</div>
+      </div>
+    );
+  };
 
   return (
     <main className="page maru">
       <div className="draw-head">
-        <p className="label">{m.index + 1}問目</p>
-        <span className={`timer ${left <= 3 ? "hurry" : ""}`}>{left}</span>
+        <p className="label">
+          {m.index + 1}問目・残り{alive.length}人
+        </p>
+        <span className={`timer ${!m.revealed && left <= 3 ? "hurry" : ""}`}>{m.revealed ? "-" : left}</span>
       </div>
       <div className="card topic-card">
         <span className="sticker-title tilt">○か×か？</span>
         <strong className="secret-word">{item.q}</strong>
       </div>
-      {!playing ? (
-        <Watching />
-      ) : (
-        <>
-          <div className="maru-buttons">
-            <button className={`btn big maru-btn ${mine === true ? "selected" : ""}`} onClick={() => send({ type: "maruAnswer", value: true })}>
-              ○
-            </button>
-            <button className={`btn big maru-btn ${mine === false ? "selected" : ""}`} onClick={() => send({ type: "maruAnswer", value: false })}>
-              ×
-            </button>
-          </div>
-          <p className="summary">
-            回答 {(m.decided ?? []).length} / {g.participants.length}人{mine !== undefined ? "（全員そろうまで変更できます）" : ""}
-          </p>
-        </>
+      <div className="maru-sides">
+        {side(true)}
+        {side(false)}
+      </div>
+      {undecided.length > 0 && (
+        <div className="maru-undecided">
+          <small className="note">{m.revealed ? "答えなし" : "まだ選んでいない人"}</small>
+          <div className="chips">{undecided.map(chip)}</div>
+        </div>
       )}
-      <p className="hint">正解は最後にまとめて発表します。全員そろうか時間切れで次の問題へ。間違えても脱落せず、全員が1回は間違えるまで（最大15問）続きます。</p>
+      {m.revealed ? (
+        <div className={`card maru-answer ${item.a ? "yes" : "no"}`}>
+          <span className="maru-mark">{item.a ? "○" : "×"}</span>
+          <div>
+            <strong>
+              {wentOut.length > 0
+                ? `${wentOut.map((id) => nameOf(state, id)).join("、")} 脱落！`
+                : alive.some((id) => m.answers[id] === item.a)
+                  ? "全員正解！"
+                  : "全員まちがい！今回は誰も脱落しません"}
+            </strong>
+            <p>{item.note}</p>
+          </div>
+        </div>
+      ) : !inGame ? (
+        <Watching />
+      ) : canAnswer ? (
+        <p className="summary">時間内なら何度でも選び直せます</p>
+      ) : (
+        <p className="watch-note">{m.out[me] + 1}問目で脱落しました。みんなの迷いっぷりを見守ろう。</p>
+      )}
       <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
-        ここで終わって答え合わせ
+        ここで終わって結果を見る
       </button>
     </main>
   );
@@ -207,8 +254,15 @@ export function MaruResult(props: RoomProps) {
   const ids = state.game!.participants;
   return (
     <>
-      <p className="summary">間違えた数</p>
-      <Scoreboard state={state} me={me} scores={m.miss} unit="問" />
+      <div className="chips">
+        {[...ids]
+          .sort((a, b) => (m.out[b] ?? m.items.length) - (m.out[a] ?? m.items.length))
+          .map((id) => (
+            <span key={id} className={`chip ${id === me ? "me" : ""}`}>
+              {nameOf(state, id)} <small className="note">{m.out[id] === undefined ? "生き残り" : `${m.out[id] + 1}問目で脱落`}</small>
+            </span>
+          ))}
+      </div>
       {m.history.map((ans, i) => {
         const it = m.items[i];
         return (
@@ -223,7 +277,7 @@ export function MaruResult(props: RoomProps) {
               </div>
             </div>
             <div className="chips">
-              {ids.map((id) => {
+              {ids.filter((id) => (m.out[id] ?? Infinity) >= i).map((id) => {
                 const a = ans[id];
                 const ok = a === it.a;
                 return (

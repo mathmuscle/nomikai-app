@@ -163,6 +163,7 @@ import {
   metsuCorrect,
   nextSugo,
   closeMaruQuestion,
+  nextMaru,
   rollSugo,
   shuffle,
   startBingo,
@@ -903,7 +904,10 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (g.tilt && g.tilt.stage === "play" && ctx.now >= g.tilt.endsAt) finishRound(s, ctx);
       if (g.numtouch && ctx.now >= g.numtouch.endsAt) finishRound(s, ctx);
       if (g.daruma && ctx.now >= g.daruma.endsAt) finishRound(s, ctx);
-      if (g.maru && !g.maru.revealed && ctx.now >= g.maru.endsAt && closeMaruQuestion(g.maru, g.participants, ctx.now)) finishRound(s, ctx);
+      if (g.maru && ctx.now >= g.maru.endsAt) {
+        if (!g.maru.revealed) closeMaruQuestion(g.maru, g.participants, ctx.now);
+        else if (!nextMaru(g.maru, g.participants, ctx.now)) finishRound(s, ctx);
+      }
       if (g.metsu && g.metsu.stage === "draw" && ctx.now >= g.metsu.endsAt) {
         for (const id of g.participants) g.metsu.images[id] ??= "";
         g.metsu.stage = "guess";
@@ -1406,9 +1410,8 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const g = playing(s, "maru");
       requireParticipant(g, playerId);
       const m = g.maru!;
-      if (m.revealed) return s;
+      if (m.revealed || ctx.now >= m.endsAt || m.out[playerId] !== undefined) return s;
       m.answers[playerId] = !!msg.value;
-      if (g.participants.every((id) => m.answers[id] !== undefined) && closeMaruQuestion(m, g.participants, ctx.now)) finishRound(s, ctx);
       return s;
     }
 
@@ -2149,7 +2152,7 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "kuji") return { ...solo, type: "kuji", kuji: { config: fitKuji(spec.config, MAX_PLAYERS), deck: [], picks: {} } };
   if (spec.game === "janken") return { ...solo, type: "janken", janken: startJanken(spec.config, [], 0) };
   if (spec.game === "bingo") return { ...solo, type: "bingo", bingo: startBingo([], 0, () => 0) };
-  if (spec.game === "maru") return { ...solo, type: "maru", maru: startMaru([], 0, () => 0) };
+  if (spec.game === "maru") return { ...solo, type: "maru", maru: startMaru(0, () => 0) };
   if (spec.game === "metsu") return { ...solo, type: "metsu", metsu: startMetsu([], 0, () => 0) };
   if (spec.game === "sugo") return { ...solo, type: "sugo", sugo: startSugo([], () => 0) };
   if (spec.game === "hoi") return { ...solo, type: "hoi", hoi: startHoi(choose(spec.config.rounds, HOI_ROUND_CHOICES, 4), [], 0, () => 0) };
@@ -2267,7 +2270,7 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.king) dealKing(g.king, joined, ctx.rand);
   if (g.relay) g.relay = startRelay(joined, ctx.now, ctx.rand);
   if (g.bingo) g.bingo = startBingo(joined, ctx.now, ctx.rand);
-  if (g.maru) g.maru = startMaru(joined, ctx.now, ctx.rand);
+  if (g.maru) g.maru = startMaru(ctx.now, ctx.rand);
   if (g.metsu) g.metsu = startMetsu(joined, ctx.now, ctx.rand);
   if (g.sugo) g.sugo = startSugo(joined, ctx.rand);
   if (g.defuse) g.defuse = startDefuse(joined, ctx.now, ctx.rand, g.config.mode === "team" ? (id) => findPlayer(s, id).team : undefined);
@@ -2598,11 +2601,11 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     };
   }
   if (playingNow && g.maru) {
-    // Nobody learns what was right, or who got what, until the end.
+    // What is right stays secret until the time is up.
     const m = g.maru;
-    const items = m.items.map((it) => ({ ...it, a: false, note: "" }));
-    const answers = Object.fromEntries(Object.entries(m.answers).filter(([id]) => id === viewerId));
-    game = { ...game, maru: { ...m, items, answers, miss: {}, history: [], decided: Object.keys(m.answers) } };
+    const shown = m.revealed ? m.index : m.index - 1;
+    const items = m.items.map((it, i) => (i <= shown ? it : { ...it, a: false, note: "" }));
+    game = { ...game, maru: { ...m, items } };
   }
   if (playingNow && g.metsu) {
     const m = g.metsu;
