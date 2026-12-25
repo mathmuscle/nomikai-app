@@ -1092,6 +1092,8 @@ export interface RoomState {
   pendingGame: GameSpec | null;
   /** Set only while phase is "ready". */
   ready: ReadyState | null;
+  /** The game someone chose in ゲーム一覧, while the group is on ゲーム選び. `at` tells two choices apart. */
+  pick?: { game: GameType; at: number } | null;
 }
 
 // ---- Messages ----
@@ -1108,7 +1110,7 @@ export type ClientMessage =
   | { type: "entry"; choice: EntryChoice }
   | { type: "toSelect" }
   /** Straight to ゲーム選び from any screen but a running game (a game was chosen in ゲーム一覧). */
-  | { type: "openSelect" }
+  | { type: "openSelect"; game?: GameType }
   | { type: "startGame" }
   | { type: "readyOk" }
   /** Starts without the people whose phones are offline, once everyone else is OK. */

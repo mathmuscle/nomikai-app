@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { RoomState } from "../shared/types";
+import type { GameType, RoomState } from "../shared/types";
 import GameList from "./GameList";
 import ScrollJump from "./ScrollJump";
 import Stats from "./screens/Stats";
@@ -8,7 +8,7 @@ export interface TopBarRoom {
   state: RoomState;
   me: string;
   /** Takes the group to the settings of this game. */
-  onPlay: (gameId: string) => void;
+  onPlay: (gameId: GameType) => void;
 }
 
 type Tab = "games" | "stats";
@@ -21,13 +21,20 @@ type Tab = "games" | "stats";
 export default function TopBar({ room }: { room: TopBarRoom | null }) {
   const [tab, setTab] = useState<Tab | null>(null);
   const open = tab !== null;
+  // Going back takes a moment, and a second one would leave the room.
+  const closing = useRef(false);
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
+    history.back();
+  };
 
   // Opening adds a history entry, so the phone's back button closes the panel instead of leaving the room.
   useEffect(() => {
     if (!open) return;
     const onPop = () => setTab(null);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") history.back();
+      if (e.key === "Escape") close();
     };
     window.addEventListener("popstate", onPop);
     window.addEventListener("keydown", onKey);
@@ -37,12 +44,27 @@ export default function TopBar({ room }: { room: TopBarRoom | null }) {
     };
   }, [open]);
 
+  // Someone chose a game, or it is starting: show it on this phone too.
+  const phase = room?.state.phase;
+  const pickedAt = room?.state.pick?.at;
+  const seen = useRef({ phase, pickedAt });
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = { phase, pickedAt };
+    if (!open || !before.phase) return;
+    const picked = pickedAt !== undefined && pickedAt !== before.pickedAt;
+    const starting = phase !== before.phase && (phase === "ready" || phase === "playing");
+    if (picked || starting) close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, pickedAt]);
+
   const show = (t: Tab) => {
+    closing.current = false;
     history.pushState(null, "", location.href);
     setTab(t);
   };
 
-  if (tab) return <Panel tab={room ? tab : "games"} onTab={setTab} room={room} onClose={() => history.back()} />;
+  if (tab) return <Panel tab={room ? tab : "games"} onTab={setTab} room={room} onClose={close} />;
   return (
     <div className="top-bar">
       <button className="top-btn list-btn" aria-label="ゲーム一覧を見る" onClick={() => show("games")}>

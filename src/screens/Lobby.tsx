@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
-import type { Jump, RoomProps } from "./RoomScreen";
+import type { RoomProps } from "./RoomScreen";
 import { bestOf, DURATIONS, GAMES, KINDS, maxPlayersOf, recommend, type Duration, type GameInfo, type Kind } from "../games";
 import { maxLosers, TARGET_MAX, TARGET_MIN } from "../../shared/timing";
 import type { Mode, Team, UmigameConfig } from "../../shared/types";
@@ -174,19 +174,21 @@ function MyPanel({ name, team, send }: { name: string; team: Team | null; send: 
 }
 
 /** ゲーム選び: recommends games for the people who chose to play. */
-export function GamePicker({ state, me, send, jump }: RoomProps & { jump: Jump | null }) {
+export function GamePicker({ state, me, send }: RoomProps) {
   const [duration, setDuration] = useState<Duration>(3);
   const [kind, setKind] = useState<Kind | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const playing = joinedPlayers(state).length;
-  // A game chosen in ゲーム一覧 stands above the filters, already open.
-  const jumped = jump ? GAMES.find((g) => g.id === jump.id) : undefined;
+  // A game anyone chose in ゲーム一覧 stands above the filters on every phone, already open.
+  const pick = state.pick;
+  const jumped = pick ? GAMES.find((g) => g.id === pick.game) : undefined;
   const jumpFits = !!jumped && playing >= jumped.minPlayers && playing <= maxPlayersOf(jumped.id);
   useEffect(() => {
-    if (!jump) return;
-    setSelected(jump.id);
+    if (!pick) return;
+    setSelected(pick.game);
     window.scrollTo(0, 0);
-  }, [jump]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pick?.at]);
   const games = recommend(duration, playing, kind).filter((g) => g.id !== jumped?.id);
   const [spinName, setSpinName] = useState<string | null>(null);
   const spinning = useRef(false);

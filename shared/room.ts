@@ -420,6 +420,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (joinedPlayers(s).length < 2) throw new RoomError("参加者が2人以上必要です");
       s.pendingGame = null;
       s.ready = null;
+      s.pick = null;
       s.phase = "select";
       return s;
     }
@@ -427,12 +428,13 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     case "openSelect": {
       findPlayer(s, playerId);
       if (s.phase === "playing") throw new RoomError("ゲーム中です");
-      if (s.phase === "select") return s;
+      if (msg.game !== undefined && !Object.hasOwn(MIN_PLAYERS_BY_GAME, msg.game)) throw new RoomError("不明なゲームです");
       if (s.phase === "lobby" || s.phase === "result") benchOffline(s);
       if (joinedPlayers(s).length < 2) throw new RoomError("参加者が2人以上必要です");
       s.pendingGame = null;
       s.ready = null;
       s.phase = "select";
+      s.pick = msg.game ? { game: msg.game, at: ctx.now } : null;
       return s;
     }
 
