@@ -2,7 +2,7 @@ import { useState } from "react";
 import { joinedPlayers } from "../shared/room";
 import type { GameType, RoomState } from "../shared/types";
 import { bestOf, GAMES, KINDS, kindOf, maxPlayersOf, type GameInfo, type Kind } from "./games";
-import { listRules } from "./rules";
+import { listRules, SEAT_RULES } from "./rules";
 import { PlayedCount, playedCount } from "./screens/common";
 import { gameTitle } from "./screens/Entry";
 import type { TopBarRoom } from "./TopBar";
@@ -10,7 +10,7 @@ import type { TopBarRoom } from "./TopBar";
 const LISTED = GAMES.filter((g) => g.available);
 
 /** Every game with its rules, how often this person has played it, and a way to go and play it. */
-export default function GameList({ room, onPlay }: { room: TopBarRoom | null; onPlay: (id: GameType) => void }) {
+export default function GameList({ room, onPlay, onSeats }: { room: TopBarRoom | null; onPlay: (id: GameType) => void; onSeats: () => void }) {
   const [kind, setKind] = useState<Kind | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const kinds = KINDS.filter((k) => !kind || k.id === kind);
@@ -31,6 +31,7 @@ export default function GameList({ room, onPlay }: { room: TopBarRoom | null; on
         全{LISTED.length}種類。タップするとルールが見られます。
         {room ? "回数は、この部屋であなたが遊んだ数です。" : "部屋に入ると、ここからゲームに進めます。"}
       </p>
+      {!kind && <SeatCard room={room} onSeats={onSeats} />}
       {kinds.map((k) => {
         const games = LISTED.filter((g) => kindOf(g.id) === k.id);
         return [
@@ -55,11 +56,43 @@ export default function GameList({ room, onPlay }: { room: TopBarRoom | null; on
   );
 }
 
+/** 席替えチェンジ！ has no winner, so it stands apart from the games. */
+function SeatCard({ room, onSeats }: { room: TopBarRoom | null; onSeats: () => void }) {
+  const [open, setOpen] = useState(false);
+  const playing = room?.state.phase === "playing";
+  return (
+    <div className="game-card seat-card">
+      <button className="game-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <div>
+          <div className="game-name">席替えチェンジ！</div>
+          <div className="game-desc">席をランダムに入れ替える。順番があるゲームは、その席の時計回りに</div>
+        </div>
+      </button>
+      {open && (
+        <div className="game-list-rules">
+          {room && (
+            <div className="list-play">
+              <button className="btn primary" disabled={playing} onClick={onSeats}>
+                {playing ? "ゲーム中は進めません" : "席替えに進む"}
+              </button>
+            </div>
+          )}
+          <ul>
+            {SEAT_RULES.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Why the group can't go to this game now, or null when it can. */
 function blocked(game: GameInfo, state: RoomState): string | null {
   if (state.phase === "playing") return "ゲーム中は進めません";
   // Leaving these screens puts people whose phones are offline on the bench.
-  const benches = state.phase === "lobby" || state.phase === "result";
+  const benches = state.phase === "lobby" || state.phase === "result" || state.phase === "seating";
   const count = joinedPlayers(state).filter((id) => !benches || state.players.find((p) => p.id === id)?.connected).length;
   if (count < game.minPlayers) return `${game.minPlayers}人から遊べます（今は${count}人）`;
   const max = maxPlayersOf(game.id);

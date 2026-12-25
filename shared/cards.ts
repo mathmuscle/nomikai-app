@@ -72,7 +72,7 @@ export function dropPairs(hand: string[]): string[] {
 }
 
 export function startBaba(players: string[], rand: Rand): BabaState {
-  const order = shuffle(players, rand);
+  const order = [...players];
   const hands = deal(shuffle(fullDeck(true), rand), order);
   for (const id of order) hands[id] = shuffle(dropPairs(hands[id]), rand);
   const finished = order.filter((id) => hands[id].length === 0);
@@ -123,7 +123,7 @@ export const NANA_MAX = 8;
 export const NANA_PASSES = 3;
 
 export function startNana(players: string[], rand: Rand): NanaState {
-  const order = shuffle(players, rand);
+  const order = [...players];
   const hands = deal(shuffle(fullDeck(), rand), order);
   const board: string[] = [];
   let first = order[0];
@@ -203,7 +203,7 @@ export function doubtLaps(players: number): number {
 const DOUBT_LOG = 4;
 
 export function startDoubt(players: string[], rand: Rand): DoubtState {
-  const order = shuffle(players, rand);
+  const order = [...players];
   const cards = shuffle(fullDeck(), rand).slice(0, doubtHandSize(order.length) * order.length);
   return { order, hands: deal(cards, order), turn: 0, expect: 1, pile: [], play: null, windowEndsAt: 0, lastDoubt: null, calls: 0, showUntil: 0, log: [], passed: [], laps: doubtLaps(order.length), over: false, winner: null };
 }

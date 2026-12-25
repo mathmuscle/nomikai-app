@@ -35,7 +35,7 @@ export function turtlesEach(players: number): number {
 }
 
 export function startUmigame(config: UmigameConfig, players: string[], rand: Rand): UmigameState {
-  const order = shuffle(players, rand);
+  const order = [...players];
   const turtles = order.flatMap((owner, i) => Array.from({ length: turtlesEach(players.length) }, (_, k) => ({ id: `${i}-${k}`, owner })));
   const cards = shuffle(Array.from({ length: 24 }, (_, i) => 1 + (i % 6)), rand);
   const u: UmigameState = {

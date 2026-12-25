@@ -1064,7 +1064,7 @@ export interface Game {
 }
 
 /** 待合室 → 参加確認 → ゲーム選び → 準備OK → ゲーム → 結果 (→ 参加確認 again). */
-export type Phase = "lobby" | "entry" | "select" | "ready" | "playing" | "result";
+export type Phase = "lobby" | "entry" | "select" | "ready" | "playing" | "result" | "seating";
 
 /** 準備OK: the rules are on screen and the game starts once every participant has tapped OK. */
 export interface ReadyState {
@@ -1132,6 +1132,21 @@ export interface RoomSettings {
   drinkMode: boolean;
 }
 
+/** Chairs on [top, right, bottom, left] of the table, seen from above. */
+export type SeatSides = [number, number, number, number];
+
+export interface Seats {
+  shape: "table" | "round";
+  /** Not used for a round table. */
+  sides: SeatSides;
+  /** Who sits where, clockwise seen from above: top (left to right), right (downwards), bottom (right to left), left (upwards). */
+  at: (string | null)[];
+  /** In the room but not at the table. */
+  away: string[];
+  /** The latest 席替え: when it was, and the chart before it. */
+  last: { at: number; before: (string | null)[] } | null;
+}
+
 export interface RoomState {
   code: string;
   createdAt: number;
@@ -1150,6 +1165,8 @@ export interface RoomState {
   ready: ReadyState | null;
   /** The game someone chose in ゲーム一覧, while the group is on ゲーム選び. `at` tells two choices apart. */
   pick?: { game: GameType; at: number } | null;
+  /** The seating chart. While there is one, turn games go clockwise around it. */
+  seats?: Seats | null;
 }
 
 // ---- Messages ----
@@ -1167,6 +1184,16 @@ export type ClientMessage =
   | { type: "toSelect" }
   /** Straight to ゲーム選び from any screen but a running game (a game was chosen in ゲーム一覧). */
   | { type: "openSelect"; game?: GameType }
+  /** 席替えチェンジ！: shows the seating chart on every phone. */
+  | { type: "openSeating" }
+  | { type: "seatPreset"; preset: "face" | "square" | "line" | "round" }
+  /** One chair more or fewer on a side: 0 top, 1 right, 2 bottom, 3 left. */
+  | { type: "seatChair"; side: number; add: boolean }
+  | { type: "seatMove"; playerId: string; to: number }
+  | { type: "seatAway"; playerId: string; away: boolean }
+  | { type: "seatShuffle" }
+  /** Forgets the chart, so turn order is random again. */
+  | { type: "seatClear" }
   | { type: "startGame" }
   | { type: "readyOk" }
   /** Starts without the people whose phones are offline, once everyone else is OK. */

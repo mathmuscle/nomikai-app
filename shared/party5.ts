@@ -176,7 +176,7 @@ export const RELAY_MIN_MS = 20_000;
 export const RELAY_MAX_MS = 60_000;
 
 export function startRelay(players: string[], now: number, rand: Rand): RelayState {
-  const order = shuffle(players, rand);
+  const order = [...players];
   return {
     order,
     holder: order[0],

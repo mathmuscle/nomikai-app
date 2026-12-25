@@ -354,7 +354,7 @@ export function startKokon(config: KokonConfig, players: string[], now: number, 
   return {
     config: { seconds },
     topic: KOKON_TOPICS[Math.floor(rand() * KOKON_TOPICS.length)],
-    order: shuffle(players, rand),
+    order: [...players],
     count: 0,
     turnEndsAt: now + seconds * 1000,
     loser: null,
@@ -405,7 +405,7 @@ export const GESTURE_TOPICS = [
 
 export function startGesture(config: GestureConfig, players: string[], allPlayers: Player[], rand: Rand): GestureState {
   const seconds = choose(config.seconds, GESTURE_SECOND_CHOICES, 60);
-  let order = shuffle(players, rand);
+  let order = [...players];
   if (config.mode === "team") {
     // Alternate A, B, A, B so both teams act the same number of times as far as possible.
     const teamOf = (id: string) => allPlayers.find((p) => p.id === id)?.team;

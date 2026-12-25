@@ -9,6 +9,8 @@ export interface TopBarRoom {
   me: string;
   /** Takes the group to the settings of this game. */
   onPlay: (gameId: GameType) => void;
+  /** Takes the group to 席替えチェンジ！. */
+  onSeats: () => void;
 }
 
 type Tab = "games" | "stats";
@@ -53,7 +55,7 @@ export default function TopBar({ room }: { room: TopBarRoom | null }) {
     seen.current = { phase, pickedAt };
     if (!open || !before.phase) return;
     const picked = pickedAt !== undefined && pickedAt !== before.pickedAt;
-    const starting = phase !== before.phase && (phase === "ready" || phase === "playing");
+    const starting = phase !== before.phase && (phase === "ready" || phase === "playing" || phase === "seating");
     if (picked || starting) close();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, pickedAt]);
@@ -118,6 +120,10 @@ function Panel({ tab, onTab, room, onClose }: { tab: Tab; onTab: (t: Tab) => voi
             room={room}
             onPlay={(id) => {
               room?.onPlay(id);
+              onClose();
+            }}
+            onSeats={() => {
+              room?.onSeats();
               onClose();
             }}
           />

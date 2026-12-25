@@ -9,15 +9,6 @@ export const BET_MIN = 1;
 export const BET_MAX = 10;
 export const MAX_ROLLS = 3;
 
-function shuffle<T>(items: readonly T[], rand: Rand): T[] {
-  const a = [...items];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
 /** Reads three dice. */
 export function handOf(dice: number[]): Hand3 {
   const d = [...dice].sort((a, b) => a - b);
@@ -89,11 +80,10 @@ export function rollDice(rand: Rand): number[] {
   return [0, 0, 0].map(() => 1 + Math.floor(rand() * 6));
 }
 
-/** Everyone is the parent once, in random order; twice round with 2〜3 players. */
-export function startChinchiro(players: string[], rand: Rand): ChinchiroState {
+/** Everyone is the parent once, in the given order; twice round with 2〜3 players. */
+export function startChinchiro(players: string[]): ChinchiroState {
   const laps = players.length <= 3 ? 2 : 1;
-  const once = shuffle(players, rand);
-  const parents = Array.from({ length: laps }, () => once).flat();
+  const parents = Array.from({ length: laps }, () => players).flat();
   return { parents, round: 0, stage: "bet", bets: {}, rolls: {}, scores: Object.fromEntries(players.map((id) => [id, 0])), history: [] };
 }
 

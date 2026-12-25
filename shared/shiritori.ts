@@ -65,15 +65,6 @@ export function validWord(word: string): boolean {
   return w !== null && Array.from(w).length <= WORD_MAX;
 }
 
-function shuffle<T>(items: T[], rand: () => number): T[] {
-  const a = [...items];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
 /** Builds the chains: one for solo, one per team for team mode. */
 export function makeChains(
   config: ShiritoriConfig,
@@ -89,7 +80,7 @@ export function makeChains(
       : [{ team: null, ids: participants }];
   const start = START_WORDS[Math.floor(rand() * START_WORDS.length)];
   return groups.map(({ team, ids }) => {
-    return { team, order: shuffle(ids, rand), startWord: start, turns: [], turnStartedAt: now };
+    return { team, order: ids, startWord: start, turns: [], turnStartedAt: now };
   });
 }
 

@@ -15,6 +15,7 @@ import { ATO_QUESTION_CHOICES } from "../../shared/party6";
 import { HOI_ROUND_CHOICES } from "../../shared/hoi";
 import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
 import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, jankenRules, kujiRules, pittariRules, RULES, scoreRule, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
+import { SeatLink } from "./Seating";
 import Stats from "./Stats";
 import { PlayedCount, playedCount, PlayerChip } from "./common";
 import { playCymbal, playDrumroll } from "../sound";
@@ -49,6 +50,7 @@ export default function Lobby({ state, me, send }: RoomProps) {
               ))}
             </div>
           </section>
+          <SeatLink state={state} me={me} send={send} />
           <MyPanel name={self.name} team={self.team} send={send} />
           <section className="card">
             <label className="switch">
