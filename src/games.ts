@@ -23,7 +23,7 @@ export const KINDS: { id: Kind; label: string }[] = [
 ];
 
 const KIND_OF: Record<string, Kind> = {
-  poker: "mind", chicken: "mind", wordwolf: "mind", number: "mind", stealth: "mind", doubt: "mind", unubore: "mind", hoi: "mind",
+  poker: "mind", chicken: "mind", wordwolf: "mind", number: "mind", stealth: "mind", doubt: "mind", unubore: "mind", hoi: "mind", traitor: "mind",
   chinchiro: "luck", kuji: "luck", hilo: "luck", bomb: "luck", janken: "luck", slot: "luck", roulette: "luck", bingo: "luck", sugo: "luck", umigame: "luck",
   baba: "cards", nana: "cards", daifugo: "cards", memory: "cards",
   timing: "speed", mash: "speed", quiz: "speed", stroop: "speed", numtouch: "speed", ato: "speed", daruma: "speed", tilt: "speed", stack: "speed",
@@ -38,7 +38,7 @@ const BEST: Record<string, [number, number]> = {
   janken: [3, 12], poker: [3, 8], chicken: [2, 10], pittari: [3, 8], warai: [3, 8], stealth: [4, 10], chinchiro: [3, 8], roulette: [3, 12],
   king: [4, 10], relay: [4, 10], nyokki: [4, 8], banana: [3, 8], tilt: [2, 8], stroop: [2, 8], numtouch: [2, 10], unubore: [5, 10],
   approx: [3, 10], stack: [2, 6], slot: [2, 8], daruma: [2, 10], ato: [2, 8], memory: [2, 5], bingo: [3, 12], maru: [3, 12],
-  metsu: [3, 8], sugo: [3, 6], defuse: [3, 6], hoi: [3, 10], baba: [3, 6], nana: [3, 6], doubt: [3, 6], daifugo: [4, 6], umigame: [3, 6],
+  metsu: [3, 8], sugo: [3, 6], defuse: [3, 6], hoi: [3, 10], baba: [3, 6], nana: [3, 6], doubt: [3, 6], daifugo: [4, 6], umigame: [3, 6], traitor: [5, 10],
 };
 
 /** Most players a game can take, where it is fewer than the app's 12. */
@@ -89,6 +89,7 @@ export const GAMES: GameInfo[] = [
     moods: ["hype", "brain"],
     available: true,
   },
+  { id: "traitor", name: "裏切り者は誰だ！", description: "協力ミッションの中に、わざと失敗させる裏切り者が1人。最後に投票で見つけ出そう", minMinutes: 10, maxMinutes: 20, minPlayers: 4, team: false, moods: ["talk", "hype"], available: true },
   { id: "wordwolf", name: "ワードウルフ", description: "1人だけ違うお題の人（ウルフ）を会話で探す", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: false, moods: ["talk", "brain"], available: true },
   { id: "ngword", name: "NGワードゲーム", description: "自分だけ知らないNGワード。言ったらアウト！", minMinutes: 5, maxMinutes: 30, minPlayers: 3, team: false, moods: ["talk", "hype"], available: true },
   { id: "number", name: "価値観ナンバー", description: "秘密の数字をお題に沿った言葉で表して、みんなで大きい順に並ぶ", minMinutes: 5, maxMinutes: 10, minPlayers: 3, team: false, moods: ["talk", "brain"], available: true },

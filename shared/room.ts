@@ -284,6 +284,18 @@ import {
   umigameOver,
   umigameTurn,
 } from "./umigame";
+import {
+  actTraitor,
+  judgeTraitor,
+  nextTraitor,
+  skipTraitor,
+  startTraitor,
+  swapMission,
+  tickTraitor,
+  TRAITOR_MIN,
+  TRAITOR_MISSION_CHOICES,
+  traitorView,
+} from "./traitor";
 import { HOI_DIRS, HOI_MIN, HOI_ROUND_CHOICES, hoiPickers, nextHoi, revealHoi, startHoi } from "./hoi";
 import { addChair, applyPreset, moveSeat, newSeats, removeChair, seatPerson, shuffleSeats, SEAT_SHUFFLE_MS, turnOrder, unseatPerson } from "./seats";
 import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, Seats, Team } from "./types";
@@ -975,6 +987,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         g.metsu.stage = "guess";
       }
       if (g.defuse && ctx.now >= g.defuse.endsAt) finishRound(s, ctx);
+      if (g.traitor) tickTraitor(g.traitor, ctx.now, ctx.rand);
       if (g.hoi) {
         const h = g.hoi;
         if (!h.revealed && ctx.now >= h.endsAt) revealHoi(h, ctx.now, ctx.rand);
@@ -1566,6 +1579,23 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "traitorNext":
+    case "traitorSwap": {
+      const g = playing(s, "traitor");
+      requireParticipant(g, playerId);
+      if (msg.type === "traitorNext") nextTraitor(g.traitor!, ctx.now, ctx.rand);
+      else swapMission(g.traitor!, ctx.rand);
+      return s;
+    }
+
+    case "traitorAct": {
+      const g = playing(s, "traitor");
+      requireParticipant(g, playerId);
+      actTraitor(g.traitor!, playerId, msg.step, msg.act, ctx.now, ctx.rand);
+      if (g.traitor!.stage === "done") finishRound(s, ctx);
+      return s;
+    }
+
     case "defuseKey": {
       if (s.phase !== "playing") return s;
       const g = playing(s, "defuse");
@@ -1796,6 +1826,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       findPlayer(s, playerId);
       const g = s.game;
       if (s.phase !== "playing" || !g) throw new RoomError("ゲーム中ではありません");
+      if (g.traitor) return s; // every mission has its own time limit
       if (g.bomb) {
         // Open a tile for whoever's turn it is (for example, a phone that went offline).
         const b = g.bomb;
@@ -2014,6 +2045,11 @@ function playForOffline(s: RoomState, ids: string[], ctx: Context) {
     return;
   }
   if (g.king) return dealKing(g.king, g.participants, ctx.rand);
+  if (g.traitor) {
+    skipTraitor(g.traitor, ids);
+    if (g.traitor.stage === "done") finishRound(s, ctx);
+    return;
+  }
   if (g.unubore) {
     g.unubore.topic = g.unubore.topicChoices[0];
     g.unubore.stage = "vote";
@@ -2179,6 +2215,7 @@ function specOf(g: Game): GameSpec {
   if (g.doubt) return { game: "doubt", config: {} };
   if (g.daifugo) return { game: "daifugo", config: daifugoRules(g.daifugo.rules) };
   if (g.umigame) return { game: "umigame", config: g.umigame.config };
+  if (g.traitor) return { game: "traitor", config: g.traitor.config };
   return { game: "timing", config: g.config };
 }
 
@@ -2235,6 +2272,7 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   doubt: DOUBT_MIN,
   daifugo: DAIFUGO_MIN,
   umigame: UMIGAME_MIN,
+  traitor: TRAITOR_MIN,
 };
 
 function buildGame(spec: GameSpec): Game {
@@ -2305,6 +2343,8 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "daifugo") return { ...solo, type: "daifugo", daifugo: startDaifugo([], () => 0, daifugoRules(spec.config), 0) };
   if (spec.game === "umigame")
     return { ...solo, type: "umigame", umigame: startUmigame({ length: spec.config.length === "full" ? "full" : "short" }, [], () => 0) };
+  if (spec.game === "traitor")
+    return { ...solo, type: "traitor", traitor: startTraitor({ missions: choose(spec.config.missions, TRAITOR_MISSION_CHOICES, 3) }, [], () => 0) };
   if (spec.game === "slot") return { ...solo, type: "slot", slot: { spins: {} } };
   if (spec.game === "daruma") return { ...solo, type: "daruma", daruma: startDaruma([], 0, () => 0) };
   if (spec.game === "ato") return { ...solo, type: "ato", ato: startAto(choose(spec.config.questions, ATO_QUESTION_CHOICES, 5), [], 0, () => 0) };
@@ -2430,6 +2470,8 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
     g.daifugo = startDaifugo(order, ctx.rand, daifugoRules(g.daifugo.rules), ctx.now, same ? before : null);
   }
   if (g.umigame) g.umigame = startUmigame(g.umigame.config, order, ctx.rand);
+  // s.game is still the game before this one: played twice in a row, the missions change.
+  if (g.traitor) g.traitor = startTraitor(g.traitor.config, order, ctx.rand, s.game?.traitor?.missions);
   if (g.stack) g.stack = startStack(order, ctx.now, ctx.rand, g.config.mode === "team" ? (id) => findPlayer(s, id).team : undefined);
   if (g.stackRace) g.stackRace = startStackRace(order, ctx.now, ctx.rand, (id) => findPlayer(s, id).team);
   if (g.slot) g.slot = { spins: {} };
@@ -2519,6 +2561,8 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], winners: daifugoRanking(g.daifugo).slice(0, 1), losers: daifugoRanking(g.daifugo).slice(-1) }
                     : g.umigame
                     ? { rows: [], ...judgeUmigame(g.umigame, g.participants) }
+                    : g.traitor
+                    ? { rows: [], ...judgeTraitor(g.traitor, g.participants) }
                     : g.stack
                     ? { rows: [], ...judgeStack(g.stack) }
                     : g.stackRace
@@ -2610,6 +2654,7 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     const eggs = viewerId && u.eggs[viewerId] ? { [viewerId]: u.eggs[viewerId] } : {};
     game = { ...g, umigame: { ...u, eggs, deck: u.deck.map((v, i) => (i === 0 ? v : i === u.deck.length - 1 ? LAST_NEST : 0)) } };
   }
+  if (playingNow && g.traitor) game = { ...g, traitor: traitorView(g.traitor, viewerId) };
   if (playingNow && g.bomb) game = { ...g, bomb: { ...g.bomb, bomb: null } };
   if (playingNow && g.wordwolf) {
     const w = g.wordwolf;
