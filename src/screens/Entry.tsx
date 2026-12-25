@@ -1,3 +1,4 @@
+import { SK_CHOICES } from "../../shared/shinken";
 import type { RoomProps } from "./RoomScreen";
 import { PlayerChip } from "./common";
 import { joinedPlayers } from "../../shared/room";
@@ -63,6 +64,13 @@ const TITLES: Record<GameSpec["game"], string> = {
   doubt: "ダウト",
   daifugo: "大富豪",
   umigame: "ウミガメの島",
+  gocha: "ゴチャ文字さんが並んだ",
+  moji2: "2文字つなぎサバイバル",
+  taku2: "2択つなぎサバイバル",
+  limit: "制限しりとりサバイバル",
+  ghost: "仲間はずれゴーストパニック",
+  kakehoi: "カケヒキあっち向いてホイ",
+  kakejan: "カケヒキじゃんけんカードバトル",
 };
 
 export function gameTitle(spec: GameSpec): string {
@@ -179,6 +187,17 @@ export function gameSummary(spec: GameSpec): string {
       return "1〜20を順番に";
     case "quiz":
       return `${spec.config.questions}問／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
+    case "gocha":
+    case "moji2":
+    case "taku2":
+    case "limit":
+    case "ghost":
+    case "kakehoi":
+    case "kakejan": {
+      const { suffix } = SK_CHOICES[spec.game];
+      const unit = { gocha: "", moji2: "1人", taku2: "最大", limit: "最大", ghost: "", kakehoi: "", kakejan: "" }[spec.game];
+      return `${unit}${spec.config.n}${suffix}／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
+    }
     case "timing":
       return timingSummary(spec.config);
   }

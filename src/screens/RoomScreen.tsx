@@ -18,6 +18,7 @@ import { UmigamePlay } from "./UmigamePlay";
 import { ChickenPlay, HiloPlay, JankenPlay, KujiPlay, PittariPlay, PokerPlay, StealthPlay, WaraiPlay } from "./PartyPlay4";
 import { ApproxPlay, BananaPlay, KingPlay, NumTouchPlay, NyokkiPlay, RelayPlay, StroopPlay, TiltPlay, UnuborePlay } from "./PartyPlay5";
 import { BingoPlay, DefusePlay, MaruPlay, MetsuPlay, SugoPlay } from "./PartyPlay7";
+import { ShinkenPlay } from "./ShinkenPlay";
 import { HoiPlay } from "./HoiPlay";
 import { BabaPlay, DoubtPlay, NanaPlay } from "./CardPlay";
 import { DaifugoPlay } from "./DaifugoPlay";
@@ -285,6 +286,15 @@ function RoomBody({ code, name, joined, inRoom, room, onName }: {
             break;
           case "defuse":
             body = <DefusePlay {...props} />;
+            break;
+          case "gocha":
+          case "moji2":
+          case "taku2":
+          case "limit":
+          case "ghost":
+          case "kakehoi":
+          case "kakejan":
+            body = <ShinkenPlay key={state.game.startedAt ?? 0} {...props} />;
             break;
           case "hoi":
             body = <HoiPlay {...props} />;

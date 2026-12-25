@@ -1,5 +1,7 @@
 // Types shared by the browser app and the Cloudflare Worker.
 
+import type { SkAct, SkConfig, SkState, SkType } from "./shinken";
+
 export type Team = "A" | "B";
 
 export interface Player {
@@ -18,7 +20,7 @@ export interface PlayerStats {
   games?: Partial<Record<GameType, number>>;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "metsu" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame";
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "metsu" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | SkType;
 
 export type Mode = "solo" | "team";
 
@@ -1055,6 +1057,8 @@ export interface Game {
   doubt?: DoubtState | null;
   daifugo?: DaifugoState | null;
   umigame?: UmigameState | null;
+  /** The seven 真剣遊戯 games (shinken.ts). */
+  sk?: SkState | null;
   /** Resolved target seconds once the game starts. */
   targetSec: number | null;
   participants: string[];
@@ -1125,7 +1129,8 @@ export type GameSpec =
   | { game: "nana"; config: Record<string, never> }
   | { game: "doubt"; config: Record<string, never> }
   | { game: "daifugo"; config: Partial<DaifugoRules> }
-  | { game: "umigame"; config: UmigameConfig };
+  | { game: "umigame"; config: UmigameConfig }
+  | { game: SkType; config: SkConfig };
 
 export interface RoomSettings {
   /** When true, a loser may choose to drink instead of the penalty. */
@@ -1315,6 +1320,8 @@ export type ClientMessage =
   /** Plays one step for someone whose phone went quiet. */
   | { type: "umigameAuto"; step: number }
   | { type: "umigameFinish" }
+  /** A press in one of the 真剣遊戯 games. `seq` is the step the phone was showing. */
+  | { type: "sk"; seq: number; act: SkAct }
   | { type: "bananaResult"; losers: string[] }
   /** Marks (or unmarks) someone who talked. */
   | { type: "pittariTalk"; target: string }

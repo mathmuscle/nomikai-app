@@ -1,0 +1,453 @@
+/* The seven 真剣遊戯 games (ShinkenPlay.tsx). */
+
+.sk .label {
+  margin-bottom: 0;
+}
+.sk-lots .sk-now {
+  background: var(--yellow);
+}
+.chip.sk-gone,
+.sk-lots .sk-gone {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+.sk-out,
+.sk-good {
+  text-align: center;
+  font-family: var(--head);
+  font-size: 22px;
+  background: var(--pink);
+  overflow-wrap: anywhere;
+}
+.sk-out strong,
+.sk-good strong {
+  font-weight: 400;
+}
+.sk-good {
+  background: var(--mint);
+}
+
+/* ---------- 2文字つなぎ ---------- */
+.sk-turn {
+  position: relative;
+  overflow: hidden;
+}
+.sk-turn > span:first-child {
+  position: relative;
+  z-index: 1;
+}
+.sk-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 10px;
+  background: var(--coral);
+  border-top: 3px solid var(--ink);
+  transform-origin: left;
+}
+.sk-turn.mine .sk-fill {
+  background: var(--mint);
+}
+.sk-beat {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  text-align: center;
+  font-family: var(--head);
+}
+.sk-beat span {
+  padding: 8px 0;
+  background: var(--paper-dark);
+  border: var(--border);
+  border-radius: 6px;
+}
+.sk-beat .on {
+  background: var(--mint);
+  transform: translateY(-3px);
+  box-shadow: 0 3px 0 var(--ink);
+}
+.sk-outs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ---------- 2択つなぎ ---------- */
+.sk-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.sk-pair .btn {
+  min-height: 150px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 19px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  opacity: 1;
+  color: var(--ink);
+}
+.sk-pair .btn.selected {
+  background: var(--yellow);
+}
+.sk-pair .btn.sk-right {
+  background: var(--mint);
+}
+.sk-pair .btn.sk-wrong {
+  background: var(--paper-dark);
+}
+.sk-pair .btn.sk-wrong.selected {
+  background: var(--pink);
+}
+
+/* ---------- 制限しりとり ---------- */
+.sk-limit p {
+  margin: 0;
+}
+.sk-limit p b {
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 26px;
+}
+.sk-boxes {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.sk-boxes i {
+  width: 36px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 20px;
+  background: var(--paper);
+  border: var(--border);
+  border-radius: 4px;
+}
+.sk-lots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.sk-lots .card {
+  padding: 6px 10px;
+  min-width: 0;
+  font-size: 14px;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.sk-lots .who {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.sk-lots .who .note {
+  background: var(--mint);
+  padding: 0 4px;
+}
+.sk-lots .sk-done:not(.sk-gone) {
+  opacity: 0.6;
+}
+
+/* ---------- ゴチャ文字さん ---------- */
+.sk-slots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.sk-slot {
+  flex: 0 1 60px;
+  aspect-ratio: 6 / 7;
+  min-width: 0;
+  padding: 0;
+  font-family: var(--head);
+  font-size: 28px;
+  color: var(--ink);
+  background: var(--paper-dark);
+  border: 3px dashed var(--ink);
+  border-radius: 6px;
+}
+.sk-slot small {
+  color: var(--coral);
+  opacity: 0.8;
+}
+.sk-slot.on {
+  background: var(--yellow);
+  border-style: solid;
+}
+.sk-slot.right {
+  background: var(--mint);
+}
+.sk-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  padding: 10px 0;
+}
+.btn.sk-tile {
+  width: 78px;
+  height: 78px;
+  padding: 0;
+  font-family: var(--head);
+  font-size: 36px;
+}
+.btn.sk-tile:disabled {
+  opacity: 0.2;
+}
+.shake {
+  animation: sk-shake 0.35s;
+}
+@keyframes sk-shake {
+  25% { transform: translateX(-8px); }
+  50% { transform: translateX(8px); }
+  75% { transform: translateX(-5px); }
+}
+.sk-answers .sk-ok {
+  background: var(--mint);
+}
+.sk-answers .sk-ng {
+  background: var(--paper-dark);
+}
+.sk-teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.sk-teams .card {
+  padding: 8px 12px;
+  text-align: center;
+  background: var(--team);
+}
+
+/* ---------- 仲間はずれゴースト ---------- */
+.sk-haunt {
+  position: relative;
+  height: 340px;
+  overflow: hidden;
+  background: var(--ink);
+  border: var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+.sk-haunt.close .sk-line {
+  background: var(--coral);
+}
+.sk-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 90px;
+  color: var(--paper);
+}
+.sk-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  height: 6px;
+  background: var(--yellow);
+}
+.sk-ghosts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px 8px;
+  padding: 8px;
+  transform-origin: 50% 0;
+}
+.sk-ghosts.word {
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-auto-flow: column;
+  gap: 4px;
+  padding: 70px 4px 0;
+}
+.sk-ghost {
+  position: relative;
+  height: 126px;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--ink);
+}
+.sk-ghosts.word .sk-ghost {
+  height: 100px;
+}
+.sk-ghost svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sk-ghost path {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.sk-ghost span {
+  position: absolute;
+  inset: 12% 8% 18%;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 20px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.sk-ghosts.word .sk-ghost span {
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 30px;
+}
+.sk-ghost span.s {
+  font-size: 16px;
+}
+.sk-ghost span.xs {
+  font-size: 13px;
+}
+.sk-ghost.hit path {
+  fill: var(--coral);
+}
+.sk-ghost.odd {
+  transform: rotate(14deg) translateY(8px);
+}
+.sk-ghost.odd path {
+  fill: var(--pink);
+}
+.sk-ghost.stay path {
+  fill: var(--mint);
+}
+
+/* ---------- カケヒキあっち向いてホイ ---------- */
+.sk .hoi-cross .btn {
+  gap: 0;
+}
+.sk-pt {
+  font-family: var(--head);
+  font-weight: 400;
+}
+
+/* ---------- カケヒキじゃんけんカード ---------- */
+.sk-hand {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.sk-card {
+  flex: 0 1 84px;
+  min-width: 0;
+  height: 104px;
+  padding: 4px;
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  border: var(--border);
+  border-radius: 8px;
+}
+.sk-card .hand-icon {
+  width: 100%;
+  max-width: 60px;
+  height: auto;
+}
+.btn.sk-card.selected {
+  background: var(--yellow);
+  opacity: 1;
+}
+.sk-aiko {
+  font-family: var(--head);
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+}
+.sk-back {
+  width: 100%;
+  height: 100%;
+  background: repeating-linear-gradient(45deg, var(--coral) 0 6px, var(--yellow) 6px 12px);
+}
+.sk-known .hand-icon {
+  width: 26px;
+  height: 26px;
+  vertical-align: middle;
+}
+.sk-known span {
+  margin-right: 8px;
+  white-space: nowrap;
+}
+.sk-match {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.sk-match.mine {
+  background: var(--paper-dark);
+}
+.sk-side {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sk-side .who {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sk-side .who .note {
+  margin-left: 6px;
+}
+.sk-row {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  min-height: 48px;
+  align-items: center;
+}
+.sk-mini {
+  width: 36px;
+  height: 44px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+}
+.sk-mini .hand-icon {
+  width: 28px;
+  height: 28px;
+}
+.sk-mini .sk-aiko {
+  font-size: 9px;
+}
+.sk-mini.new {
+  background: var(--yellow);
+  transform: scale(1.15);
+}
+.sk-mini.win {
+  background: var(--mint);
+}
+.sk-mini.left {
+  border-style: dashed;
+}
+.sk-review ol {
+  margin: 8px 0 0;
+  padding-left: 1.6em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shake {
+    animation: none;
+  }
+}

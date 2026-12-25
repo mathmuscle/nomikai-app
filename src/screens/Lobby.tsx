@@ -12,9 +12,10 @@ import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "..
 import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QUIZ_QUESTION_CHOICES } from "../../shared/party2";
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
+import { isSkType, SK_CHOICES, type SkType } from "../../shared/shinken";
 import { HOI_ROUND_CHOICES } from "../../shared/hoi";
 import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
-import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, jankenRules, kujiRules, pittariRules, RULES, scoreRule, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
+import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, jankenRules, kujiRules, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
 import { SeatLink } from "./Seating";
 import Stats from "./Stats";
 import { PlayedCount, playedCount, PlayerChip } from "./common";
@@ -604,6 +605,11 @@ function GameCard(props: {
       )}
       {open && game.id === "umigame" && <UmigameSetup state={props.state} send={props.send} />}
       {open && game.id === "defuse" && <DefuseSetup state={props.state} send={props.send} />}
+      {open && isSkType(game.id) && <ModeChoiceSetup state={props.state} send={props.send}
+        {...SK_CHOICES[game.id]}
+        hint="" rule={(mode) => skRules(game.id as SkType, mode)}
+        onStart={(n, mode) => props.send({ type: "selectGame", game: game.id as SkType, config: { n, mode } })}
+      />}
       {open && game.id === "hoi" && (
         <ChoiceSetup
           label="指す人の交代" choices={HOI_ROUND_CHOICES} initial={4} suffix="人分"
@@ -1018,23 +1024,27 @@ function ModeChoiceSetup(props: {
   initial: number;
   suffix: string;
   hint: string;
+  /** What follows the hint: how it is won. */
+  rule?: (mode: Mode) => string;
   onStart: (value: number, mode: Mode) => void;
 }) {
   const [value, setValue] = useState(props.initial);
   const [mode, setMode] = useState<Mode>("solo");
   return (
     <div className="setup">
-      <div className="field">
-        <span>{props.label}</span>
-        <div className="row">
-          {props.choices.map((c) => (
-            <button key={c} className={`btn small ${value === c ? "selected" : ""}`} onClick={() => setValue(c)}>
-              {c}
-              {props.suffix}
-            </button>
-          ))}
+      {props.choices.length > 1 && (
+        <div className="field">
+          <span>{props.label}</span>
+          <div className="row">
+            {props.choices.map((c) => (
+              <button key={c} className={`btn small ${value === c ? "selected" : ""}`} onClick={() => setValue(c)}>
+                {c}
+                {props.suffix}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       <div className="field">
         <span>対戦方法</span>
         <div className="row">
@@ -1048,7 +1058,7 @@ function ModeChoiceSetup(props: {
       </div>
       <p className="hint">
         {props.hint}
-        {scoreRule(mode)}
+        {(props.rule ?? scoreRule)(mode)}
       </p>
       {mode === "team" && <TeamAssign state={props.state} send={props.send} />}
       <StartButton problem={mode === "team" ? teamProblem(props.state, 1) : null} onClick={() => props.onStart(value, mode)} />

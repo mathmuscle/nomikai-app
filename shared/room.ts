@@ -285,6 +285,7 @@ import {
   umigameTurn,
 } from "./umigame";
 import { HOI_DIRS, HOI_MIN, HOI_ROUND_CHOICES, hoiPickers, nextHoi, revealHoi, startHoi } from "./hoi";
+import { actSk, isSkType, judgeSk, SK_MIN, skConfig, startSk, tickSk, viewSk, type SkState, type TeamMap } from "./shinken";
 import { addChair, applyPreset, moveSeat, newSeats, removeChair, seatPerson, shuffleSeats, SEAT_SHUFFLE_MS, turnOrder, unseatPerson } from "./seats";
 import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, Seats, Team } from "./types";
 import { MAX_PLAYERS, NAME_MAX } from "./types";
@@ -959,6 +960,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     case "roundTimeUp": {
       const g = s.game;
       if (s.phase !== "playing" || !g) return s;
+      if (g.sk && tickSk(g.sk, ctx.now, ctx.rand)) finishRound(s, ctx);
       if (g.hilo && g.hilo.stage === "guess" && ctx.now >= g.hilo.endsAt) resolveHilo(g.hilo, null, ctx.rand);
       if (g.janken && g.janken.stage === "pick" && ctx.now >= g.janken.endsAt) resolveJanken(g.janken, ctx.rand);
       if (g.chicken && ctx.now >= g.chicken.startsAt + CHICKEN_END_MS) finishRound(s, ctx);
@@ -1584,6 +1586,14 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "sk": {
+      const g = s.game;
+      if (s.phase !== "playing" || !g?.sk) return s;
+      requireParticipant(g, playerId);
+      actSk(g.sk, playerId, g.participants, msg.seq, msg.act, ctx.now, ctx.rand);
+      return s;
+    }
+
     case "hoiAnswer": {
       if (s.phase !== "playing") return s;
       const g = playing(s, "hoi");
@@ -1886,7 +1896,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         revealApprox(g.approx, g.participants);
         return s;
       }
-      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth || g.king || g.relay || g.nyokki || g.unubore || g.approx || g.tilt || g.banana || g.stroop || g.numtouch || g.stack || g.stackRace || g.slot || g.daruma || g.ato || g.memory || g.bingo || g.maru || g.metsu || g.sugo || g.defuse || g.hoi || g.baba || g.nana || g.doubt || g.daifugo) {
+      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth || g.king || g.relay || g.nyokki || g.unubore || g.approx || g.tilt || g.banana || g.stroop || g.numtouch || g.stack || g.stackRace || g.slot || g.daruma || g.ato || g.memory || g.bingo || g.maru || g.metsu || g.sugo || g.defuse || g.hoi || g.baba || g.nana || g.doubt || g.daifugo || g.sk) {
         finishRound(s, ctx);
         return s;
       }
@@ -2174,6 +2184,7 @@ function specOf(g: Game): GameSpec {
   if (g.sugo) return { game: "sugo", config: {} };
   if (g.defuse) return { game: "defuse", config: { mode: g.config.mode } };
   if (g.hoi) return { game: "hoi", config: g.hoi.config };
+  if (g.sk) return { game: g.sk.kind, config: g.sk.config };
   if (g.baba) return { game: "baba", config: {} };
   if (g.nana) return { game: "nana", config: {} };
   if (g.doubt) return { game: "doubt", config: {} };
@@ -2235,6 +2246,13 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   doubt: DOUBT_MIN,
   daifugo: DAIFUGO_MIN,
   umigame: UMIGAME_MIN,
+  gocha: SK_MIN,
+  moji2: SK_MIN,
+  taku2: SK_MIN,
+  limit: SK_MIN,
+  ghost: SK_MIN,
+  kakehoi: SK_MIN,
+  kakejan: SK_MIN,
 };
 
 function buildGame(spec: GameSpec): Game {
@@ -2328,6 +2346,11 @@ function buildGame(spec: GameSpec): Game {
     return { ...solo, type: "number", number: { config: { minutes: choose(spec.config.minutes, NUMBER_MINUTE_CHOICES, 3) }, topic: "", numbers: {}, stage: "talk", talkEndsAt: 0, order: [] } };
   if (spec.game === "kokon")
     return { ...solo, type: "kokon", kokon: { config: { seconds: choose(spec.config.seconds, KOKON_SECOND_CHOICES, 8) }, topic: "", order: [], count: 0, turnEndsAt: 0, loser: null } };
+  if (isSkType(spec.game)) {
+    const config = skConfig(spec.game, spec.config as Partial<SkState["config"]>);
+    // Only the kind and the settings matter here; startGame deals the real one.
+    return { ...base, type: spec.game, config: { target: 0, loserCount: 1, mode: config.mode }, shiritori: null, sk: { kind: spec.game, config } as SkState };
+  }
   const mode = spec.config.mode === "team" ? ("team" as const) : ("solo" as const);
   const withMode = { ...base, config: { target: 0, loserCount: 1, mode }, shiritori: null };
   if (spec.game === "stack" && mode === "team" && spec.config.race === true) return { ...withMode, type: "stack", stackRace: { towers: [] } };
@@ -2420,6 +2443,10 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.sugo) g.sugo = startSugo(order, ctx.rand);
   if (g.defuse) g.defuse = startDefuse(joined, ctx.now, ctx.rand, g.config.mode === "team" ? (id) => findPlayer(s, id).team : undefined);
   if (g.hoi) g.hoi = startHoi(g.hoi.config.rounds, joined, ctx.now, ctx.rand);
+  if (g.sk) {
+    const teams = g.config.mode === "team" ? (Object.fromEntries(joined.map((id) => [id, findPlayer(s, id).team])) as TeamMap) : null;
+    g.sk = startSk(g.sk.kind, g.sk.config, order, teams, ctx.now, ctx.rand);
+  }
   if (g.baba) g.baba = startBaba(order, ctx.rand);
   if (g.nana) g.nana = startNana(order, ctx.rand);
   if (g.doubt) g.doubt = startDoubt(order, ctx.rand);
@@ -2509,6 +2536,8 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], ...judgeDefuse(g.defuse) }
                     : g.hoi
                     ? { rows: [], ...judgeScores(g.hoi.scores, g.participants) }
+                    : g.sk
+                    ? { rows: [], ...judgeSk(g.sk, g.participants) }
                     : g.baba
                     ? { rows: [], winners: g.baba.finished.slice(0, 1), losers: babaActive(g.baba) }
                     : g.nana
@@ -2775,6 +2804,7 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     const answers: HoiState["answers"] = viewerId && h.answers[viewerId] ? { [viewerId]: h.answers[viewerId] } : {};
     game = { ...game, hoi: { ...h, answers, waiting: hoiPickers(h).filter((id) => !h.answers[id]) } };
   }
+  if (playingNow && g.sk) game = { ...game, sk: viewSk(g.sk, viewerId) };
   if (playingNow && g.baba) {
     const b = g.baba;
     // Whoever has gone out sees every hand and every draw.
