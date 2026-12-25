@@ -111,7 +111,7 @@ export function ChinchiroPlay({ state, me, send }: RoomProps) {
     const rolls = c.rolls[id];
     const bet = c.bets[id];
     const total = signed(scoreOf(id));
-    const note = result ? `${signed(d)}（計${total}）` : id !== parent && stage !== "bet" ? `${total}点・賭け${bet}` : `${total}点`;
+    const note = result ? `${signed(d)} (計${total})` : id !== parent && stage !== "bet" ? `${total}・賭け${bet}` : `${total}点`;
     return (
       <div key={id} className={`cc-seat ${id === parent ? "parent" : ""} ${d > 0 ? "won" : d < 0 ? "lost" : ""}`}>
         <NameTag names={[id === me ? "あなた" : nameOf(state, id)]} now={waiting(id)} note={note} />
