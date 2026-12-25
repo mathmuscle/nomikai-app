@@ -1,6 +1,6 @@
 // Play and result screens for ババ抜き, 七並べ and ダウト (大富豪 is in DaifugoPlay.tsx).
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { BabaState, DoubtLog, DoubtState } from "../../shared/types";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
@@ -139,6 +139,53 @@ function useBabaScene(b: BabaState): "idle" | "slide" | "open" {
   return !b.last || seen === b.draws ? "idle" : opened === b.draws ? "open" : "slide";
 }
 
+/** An arrow on the felt from one seat to another. Remeasured when the seats or the table change size. */
+function SeatArrow({ from, to }: { from: string; to: string }) {
+  const svg = useRef<SVGSVGElement>(null);
+  const [path, setPath] = useState("");
+  useLayoutEffect(() => {
+    const el = svg.current!;
+    const table = el.parentElement!;
+    const measure = () => {
+      const base = el.getBoundingClientRect();
+      const box = (id: string) => {
+        const r = table.querySelector(`[data-seat="${id}"]`)?.getBoundingClientRect();
+        return r && { x: (r.left + r.right) / 2 - base.left, top: r.top - base.top, bottom: r.bottom - base.top };
+      };
+      const [a, b] = [box(from), box(to)];
+      const isTop = (s: typeof a) => s !== undefined && s.top < 8;
+      // It leaves a seat below its label, or above the seat when the other one is higher up. No seat = this phone's own near side.
+      const end = (s: typeof a, other: typeof a) => {
+        if (!s) return { x: base.width / 2, y: base.height - 4 };
+        return { x: s.x, y: !isTop(s) && other && other.top < s.top - 8 ? s.top - 5 : Math.min(s.bottom + 18, base.height - 4) };
+      };
+      const [p, q] = [end(a, b), end(b, a)];
+      // It bends around the cards in the middle: into the corner, under the top seats, or along the near edge.
+      const bend =
+        isTop(a) && isTop(b)
+          ? { x: (p.x + q.x) / 2, y: p.y + 28 }
+          : a && b && !isTop(a) && !isTop(b) && Math.abs(p.x - q.x) > 8
+            ? { x: (p.x + q.x) / 2, y: base.height + 20 }
+            : { x: !a || isTop(a) ? q.x : p.x, y: !a || isTop(a) ? p.y : q.y };
+      setPath(`M${p.x} ${p.y} Q${bend.x} ${bend.y} ${q.x} ${q.y}`);
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(table);
+    return () => watch.disconnect();
+  }, [from, to]);
+  return (
+    <svg className="baba-arrow" ref={svg} aria-hidden="true">
+      <defs>
+        <marker id="baba-arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto">
+          <path d="M0 0 L10 5 L0 10 Z" />
+        </marker>
+      </defs>
+      <path d={path} markerEnd="url(#baba-arrowhead)" />
+    </svg>
+  );
+}
+
 export function BabaPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const b = g.baba!;
@@ -204,145 +251,165 @@ export function BabaPlay({ state, me, send }: RoomProps) {
         ? `${who(from)}から1枚引いて！`
         : `${who(to)}が ${who(from)}から引く番`;
 
-  return (
-    <main className="page baba">
-      <div className={`turn-banner ${to === me ? "mine" : ""}`}>{banner}</div>
-      <section className="card baba-stage">
-        <div className="baba-pair">
-          <div className={`baba-seat from ${from === me ? "me" : ""}`}>
-            <small>引かれる人</small>
-            <strong>{from === me ? "あなた" : nameOf(state, from)}</strong>
-          </div>
-          <span className="baba-arrow" aria-hidden="true">
-            ➜
-          </span>
-          <div className={`baba-seat to ${to === me ? "me" : ""}`}>
-            <small>引く人</small>
-            <strong>{to === me ? "あなた" : nameOf(state, to)}</strong>
-          </div>
+  const joined = g.participants.includes(me);
+  const [near, ...others] = clockwiseFrom(b.order.indexOf(me), b.order.length).map((i) => b.order[i]);
+  const sides = doubtSides(others.length);
+  const seat = (id: string) => {
+    const gone = hands[id].length === 0;
+    const role = over && !showing ? "" : id === to ? "to" : id === from ? "from" : "";
+    return (
+      <div key={id} data-seat={id} className={`doubt-seat baba-seat ${role} ${gone ? "gone" : ""}`}>
+        <NameTag names={[nameOf(state, id)]} note={gone ? `${b.finished.indexOf(id) + 1}位` : `${hands[id].length}枚`} />
+        {gone ? <span className="baba-gone">あがり</span> : <Backs n={hands[id].length} />}
+        {role && <span className="doubt-shout baba-role">{role === "to" ? "引く" : "引かれる"}</span>}
+      </div>
+    );
+  };
+
+  // Out of the game: the table gives way to everyone's cards.
+  const watchingHands = joined && hand.length === 0;
+
+  const center = showing ? (
+    <>
+      <div className="baba-table" key={b.draws}>
+        {/* From the seat it was drawn from, and on to the seat of whoever drew it. */}
+        <div className={`baba-drawn ${scene} ${last.match ? "paired" : ""}`} style={wayFrom(sides, others.indexOf(scene === "slide" ? from : to))}>
+          <Card c={scene === "open" ? last.card : ""} />
         </div>
-        {showing ? (
-          <div className="baba-scene" key={b.draws}>
-            <div className="baba-table">
-              <div className={`baba-drawn ${scene} ${last.match ? "paired" : ""}`}>
-                <Card c={scene === "open" ? last.card : ""} />
-              </div>
-              {scene === "open" && last.match && (
-                <div className="baba-match">
-                  <Card c={last.match} />
-                </div>
-              )}
+        {scene === "open" && last.match && (
+          <div className="baba-match" style={wayFrom(sides, others.indexOf(to))}>
+            <Card c={last.match} />
+          </div>
+        )}
+      </div>
+      {scene === "open" &&
+        last.out.map((id) => (
+          <span key={id} className="baba-out">
+            {who(id)} あがり！
+          </span>
+        ))}
+    </>
+  ) : (
+    !over && (
+      <>
+        <FitGrid n={targetHand.length} className="baba-backs">
+          {targetHand.map((_, i) => (
+            <span key={i} className="baba-slot">
+              <Card c="" selected={aim === i} onClick={canDraw ? () => send({ type: "babaAim", index: aim === i ? null : i }) : undefined} />
+              {targetHand.length === 2 && <small>{i === 0 ? "左" : "右"}</small>}
+            </span>
+          ))}
+        </FitGrid>
+        {last && text && (
+          <p className="baba-recap">
+            <small>
+              さっき：{who(last.from)} → {who(last.to)}
+              <br />
+              {text.main}
+              {last.match && "（ペア）"}
+            </small>
+          </p>
+        )}
+      </>
+    )
+  );
+
+  return (
+    // "doubt" is the one-screen table layout shared with ダウト.
+    <main className={`page doubt baba ${watchingHands ? "out" : ""}`}>
+      <div className={`turn-banner ${to === me ? "mine" : ""}`}>
+        <span>{banner}</span>
+      </div>
+
+      <Felt className="doubt-table">
+        <div className="doubt-ring baba-ring">
+          {!(over && !showing) && <SeatArrow from={from} to={to} />}
+          {(["top", "left", "right"] as const).map((side) => (
+            <div key={side} className={`doubt-side ${side}`}>
+              {others.filter((_, k) => sides[k] === side).map(seat)}
             </div>
-            <div className="baba-text" aria-live="polite">
-              {scene === "open" && (
+          ))}
+          <div className="doubt-center">{center}</div>
+        </div>
+
+        {/* One slot for whatever is going on or this phone can do now, always in the same place. */}
+        {canDraw ? (
+          <button className="btn primary big doubt-btn" disabled={aim === null} onClick={() => aim !== null && send({ type: "babaDraw", index: aim })}>
+            {aim === null ? "引くカードをタップ" : `${babaPlace(aim, targetHand.length)}を引く`}
+            <small>{aim === null ? `選んだカードは${who(from)}にも見えます` : "もう一度タップで戻せます"}</small>
+          </button>
+        ) : (
+          <div className="doubt-next" aria-live="polite">
+            {showing ? (
+              scene === "open" ? (
                 <>
                   <strong>{text!.main}</strong>
                   <span>{text!.sub}</span>
-                  {last.out.map((id) => (
-                    <span key={id} className="baba-out">
-                      {who(id)} あがり！
-                    </span>
-                  ))}
-                </>
-              )}
-            </div>
-          </div>
-        ) : (
-          !over && (
-            <>
-              <div className={`hand fan ${targetHand.length <= 4 ? "few" : ""}`}>
-                {targetHand.map((_, i) => (
-                  <span key={i} className="baba-slot">
-                    <Card c="" selected={aim === i} onClick={canDraw ? () => send({ type: "babaAim", index: aim === i ? null : i }) : undefined} />
-                    {targetHand.length === 2 && <small>{i === 0 ? "左" : "右"}</small>}
-                  </span>
-                ))}
-              </div>
-              {canDraw ? (
-                <>
-                  <p className="hint">タップで1枚持ち上げる（もう一度タップで戻す）。{who(from)}にも見えます</p>
-                  <button className="btn primary" disabled={aim === null} onClick={() => aim !== null && send({ type: "babaDraw", index: aim })}>
-                    {aim === null ? "カードを選んでね" : `${babaPlace(aim, targetHand.length)}を引く`}
-                  </button>
                 </>
               ) : (
-                <p className="hint">
-                  {aim === null ? `${who(to)}がカードを選んでいます` : `${who(to)}が${babaPlace(aim, targetHand.length)}を狙っている…！`}
-                </p>
-              )}
-            </>
-          )
+                <strong>何を引いたかな…</strong>
+              )
+            ) : over ? (
+              <strong>結果発表へ</strong>
+            ) : aim === null ? (
+              <span>{who(to)}がカードを選んでいます</span>
+            ) : (
+              <strong>
+                {who(to)}が{babaPlace(aim, targetHand.length)}を狙っている…！
+              </strong>
+            )}
+          </div>
         )}
-      </section>
-      {!showing && last && text && (
-        <p className="summary baba-recap">
-          さっき：{who(last.to)}が {who(last.from)}の{babaPlace(last.index, last.of)}を引いた
-          <br />
-          {text.main}（{text.sub}）
-        </p>
-      )}
-      {g.participants.includes(me) ? (
-        <section className="card">
-          {hand.length === 0 ? (
-            <>
-              <span className="sticker-title tilt">みんなの手札</span>
-              <p className="hint">あがったので全員の手札が見えます。ジョーカーの場所は言わないでね</p>
-              {b.order
-                .filter((id) => hands[id].length > 0)
-                .map((id) => (
-                  <div key={id} className="baba-open-hand">
-                    <strong>{nameOf(state, id)}</strong>
-                    <div className="hand">
-                      {hands[id].map((c, i) => (
-                        <Card key={`${c}-${i}`} c={c} small selected={scene === "open" && last?.to === id && !last.match && c === last.card} />
-                      ))}
-                    </div>
-                  </div>
-                ))}
-            </>
-          ) : (
-            <>
-              <span className="sticker-title tilt">あなたの手札（{hand.length}枚）</span>
-              <div className="hand">
-                {hand.map((c, i) => (
-                  <span key={`${c}-${i}`} className={`baba-own ${c === aimedAtMe ? "aimed" : ""} ${c === holding ? "held" : ""}`}>
-                    <Card c={c} selected={c === fresh || c === aimedAtMe} onClick={locked ? undefined : () => tapOwn(c)} />
-                  </span>
-                ))}
-              </div>
-              <p className="hint">
-                {holding !== null
-                  ? "入れ替えたいカードをタップ"
-                  : aimedAtMe !== null
-                    ? "浮いているカードが狙われています！この間は並べ替えできません"
-                    : "引く人にも同じ並びで裏向きに見えます。2枚タップで入れ替え"}
-              </p>
+
+        {!joined ? (
+          <>
+            {seat(near)}
+            <p className="baba-watching">見学中です</p>
+          </>
+        ) : watchingHands ? (
+          <section className="doubt-mine">
+            <p>
+              <strong>みんなの手札</strong>
+              <span>ジョーカーの場所は言わないでね</span>
+            </p>
+            <BabaOpenHands hands={b.order.filter((id) => hands[id].length > 0).map((id) => ({ name: nameOf(state, id), cards: hands[id], fresh: scene === "open" && last?.to === id && !last.match ? last.card : null }))} />
+          </section>
+        ) : (
+          <section className="doubt-mine">
+            <p className="baba-mine-head">
+              <strong>手札{hand.length}枚</strong>
+              <span>{holding !== null ? "入れ替えたいカードをタップ" : aimedAtMe !== null ? "狙われ中は動かせません" : "2枚タップで入れ替え"}</span>
               <button className="btn small" disabled={locked} onClick={() => send({ type: "babaShuffle" })}>
-                手札を混ぜる
+                混ぜる
               </button>
-            </>
-          )}
-        </section>
-      ) : (
-        <Watching />
-      )}
-      <div className="card-others">
-        {b.order
-          .filter((id) => hands[id].length > 0 || id === from || id === to)
-          .map((id) => (
-            <span key={id} className={`chip ${id === to ? "baba-to" : id === from ? "baba-from" : ""}`}>
-              {id === me ? "あなた" : nameOf(state, id)}{" "}
-              <small className="note">
-                {hands[id].length}枚{id === to ? "・引く" : id === from ? "・引かれる" : ""}
-              </small>
-            </span>
-          ))}
-      </div>
-      <p className="hint">
-        同じ数字の2枚は自動で捨てます。最後にジョーカーを持っていた人の負け。あがり：
-        {b.finished.filter((id) => hands[id].length === 0).map((id) => nameOf(state, id)).join("、") || "まだ"}
-      </p>
+            </p>
+            <FitGrid n={hand.length}>
+              {hand.map((c) => (
+                <span key={c} className={`baba-own ${c === aimedAtMe ? "aimed" : ""} ${c === holding ? "held" : ""}`}>
+                  <Card c={c} selected={c === fresh || c === aimedAtMe} onClick={locked ? undefined : () => tapOwn(c)} />
+                </span>
+              ))}
+            </FitGrid>
+          </section>
+        )}
+      </Felt>
     </main>
+  );
+}
+
+/** Everyone's cards, one row each, for players who have gone out. */
+function BabaOpenHands({ hands }: { hands: { name: string; cards: string[]; fresh: string | null }[] }) {
+  return (
+    <div className={`baba-open ${hands.length > 3 ? "many" : ""}`}>
+      {hands.map(({ name, cards, fresh }, i) => (
+        <div key={i}>
+          <strong>{name}</strong>
+          {cards.map((c) => (
+            <Card key={c} c={c} selected={c === fresh} />
+          ))}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -475,8 +542,8 @@ function fitCards(n: number, width: number, height: number): { cols: number; w: 
   return best;
 }
 
-/** A hand that always fits the space it is given: the more cards, the smaller they get. */
-function FitHand({ hand, sel, real, onTap }: { hand: string[]; sel: string[]; real: number | null; onTap?: (c: string) => void }) {
+/** Lays out `n` cards so that they always fit the space given: the more cards, the smaller they get. */
+function FitGrid({ n, className = "", children }: { n: number; className?: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
@@ -487,7 +554,7 @@ function FitHand({ hand, sel, real, onTap }: { hand: string[]; sel: string[]; re
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
-  const { cols, w, h } = fitCards(hand.length, size.width, size.height);
+  const { cols, w, h } = fitCards(n, size.width, size.height);
   const style = {
     gridTemplateColumns: `repeat(${cols}, ${w}px)`,
     gridAutoRows: `${h}px`,
@@ -495,15 +562,22 @@ function FitHand({ hand, sel, real, onTap }: { hand: string[]; sel: string[]; re
     "--card-font": `${Math.min(w * 0.46, h * 0.38, 20)}px`,
   } as React.CSSProperties;
   return (
-    <div className="fit-hand" ref={box}>
-      <div style={style}>
-        {hand.map((c) => (
-          <span key={c} className={real !== null && rankOf(c) === real ? "doubt-real" : ""}>
-            <Card c={c} selected={sel.includes(c)} onClick={onTap ? () => onTap(c) : undefined} />
-          </span>
-        ))}
-      </div>
+    <div className={`fit-hand ${className}`} ref={box}>
+      <div style={style}>{children}</div>
     </div>
+  );
+}
+
+/** This phone's own hand. */
+function FitHand({ hand, sel, real, onTap }: { hand: string[]; sel: string[]; real: number | null; onTap?: (c: string) => void }) {
+  return (
+    <FitGrid n={hand.length}>
+      {hand.map((c) => (
+        <span key={c} className={real !== null && rankOf(c) === real ? "doubt-real" : ""}>
+          <Card c={c} selected={sel.includes(c)} onClick={onTap ? () => onTap(c) : undefined} />
+        </span>
+      ))}
+    </FitGrid>
   );
 }
 
