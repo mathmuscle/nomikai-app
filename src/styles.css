@@ -530,14 +530,6 @@ input:focus {
   box-shadow: var(--shadow);
   overflow: hidden;
 }
-.game-card.hero {
-  background: var(--yellow);
-  box-shadow: var(--shadow-lg);
-  margin: 6px 0 4px;
-}
-.game-card.hero .game-name {
-  font-size: 24px;
-}
 .game-card.variant-0 {
   border-left-width: 12px;
   border-left-color: var(--mint);
@@ -549,16 +541,6 @@ input:focus {
 .game-card.variant-2 {
   border-left-width: 12px;
   border-left-color: var(--pink);
-}
-.game-card.disabled {
-  box-shadow: none;
-  border-style: dashed;
-  border-left-style: solid;
-  background: transparent;
-}
-.game-card.disabled .game-name,
-.game-card.disabled .game-desc {
-  color: var(--muted);
 }
 .game-head {
   width: 100%;
@@ -4671,4 +4653,141 @@ button.ng-row.pick {
 .daifugo-rules summary {
   font-weight: 800;
   cursor: pointer;
+}
+
+/* ゲーム選び: three suggestions, then one line per game. */
+.suggest,
+.game-rows {
+  display: grid;
+  gap: 8px;
+}
+.suggest {
+  background: var(--yellow);
+  border: var(--border);
+  border-radius: 4px;
+  box-shadow: var(--shadow-lg);
+  padding: 14px 12px 16px;
+  margin: 12px 0 8px;
+}
+.suggest-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.suggest-head .sticker-title {
+  margin: 0;
+}
+.game-rows {
+  margin-bottom: 14px;
+}
+.game-rows h4 {
+  margin: 4px 0 0;
+  padding-left: 8px;
+  font-size: 16px;
+  line-height: 1.3;
+  border-left: 10px solid var(--kind);
+}
+.row-card {
+  min-width: 0;
+  border-width: 2px;
+  border-left: 10px solid var(--kind);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.row-card.open {
+  border-width: 3px;
+  border-left: 10px solid var(--kind);
+  box-shadow: var(--shadow);
+}
+.kind-mind {
+  --kind: var(--pink);
+}
+.kind-luck {
+  --kind: var(--yellow);
+}
+.kind-cards {
+  --kind: var(--ink);
+}
+.kind-speed {
+  --kind: var(--coral);
+}
+.kind-real {
+  --kind: var(--team-a);
+}
+.kind-together {
+  --kind: var(--mint);
+}
+.row-card .game-head {
+  display: block;
+  padding: 8px 10px;
+}
+.row-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.row-card .game-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+}
+.row-time {
+  flex: none;
+  font-size: 13px;
+}
+.row-card .played {
+  flex: none;
+  margin: 0;
+  gap: 4px;
+  font-size: 11px;
+}
+.row-card .played strong {
+  padding: 0 5px;
+  font-size: 12px;
+}
+.row-card .game-desc {
+  font-size: 12px;
+  margin-top: 2px;
+}
+.row-card:not(.open) .game-desc {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.minutes {
+  display: grid;
+  grid-template-columns: 1.5fr repeat(7, 1fr);
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 var(--ink);
+  overflow: hidden;
+}
+.minutes button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-left: 2px solid var(--ink);
+  border-radius: 0;
+  background: #fffdf6;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.minutes button:first-child {
+  border-left: 0;
+}
+.minutes button.active {
+  background: var(--ink);
+  color: var(--yellow);
+}
+.moods.compact .pill {
+  font-size: 13px;
+  padding: 8px 11px;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import type { RoomProps } from "./RoomScreen";
-import { bestOf, DURATIONS, GAMES, KINDS, maxPlayersOf, recommend, type Duration, type GameInfo, type Kind } from "../games";
+import { bestOf, DURATIONS, fitsBest, GAMES, KINDS, kindOf, maxPlayersOf, recommend, suggest, type Duration, type GameInfo, type Kind } from "../games";
 import { maxLosers, TARGET_MAX, TARGET_MIN } from "../../shared/timing";
 import type { DaifugoRules, Mode, Team, UmigameConfig } from "../../shared/types";
 import { NAME_MAX } from "../../shared/types";
@@ -176,9 +176,12 @@ function MyPanel({ name, team, send }: { name: string; team: Team | null; send: 
 
 /** ゲーム選び: recommends games for the people who chose to play. */
 export function GamePicker({ state, me, send }: RoomProps) {
-  const [duration, setDuration] = useState<Duration>(3);
+  const [duration, setDuration] = useState<Duration | null>(null);
   const [kind, setKind] = useState<Kind | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  // A suggested game is in the list below too: this one is open in the suggestions.
+  const [openSuggested, setOpenSuggested] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
   const playing = joinedPlayers(state).length;
   // A game anyone chose in ゲーム一覧 stands above the filters on every phone, already open.
   const pick = state.pick;
@@ -187,10 +190,17 @@ export function GamePicker({ state, me, send }: RoomProps) {
   useEffect(() => {
     if (!pick) return;
     setSelected(pick.game);
+    setOpenSuggested(null);
     window.scrollTo(0, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pick?.at]);
   const games = recommend(duration, playing, kind).filter((g) => g.id !== jumped?.id);
+  // Suggestions are the same on every phone, and change after each game.
+  const joined = joinedPlayers(state);
+  const playedByGroup = (id: string) => Math.max(0, ...joined.map((p) => playedCount(state, p, id)));
+  const rounds = Math.max(0, ...joined.map((p) => state.stats[p]?.played ?? 0));
+  const sets = suggest(playing, `${state.code}:${rounds}`, playedByGroup, jumped?.id);
+  const suggested = sets.length ? sets[page % sets.length] : [];
   const [spinName, setSpinName] = useState<string | null>(null);
   const spinning = useRef(false);
 
@@ -200,6 +210,7 @@ export function GamePicker({ state, me, send }: RoomProps) {
     if (!pool.length || spinning.current) return;
     spinning.current = true;
     setSelected(null);
+    setOpenSuggested(null);
     const pick = pool[Math.floor(Math.random() * pool.length)];
     const total = 2200;
     playDrumroll(total);
@@ -220,6 +231,11 @@ export function GamePicker({ state, me, send }: RoomProps) {
     tick();
   };
 
+  const toggle = (id: string) => {
+    setOpenSuggested(null);
+    setSelected(selected === id ? null : id);
+  };
+
   return (
     <section className="picker">
       <h2 className="page-title">何して遊ぶ？</h2>
@@ -229,11 +245,9 @@ export function GamePicker({ state, me, send }: RoomProps) {
           <p className="label">一覧で選んだゲーム</p>
           {jumpFits ? (
             <GameCard
-              index={0}
               game={jumped}
-              recommended={false}
               open={selected === jumped.id}
-              onOpen={() => setSelected(selected === jumped.id ? null : jumped.id)}
+              onOpen={() => toggle(jumped.id)}
               playerCount={playing}
               played={playedCount(state, me, jumped.id)}
               state={state}
@@ -247,16 +261,54 @@ export function GamePicker({ state, me, send }: RoomProps) {
           <h3 className="picker-more">ほかのゲーム</h3>
         </>
       )}
-      <p className="label">遊べる時間</p>
-      <div className="segmented">
+      {suggested.length > 0 && (
+        <div className="suggest">
+          <div className="suggest-head">
+            <h3 className="sticker-title">今のおすすめ</h3>
+            {sets.length > 1 && (
+              <button
+                className="btn small"
+                onClick={() => {
+                  setPage((page + 1) % sets.length);
+                  setOpenSuggested(null);
+                }}
+              >
+                ほかを見る
+              </button>
+            )}
+          </div>
+          {suggested.map((g) => (
+            <GameCard
+              key={g.id}
+              game={g}
+              open={openSuggested === g.id}
+              onOpen={() => {
+                setSelected(null);
+                setOpenSuggested(openSuggested === g.id ? null : g.id);
+              }}
+              playerCount={playing}
+              played={playedCount(state, me, g.id)}
+              state={state}
+              send={send}
+            />
+          ))}
+        </div>
+      )}
+
+      <h3 className="picker-more">自分で選ぶ</h3>
+      <p className="label">遊べる時間（分）</p>
+      <div className="minutes">
+        <button className={duration === null ? "active" : ""} aria-pressed={duration === null} onClick={() => setDuration(null)}>
+          全部
+        </button>
         {DURATIONS.map((d) => (
-          <button key={d} className={d === duration ? "active" : ""} onClick={() => setDuration(d)}>
-            {d}分
+          <button key={d} className={d === duration ? "active" : ""} aria-pressed={d === duration} aria-label={`${d}分`} onClick={() => setDuration(d)}>
+            {d}
           </button>
         ))}
       </div>
       <p className="label">タイプ</p>
-      <div className="moods">
+      <div className="moods compact">
         <button className={`pill ${kind === null ? "active" : ""}`} onClick={() => setKind(null)}>
           すべて
         </button>
@@ -266,12 +318,11 @@ export function GamePicker({ state, me, send }: RoomProps) {
           </button>
         ))}
       </div>
-      <p className="hint">{playing}人で遊べるゲームだけを、おすすめ人数に合うものから並べています。</p>
 
-      {games.some((g) => g.available) && (
+      {games.length > 0 && (
         <div className="omakase">
-          <button className="btn primary big" onClick={omakase}>
-            おまかせ（ルーレットで選ぶ）
+          <button className="btn primary" onClick={omakase}>
+            この{games.length}個からおまかせ
           </button>
           {spinName && (
             <div className="card omakase-card tilt">
@@ -283,29 +334,39 @@ export function GamePicker({ state, me, send }: RoomProps) {
       )}
 
       {games.length === 0 && <p className="hint">この時間・人数・タイプで遊べるゲームはありません。</p>}
-      {games.map((g, i) => (
-        <GameCard
-          key={g.id}
-          index={i}
-          game={g}
-          recommended={i === 0 && g.available}
-          open={selected === g.id}
-          onOpen={() => setSelected(selected === g.id ? null : g.id)}
-          playerCount={playing}
-          played={playedCount(state, me, g.id)}
-          state={state}
-          send={send}
-        />
-      ))}
+      {KINDS.map((k) => ({ ...k, list: games.filter((g) => kindOf(g.id) === k.id) })).map(
+        ({ id, label, list }) =>
+          list.length > 0 && (
+            <div key={id} className="game-rows">
+              <h4 className={`kind-${id}`}>
+                {label}（{list.length}）
+              </h4>
+              {list.map((g) => (
+                <GameCard
+                  key={g.id}
+                  anchor
+                  game={g}
+                  open={selected === g.id}
+                  onOpen={() => toggle(g.id)}
+                  playerCount={playing}
+                  played={playedCount(state, me, g.id)}
+                  state={state}
+                  send={send}
+                />
+              ))}
+            </div>
+          ),
+      )}
       <InviteToggle code={state.code} />
     </section>
   );
 }
 
+/** One line per game, so many fit on a screen. The full description and the settings show when it is opened. */
 function GameCard(props: {
-  index: number;
+  /** Can be scrolled to by おまかせ. Only the copy in the list has it. */
+  anchor?: boolean;
   game: GameInfo;
-  recommended: boolean;
   open: boolean;
   onOpen: () => void;
   playerCount: number;
@@ -313,34 +374,25 @@ function GameCard(props: {
   state: RoomProps["state"];
   send: RoomProps["send"];
 }) {
-  const { game, recommended, open, onOpen } = props;
+  const { game, open, onOpen } = props;
+  const [from, to] = bestOf(game.id);
   return (
-    <div
-      id={`game-${game.id}`}
-      className={`game-card ${recommended ? "hero" : `variant-${props.index % 3}`} ${game.available ? "" : "disabled"} ${open ? "open" : ""}`}
-    >
-      <button className="game-head" onClick={game.available ? onOpen : undefined} disabled={!game.available}>
-        <div>
-          <div className="game-name">
-            {recommended && <span className="badge tilt">オススメ</span>}
-            {game.name}
+    <div id={props.anchor ? `game-${game.id}` : undefined} className={`game-card row-card kind-${kindOf(game.id)} ${open ? "open" : ""}`}>
+      <button className="game-head" aria-expanded={open} onClick={onOpen}>
+        <div className="row-top">
+          <span className="game-name">{game.name}</span>
+          <span className="row-time">{game.minMinutes === game.maxMinutes ? `${game.minMinutes}分` : `${game.minMinutes}〜${game.maxMinutes}分`}</span>
+          <PlayedCount count={props.played} />
+        </div>
+        <div className="game-desc">{game.description}</div>
+        {open && (
+          <div className="row-tags">
+            <span className={`tag ${fitsBest(game.id, props.playerCount) ? "best" : ""}`}>
+              おすすめ{from}〜{to}人
+            </span>
+            {game.team && <span className="tag">チーム戦OK</span>}
           </div>
-          <div className="game-desc">{game.description}</div>
-          {game.available && <PlayedCount count={props.played} />}
-        </div>
-        <div className="game-meta">
-          {game.available ? (
-            <>
-              {game.minMinutes === game.maxMinutes ? `${game.minMinutes}分` : `${game.minMinutes}〜${game.maxMinutes}分`}
-              <span className={`tag ${props.playerCount >= bestOf(game.id)[0] && props.playerCount <= bestOf(game.id)[1] ? "best" : ""}`}>
-                おすすめ{bestOf(game.id)[0]}〜{bestOf(game.id)[1]}人
-              </span>
-              {game.team && <span className="tag">チーム戦OK</span>}
-            </>
-          ) : (
-            <span className="tag">準備中</span>
-          )}
-        </div>
+        )}
       </button>
       {open && game.id === "timing" && <TimingSetup playerCount={props.playerCount} state={props.state} send={props.send} />}
       {open && game.id === "shiritori" && <ShiritoriSetup state={props.state} send={props.send} />}
