@@ -1,7 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { applyMessage, newRoom, publicView, RoomError } from "../shared/room";
 import { relayTilt } from "../shared/party5";
-import type { ClientMessage, RoomState, ServerMessage } from "../shared/types";
+import { stalledBy } from "../shared/offline";
+import type { SentMessage, RoomState, ServerMessage } from "../shared/types";
 
 interface Env {
   ROOM: DurableObjectNamespace<Room>;
@@ -118,7 +119,7 @@ export class Room extends DurableObject<Env> {
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     if (!this.state) return;
     const { playerId } = ws.deserializeAttachment() as Attachment;
-    let msg: ClientMessage;
+    let msg: SentMessage;
     try {
       msg = JSON.parse(typeof raw === "string" ? raw : new TextDecoder().decode(raw));
     } catch {
@@ -187,7 +188,8 @@ export class Room extends DurableObject<Env> {
   private view(viewerId: string, closing?: WebSocket): RoomState {
     const s = publicView(this.state!, viewerId);
     const online = this.onlineIds(closing);
-    return { ...s, players: s.players.map((p) => ({ ...p, connected: online.has(p.id) })) };
+    const players = s.players.map((p) => ({ ...p, connected: online.has(p.id) }));
+    return { ...s, players, stalled: stalledBy({ ...this.state!, players }) };
   }
 
   private broadcast(closing?: WebSocket) {

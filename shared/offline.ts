@@ -1,0 +1,49 @@
+// When a phone drops out mid-game, the people left can move on without it.
+
+import { babaActive, doubtTurn } from "./cards";
+import { childrenOf, parentOf, settled } from "./chinchiro";
+import { sugoTurn } from "./party7";
+import { SLOT_SPINS } from "./party6";
+import type { RoomState } from "./types";
+
+/** Who the game is waiting for, in groups that wait separately (the two teams of ぴったり合計). */
+function waitingOn(s: RoomState): string[][] {
+  const g = s.phase === "playing" ? s.game : null;
+  if (!g) return [];
+  const missing = (done: (id: string) => boolean) => [g.participants.filter((id) => !done(id))];
+  if (g.baba) return babaActive(g.baba).length > 1 ? [[g.baba.turn]] : [];
+  if (g.nana) return [[g.nana.turn]];
+  if (g.doubt) return g.doubt.play || g.doubt.over ? [] : [[doubtTurn(g.doubt)]];
+  if (g.daifugo) return [[g.daifugo.turn]];
+  if (g.sugo) return g.sugo.stage === "roll" ? [[sugoTurn(g.sugo)]] : [];
+  if (g.king) return g.king.command ? [] : [[g.king.king]];
+  if (g.unubore) return g.unubore.stage === "topic" ? [[g.unubore.chooser]] : [];
+  if (g.kuji) return missing((id) => g.kuji!.picks[id] !== undefined);
+  if (g.slot) return missing((id) => (g.slot!.spins[id]?.length ?? 0) >= SLOT_SPINS);
+  if (g.poker) return missing((id) => g.poker!.ready.includes(id));
+  if (g.stealth) return missing((id) => g.stealth!.picks[id] !== undefined);
+  if (g.pittari) return g.pittari.groups.filter((gr) => !gr.done && !gr.revealed).map((gr) => gr.members.filter((id) => gr.picks[id] === undefined));
+  if (g.chinchiro) {
+    const c = g.chinchiro;
+    if (c.stage === "settle") return [];
+    if (c.stage === "parent") return [[parentOf(c)]];
+    return [childrenOf(c, g.participants).filter((id) => (c.stage === "bet" ? c.bets[id] === undefined : !settled(c.rolls[id] ?? [])))];
+  }
+  return [];
+}
+
+/**
+ * The people holding up the game because their phone is offline.
+ * Empty while the game is also waiting for someone who is still here.
+ * Needs the whole state (not one phone's view), with `connected` up to date.
+ */
+export function stalledBy(s: RoomState): string[] {
+  const online = (id: string) => s.players.find((p) => p.id === id)?.connected ?? false;
+  const stalled = waitingOn(s)
+    .filter((ids) => !ids.some(online))
+    .flat();
+  const g = s.game;
+  // These games go on without the missing people, which takes at least two others.
+  if ((g?.slot || g?.poker || g?.stealth) && g.participants.length - stalled.length < 2) return [];
+  return stalled;
+}

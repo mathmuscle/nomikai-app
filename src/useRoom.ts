@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ClientMessage, RoomState, ServerMessage } from "../shared/types";
+import { isGuarded, STEP_SETTLE_MS, stepOf } from "../shared/step";
+import type { ClientMessage, RoomState, SentMessage, ServerMessage } from "../shared/types";
 import { apiUrl, wsUrl } from "./api";
 import { tiltLive } from "./tiltLive";
 
@@ -55,6 +56,8 @@ export function useRoom(code: string, name: string) {
   const [status, setStatus] = useState<ConnStatus>("checking");
   const [error, setError] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
+  // The step on screen and when it came up, for the buttons that anyone can press.
+  const step = useRef({ at: "", since: 0 });
   const nameRef = useRef(name);
   nameRef.current = name;
   const playerId = getPlayerId();
@@ -63,10 +66,16 @@ export function useRoom(code: string, name: string) {
     let stopped = false;
     let retry = 0;
     let timer: number | undefined;
+    // Only the newest attempt counts. Waking the phone can start a second one while the first is still
+    // checking the room; without this the two would push each other out as "別のタブ".
+    let attempt = 0;
 
     const connect = async () => {
+      const mine = ++attempt;
+      const stale = () => stopped || mine !== attempt;
       try {
         const res = await fetch(apiUrl(`/api/rooms/${code}`));
+        if (stale()) return;
         if (res.status === 404) {
           setStatus("missing");
           return;
@@ -74,7 +83,7 @@ export function useRoom(code: string, name: string) {
       } catch {
         // Offline: fall through and let the socket retry.
       }
-      if (stopped) return;
+      if (stale()) return;
       const ws = new WebSocket(wsUrl(`/api/rooms/${code}/ws?playerId=${playerId}`));
       wsRef.current = ws;
       ws.onopen = () => {
@@ -83,14 +92,19 @@ export function useRoom(code: string, name: string) {
         if (nameRef.current) ws.send(JSON.stringify({ type: "join", playerId, name: nameRef.current } satisfies ClientMessage));
       };
       ws.onmessage = (ev) => {
+        if (stale()) return;
         const msg = JSON.parse(ev.data) as ServerMessage;
-        if (msg.type === "state") setState(msg.state);
+        if (msg.type === "state") {
+          const at = stepOf(msg.state);
+          if (at !== step.current.at) step.current = { at, since: Date.now() };
+          setState(msg.state);
+        }
         else if (msg.type === "tiltPos") tiltLive.set(msg.id, { x: msg.x, y: msg.y, wind: msg.wind });
         else if (msg.type === "error") setError(msg.message);
       };
       ws.onclose = (ev) => {
         if (wsRef.current === ws) wsRef.current = null;
-        if (stopped) return;
+        if (stale()) return;
         if (ev.code === 4000) return setStatus("replaced");
         if (ev.code === 4001) return setStatus("expired");
         setStatus("reconnecting");
@@ -134,8 +148,13 @@ export function useRoom(code: string, name: string) {
     return () => window.clearTimeout(t);
   }, [error]);
 
-  const send = useCallback((msg: ClientMessage) => {
+  const send = useCallback((m: ClientMessage) => {
     const ws = wsRef.current;
+    let msg: SentMessage = m;
+    if (isGuarded(m)) {
+      if (Date.now() - step.current.since < STEP_SETTLE_MS) return; // meant for the screen before
+      msg = { ...m, at: step.current.at };
+    }
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
     else if (msg.type !== "tiltPos") setError("接続が切れています。再接続中です");
   }, []);
