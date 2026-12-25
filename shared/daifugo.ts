@@ -108,7 +108,7 @@ function laidOut(cards: string[], meld: Meld): string[] {
  * which カード交換 and 都落ち need.
  */
 export function startDaifugo(players: string[], rand: Rand, rules: DaifugoRules, now: number, before: string[] | null = null): DaifugoState {
-  const order = shuffle(players, rand);
+  const order = [...players];
   const hands = deal(shuffle(fullDeck(rules.joker), rand), order);
   const swaps: NonNullable<DaifugoState["swaps"]> = [];
   if (rules.swap && before) {

@@ -37,7 +37,7 @@ function newDeck(rand: Rand): number[] {
 
 /** Players take turns. Each guesses whether the next number is higher or lower than the previous one. */
 export function startHilo(players: string[], now: number, rand: Rand): HiloState {
-  const order = shuffle(players, rand);
+  const order = [...players];
   const deck = newDeck(rand);
   // Start from a middle-ish card so the first guess isn't obvious.
   let first = deck.findIndex((n) => n >= 4 && n <= 10);
@@ -461,7 +461,7 @@ export const WARAI_LINES = [
 
 export function startWarai(players: string[], rand: Rand): WaraiState {
   const lines = shuffle(WARAI_LINES, rand);
-  return { order: shuffle(players, rand), index: 0, lines, laughs: Object.fromEntries(players.map((id) => [id, 0])) };
+  return { order: [...players], index: 0, lines, laughs: Object.fromEntries(players.map((id) => [id, 0])) };
 }
 
 export function waraiReader(w: WaraiState): string | null {

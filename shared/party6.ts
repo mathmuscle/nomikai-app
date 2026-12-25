@@ -26,7 +26,7 @@ export const STACK_PERFECT = 2;
 
 /** With `teamOf` (チーム戦), both teams build one tower, dropping alternately. */
 export function startStack(players: string[], now: number, rand: Rand, teamOf?: (id: string) => Team | null): StackState {
-  const order = shuffle(players, rand);
+  const order = [...players];
   const s: StackState = {
     order,
     teams: teamOf ? shuffle<Team>(["A", "B"], rand).map((team) => ({ team, members: order.filter((id) => teamOf(id) === team) })) : null,
@@ -286,7 +286,7 @@ export function startMemory(players: string[], now: number, rand: Rand): MemoryS
     deck: shuffle(fullDeck(), rand),
     owner: {},
     flipped: [],
-    order: shuffle(players, rand),
+    order: [...players],
     turn: 0,
     stage: "pick",
     hideAt: 0,

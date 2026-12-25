@@ -7,6 +7,7 @@ import { NAME_MAX } from "../../shared/types";
 import Lobby, { GamePicker } from "./Lobby";
 import Entry from "./Entry";
 import Ready from "./Ready";
+import Seating, { SeatLink } from "./Seating";
 import TimingPlay from "./TimingPlay";
 import ShiritoriPlay from "./ShiritoriPlay";
 import Result from "./Result";
@@ -64,6 +65,7 @@ export default function RoomScreen({ code }: { code: string }) {
                 onPlay: (id) => {
                   send({ type: "openSelect", game: id });
                 },
+                onSeats: () => send({ type: "openSeating" }),
               }
             : null
         }
@@ -132,12 +134,16 @@ function RoomBody({ code, name, joined, inRoom, room, onName }: {
       case "select":
         body = (
           <main className="page">
+            <SeatLink {...props} />
             <GamePicker {...props} />
             <button className="btn ghost" onClick={() => send({ type: "openEntry", sameGame: false })}>
               参加確認に戻る
             </button>
           </main>
         );
+        break;
+      case "seating":
+        body = <Seating {...props} />;
         break;
       case "ready":
         body = <Ready {...props} />;

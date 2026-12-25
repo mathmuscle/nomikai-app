@@ -203,6 +203,9 @@ export default function Result(props: RoomProps) {
         <button className="btn ghost" onClick={() => send({ type: "openEntry", sameGame: true })}>
           参加する人を変えて同じゲーム
         </button>
+        <button className="btn" onClick={() => send({ type: "openSeating" })}>
+          席替えチェンジ！
+        </button>
         <p className="hint">同じメンバーならすぐ次の回が始まります。人が増えたり減ったりしたときは参加確認に進みます。</p>
       </section>
       <InviteToggle code={state.code} />

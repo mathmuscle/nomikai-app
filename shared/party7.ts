@@ -509,7 +509,7 @@ export function squareMove(text: string): number {
 }
 
 export function startSugo(players: string[], rand: Rand): SugoState {
-  return { squares: makeSugoBoard(rand), order: shuffle(players, rand), turn: 0, pos: Object.fromEntries(players.map((id) => [id, 0])), skip: {}, goals: [], last: null, stage: "roll" };
+  return { squares: makeSugoBoard(rand), order: [...players], turn: 0, pos: Object.fromEntries(players.map((id) => [id, 0])), skip: {}, goals: [], last: null, stage: "roll" };
 }
 
 export function sugoTurn(s: SugoState): string {

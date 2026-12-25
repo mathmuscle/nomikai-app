@@ -3,6 +3,7 @@ import type { RoomProps } from "./RoomScreen";
 import { PlayerChip } from "./common";
 import { gameSummary, gameTitle } from "./Entry";
 import { rulesFor } from "../rules";
+import { SeatOrder } from "./Seating";
 
 /** 準備OK: shows the rules, and the game starts once every participant has tapped OK. */
 export default function Ready({ state, me, send }: RoomProps) {
@@ -34,6 +35,8 @@ export default function Ready({ state, me, send }: RoomProps) {
           ))}
         </ul>
       </section>
+
+      <SeatOrder state={state} players={ready.participants} />
 
       <section className="card">
         <h3 className="sticker-title">

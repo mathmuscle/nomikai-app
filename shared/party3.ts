@@ -202,7 +202,7 @@ export function startLiar(players: string[], rand: Rand): LiarState {
     config: { statements: 3 },
     stage: "write",
     entries: Object.fromEntries(players.map((id) => [id, null])),
-    order: shuffle(players, rand),
+    order: [...players],
     index: 0,
     votes: {},
     scores: zeroScores(players),
@@ -236,7 +236,7 @@ export function startTel(config: TelConfig, players: string[], now: number, rand
   return {
     config: { seconds: choose(config.seconds, TEL_SECOND_CHOICES, 60) },
     topic: TEL_TOPICS[Math.floor(rand() * TEL_TOPICS.length)],
-    order: shuffle(players, rand),
+    order: [...players],
     steps: [],
     turnStartedAt: now,
   };

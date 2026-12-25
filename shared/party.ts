@@ -23,7 +23,7 @@ export const BOMB_TILE_CHOICES = [12, 16, 20];
 
 export function startBomb(config: BombConfig, players: string[], rand: Rand): BombState {
   const tiles = choose(config.tiles, BOMB_TILE_CHOICES, 16);
-  return { config: { tiles }, order: shuffle(players, rand), bomb: Math.floor(rand() * tiles), opened: [] };
+  return { config: { tiles }, order: [...players], bomb: Math.floor(rand() * tiles), opened: [] };
 }
 
 export function bombTurn(b: BombState): string {

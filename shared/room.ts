@@ -282,7 +282,8 @@ import {
   umigameTurn,
 } from "./umigame";
 import { HOI_DIRS, HOI_MIN, HOI_ROUND_CHOICES, hoiPickers, nextHoi, revealHoi, startHoi } from "./hoi";
-import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, Team } from "./types";
+import { addChair, applyPreset, moveSeat, newSeats, removeChair, seatPerson, shuffleSeats, SEAT_SHUFFLE_MS, turnOrder, unseatPerson } from "./seats";
+import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, Seats, Team } from "./types";
 import { MAX_PLAYERS, NAME_MAX } from "./types";
 
 export const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
@@ -352,6 +353,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       s.players.push({ id: playerId, name: uniqueName(s, playerId, name), team: null, connected: true, joinedAt: ctx.now });
       s.entries[playerId] ??= "join";
       s.stats[playerId] ??= { played: 0, wins: 0, losses: 0 };
+      if (s.seats) seatPerson(s.seats, playerId);
       return s;
     }
 
@@ -424,12 +426,67 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       findPlayer(s, playerId);
       if (s.phase === "playing") throw new RoomError("ゲーム中です");
       if (msg.game !== undefined && !Object.hasOwn(MIN_PLAYERS_BY_GAME, msg.game)) throw new RoomError("不明なゲームです");
-      if (s.phase === "lobby" || s.phase === "result") benchOffline(s);
+      if (s.phase === "lobby" || s.phase === "result" || s.phase === "seating") benchOffline(s);
       if (joinedPlayers(s).length < 2) throw new RoomError("参加者が2人以上必要です");
       s.pendingGame = null;
       s.ready = null;
       s.phase = "select";
       s.pick = msg.game ? { game: msg.game, at: ctx.now } : null;
+      return s;
+    }
+
+    case "openSeating": {
+      findPlayer(s, playerId);
+      if (s.phase === "playing") throw new RoomError("ゲーム中です");
+      if (s.phase === "seating") return s;
+      s.pendingGame = null;
+      s.ready = null;
+      s.pick = null;
+      s.seats ??= newSeats(s.players);
+      s.phase = "seating";
+      return s;
+    }
+
+    case "seatPreset": {
+      const seats = seating(s, playerId);
+      if (!["face", "square", "line", "round"].includes(msg.preset)) throw new RoomError("不明な並べ方です");
+      applyPreset(seats, msg.preset);
+      return s;
+    }
+
+    case "seatChair": {
+      const seats = seating(s, playerId);
+      if (![0, 1, 2, 3].includes(msg.side)) throw new RoomError("不明な席です");
+      if (msg.add && !addChair(seats, msg.side)) throw new RoomError("これ以上いすを増やせません");
+      if (!msg.add && !removeChair(seats, msg.side)) throw new RoomError("空いている席がないので減らせません");
+      return s;
+    }
+
+    case "seatMove": {
+      moveSeat(seating(s, playerId), msg.playerId, msg.to);
+      return s;
+    }
+
+    case "seatAway": {
+      const seats = seating(s, playerId);
+      findPlayer(s, msg.playerId);
+      if (msg.away) unseatPerson(seats, msg.playerId);
+      else seatPerson(seats, msg.playerId);
+      return s;
+    }
+
+    case "seatShuffle": {
+      const seats = seating(s, playerId);
+      if (seats.last && ctx.now < seats.last.at + SEAT_SHUFFLE_MS) return s; // two people tapped at once
+      if (seats.at.filter((id) => id !== null).length < 2) throw new RoomError("席替えは2人以上でできます");
+      shuffleSeats(seats, ctx.now, ctx.rand);
+      return s;
+    }
+
+    case "seatClear": {
+      seating(s, playerId);
+      s.seats = null;
+      s.phase = "lobby";
       return s;
     }
 
@@ -1895,6 +1952,13 @@ function doubtJudge(d: NonNullable<Game["doubt"]>, players: string[]) {
   };
 }
 
+/** The chart, while the 席替え screen is open. */
+function seating(s: RoomState, playerId: string): Seats {
+  findPlayer(s, playerId);
+  if (s.phase !== "seating" || !s.seats) throw new RoomError("席替えの画面ではありません");
+  return s.seats;
+}
+
 function playing(s: RoomState, type: Game["type"]): Game {
   const g = s.game;
   if (s.phase !== "playing" || !g || g.type !== type) throw new RoomError("ゲーム中ではありません");
@@ -2242,55 +2306,57 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   checkPlayers(s, g, joined);
   g.config.loserCount = Math.min(g.config.loserCount, maxLosers(joined.length));
   g.participants = joined;
+  // Games where people take turns get them in this order; g.participants stays in joining order.
+  const order = turnOrder(s.seats, joined, ctx.rand);
   g.targetSec = g.type === "timing" ? resolveTarget(g.config, ctx.rand) : null;
   if (g.shiritori) {
-    g.shiritori.chains = makeChains(g.shiritori.config, joined, s.players, ctx.now, ctx.rand);
+    g.shiritori.chains = makeChains(g.shiritori.config, order, s.players, ctx.now, ctx.rand);
     g.shiritori.endsAt = ctx.now + g.shiritori.config.minutes * 60_000;
   }
-  if (g.bomb) g.bomb = startBomb(g.bomb.config, joined, ctx.rand);
+  if (g.bomb) g.bomb = startBomb(g.bomb.config, order, ctx.rand);
   if (g.wordwolf) g.wordwolf = startWolf(g.wordwolf.config, joined, ctx.now, ctx.rand);
   if (g.ngword) g.ngword = startNg(g.ngword.config, joined, ctx.now, ctx.rand);
   if (g.survey) g.survey = startSurvey(g.survey.config, ctx.rand);
   if (g.number) g.number = startNumber(g.number.config, joined, ctx.now, ctx.rand);
-  if (g.kokon) g.kokon = startKokon(g.kokon.config, joined, ctx.now, ctx.rand);
-  if (g.gesture) g.gesture = startGesture(g.gesture.config, joined, s.players, ctx.rand);
+  if (g.kokon) g.kokon = startKokon(g.kokon.config, order, ctx.now, ctx.rand);
+  if (g.gesture) g.gesture = startGesture(g.gesture.config, order, s.players, ctx.rand);
   if (g.quiz) g.quiz = startQuiz(g.quiz.config, joined, ctx.now, ctx.rand);
   if (g.match) g.match = startMatch(g.match.config, joined, ctx.rand);
   if (g.mash) g.mash = startMash(g.mash.config, ctx.now);
-  if (g.liar) g.liar = startLiar(joined, ctx.rand);
-  if (g.tel) g.tel = startTel(g.tel.config, joined, ctx.now, ctx.rand);
+  if (g.liar) g.liar = startLiar(order, ctx.rand);
+  if (g.tel) g.tel = startTel(g.tel.config, order, ctx.now, ctx.rand);
   if (g.yamanote) g.yamanote = { config: {}, topic: pickTopic(ctx.rand), count: 1 };
-  if (g.hilo) g.hilo = startHilo(joined, ctx.now, ctx.rand);
+  if (g.hilo) g.hilo = startHilo(order, ctx.now, ctx.rand);
   if (g.kuji) g.kuji = startKuji(g.kuji.config, joined, ctx.rand);
   if (g.janken) g.janken = startJanken(g.janken.config, joined, ctx.now);
   if (g.poker) g.poker = startPoker(joined, ctx.rand);
   if (g.chicken) g.chicken = startChicken(ctx.now, ctx.rand);
-  if (g.warai) g.warai = startWarai(joined, ctx.rand);
-  if (g.chinchiro) g.chinchiro = startChinchiro(joined, ctx.rand);
+  if (g.warai) g.warai = startWarai(order, ctx.rand);
+  if (g.chinchiro) g.chinchiro = startChinchiro(order);
   if (g.king) dealKing(g.king, joined, ctx.rand);
-  if (g.relay) g.relay = startRelay(joined, ctx.now, ctx.rand);
+  if (g.relay) g.relay = startRelay(order, ctx.now, ctx.rand);
   if (g.bingo) g.bingo = startBingo(joined, ctx.now, ctx.rand);
   if (g.maru) g.maru = startMaru(ctx.now, ctx.rand);
   if (g.metsu) g.metsu = startMetsu(joined, ctx.now, ctx.rand);
-  if (g.sugo) g.sugo = startSugo(joined, ctx.rand);
+  if (g.sugo) g.sugo = startSugo(order, ctx.rand);
   if (g.defuse) g.defuse = startDefuse(joined, ctx.now, ctx.rand, g.config.mode === "team" ? (id) => findPlayer(s, id).team : undefined);
   if (g.hoi) g.hoi = startHoi(g.hoi.config.rounds, joined, ctx.now, ctx.rand);
-  if (g.baba) g.baba = startBaba(joined, ctx.rand);
-  if (g.nana) g.nana = startNana(joined, ctx.rand);
-  if (g.doubt) g.doubt = startDoubt(joined, ctx.rand);
+  if (g.baba) g.baba = startBaba(order, ctx.rand);
+  if (g.nana) g.nana = startNana(order, ctx.rand);
+  if (g.doubt) g.doubt = startDoubt(order, ctx.rand);
   if (g.daifugo) {
     // s.game is still the game before this one: its places carry over when the same people play 大富豪 again.
     const before = s.game?.daifugo && s.game.result ? daifugoRanking(s.game.daifugo) : [];
     const same = before.length === joined.length && joined.every((id) => before.includes(id));
-    g.daifugo = startDaifugo(joined, ctx.rand, daifugoRules(g.daifugo.rules), ctx.now, same ? before : null);
+    g.daifugo = startDaifugo(order, ctx.rand, daifugoRules(g.daifugo.rules), ctx.now, same ? before : null);
   }
-  if (g.umigame) g.umigame = startUmigame(g.umigame.config, joined, ctx.rand);
-  if (g.stack) g.stack = startStack(joined, ctx.now, ctx.rand, g.config.mode === "team" ? (id) => findPlayer(s, id).team : undefined);
-  if (g.stackRace) g.stackRace = startStackRace(joined, ctx.now, ctx.rand, (id) => findPlayer(s, id).team);
+  if (g.umigame) g.umigame = startUmigame(g.umigame.config, order, ctx.rand);
+  if (g.stack) g.stack = startStack(order, ctx.now, ctx.rand, g.config.mode === "team" ? (id) => findPlayer(s, id).team : undefined);
+  if (g.stackRace) g.stackRace = startStackRace(order, ctx.now, ctx.rand, (id) => findPlayer(s, id).team);
   if (g.slot) g.slot = { spins: {} };
   if (g.daruma) g.daruma = startDaruma(joined, ctx.now, ctx.rand);
   if (g.ato) g.ato = startAto(g.ato.config.questions, joined, ctx.now, ctx.rand);
-  if (g.memory) g.memory = startMemory(joined, ctx.now, ctx.rand);
+  if (g.memory) g.memory = startMemory(order, ctx.now, ctx.rand);
   if (g.stroop) g.stroop = startStroop(g.stroop.config.questions, joined, ctx.now, ctx.rand);
   if (g.numtouch) g.numtouch = startNumTouch(ctx.now, ctx.rand);
   if (g.banana) g.banana = { word: pickBananaWord("", ctx.rand), round: 1, losers: [] };
