@@ -26,7 +26,8 @@ import {
   SUM_TRIES,
   sumWithin,
   TILT_HEAD_START_MS,
-  traitorOutcome, traitorSkipsVote,
+  traitorOutcome,
+  traitorSkipsVote,
 } from "../../shared/traitor";
 import type { MissionKind, MissionResult, TraitorAct, TraitorMission, TraitorState } from "../../shared/types";
 import { playConfirm, playCymbal, playOut, playSuccess, playTap } from "../sound";
@@ -963,15 +964,15 @@ export function TraitorResult({ state, me }: RoomProps) {
       <PastMissions state={state} me={me} t={t} />
       {!allFailed && (
         <details className="card traitor-past">
-        <summary>誰が誰に投票した？</summary>
-        <ul className="traitor-rows">
-          {t.order.map((id) => (
-            <li key={id} className={id === me ? "me" : ""}>
-              <span>{nameOf(state, id)}</span>
-              <strong>{t.votes[id] ? `→ ${nameOf(state, t.votes[id])}` : "投票なし"}</strong>
-            </li>
-          ))}
-        </ul>
+          <summary>誰が誰に投票した？</summary>
+          <ul className="traitor-rows">
+            {t.order.map((id) => (
+              <li key={id} className={id === me ? "me" : ""}>
+                <span>{nameOf(state, id)}</span>
+                <strong>{t.votes[id] ? `→ ${nameOf(state, t.votes[id])}` : "投票なし"}</strong>
+              </li>
+            ))}
+          </ul>
         </details>
       )}
     </>
