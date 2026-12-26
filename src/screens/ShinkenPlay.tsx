@@ -15,7 +15,7 @@ import {
 } from "../../shared/shinken";
 import { TAKU_THEMES } from "../../shared/shinkenData";
 import type { Hand, HoiDir } from "../../shared/types";
-import { playClap, playCymbal, playOut, playStomp, playSuccess, playTap } from "../sound";
+import { isMuted, onMutedChange, playClap, playCymbal, playOut, playStomp, playSuccess, playTap, setMuted } from "../sound";
 
 interface SkProps<T> extends RoomProps {
   g: T;
@@ -111,7 +111,10 @@ const names = (state: RoomProps["state"], ids: string[]) => ids.map((id) => `${n
 function Moji2({ state, me, send, g, act, inGame }: SkProps<Moji2State>) {
   const [now, setNow] = useState(Date.now());
   // One phone keeps the beat, so that they don't all play slightly apart.
-  const [sound, setSound] = useState(state.game!.participants[0] === me);
+  const keeper = state.game!.participants[0];
+  const [sound, setSound] = useState(keeper === me);
+  const [muted, setMutedState] = useState(isMuted);
+  useEffect(() => onMutedChange(setMutedState), []);
   const beatRef = useRef(-1);
   const beatMs = (g.config.n * 1000) / 8;
   useEffect(() => {
@@ -180,6 +183,16 @@ function Moji2({ state, me, send, g, act, inGame }: SkProps<Moji2State>) {
               </span>
             ))}
           </div>
+          {sound && muted ? (
+            <button className="btn small" data-sound="none" onClick={() => setMuted(false)}>
+              音がOFFです。ONにしてリズムを鳴らす
+            </button>
+          ) : (
+            <button className={`btn small ${sound ? "selected" : ""}`} data-sound="none" onClick={() => setSound(!sound)}>
+              {sound ? "このスマホでリズムを鳴らしています" : "このスマホでもリズムを鳴らす"}
+            </button>
+          )}
+          {!sound && keeper !== me && <p className="hint">リズムは {nameOf(state, keeper)} さんのスマホから鳴ります</p>}
           {turn >= 0 && <p className="hint">次は {nameOf(state, next!)} さん</p>}
           {!inGame ? (
             <Watching />
@@ -198,9 +211,6 @@ function Moji2({ state, me, send, g, act, inGame }: SkProps<Moji2State>) {
         </>
       )}
       <Survivors state={state} me={me} g={g} current={who} />
-      <button className={`btn small ${sound ? "selected" : ""}`} data-sound="none" onClick={() => setSound(!sound)}>
-        {sound ? "このスマホでリズムを鳴らしています" : "このスマホでもリズムを鳴らす"}
-      </button>
       <p className="hint">2文字の言葉（「ちば」など）は使えません。言ったらアウト。順番はリズムに合わせて自動で進みます。</p>
       <CloseButton state={state} me={me} send={send} />
     </main>

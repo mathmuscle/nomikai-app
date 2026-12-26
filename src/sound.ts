@@ -159,15 +159,21 @@ export function playConfirm() {
   vibrate(20);
 }
 
-/** ドン: a stamp of the foot, for the beat in 頭2文字リレー. */
+/**
+ * ドン: a stamp of the foot, for the beat in 頭2文字リレー and a riichi in ミニ麻雀.
+ * Phone speakers hardly play anything below about 500 Hz, so the low thump alone is silent there.
+ * The higher knock and the noise are what people hear on a phone.
+ */
 export function playStomp() {
-  note(130, 0, 0.16, "sine", 1, 55);
-  hiss(0, 0.05, 0.25, 300, "lowpass");
+  note(130, 0, 0.16, "sine", 0.6, 55);
+  note(900, 0, 0.12, "triangle", 1, 260);
+  hiss(0, 0.06, 1.2, 900);
 }
 
 /** パッ: a clap. */
 export function playClap() {
-  hiss(0, 0.09, 0.8, 1700);
+  hiss(0, 0.03, 1.8, 1900);
+  hiss(0.025, 0.14, 3, 1900);
 }
 
 /** シュッ・パタッ: a playing card is lifted and turned over. */
