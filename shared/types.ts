@@ -315,8 +315,8 @@ export interface RouletteConfig {
 export interface RouletteSpin {
   playerId: string;
   purpose: string;
-  /** What the person has to do, when the purpose is 罰ゲーム. */
-  penalty?: string;
+  /** What the person has to do, when the purpose is 罰ゲーム. They can change it until the next spin. */
+  penalty?: Penalty;
   /** When the name is shown (after the 5-second countdown). */
   revealAt: number;
 }

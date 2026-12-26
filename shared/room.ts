@@ -317,7 +317,7 @@ import {
 import { HOI_DIRS, HOI_HEART_CHOICES, HOI_HEARTS, HOI_MIN, nextHoi, revealHoi, startHoi } from "./hoi";
 import { actSk, isSkType, judgeSk, SK_MIN, skConfig, startSk, tickSk, viewSk, type SkState, type TeamMap } from "./shinken";
 import { addChair, applyPreset, CHAIRS_MAX, moveSeat, newSeats, removeChair, seatPerson, shuffleSeats, SEAT_SHUFFLE_MS, turnOrder, unseatPerson } from "./seats";
-import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, RouletteSpin, Seats, Team } from "./types";
+import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Penalty, Player, RoomState, RouletteSpin, Seats, Team } from "./types";
 import { AWAY_MS, MAX_PLAYERS, USUAL_MAX_PLAYERS } from "./types";
 import { fitName, NAME_MAX, nameLength } from "./name";
 
@@ -995,8 +995,8 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const spin: RouletteSpin = { playerId: pool[Math.floor(ctx.rand() * pool.length)], purpose, revealAt: ctx.now + ROULETTE_COUNTDOWN_MS };
       if (purpose === ROULETTE_PENALTY) {
         // Nothing twice until most have come up. The one counted by losers makes no sense for a single person.
-        const recent = r.spins.flatMap((x) => x.penalty ?? []).slice(-10);
-        spin.penalty = pickPenalty([PER_LOSER_PUSHUPS, ...recent], ctx.rand);
+        const recent = r.spins.flatMap((x) => x.penalty?.text ?? []).slice(-10);
+        spin.penalty = { playerId: spin.playerId, text: pickPenalty([PER_LOSER_PUSHUPS, ...recent], ctx.rand), kind: "random", rerolled: false };
       }
       r.spins.push(spin);
       return s;
@@ -2037,19 +2037,18 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     }
 
     case "reroll": {
-      const r = s.game?.result;
-      if (s.phase !== "result" || !r) throw new RoomError("罰ゲームはありません");
-      const pen = r.penalties.find((p) => p.playerId === playerId);
-      if (!pen) throw new RoomError("あなたの罰ゲームはありません");
+      const pen = myPenalty(s, playerId, ctx.now);
       if (pen.rerolled) throw new RoomError("引き直しは1回だけです");
       if (pen.kind !== "random") throw new RoomError("ランダムの罰ゲームだけ変更できます");
-      pen.text = penaltyText(pickPenalty([pen.text], ctx.rand), r.penalties.length);
+      const losers = s.game?.result?.penalties.length;
+      // A roulette picks one person, so the one counted by losers makes no sense there.
+      pen.text = losers ? penaltyText(pickPenalty([pen.text], ctx.rand), losers) : pickPenalty([PER_LOSER_PUSHUPS, pen.text], ctx.rand);
       pen.rerolled = true;
       return s;
     }
 
     case "penaltyDrink": {
-      const pen = myPenalty(s, playerId);
+      const pen = myPenalty(s, playerId, ctx.now);
       if (!s.settings.drinkMode) throw new RoomError("この部屋は「飲みなし」です");
       pen.text = DRINK_PENALTY;
       pen.kind = "drink";
@@ -2057,7 +2056,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     }
 
     case "penaltyCustom": {
-      const pen = myPenalty(s, playerId);
+      const pen = myPenalty(s, playerId, ctx.now);
       const text = Array.from((msg.text ?? "").replace(/\s+/g, " ").trim()).slice(0, CUSTOM_MAX).join("");
       if (!text) throw new RoomError("罰ゲームの内容を入力してください");
       pen.text = text;
@@ -2637,7 +2636,13 @@ function judgeByScores(g: Game, s: RoomState) {
   return g.config.mode === "team" ? judgeTeamScores(scores, g.participants, s.players) : judgeScores(scores, g.participants);
 }
 
-function myPenalty(s: RoomState, playerId: string) {
+/** The 罰ゲーム this person may change: theirs on the result screen, or the one the roulette just gave them. */
+function myPenalty(s: RoomState, playerId: string, now: number): Penalty {
+  if (s.phase === "playing" && s.game?.roulette) {
+    const last = s.game.roulette.spins.at(-1);
+    if (last?.penalty?.playerId !== playerId || now < last.revealAt) throw new RoomError("あなたの罰ゲームはありません");
+    return last.penalty;
+  }
   const r = s.game?.result;
   if (s.phase !== "result" || !r) throw new RoomError("罰ゲームはありません");
   const pen = r.penalties.find((p) => p.playerId === playerId);
