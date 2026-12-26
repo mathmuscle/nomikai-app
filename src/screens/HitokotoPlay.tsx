@@ -8,6 +8,8 @@ import { WinLose } from "./WinLose";
 import { hitokotoActor, hitokotoAnswer, hitokotoLast, hitokotoRound, hitokotoWaiting } from "../../shared/hitokoto";
 import { playCymbal, playOut, playSuccess } from "../sound";
 
+const average = (scores: number[]) => Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10;
+
 export function HitokotoPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const h = g.hitokoto!;
@@ -18,6 +20,8 @@ export function HitokotoPlay({ state, me, send }: RoomProps) {
   const answer = hitokotoAnswer(h);
   const mine = h.votes[me];
   const voted = Object.keys(h.votes);
+  const teamOf = (id: string) => (h.config.mode === "team" ? (state.players.find((p) => p.id === id)?.team ?? null) : null);
+  const team = teamOf(actor);
   const right = h.revealed ? h.order.filter((id) => h.votes[id] === answer) : [];
 
   useEffect(() => {
@@ -33,6 +37,12 @@ export function HitokotoPlay({ state, me, send }: RoomProps) {
       <p className="label">
         {h.config.rounds > 1 && `お題${Math.floor(h.turn / h.order.length) + 1}/${h.config.rounds}・`}
         {(h.turn % h.order.length) + 1}人目／全{h.order.length}人
+        {team && (
+          <>
+            {" "}
+            <span className={`team-dot team-${team}`}>{team}</span> チーム{team}の番
+          </>
+        )}
       </p>
       <div className={`turn-banner ${acting ? "mine" : ""}`} role="status">
         {!h.revealed
@@ -73,11 +83,21 @@ export function HitokotoPlay({ state, me, send }: RoomProps) {
           ))}
         </ul>
         <p className="label">ここまでの点数</p>
+        {team && (
+          <div className="hitokoto-teams">
+            {(["A", "B"] as const).map((t) => (
+              <div key={t}>
+                <span className={`team-dot team-${t}`}>{t}</span> 平均{average(h.order.filter((id) => teamOf(id) === t).map((id) => h.scores[id]))}点
+              </div>
+            ))}
+          </div>
+        )}
         <div className="chips">
           {[...h.order]
             .sort((a, b) => h.scores[b] - h.scores[a])
             .map((id) => (
               <span key={id} className={`chip ${id === me ? "me" : ""}`}>
+                {teamOf(id) && <span className={`team-dot team-${teamOf(id)}`}>{teamOf(id)}</span>}
                 {nameOf(state, id)} <small className="note">{h.scores[id]}点</small>
               </span>
             ))}

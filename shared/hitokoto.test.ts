@@ -10,12 +10,13 @@ const ctx = { now: 1000, rand: () => 0.5 };
 const send = (s: RoomState, id: string, msg: ClientMessage) => applyMessage(s, id, msg, ctx);
 const ids = ["a", "b", "c", "d"];
 
-function started(rounds = 1): RoomState {
+function started(rounds = 1, teams?: Record<string, "A" | "B">): RoomState {
   let s = newRoom("ABCD", 0);
   for (const n of ids) s = send(s, n, { type: "join", playerId: n, name: n });
+  for (const [id, team] of Object.entries(teams ?? {})) s = send(s, id, { type: "setTeam", team });
   s = send(s, "a", { type: "openEntry", sameGame: false });
   s = send(s, "a", { type: "toSelect" });
-  return allReady(send(s, "a", { type: "selectGame", game: "hitokoto", config: { rounds } }), ctx);
+  return allReady(send(s, "a", { type: "selectGame", game: "hitokoto", config: { rounds, mode: teams ? "team" : "solo" } }), ctx);
 }
 const hOf = (s: RoomState) => s.game!.hitokoto!;
 const vote = (s: RoomState, id: string, choice: number) => send(s, id, { type: "hitokotoVote", turn: hOf(s).turn, choice });
@@ -26,7 +27,7 @@ const offline = (s: RoomState, ...gone: string[]): RoomState => ({ ...s, players
 describe("ひとこと演技当て", () => {
   it("deals six feelings with exactly one pair from the same group, none twice in a game, and no feeling to more than two people", () => {
     for (let i = 0; i < 200; i++) {
-      const h = startHitokoto(3, Array.from({ length: 12 }, (_, k) => String(k)), Math.random);
+      const h = startHitokoto({ mode: "solo", rounds: 3 }, Array.from({ length: 12 }, (_, k) => String(k)), Math.random);
       const all = h.rounds.flatMap((r) => r.feelings);
       expect(new Set(all).size).toBe(3 * HITOKOTO_FEELING_COUNT);
       expect(new Set(h.rounds.map((r) => r.phrase)).size).toBe(3);
@@ -83,6 +84,20 @@ describe("ひとこと演技当て", () => {
     for (const id of ids) expect(actors.filter((a) => a === id)).toHaveLength(2);
     expect(s.game!.result!.winners).toEqual(["a"]);
     expect(hOf(s).history).toHaveLength(8);
+  });
+
+  it("team play: teams act in turn, everyone guesses, and the better average wins", () => {
+    const teams = { a: "A", b: "A", c: "A", d: "B" } as const;
+    let s = started(1, teams);
+    expect(hOf(s).order.map((id) => teams[id as keyof typeof teams]).slice(0, 2)).toEqual(["A", "B"]);
+    expect([...hOf(s).order].sort()).toEqual(ids);
+    while (s.phase === "playing") {
+      const answer = hitokotoAnswer(hOf(s));
+      for (const id of guessers(s)) s = vote(s, id, id === "d" ? answer : (answer + 1) % 6);
+      s = send(s, "a", { type: "hitokotoNext" });
+    }
+    // d got all three; a, b and c got one each for acting.
+    expect(s.game!.result).toMatchObject({ winners: ["d"], losers: ["a", "b", "c"], teamScores: [{ team: "A", score: 1 }, { team: "B", score: 3 }] });
   });
 
   it("締め切る reveals with the choices so far; without any the turn is passed over", () => {

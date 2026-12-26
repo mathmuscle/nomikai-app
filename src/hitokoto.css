@@ -85,3 +85,17 @@
 .hitokoto-review p {
   margin: 0;
 }
+.hitokoto-teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.hitokoto-teams > div {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border: 2px solid var(--ink);
+  background: #fffdf6;
+}

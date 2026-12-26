@@ -1,7 +1,7 @@
 // ひとこと演技当て: everyone says the same words, each with a feeling only they know. The others pick it from six.
 
 import { HITOKOTO_FEELINGS, HITOKOTO_PHRASES } from "./hitokotoTopics";
-import type { HitokotoRound, HitokotoState } from "./types";
+import type { HitokotoConfig, HitokotoRound, HitokotoState } from "./types";
 
 type Rand = () => number;
 
@@ -32,13 +32,13 @@ function pickFeelings(used: Set<string>, rand: Rand): string[] {
   return shuffle(picked, rand);
 }
 
-export function startHitokoto(rounds: number, order: string[], rand: Rand): HitokotoState {
+export function startHitokoto(config: HitokotoConfig, order: string[], rand: Rand): HitokotoState {
   const phrases = shuffle(HITOKOTO_PHRASES, rand);
   const used = new Set<string>();
   return {
-    config: { rounds },
+    config,
     order: [...order],
-    rounds: Array.from({ length: rounds }, (_, r): HitokotoRound => {
+    rounds: Array.from({ length: config.rounds }, (_, r): HitokotoRound => {
       const feelings = pickFeelings(used, rand);
       // Each feeling can come up twice, so the last people can't be worked out from what is left.
       const deck = shuffle([...feelings.keys(), ...feelings.keys()], rand);

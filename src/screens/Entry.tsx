@@ -106,7 +106,7 @@ export function gameSummary(spec: GameSpec): string {
     case "gesture":
       return `1人${spec.config.seconds}秒／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "hitokoto":
-      return `お題${spec.config.rounds}つ・全員${spec.config.rounds}回ずつ演じる`;
+      return `お題${spec.config.rounds}つ・1人${spec.config.rounds}回ずつ／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "match":
       return `${spec.config.rounds}問／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "mash":

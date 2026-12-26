@@ -49,7 +49,7 @@ export const RULES: Record<FixedRules, string> = {
   number: "1〜100の秘密の数字が配られます。お題は3つから選べます。数字は言わずに、数字の大きさに合うものをお題の中から言って伝え合います。例：お題が「人気の食べ物」で、数字が90なら「お寿司」、10なら「ゴーヤ」。みんなの答えを聞いて、上から大きい順に並びます。間違った位置の人が負け。",
   kokon: "お題に合うものを順番に口で答えます。言えたら誰かが「言えた」を押して次の人へ。詰まった人が負け。",
   gesture: "演じる人のスマホにだけお題が出ます。声を出さずに体で表現して、ほかの人が声に出して当てます。全員1回ずつ演じます。",
-  hitokoto: "全員が同じ一言を、1人ずつ順番に言います。どんな気持ちで言うかは、演じる人のスマホにだけ出ます。使えるのは声の調子と顔だけで、身ぶりとほかの言葉は禁止。ほかの人は、6つの中からどの気持ちかをこっそり選びます。同じ気持ちが2回出ることもあります。当てた人に1点、演じた人には当てた人数と同じ点。一番点が高い人の勝ち、一番低い人の負け。",
+  hitokoto: "全員が同じ一言を、1人ずつ順番に言います。どんな気持ちで言うかは、演じる人のスマホにだけ出ます。使えるのは声の調子と顔だけで、身ぶりとほかの言葉は禁止。ほかの人は、6つの中からどの気持ちかをこっそり選びます。同じ気持ちが2回出ることもあります。当てた人に1点、演じた人には当てた人数と同じ点。",
   quiz: "全員のスマホに同じ4択が出ます。正解で1点、一番早く正解した人はさらに1点。1問ごとに全員の正解・不正解が出て、最後に全問を振り返れます。",
   match: "お題に全員がこっそり答えます。答えは必ずひらがなで書きます。同じ答えの人が1人いるごとに1点。",
   mash: "3秒のカウントダウンのあと、画面をひたすら連打。",
@@ -93,6 +93,11 @@ export const TIMING_TEAM_RULE = "チームの平均で、目標から遠いチ�
 /** How points decide the winner in games that can be played solo or in teams. */
 export function scoreRule(mode: Mode): string {
   return mode === "team" ? "チーム戦はチームの平均点で勝負。" : "一番点が高い人の勝ち、一番低い人の負け。";
+}
+
+/** ひとこと演技当て: how it is won. Everyone guesses in teams too, so nobody sits and waits. */
+export function hitokotoScoreRule(mode: Mode): string {
+  return (mode === "team" ? "チームは交互に演じて、相手チームの演技も全員で当てます。" : "") + scoreRule(mode);
 }
 
 /** ジェスチャー当て: who gets the points, then how it is won. */
@@ -332,6 +337,8 @@ function rulesText(spec: GameSpec, players: number): string {
       return daifugoText(spec.config);
     case "gesture":
       return RULES.gesture + gestureScoreRule(spec.config.mode);
+    case "hitokoto":
+      return RULES.hitokoto + hitokotoScoreRule(spec.config.mode);
     case "quiz":
     case "match":
     case "mash":
@@ -363,7 +370,7 @@ export function pointsFor(spec: GameSpec): string[] | null {
         spec.config.mode === "team" ? "演じた人に点が入る。平均点が高いチームの勝ち" : "演じた人と当てた人に1点ずつ。一番点が高い人の勝ち",
       ];
     case "hitokoto":
-      return ["全員同じ一言を、自分のスマホにだけ出た気持ちで言う。声の調子と顔だけで演じる", "ほかの人は、6つの中からどの気持ちかを選ぶ", "当てた人に1点、演じた人に当てた人数と同じ点。一番点が高い人の勝ち、低い人の負け"];
+      return ["全員同じ一言を、自分のスマホにだけ出た気持ちで言う。声の調子と顔だけで演じる", "ほかの人は、6つの中からどの気持ちかを選ぶ", `当てた人に1点、演じた人に当てた人数と同じ点。${HIGH_SCORE(spec.config.mode)}`];
     case "number":
       return ["1〜100の数字が配られる。数字は言わずに、大きさに合うものをお題の中から言う", "例：お題が「人気の食べ物」で、90なら「お寿司」、10なら「ゴーヤ」", "みんなで大きい順に並ぶ。間違った位置の人が負け"];
     case "yubi":
@@ -493,6 +500,8 @@ export function listRules(id: string): RuleSection[] {
       return [section(null, umigameRules("short"))];
     case "gesture":
       return [section(null, RULES.gesture), section("個人戦", gestureScoreRule("solo")), section("チーム戦", gestureScoreRule("team"))];
+    case "hitokoto":
+      return [section(null, RULES.hitokoto), section("個人戦", hitokotoScoreRule("solo")), section("チーム戦", hitokotoScoreRule("team"))];
     case "quiz":
     case "match":
     case "mash":

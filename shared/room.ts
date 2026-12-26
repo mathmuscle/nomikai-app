@@ -42,6 +42,7 @@ import {
   WOLF_MINUTE_CHOICES,
 } from "./party";
 import {
+  alternateTeams,
   GESTURE_MIN,
   GESTURE_SECOND_CHOICES,
   gestureScores,
@@ -2464,7 +2465,6 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "hilo") return { ...solo, type: "hilo", hilo: startHilo([], 0, () => 0) };
   if (spec.game === "kuji") return { ...solo, type: "kuji", kuji: { config: fitKuji(spec.config, USUAL_MAX_PLAYERS), deck: [], picks: {} } };
   if (spec.game === "janken") return { ...solo, type: "janken", janken: startJanken(spec.config, [], 0, () => 0) };
-  if (spec.game === "hitokoto") return { ...solo, type: "hitokoto", hitokoto: startHitokoto(choose(spec.config.rounds, HITOKOTO_ROUND_CHOICES, 1), [], () => 0) };
   if (spec.game === "bingo") return { ...solo, type: "bingo", bingo: startBingo([], 0, () => 0) };
   if (spec.game === "maru") return { ...solo, type: "maru", maru: startMaru(0, () => 0) };
   if (spec.game === "sugo") return { ...solo, type: "sugo", sugo: startSugo([], () => 0) };
@@ -2512,6 +2512,8 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "stack") return { ...withMode, type: "stack", stack: startStack([], 0, () => 0) };
   if (spec.game === "defuse") return { ...withMode, type: "defuse", defuse: { bombs: [], endsAt: 0 } };
   if (spec.game === "pittari") return { ...withMode, type: "pittari", pittari: { config: { mode }, groups: [], talkers: [] } };
+  if (spec.game === "hitokoto")
+    return { ...withMode, type: "hitokoto", hitokoto: startHitokoto({ mode, rounds: choose(spec.config.rounds, HITOKOTO_ROUND_CHOICES, 1) }, [], () => 0) };
   if (spec.game === "gesture")
     return {
       ...withMode,
@@ -2600,7 +2602,7 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.number) g.number = startNumber(g.number.config, joined, ctx.now, ctx.rand);
   if (g.kokon) g.kokon = startKokon(g.kokon.config, order, ctx.now, ctx.rand);
   if (g.gesture) g.gesture = startGesture(g.gesture.config, order, s.players, ctx.rand);
-  if (g.hitokoto) g.hitokoto = startHitokoto(g.hitokoto.config.rounds, order, ctx.rand);
+  if (g.hitokoto) g.hitokoto = startHitokoto(g.hitokoto.config, g.config.mode === "team" ? alternateTeams(order, s.players) : order, ctx.rand);
   if (g.quiz) g.quiz = startQuiz(g.quiz.config, joined, ctx.now, ctx.rand);
   if (g.match) g.match = startMatch(g.match.config, joined, ctx.rand);
   if (g.mash) g.mash = startMash(g.mash.config, ctx.now);
@@ -2662,7 +2664,7 @@ function judgeByScores(g: Game, s: RoomState) {
     ? gestureScores(g.gesture)
     : g.mash
       ? g.mash.counts
-      : (g.quiz ?? g.match ?? g.liar)!.scores;
+      : (g.hitokoto ?? g.quiz ?? g.match ?? g.liar)!.scores;
   return g.config.mode === "team" ? judgeTeamScores(scores, g.participants, s.players) : judgeScores(scores, g.participants);
 }
 
@@ -2697,7 +2699,7 @@ function finishRound(s: RoomState, ctx: Context) {
               ? { rows: [], ...judgeNumber(g.number, g.participants) }
               : g.kokon
                 ? { rows: [], ...judgeKokon(g.kokon, g.participants) }
-                : g.gesture || g.quiz || g.match || g.mash || g.liar
+                : g.gesture || g.hitokoto || g.quiz || g.match || g.mash || g.liar
                   ? { rows: [], ...judgeByScores(g, s) }
                   : g.hilo
                     ? { rows: [], ...judgeHilo(g.hilo) }
@@ -2721,8 +2723,6 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], ...judgeDefuse(g.defuse) }
                     : g.hoi
                     ? { rows: [], ...judgeScores(Object.fromEntries(Object.entries(g.hoi.hits).map(([id, n]) => [id, -n])), g.participants) }
-                    : g.hitokoto
-                    ? { rows: [], ...judgeScores(g.hitokoto.scores, g.participants) }
                     : g.sk
                     ? { rows: [], ...judgeSk(g.sk, g.participants) }
                     : g.baba

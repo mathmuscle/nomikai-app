@@ -110,7 +110,10 @@ function GameResult(props: RoomProps) {
       ) : game.gesture ? (
         <GestureResult {...props} />
       ) : game.hitokoto ? (
-        <HitokotoResult {...props} />
+        <>
+          <TeamScores {...props} />
+          <HitokotoResult {...props} />
+        </>
       ) : game.quiz ? (
         <QuizResult {...props} />
       ) : game.match ? (

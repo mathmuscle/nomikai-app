@@ -98,7 +98,7 @@ export const GAMES: GameInfo[] = [
   { id: "quiz", name: "早押しクイズ", description: "4択クイズを早押しで。正解で1点、一番早い正解は2点", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: true, moods: ["brain", "hype"], available: true },
   { id: "kokon", name: "古今東西（山手線ゲーム）", description: "お題に沿って順番に答える。時間内に言えなかったら負け", minMinutes: 1, maxMinutes: 5, minPlayers: 3, team: false, moods: ["talk", "hype"], available: true },
   { id: "gesture", name: "ジェスチャー当て", description: "お題を体だけで表現。演じた人にも当てた人にも点が入る", minMinutes: 5, maxMinutes: 20, minPlayers: 3, team: true, moods: ["body", "hype"], available: true },
-  { id: "hitokoto", name: "ひとこと演技当て", description: "全員同じ一言を、自分だけに出た気持ちで言う。どんな気持ちか、6つから当てよう", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: false, moods: ["talk", "hype"], available: true },
+  { id: "hitokoto", name: "ひとこと演技当て", description: "全員同じ一言を、自分だけに出た気持ちで言う。どんな気持ちか、6つから当てよう", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: true, moods: ["talk", "hype"], available: true },
   { id: "bomb", name: "ドキドキ爆弾", description: "順番にマスをめくる。爆弾を引いたら負け！", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype"], available: true },
   { id: "match", name: "以心伝心", description: "お題にみんなで答えて、同じ答えの人が多いほど得点", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: true, moods: ["talk", "brain"], available: true },
   { id: "mash", name: "連打バトル", description: "制限時間内に画面を連打。回数が多い人の勝ち", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: true, moods: ["hype", "body"], available: true },

@@ -195,6 +195,7 @@ export interface GestureState {
 
 // ---- ひとこと演技当て ----
 export interface HitokotoConfig {
+  mode: Mode;
   /** How many different words to say. Everyone acts once for each. */
   rounds: number;
 }
