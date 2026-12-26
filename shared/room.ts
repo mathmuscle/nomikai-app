@@ -57,6 +57,7 @@ import {
   startKatakana,
 } from "./katakana";
 import {
+  alternateTeams,
   GESTURE_MIN,
   GESTURE_SECOND_CHOICES,
   gestureScores,
@@ -286,6 +287,17 @@ import {
   unuboreOrder,
   startRelay,
 } from "./party5";
+import {
+  HITOKOTO_MIN,
+  HITOKOTO_ROUND_CHOICES,
+  hitokotoActor,
+  hitokotoRound,
+  nextHitokoto,
+  revealHitokoto,
+  startHitokoto,
+  viewHitokoto,
+  voteHitokoto,
+} from "./hitokoto";
 import {
   autoUmigame,
   judgeUmigame,
@@ -864,6 +876,25 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const g = playing(s, "katakana");
       requireParticipant(g, playerId);
       if (katakanaNext(g.katakana!)) finishRound(s, ctx);
+      return s;
+    }
+
+    case "hitokotoVote": {
+      const g = playing(s, "hitokoto");
+      const h = g.hitokoto!;
+      requireParticipant(g, playerId);
+      if (msg.turn !== h.turn || h.revealed) return s; // crossed with the reveal or the next turn
+      if (hitokotoActor(h) === playerId) throw new RoomError("演じる人は選べません");
+      if (!Number.isInteger(msg.choice) || !hitokotoRound(h).feelings[msg.choice]) throw new RoomError("選び直してください");
+      voteHitokoto(h, playerId, msg.choice);
+      return s;
+    }
+
+    case "hitokotoNext": {
+      const g = playing(s, "hitokoto");
+      requireParticipant(g, playerId);
+      if (!g.hitokoto!.revealed) return s;
+      if (!nextHitokoto(g.hitokoto!)) finishRound(s, ctx);
       return s;
     }
 
@@ -1967,6 +1998,14 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         g.number.stage = "arrange";
         return s;
       }
+      if (g.hitokoto) {
+        const h = g.hitokoto;
+        if (h.revealed) return s;
+        // Without a single choice there was nothing to guess: the turn is passed over.
+        if (Object.keys(h.votes).length > 0) revealHitokoto(h);
+        else if (!nextHitokoto(h)) finishRound(s, ctx);
+        return s;
+      }
       if (g.kokon) g.kokon.loser = kokonTurn(g.kokon);
       if (g.liar && g.liar.stage !== "reveal") {
         if (g.liar.stage === "write") startLiarVote(s, ctx);
@@ -2163,6 +2202,11 @@ function playForOffline(s: RoomState, ids: string[], ctx: Context) {
     return;
   }
   if (g.king) return dealKing(g.king, g.participants, ctx.rand);
+  if (g.hitokoto) {
+    if (!ids.includes(hitokotoActor(g.hitokoto))) revealHitokoto(g.hitokoto);
+    else if (!nextHitokoto(g.hitokoto)) finishRound(s, ctx);
+    return;
+  }
   if (g.traitor) {
     skipTraitor(g.traitor, ids);
     if (g.traitor.stage === "done") finishRound(s, ctx);
@@ -2292,6 +2336,7 @@ export function specOf(g: Game): GameSpec {
   if (g.kokon) return { game: "kokon", config: g.kokon.config };
   if (g.gesture) return { game: "gesture", config: g.gesture.config };
   if (g.katakana) return { game: "katakana", config: g.katakana.config };
+  if (g.hitokoto) return { game: "hitokoto", config: g.hitokoto.config };
   if (g.quiz) return { game: "quiz", config: g.quiz.config };
   if (g.match) return { game: "match", config: g.match.config };
   if (g.mash) return { game: "mash", config: g.mash.config };
@@ -2367,6 +2412,7 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   kokon: KOKON_MIN,
   gesture: GESTURE_MIN,
   katakana: KATAKANA_MIN,
+  hitokoto: HITOKOTO_MIN,
   quiz: QUIZ_MIN,
   match: MATCH_MIN,
   mash: MASH_MIN,
@@ -2523,6 +2569,8 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "stack") return { ...withMode, type: "stack", stack: startStack([], 0, () => 0) };
   if (spec.game === "defuse") return { ...withMode, type: "defuse", defuse: { bombs: [], endsAt: 0 } };
   if (spec.game === "pittari") return { ...withMode, type: "pittari", pittari: { config: { mode }, groups: [], talkers: [] } };
+  if (spec.game === "hitokoto")
+    return { ...withMode, type: "hitokoto", hitokoto: startHitokoto({ mode, rounds: choose(spec.config.rounds, HITOKOTO_ROUND_CHOICES, 1) }, [], () => 0) };
   if (spec.game === "gesture")
     return {
       ...withMode,
@@ -2618,6 +2666,7 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.kokon) g.kokon = startKokon(g.kokon.config, order, ctx.now, ctx.rand);
   if (g.gesture) g.gesture = startGesture(g.gesture.config, order, s.players, ctx.rand);
   if (g.katakana) g.katakana = startKatakana(g.katakana.config, order, s.players, ctx.rand);
+  if (g.hitokoto) g.hitokoto = startHitokoto(g.hitokoto.config, g.config.mode === "team" ? alternateTeams(order, s.players) : order, ctx.rand);
   if (g.quiz) g.quiz = startQuiz(g.quiz.config, joined, ctx.now, ctx.rand);
   if (g.match) g.match = startMatch(g.match.config, joined, ctx.rand);
   if (g.mash) g.mash = startMash(g.mash.config, ctx.now);
@@ -2681,7 +2730,7 @@ function judgeByScores(g: Game, s: RoomState) {
       ? katakanaScores(g.katakana)
       : g.mash
       ? g.mash.counts
-      : (g.quiz ?? g.match ?? g.liar)!.scores;
+      : (g.hitokoto ?? g.quiz ?? g.match ?? g.liar)!.scores;
   return g.config.mode === "team" ? judgeTeamScores(scores, g.participants, s.players) : judgeScores(scores, g.participants);
 }
 
@@ -2716,7 +2765,7 @@ function finishRound(s: RoomState, ctx: Context) {
               ? { rows: [], ...judgeNumber(g.number, g.participants) }
               : g.kokon
                 ? { rows: [], ...judgeKokon(g.kokon, g.participants) }
-                : g.gesture || g.katakana || g.quiz || g.match || g.mash || g.liar
+                : g.gesture || g.katakana || g.hitokoto || g.quiz || g.match || g.mash || g.liar
                   ? { rows: [], ...judgeByScores(g, s) }
                   : g.hilo
                     ? { rows: [], ...judgeHilo(g.hilo) }
@@ -2851,6 +2900,7 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     const eggs = viewerId && u.eggs[viewerId] ? { [viewerId]: u.eggs[viewerId] } : {};
     game = { ...g, umigame: { ...u, eggs, deck: u.deck.map((v, i) => (i === 0 ? v : i === u.deck.length - 1 ? LAST_NEST : 0)) } };
   }
+  if (playingNow && g.hitokoto) game = { ...g, hitokoto: viewHitokoto(g.hitokoto, viewerId) };
   if (playingNow && g.mahjong) game = { ...g, mahjong: viewMahjong(g.mahjong, viewerId) };
   if (playingNow && g.traitor) game = { ...g, traitor: traitorView(g.traitor, viewerId) };
   if (playingNow && g.bomb) game = { ...g, bomb: { ...g.bomb, bomb: null } };

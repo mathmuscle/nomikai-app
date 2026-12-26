@@ -17,10 +17,11 @@ import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/p
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
 import { isSkType, SK_CHOICES, SK_SECS, type SkType } from "../../shared/shinken";
 import { TRAITOR_MISSION_CHOICES } from "../../shared/traitor";
+import { HITOKOTO_ROUND_CHOICES, hitokotoRoundsFor } from "../../shared/hitokoto";
 import { HOI_LAP_CHOICES, hoiLapsFor } from "../../shared/hoi";
 import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
 import { HANDS_MAX, MAHJONG_LAP_CHOICES, mahjongConfig, shareHands } from "../../shared/mahjong";
-import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, gestureScoreRule, katakanaScoreRule, jankenRules, kujiRules, MAHJONG_BASICS, MAHJONG_LAPS, MAHJONG_OPTIONS, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
+import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, gestureScoreRule, katakanaScoreRule, hitokotoScoreRule, jankenRules, kujiRules, MAHJONG_BASICS, MAHJONG_LAPS, MAHJONG_OPTIONS, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
 import { SeatLink, useShuffling } from "./Seating";
 import { useSavedIds } from "../SavedGames";
 import { GameSearch, GameTags } from "../GameSearch";
@@ -539,6 +540,12 @@ function GameCard(props: {
         hint={RULES.katakana}
         rule={katakanaScoreRule}
         onStart={(seconds, mode) => props.send({ type: "selectGame", game: "katakana", config: { seconds, mode } })}
+      />}
+      {open && game.id === "hitokoto" && <ModeChoiceSetup state={props.state} send={props.send}
+        label="お題の数（1つにつき全員が1回演じる）" choices={HITOKOTO_ROUND_CHOICES} initial={hitokotoRoundsFor(joinedPlayers(props.state).length)} suffix="つ"
+        hint={RULES.hitokoto}
+        rule={hitokotoScoreRule}
+        onStart={(rounds, mode) => props.send({ type: "selectGame", game: "hitokoto", config: { rounds, mode } })}
       />}
       {open && game.id === "quiz" && <ModeChoiceSetup state={props.state} send={props.send}
         label="問題数" choices={QUIZ_QUESTION_CHOICES} initial={5} suffix="問"

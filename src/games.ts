@@ -30,14 +30,14 @@ const KIND_OF: Record<string, Kind> = {
   chinchiro: "luck", kuji: "luck", hilo: "luck", bomb: "luck", janken: "luck", slot: "luck", roulette: "luck", bingo: "luck", sugo: "luck", umigame: "luck",
   baba: "cards", nana: "cards", daifugo: "cards", memory: "cards",
   timing: "speed", mash: "speed", quiz: "speed", stroop: "speed", numtouch: "speed", ato: "speed", daruma: "speed", tilt: "speed", stack: "speed", gocha: "speed", ghost: "speed",
-  ngword: "real", kokon: "real", yamanote: "real", banana: "real", gesture: "real", katakana: "real", shiritori: "real", warai: "real", nyokki: "real", yubi: "real", relay: "real", king: "real", moji2: "real", limit: "real",
+  ngword: "real", kokon: "real", yamanote: "real", banana: "real", gesture: "real", katakana: "real", hitokoto: "real", shiritori: "real", warai: "real", nyokki: "real", yubi: "real", relay: "real", king: "real", moji2: "real", limit: "real",
   approx: "together", maru: "together", pittari: "together", match: "together", defuse: "together", survey: "together", taku2: "together",
 };
 
 /** Recommended number of players [from, to]. */
 const BEST: Record<string, [number, number]> = {
   timing: [2, 8], shiritori: [4, 10], wordwolf: [4, 8], ngword: [3, 8], number: [3, 8], survey: [4, 12], quiz: [2, 30], kokon: [3, 8],
-  gesture: [4, 10], katakana: [3, 8], bomb: [2, 6], match: [3, 10], mash: [2, 30], yamanote: [3, 10], yubi: [3, 6], hilo: [2, 8], kuji: [3, 12],
+  gesture: [4, 10], katakana: [3, 8], hitokoto: [4, 8], bomb: [2, 6], match: [3, 10], mash: [2, 30], yamanote: [3, 10], yubi: [3, 6], hilo: [2, 8], kuji: [3, 12],
   janken: [3, 30], poker: [3, 8], chicken: [2, 10], pittari: [3, 8], warai: [3, 8], stealth: [4, 10], chinchiro: [3, 8], roulette: [3, 12],
   king: [4, 10], relay: [4, 10], nyokki: [4, 8], banana: [3, 8], tilt: [2, 8], stroop: [2, 8], numtouch: [2, 10], unubore: [5, 10],
   approx: [3, 10], stack: [2, 6], slot: [2, 8], daruma: [2, 10], ato: [2, 8], memory: [2, 5], bingo: [3, 12], maru: [3, 30],
@@ -99,6 +99,7 @@ export const GAMES: GameInfo[] = [
   { id: "kokon", name: "古今東西（山手線ゲーム）", description: "お題に沿って順番に答える。時間内に言えなかったら負け", minMinutes: 1, maxMinutes: 5, minPlayers: 3, team: false, moods: ["talk", "hype"], available: true },
   { id: "gesture", name: "ジェスチャー当て", description: "お題を体だけで表現。演じた人にも当てた人にも点が入る", minMinutes: 5, maxMinutes: 20, minPlayers: 3, team: true, moods: ["body", "hype"], available: true },
   { id: "katakana", name: "カタカナ禁止説明", description: "カタカナの言葉を使わずに、お題を口で説明。うっかり言ったら「アウト！」", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: true, moods: ["talk", "hype"], available: true },
+  { id: "hitokoto", name: "ひとこと演技当て", description: "全員同じ一言を、自分だけに出た気持ちで言う。どんな気持ちか、6つから当てよう", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: true, moods: ["talk", "hype"], available: true },
   { id: "bomb", name: "ドキドキ爆弾", description: "順番にマスをめくる。爆弾を引いたら負け！", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype"], available: true },
   { id: "match", name: "以心伝心", description: "お題にみんなで答えて、同じ答えの人が多いほど得点", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: true, moods: ["talk", "brain"], available: true },
   { id: "mash", name: "連打バトル", description: "制限時間内に画面を連打。回数が多い人の勝ち", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: true, moods: ["hype", "body"], available: true },

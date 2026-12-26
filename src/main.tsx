@@ -6,6 +6,7 @@ import "./shinken.css";
 import "./table.css";
 import "./mahjong.css";
 import "./katakana.css";
+import "./hitokoto.css";
 import { installButtonSounds } from "./sound";
 
 installButtonSounds();

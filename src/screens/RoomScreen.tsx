@@ -21,6 +21,7 @@ import { ApproxPlay, BananaPlay, KingPlay, NumTouchPlay, NyokkiPlay, RelayPlay, 
 import { BingoPlay, DefusePlay, MaruPlay, SugoPlay } from "./PartyPlay7";
 import { ShinkenPlay } from "./ShinkenPlay";
 import { TraitorPlay } from "./TraitorPlay";
+import { HitokotoPlay } from "./HitokotoPlay";
 import { HoiPlay } from "./HoiPlay";
 import { BabaPlay, DoubtPlay, NanaPlay } from "./CardPlay";
 import { DaifugoPlay } from "./DaifugoPlay";
@@ -196,6 +197,9 @@ export function RoomBody({ code, name, joined, inRoom, room, onName }: {
             break;
           case "katakana":
             body = <KatakanaPlay {...props} />;
+            break;
+          case "hitokoto":
+            body = <HitokotoPlay {...props} />;
             break;
           case "quiz":
             body = <QuizPlay {...props} />;
