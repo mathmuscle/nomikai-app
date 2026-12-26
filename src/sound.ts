@@ -170,6 +170,12 @@ export function playClap() {
   hiss(0, 0.09, 0.8, 1700);
 }
 
+/** シュッ・パタッ: a playing card is lifted and turned over. */
+export function playFlip() {
+  hiss(0.2, 0.16, 0.3, 2600);
+  hiss(0.72, 0.05, 0.7, 1500);
+}
+
 /** Fanfare for a right answer or a win: ド・ミ・ソ・ド. */
 export function playSuccess() {
   [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.09, i === 3 ? 0.4 : 0.14, "triangle", 0.7));

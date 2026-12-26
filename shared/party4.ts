@@ -1,5 +1,6 @@
 // Logic for ハイ＆ロー, くじ引き, ジャンケン大会 and インディアンポーカー.
 
+import { SUITS } from "./cards";
 import type { ChickenState, Hand, HiloGuess, HiloState, PittariConfig, PittariGroup, PittariState, Team, WaraiState, JankenConfig, JankenState, KujiCard, KujiConfig, KujiState, PokerState } from "./types";
 
 type Rand = () => number;
@@ -62,6 +63,20 @@ export function resolveHilo(h: HiloState, guess: HiloGuess | null, rand: Rand) {
   if (out) h.outRound[h.turn] = h.round;
   h.current = to;
   h.stage = "reveal";
+}
+
+/**
+ * The first card and every card drawn since, with suits ("S7"). Only numbers are dealt, so the suit is
+ * picked here: the same on every phone, and no card comes up twice before its four suits are used.
+ */
+export function hiloCards(h: Pick<HiloState, "current" | "history">): string[] {
+  const numbers = h.history.length ? [h.history[0].from, ...h.history.map((t) => t.to)] : [h.current];
+  const seen: Record<number, number> = {};
+  return numbers.map((n) => {
+    const nth = seen[n] ?? 0;
+    seen[n] = nth + 1;
+    return `${SUITS[(n * 3 + nth) % 4]}${n}`;
+  });
 }
 
 export function hiloOver(h: HiloState): boolean {
