@@ -175,7 +175,7 @@ export function gameSummary(spec: GameSpec): string {
     case "mahjong":
       return MAHJONG_LAPS[spec.config.laps];
     case "traitor":
-      return `ミッション${spec.config.missions}つ`;
+      return `ミッション最大${spec.config.missions}つ`;
     case "umigame":
       return `${UMIGAME_LENGTHS[spec.config.length].name}・${UMIGAME_LENGTHS[spec.config.length].time}`;
     case "stack":

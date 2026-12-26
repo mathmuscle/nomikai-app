@@ -2,7 +2,7 @@
 import type { DaifugoRules, DefuseConfig, GameSpec, JankenConfig, MahjongConfig, Mode, StackConfig, UmigameConfig } from "../shared/types";
 import { isSkType, type SkType } from "../shared/shinken";
 import { DAIFUGO_RULE_KEYS } from "../shared/daifugo";
-import { MISSION_KINDS, MISSIONS } from "../shared/traitor";
+import { MISSION_KINDS, MISSIONS, missionsNeeded } from "../shared/traitor";
 import { STICK_POINTS, BASE_POINTS, bonusesFor, DEALER_RATE, HANDS_MAX, SHARED_TURN_MS, TURN_MS } from "../shared/mahjong";
 import { eggCards, turtlesEach } from "../shared/umigame";
 
@@ -84,7 +84,7 @@ export const RULES: Record<FixedRules, string> = {
   daruma: "画面が緑の間だけ長押しで前に進み、赤になったらすぐ指を離す。赤で触っていたらスタートに戻されます。一番早くゴールした人の勝ち、一番遅れた人の負け。",
   ato: "手の絵と「勝て！」などの指示が出るので、正しい手を早押し。一番早い正解は2点、ほかの正解は1点、まちがいは−1点。",
   memory: "全員のスマホに同じトランプ52枚が並びます。順番に2枚めくって同じ数字のペアを探し、そろったらもう1回。取ったペアが一番少ない人の負け。",
-  traitor: "全員で協力ミッションに挑みますが、1人だけ（8人以上なら2人）ミスのふりをして失敗させる「裏切り者」がいます。役は自分のスマホにだけ出ます。ミッションは15種類からランダムで、全部成功したら、投票なしで仲間の勝ち。1つでも失敗したら、最後に話し合って投票します。一番票を集めた人が裏切り者なら仲間の勝ち、外したら裏切り者の勝ち。同票なら1回だけ決選投票をして、また同票なら裏切り者の勝ち。負けた側は全員負け。",
+  traitor: "全員で協力ミッションに挑みますが、1人だけ（8人以上なら2人）ミスのふりをして失敗させる「裏切り者」がいます。役は自分のスマホにだけ出ます。ミッションは15種類からランダムで、先に半分より多く（3つなら2つ、5つなら3つ）成功したら、その時点で仲間の勝ち。先に同じ数だけ失敗したら、すぐに話し合って投票します。一番票を集めた人が裏切り者なら仲間の逆転勝ち、外したら裏切り者の勝ち。同票なら1回だけ決選投票をして、また同票なら裏切り者の勝ち。負けた側は全員負け。",
   survey: "「この中で一番〇〇なのは？」に匿名で投票します。誰が誰に投票したかは誰にも見えません。勝ち負けと罰ゲームはなしです。",
 };
 
@@ -337,7 +337,11 @@ const LAST_ONE = (mode: Mode) => (mode === "team" ? "残った人数が多いチ
 export function pointsFor(spec: GameSpec): string[] | null {
   switch (spec.game) {
     case "traitor":
-      return ["全員で協力ミッションに挑戦", "ミスのふりをして失敗させる「裏切り者」がまざっている。役は自分のスマホで確認", "投票で裏切り者を当てるか、ミッションが全部成功なら仲間の勝ち。外したら裏切り者の勝ち"];
+      return [
+        `全員で協力ミッションに挑戦。先に${missionsNeeded(spec.config.missions)}つ成功したら仲間の勝ち`,
+        "ミスのふりをして失敗させる「裏切り者」がまざっている。役は自分のスマホで確認",
+        `先に${missionsNeeded(spec.config.missions)}つ失敗したら投票。裏切り者を当てれば仲間の逆転勝ち、外せば裏切り者の勝ち`,
+      ];
     case "number":
       return ["1〜100の数字が配られる。数字は言わずに、大きさに合うものをお題の中から言う", "例：お題が「人気の食べ物」で、90なら「お寿司」、10なら「ゴーヤ」", "みんなで大きい順に並ぶ。間違った位置の人が負け"];
     case "yubi":

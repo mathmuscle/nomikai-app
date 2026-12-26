@@ -682,7 +682,7 @@ function GameCard(props: {
       {open && game.id === "umigame" && <UmigameSetup state={props.state} send={props.send} />}
       {open && game.id === "traitor" && (
         <ChoiceSetup
-          label="ミッションの数" choices={TRAITOR_MISSION_CHOICES} initial={3} suffix="つ"
+          label="ミッションの数（最大）" choices={TRAITOR_MISSION_CHOICES} initial={3} suffix="つ"
           hint={RULES.traitor}
           onStart={(missions) => props.send({ type: "selectGame", game: "traitor", config: { missions } })}
         />

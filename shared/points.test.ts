@@ -5,7 +5,7 @@ import type { GameSpec } from "./types";
 
 /** Every setting the rules text looks at, so one config fits all games. */
 const settings = (mode: "solo" | "team") => ({
-  mode, race: mode === "team", loserCount: 1, hits: 1, misses: 1, rule: "win", length: "full", laps: 1, riichi: true, safe: true, revolution: true, eight: true,
+  mode, missions: 3, race: mode === "team", loserCount: 1, hits: 1, misses: 1, rule: "win", length: "full", laps: 1, riichi: true, safe: true, revolution: true, eight: true,
 });
 
 describe("始める前の要点", () => {

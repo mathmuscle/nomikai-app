@@ -276,9 +276,9 @@ describe("秘密", () => {
 });
 
 describe("投票と勝ち負け", () => {
-  /** Three missions with these results, then the vote. */
-  function toVote(results: boolean[], n = 5): RoomState {
-    let s = rolesSeen(start(n, results.length));
+  /** Missions with these results, then the vote (if it comes to one). */
+  function toVote(results: boolean[], n = 5, missions = results.length > 3 ? 5 : 3): RoomState {
+    let s = rolesSeen(start(n, missions));
     for (const ok of results) {
       s = until(send(s, "p0", { type: "traitorNext" }), tick);
       last(s).ok = ok;
@@ -290,42 +290,40 @@ describe("投票と勝ち負け", () => {
   }
   const vote = (s: RoomState, target: string, spare: string) => people(T(s).order.length).reduce((r, id) => act(r, id, { do: "vote", target: id === target ? spare : target }), s);
 
-  it("当てれば仲間の勝ち", () => {
-    const s = toVote([true, false, false]);
-    const bad = T(s).traitors[0];
-    const other = people(5).find((id) => id !== bad)!;
-    const end = vote(s, bad, other);
-    expect(end.phase).toBe("result");
-    expect(traitorOutcome(T(end))).toEqual({ caught: true, allDone: false, friendsWin: true });
-    expect(end.game!.result!.losers).toEqual([bad]);
-    expect(end.stats[bad].games!.traitor).toBe(1);
+  const other = (s: RoomState) => T(s).order.find((id) => !T(s).traitors.includes(id))!;
+
+  it.each([[[false, false]], [[true, false, false]], [[false, false, false]], [[true, true, false, false, false]]])("%j: 失敗が多ければ、すぐ投票へ。当てれば仲間、外せば裏切り者の勝ち", (results) => {
+    const s = results.length === 3 && results.every((r) => !r) ? toVote(results, 5, 5) : toVote(results);
+    const [bad] = T(s).traitors;
+    const caught = vote(s, bad, other(s));
+    expect(traitorOutcome(T(caught))).toEqual({ caught: true, cleared: false, friendsWin: true });
+    expect(caught.game!.result!.losers).toEqual([bad]);
+    expect(caught.stats[bad].games!.traitor).toBe(1);
+    const missed = vote(s, other(s), bad);
+    expect(traitorOutcome(T(missed)).friendsWin).toBe(false);
+    expect(missed.game!.result!.winners).toEqual([bad]);
+    expect(missed.game!.result!.losers).toHaveLength(4);
   });
 
-  it("1つでも失敗していて投票を外せば、裏切り者の勝ち", () => {
-    const s = toVote([true, true, false]);
-    const bad = T(s).traitors[0];
-    const other = people(5).find((id) => id !== bad)!;
-    const end = vote(s, other, bad);
-    expect(traitorOutcome(T(end))).toEqual({ caught: false, allDone: false, friendsWin: false });
-    expect(end.game!.result!.winners).toEqual([bad]);
-    expect(end.game!.result!.losers).toHaveLength(4);
-  });
-
-  it("全部成功したら、投票なしで仲間の勝ち", () => {
-    const end = toVote([true, true, true]);
+  it.each([[[true, true], 3], [[false, true, true], 3], [[true, false, true, true], 5]] as const)("%j: 成功が多ければ、投票なしで仲間の勝ち", (results, missions) => {
+    const end = toVote([...results], 5, missions);
     expect(end.phase).toBe("result");
-    expect(traitorOutcome(T(end))).toEqual({ caught: false, allDone: true, friendsWin: true });
+    expect(traitorOutcome(T(end))).toEqual({ caught: false, cleared: true, friendsWin: true });
     expect(end.game!.result!.losers).toEqual(T(end).traitors);
   });
 
-  it.each([[[false, false, false]], [[false, false, false, false, false]]])("全部失敗させても、見つかれば裏切り者の負け（%j）", (results) => {
-    const s = toVote(results);
-    const bad = T(s).traitors[0];
-    expect(traitorOutcome(T(vote(s, bad, people(5).find((id) => id !== bad)!))).friendsWin).toBe(true);
+  it("どちらも足りないうちは、次のミッションへ進む", () => {
+    let s = rolesSeen(start(5));
+    for (const ok of [true, false]) {
+      s = until(send(s, "p0", { type: "traitorNext" }), tick);
+      last(s).ok = ok;
+      s = send(s, "p0", { type: "traitorNext" });
+    }
+    expect(T(s)).toMatchObject({ stage: "brief", index: 2 });
   });
 
   it("同数なら1回だけ決選投票、また同数なら逃げ切り。途中の票は他の人に見えない", () => {
-    let s = toVote([true, true, false], 4);
+    let s = toVote([true, false, false], 4);
     const tie = (r: RoomState) => [["p0", "p1"], ["p1", "p0"], ["p2", "p1"], ["p3", "p0"]].reduce((x, [id, target]) => act(x, id, { do: "vote", target }), r);
     expect(T(publicView(act(s, "p0", { do: "vote", target: "p1" }), "p2")).votes).toEqual({ p0: "" });
     s = tie(s);
