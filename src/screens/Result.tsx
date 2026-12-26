@@ -3,25 +3,27 @@ import type { RoomProps } from "./RoomScreen";
 import { formatSec, nameOf } from "./common";
 import Penalties from "./Penalties";
 import Stats from "./Stats";
+import { WinLose } from "./WinLose";
 import { SurveyBars } from "./PartyPlay";
-import { QuizReview, QuizScores } from "./PartyPlay2";
-import { groupAnswers, Scoreboard } from "./PartyPlay3";
-import { ChinchiroResult } from "./ChinchiroPlay";
+import { QuizReview } from "./PartyPlay2";
+import { groupAnswers } from "./PartyPlay3";
 import { UmigameResult } from "./UmigamePlay";
 import { HandIcon } from "./HandIcon";
 import { KUJI_LABEL, RankGroups } from "./PartyPlay4";
 import { chickenDiff, chickenValue, kujiCardOf } from "../../shared/party4";
+import { gestureScores } from "../../shared/party2";
+import { memoryPairs } from "../../shared/party6";
+import { metsuCorrect } from "../../shared/party7";
 import { useEffect, useRef, useState } from "react";
 import { ShinkenResult } from "./ShinkenPlay";
 import { TraitorResult } from "./TraitorPlay";
-import { HoiResult } from "./HoiPlay";
 import { BingoResult, DefuseResult, MaruResult, MetsuResult } from "./PartyPlay7";
 import { BabaResult, DoubtResult, NanaResult } from "./CardPlay";
 import { DaifugoResult } from "./DaifugoPlay";
 import { MahjongResult } from "./MahjongPlay";
-import { AtoResult, DarumaResult, MemoryResult, StackResult } from "./PartyPlay6";
+import { DarumaResult, StackResult } from "./PartyPlay6";
 import { SlotResult } from "./SlotPlay";
-import { ApproxResult, ApproxReview, NumTouchResult, RelayResult, StroopResult, TiltResult, UnuboreResult } from "./PartyPlay5";
+import { ApproxReview, NumTouchResult, RelayResult, TiltResult, UnuboreResult } from "./PartyPlay5";
 import { playCymbal, playDrumroll, playOut, playSuccess } from "../sound";
 
 const ROLL_MS = 1200;
@@ -103,8 +105,15 @@ export default function Result(props: RoomProps) {
         <ChickenResult {...props} />
       ) : game.chinchiro ? (
         <>
-          <ChinchiroResult state={state} me={me} />
-          <WinLose {...props} />
+          <p className="summary">最終得点（{game.chinchiro.history.length}回勝負）</p>
+          <WinLose
+            {...props}
+            scores={game.chinchiro.scores}
+            note={(id) => {
+              const n = game.chinchiro!.scores[id] ?? 0;
+              return `${n > 0 ? "+" : ""}${n}点`;
+            }}
+          />
         </>
       ) : game.warai ? (
         <WaraiResult {...props} />
@@ -125,34 +134,39 @@ export default function Result(props: RoomProps) {
         <UnuboreResult {...props} />
       ) : game.approx ? (
         <>
-          <ApproxResult {...props} />
-          <WinLose {...props} />
+          <p className="summary">得点（ニアピン+1・一番遠い−1）</p>
+          <WinLose {...props} scores={game.approx.scores} />
           <ApproxReview {...props} />
         </>
       ) : game.tilt ? (
         <TiltResult {...props} />
       ) : game.stroop ? (
         <>
-          <StroopResult {...props} />
-          <WinLose {...props} />
+          <p className="summary">得点（一番早い正解2点・ほかの正解1点）</p>
+          <WinLose {...props} scores={game.stroop.scores} />
         </>
       ) : game.bingo ? (
         <BingoResult {...props} />
       ) : game.maru ? (
         <>
+          <WinLose
+            {...props}
+            scores={Object.fromEntries(game.participants.map((id) => [id, game.maru!.out[id] ?? Infinity]))}
+            note={(id) => (game.maru!.out[id] === undefined ? "生き残り" : `${game.maru!.out[id] + 1}問目で脱落`)}
+          />
           <MaruResult {...props} />
-          <WinLose {...props} />
         </>
       ) : game.metsu ? (
         <>
+          <WinLose
+            {...props}
+            scores={metsuCorrect(game.metsu, game.participants)}
+            note={(id) => (game.metsu!.images[id] ? `${metsuCorrect(game.metsu!, game.participants)[id]}人正解` : "描けなかった")}
+          />
           <MetsuResult {...props} />
-          <WinLose {...props} />
         </>
       ) : game.umigame ? (
-        <>
-          <UmigameResult {...props} />
-          <WinLose {...props} />
-        </>
+        <UmigameResult {...props} />
       ) : game.traitor ? (
         <TraitorResult {...props} />
       ) : game.sugo ? (
@@ -160,14 +174,11 @@ export default function Result(props: RoomProps) {
       ) : game.defuse ? (
         <DefuseResult {...props} />
       ) : game.sk ? (
-        <>
-          <ShinkenResult {...props} />
-          <WinLose {...props} />
-        </>
+        <ShinkenResult {...props} />
       ) : game.hoi ? (
         <>
-          <HoiResult {...props} />
-          <WinLose {...props} />
+          <p className="summary">当てた・かわした点数</p>
+          <WinLose {...props} scores={game.hoi.scores} />
         </>
       ) : game.baba ? (
         <BabaResult {...props} />
@@ -190,13 +201,13 @@ export default function Result(props: RoomProps) {
         <DarumaResult {...props} />
       ) : game.ato ? (
         <>
-          <AtoResult {...props} />
-          <WinLose {...props} />
+          <p className="summary">得点（一番早い正解2点・ほかの正解1点・まちがい−1点）</p>
+          <WinLose {...props} scores={game.ato.scores} />
         </>
       ) : game.memory ? (
         <>
-          <MemoryResult {...props} />
-          <WinLose {...props} />
+          <p className="summary">取ったペアの数</p>
+          <WinLose {...props} scores={memoryPairs(game.memory, game.participants)} unit="組" />
         </>
       ) : game.numtouch ? (
         <NumTouchResult {...props} />
@@ -405,25 +416,6 @@ function ShiritoriResult({ state, me }: RoomProps) {
   );
 }
 
-function WinLose({ state, me }: RoomProps) {
-  const r = state.game!.result!;
-  return (
-    <ul className="ranking">
-      {state.game!.participants.map((id) => {
-        const won = r.winners.includes(id);
-        const lost = r.losers.includes(id);
-        return (
-          <li key={id} className={`${won ? "winner" : ""} ${lost ? "loser" : ""} ${id === me ? "me" : ""}`}>
-            <span className="who">{nameOf(state, id)}</span>
-            {won && <span className="mark win">勝ち</span>}
-            {lost && <span className="mark lose">負け</span>}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 function BombResult(props: RoomProps) {
   const { state } = props;
   const b = state.game!.bomb!;
@@ -431,6 +423,7 @@ function BombResult(props: RoomProps) {
   return (
     <>
       <p className="summary">{loser ? `${nameOf(state, loser)} さんが爆弾を引いた！` : "爆弾は見つかりませんでした"}</p>
+      <WinLose {...props} />
       <div className={`bomb-grid tiles-${b.config.tiles}`}>
         {Array.from({ length: b.config.tiles }, (_, i) => {
           const o = b.opened.find((x) => x.tile === i);
@@ -441,7 +434,6 @@ function BombResult(props: RoomProps) {
           );
         })}
       </div>
-      <WinLose {...props} />
     </>
   );
 }
@@ -458,6 +450,7 @@ function WolfResult(props: RoomProps) {
     <>
       <h3 className={`outcome-banner tilt ${wolfWon ? "wolf" : "citizen"}`}>{wolfWon ? "ウルフの勝ち" : "市民の勝ち"}</h3>
       <p className="summary">{why}</p>
+      <WinLose {...props} />
       <div className="word-reveal">
         <div className="card">
           <small>市民のお題</small>
@@ -469,7 +462,6 @@ function WolfResult(props: RoomProps) {
         </div>
       </div>
       <p className="summary">ウルフ：{w.wolves.map((id) => nameOf(state, id)).join("、")}</p>
-      <WinLose {...props} />
     </>
   );
 }
@@ -581,6 +573,7 @@ function GestureResult(props: RoomProps) {
   return (
     <>
       <TeamScores {...props} />
+      <WinLose {...props} scores={gestureScores(ge)} unit="個" />
       {ge.turns.map((t) => (
         <section key={t.playerId} className="card gesture-turn">
           <h3 className="question-small">
@@ -590,7 +583,6 @@ function GestureResult(props: RoomProps) {
           {t.passed.length > 0 && <p className="topic-list">パス：{t.passed.join("、")}</p>}
         </section>
       ))}
-      <WinLose {...props} />
     </>
   );
 }
@@ -600,8 +592,7 @@ function QuizResult(props: RoomProps) {
     <>
       <TeamScores {...props} />
       <p className="summary">最終スコア</p>
-      <QuizScores state={props.state} me={props.me} />
-      <WinLose {...props} />
+      <WinLose {...props} scores={props.state.game!.quiz!.scores} />
       <QuizReview state={props.state} me={props.me} />
     </>
   );
@@ -612,7 +603,7 @@ function MatchResult(props: RoomProps) {
   return (
     <>
       <TeamScores {...props} />
-      <Scoreboard state={props.state} me={props.me} scores={m.scores} />
+      <WinLose {...props} scores={m.scores} />
       {m.history.map((h, i) => (
         <section key={i} className="card survey-summary">
           <h3 className="question-small">{h.topic}</h3>
@@ -623,7 +614,6 @@ function MatchResult(props: RoomProps) {
           ))}
         </section>
       ))}
-      <WinLose {...props} />
     </>
   );
 }
@@ -634,8 +624,7 @@ function MashResult(props: RoomProps) {
     <>
       <TeamScores {...props} />
       <p className="summary">{m.config.seconds}秒の連打回数</p>
-      <Scoreboard state={props.state} me={props.me} scores={m.counts} unit="回" />
-      <WinLose {...props} />
+      <WinLose {...props} scores={m.counts} unit="回" />
     </>
   );
 }
@@ -644,7 +633,7 @@ function LiarResult(props: RoomProps) {
   const l = props.state.game!.liar!;
   return (
     <>
-      <Scoreboard state={props.state} me={props.me} scores={l.scores} />
+      <WinLose {...props} scores={l.scores} />
       {l.order.map((id) => {
         const e = l.entries[id];
         if (!e) return null;
@@ -657,7 +646,6 @@ function LiarResult(props: RoomProps) {
           </section>
         );
       })}
-      <WinLose {...props} />
     </>
   );
 }
@@ -701,6 +689,7 @@ function RouletteResult({ state }: RoomProps) {
         <li key={i}>
           <span className="who">
             {s.purpose}：{nameOf(state, s.playerId)}
+            {s.penalty && `（${s.penalty}）`}
           </span>
         </li>
       ))}
@@ -746,6 +735,7 @@ function JankenResult(props: RoomProps) {
       <p className="summary">
         {j.config.rule === "win" ? "勝ち残り" : j.config.rule === "lose" ? "負け残り" : "順位決め"}・{j.history.length}回勝負
       </p>
+      {j.config.rule === "rank" ? <RankGroups state={props.state} me={props.me} groups={j.groups ?? []} /> : <WinLose {...props} />}
       {j.history.map((round, i) => (
         <p key={i} className="hint">
           {i + 1}回目：
@@ -757,7 +747,6 @@ function JankenResult(props: RoomProps) {
           {round.out.length === 0 ? "（あいこ）" : ""}
         </p>
       ))}
-      {j.config.rule === "rank" ? <RankGroups state={props.state} me={props.me} groups={j.groups ?? []} /> : <WinLose {...props} />}
     </>
   );
 }
@@ -823,6 +812,7 @@ function PittariResult(props: RoomProps) {
   const p = state.game!.pittari!;
   return (
     <>
+      {(state.game!.result!.winners.length > 0 || state.game!.result!.losers.length > 0) && <WinLose {...props} />}
       {p.groups.map((gr, i) => (
         <section key={i} className="card survey-summary">
           <h3 className="question-small">
@@ -832,7 +822,6 @@ function PittariResult(props: RoomProps) {
         </section>
       ))}
       {p.talkers.length > 0 && <p className="summary">話した人：{p.talkers.map((id) => nameOf(state, id)).join("、")}</p>}
-      {(state.game!.result!.winners.length > 0 || state.game!.result!.losers.length > 0) && <WinLose {...props} />}
     </>
   );
 }
@@ -842,8 +831,7 @@ function WaraiResult(props: RoomProps) {
   return (
     <>
       <p className="summary">笑った回数</p>
-      <Scoreboard state={props.state} me={props.me} scores={w.laughs} unit="回" />
-      {props.state.game!.result!.losers.length === 0 ? <p className="summary">誰も笑わなかった！</p> : <WinLose {...props} />}
+      {props.state.game!.result!.losers.length === 0 ? <p className="summary">誰も笑わなかった！</p> : <WinLose {...props} scores={Object.fromEntries(Object.entries(w.laughs).map(([id, n]) => [id, -n]))} note={(id) => `${w.laughs[id] ?? 0}回`} />}
     </>
   );
 }

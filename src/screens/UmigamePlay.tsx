@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
-import { nameOf } from "./common";
+import { nameOf, useStalled } from "./common";
 import { Watching } from "./PartyPlay";
 import { Die } from "./Dice";
 import {
@@ -28,7 +28,6 @@ import { UMIGAME_LENGTHS } from "../rules";
 
 const DIE_MS = 700;
 /** A quiet phone: after this long, someone else may play the step. */
-const STALL_MS = 20_000;
 const SHELLS = ["#ff6b4a", "#ffd166", "#3fa7ff", "#ff8fab", "#fffdf6", "#b79bff", "#d99a5f"];
 
 function shellOf(u: UmigameState, player: string): string {
@@ -144,16 +143,6 @@ function RollingDie({ n, rolling }: { n: number; rolling: boolean }) {
       <Die n={rolling ? face : n} />
     </span>
   );
-}
-
-/** True once nothing has happened for a while. */
-function useStalled(step: number): boolean {
-  const [stalledAt, setStalledAt] = useState(-1);
-  useEffect(() => {
-    const t = window.setTimeout(() => setStalledAt(step), STALL_MS);
-    return () => window.clearTimeout(t);
-  }, [step]);
-  return stalledAt === step;
 }
 
 export function UmigamePlay({ state, me, send }: RoomProps) {
@@ -312,7 +301,7 @@ export function UmigamePlay({ state, me, send }: RoomProps) {
       ) : !u.active ? (
         <>
           <p className="label">先に動かすカメを選んでね（2匹とも動かします）</p>
-          <div className="umi-actions">
+          <div className="umi-actions stay">
             {u.todo.map((t) => {
               const space = spaceOf(u.board, t);
               const on = carriedBy(u.board, t).length - 1;
@@ -328,7 +317,7 @@ export function UmigamePlay({ state, me, send }: RoomProps) {
         </>
       ) : dice.length === 0 ? (
         <>
-          <button className="btn primary big huge" data-sound="none" onClick={() => send({ type: "umigameRoll", step: u.step })}>
+          <button className="btn primary big stay" data-sound="none" onClick={() => send({ type: "umigameRoll", step: u.step })}>
             サイコロを振る
           </button>
           {riders.length > 0 && <p className="hint">上に乗られているので、2個目からは一番上の人が決めます。</p>}
@@ -336,7 +325,7 @@ export function UmigamePlay({ state, me, send }: RoomProps) {
       ) : (
         <>
           {ridden && <p className="label">一番上のあなたが決める番！</p>}
-          <div className="umi-actions">
+          <div className="umi-actions stay">
             <button className="btn primary big" data-sound="none" onClick={() => send({ type: "umigameRoll", step: u.step })}>
               もう1個振る
               <small>{total === 1 ? "次は失敗なし" : total === 2 ? "6が出たら失敗" : `${UMIGAME_LIMIT + 1 - total}以上で失敗`}</small>
@@ -360,12 +349,13 @@ export function UmigamePlay({ state, me, send }: RoomProps) {
 export function UmigameResult({ state, me }: RoomProps) {
   const g = state.game!;
   const u = g.umigame!;
+  const { winners: won, losers: lost } = g.result!;
   return (
     <>
       <p className="summary">ウミガメの島（{UMIGAME_LENGTHS[u.config.length].name}）のたまごの数</p>
       <ol className="umi-result">
         {rankUmigame(u, g.participants).map(({ id, rank }) => (
-          <li key={id} className={`card ${id === me ? "me" : ""}`}>
+          <li key={id} className={`card ${won.includes(id) ? "won" : ""} ${lost.includes(id) ? "lost" : ""} ${id === me ? "me" : ""}`}>
             <b>{rank}位</b>
             <Turtle color={shellOf(u, id)} mark={Array.from(nameOf(state, id))[0] ?? ""} />
             <span className="who">
@@ -376,6 +366,8 @@ export function UmigameResult({ state, me }: RoomProps) {
               <Egg />
               {eggTotal(u.eggs[id])}個
             </strong>
+            {won.includes(id) && <span className="mark win">勝ち</span>}
+            {lost.includes(id) && <span className="mark lose">負け</span>}
           </li>
         ))}
       </ol>

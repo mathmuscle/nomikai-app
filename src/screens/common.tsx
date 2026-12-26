@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { GameType, Player, RoomState } from "../../shared/types";
 
 export function PlayerChip({ player, me, note }: { player: Player; me: string; note?: string }) {
@@ -56,5 +56,41 @@ export function ConfirmButton(props: { className: string; ask: string; yes: stri
         </button>
       </div>
     </div>
+  );
+}
+
+/** 締め切る・ここで終わる: moves everyone on early, so it is for players only and asks first. */
+export function CloseEarly(props: { state: RoomState; me: string; ask: string; yes: string; onConfirm: () => void; children: ReactNode }) {
+  if (!props.state.game?.participants.includes(props.me)) return null;
+  return (
+    <ConfirmButton className="btn ghost" ask={props.ask} yes={props.yes} onConfirm={props.onConfirm}>
+      {props.children}
+    </ConfirmButton>
+  );
+}
+
+/** How long nothing must happen before others may move on for the person whose turn it is. */
+const STALL_MS = 20_000;
+
+/** True once `step` has stayed the same for a while. */
+export function useStalled(step: string | number, ms = STALL_MS): boolean {
+  const [stalledAt, setStalledAt] = useState<string | number | null>(null);
+  useEffect(() => {
+    const t = window.setTimeout(() => setStalledAt(step), ms);
+    return () => window.clearTimeout(t);
+  }, [step, ms]);
+  return stalledAt === step;
+}
+
+/** Takes the turn of `who`. Shown to the other players only when that phone is offline or nothing has happened for a while. */
+export function SkipButton(props: { state: RoomState; me: string; who: string; step: string | number; ms?: number; onSkip: () => void; children: ReactNode }) {
+  const { state, me, who } = props;
+  const stalled = useStalled(props.step, props.ms);
+  const online = state.players.find((p) => p.id === who)?.connected ?? false;
+  if (who === me || !state.game?.participants.includes(me) || (online && !stalled)) return null;
+  return (
+    <button className="btn ghost" onClick={props.onSkip}>
+      {props.children}
+    </button>
   );
 }

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
-import { nameOf } from "./common";
+import { CloseEarly, nameOf } from "./common";
+import { WinLose } from "./WinLose";
 import { Watching } from "./PartyPlay";
 import { Scoreboard, useMsLeft } from "./PartyPlay3";
 import { useDue } from "./PartyPlay6";
@@ -86,11 +87,11 @@ function Survivors({ state, me, g, current }: { state: RoomProps["state"]; me: s
   );
 }
 
-function CloseButton({ send }: { send: RoomProps["send"] }) {
+function CloseButton({ state, me, send }: RoomProps) {
   return (
-    <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
+    <CloseEarly state={state} me={me} ask="ゲームを全員分終わりにして、結果を見ますか？" yes="終わる" onConfirm={() => send({ type: "closeRound" })}>
       ここで終わって結果を見る
-    </button>
+    </CloseEarly>
   );
 }
 
@@ -201,7 +202,7 @@ function Moji2({ state, me, send, g, act, inGame }: SkProps<Moji2State>) {
         {sound ? "このスマホでリズムを鳴らしています" : "このスマホでもリズムを鳴らす"}
       </button>
       <p className="hint">2文字で終わる言葉を渡されたら、続きの代わりに「なし」。順番はリズムに合わせて自動で進みます。</p>
-      <CloseButton send={send} />
+      <CloseButton state={state} me={me} send={send} />
     </main>
   );
 }
@@ -261,7 +262,7 @@ function Taku2({ state, me, send, g, act, inGame }: SkProps<Taku2State>) {
       {g.stage === "lead" && <p className="summary">1人6秒で答えます。正解した方は次の問題にも残ります。</p>}
       {!inGame && <Watching />}
       <Survivors state={state} me={me} g={g} current={who} />
-      <CloseButton send={send} />
+      <CloseButton state={state} me={me} send={send} />
     </main>
   );
 }
@@ -366,7 +367,7 @@ function Limit({ state, me, send, g, act, inGame }: SkProps<LimitState>) {
         ))}
       </div>
       <p className="hint">答えは口で言います。小さい文字と「ー」も1文字。「ん」で終わる言葉と、同じ周に出た言葉はアウト。</p>
-      <CloseButton send={send} />
+      <CloseButton state={state} me={me} send={send} />
     </main>
   );
 }
@@ -811,8 +812,12 @@ export function ShinkenResult({ state, me }: RoomProps) {
     <>
       {r.winners.length === 0 && <p className="summary">{survival && Object.keys(g.out).length === 0 ? "だれも脱落しなかったので引き分け！" : "引き分け！"}</p>}
       {r.teamScores && <TeamTotals a={score("A")} b={score("B")} />}
-      {survival && <Survivors state={state} me={me} g={g} />}
-      {!g.teams && (g.kind === "gocha" || g.kind === "ghost" || g.kind === "kakehoi") && <Scoreboard state={state} me={me} scores={g.scores} />}
+      <WinLose
+        state={state}
+        me={me}
+        scores={!g.teams && (g.kind === "gocha" || g.kind === "ghost" || g.kind === "kakehoi") ? g.scores : undefined}
+        note={survival ? (id) => (g.out[id] === undefined ? "生き残り" : "脱落") : undefined}
+      />
       {g.kind === "kakejan" &&
         g.groups.map((group, k) => (
           <section key={k} className="card sk-match">

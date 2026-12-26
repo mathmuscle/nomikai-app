@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
-import { ConfirmButton, nameOf } from "./common";
+import { CloseEarly, ConfirmButton, nameOf, SkipButton } from "./common";
 import { bombTurn, ngAlive } from "../../shared/party";
 import { playCymbal, playOut } from "../sound";
 
@@ -22,6 +22,22 @@ export function clock(sec: number): string {
 
 export function Watching() {
   return <p className="watch-note">見学中です。みんなの様子を見守ろう。</p>;
+}
+
+/** For people watching: who has finished and who is still at it, without what they chose. */
+export function WatchProgress({ state, done, label }: { state: RoomProps["state"]; done: string[]; label: string }) {
+  return (
+    <>
+      <Watching />
+      <div className="chips">
+        {state.game!.participants.map((id) => (
+          <span key={id} className={`chip ${done.includes(id) ? "ok" : ""}`}>
+            {nameOf(state, id)} <small className="note">{done.includes(id) ? label : "まだ"}</small>
+          </span>
+        ))}
+      </div>
+    </>
+  );
 }
 
 // ---------------- ドキドキ爆弾 ----------------
@@ -50,9 +66,9 @@ export function BombPlay({ state, me, send }: RoomProps) {
         残り{b.config.tiles - b.opened.length}マスのどこかに爆弾が1つ。
       </p>
       {!state.game!.participants.includes(me) && <Watching />}
-      <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
+      <SkipButton state={state} me={me} who={turn} step={b.opened.length} onSkip={() => send({ type: "closeRound" })}>
         {nameOf(state, turn)} さんの代わりにめくる
-      </button>
+      </SkipButton>
     </main>
   );
 }
@@ -128,9 +144,9 @@ export function WolfPlay({ state, me, send }: RoomProps) {
         <p className="summary">
           投票 {voted}/{g.participants.length}人
         </p>
-        <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
+        <CloseEarly state={state} me={me} ask="まだの人がいても、投票を締め切りますか？" yes="締め切る" onConfirm={() => send({ type: "closeRound" })}>
           投票を締め切る
-        </button>
+        </CloseEarly>
       </main>
     );
   }
@@ -158,9 +174,9 @@ export function WolfPlay({ state, me, send }: RoomProps) {
       ) : (
         <p className="card">ウルフがみんなのお題を考えています。当てられたら逆転負け…！</p>
       )}
-      <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
+      <CloseEarly state={state} me={me} ask="ウルフの答えを待たずに、結果へ進みますか？" yes="結果へ進む" onConfirm={() => send({ type: "closeRound" })}>
         答えずに結果へ
-      </button>
+      </CloseEarly>
     </main>
   );
 }
@@ -216,9 +232,17 @@ export function NgPlay({ state, me, send }: RoomProps) {
       </div>
       {!playing && <Watching />}
       <p className="summary">残り {alive}人</p>
-      <button className={`btn big ${left === 0 ? "primary" : "ghost"}`} onClick={() => send({ type: "closeRound" })}>
-        {left === 0 ? "時間切れ！結果へ" : "ここで終わる"}
-      </button>
+      {left > 0 ? (
+        <CloseEarly state={state} me={me} ask="NGワードゲームを全員分終わりにしますか？" yes="終わる" onConfirm={() => send({ type: "closeRound" })}>
+          ここで終わる
+        </CloseEarly>
+      ) : (
+        playing && (
+          <button className="btn big primary" onClick={() => send({ type: "closeRound" })}>
+            時間切れ！結果へ
+          </button>
+        )
+      )}
     </main>
   );
 }
@@ -263,16 +287,18 @@ export function SurveyPlay({ state, me, send }: RoomProps) {
             投票 {voted}/{g.participants.length}人
           </p>
           <p className="hint">誰が誰に入れたかは誰にもわかりません。</p>
-          <button className="btn ghost" onClick={() => send({ type: "surveyNext" })}>
+          <CloseEarly key={v.index} state={state} me={me} ask="まだの人がいても、投票を締め切りますか？" yes="締め切る" onConfirm={() => send({ type: "surveyNext" })}>
             締め切って結果を見る
-          </button>
+          </CloseEarly>
         </>
       ) : (
         <>
           <SurveyBars state={state} counts={last.counts} />
-          <button className="btn primary big" onClick={() => send({ type: "surveyNext" })}>
-            {isLast ? "まとめを見る" : "次の質問へ"}
-          </button>
+          {playing && (
+            <button className="btn primary big stay" onClick={() => send({ type: "surveyNext" })}>
+              {isLast ? "まとめを見る" : "次の質問へ"}
+            </button>
+          )}
         </>
       )}
     </main>

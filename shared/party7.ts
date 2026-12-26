@@ -364,7 +364,8 @@ export function startMetsu(players: string[], now: number, rand: Rand): MetsuSta
 
 export function metsuCorrect(m: MetsuState, players: string[]): Record<string, number> {
   const c = Object.fromEntries(players.map((id) => [id, 0]));
-  for (const g of Object.values(m.guesses)) for (const [artist, t] of Object.entries(g)) if (artist in c && m.topic[artist] === t) c[artist]++;
+  // Someone who drew nothing gets no points, whatever people guessed.
+  for (const g of Object.values(m.guesses)) for (const [artist, t] of Object.entries(g)) if (artist in c && m.images[artist] && m.topic[artist] === t) c[artist]++;
   return c;
 }
 

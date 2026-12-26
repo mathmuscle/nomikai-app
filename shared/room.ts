@@ -4,9 +4,10 @@
 import { stalledBy } from "./offline";
 import { isGuarded, stepOf } from "./step";
 import { judgeTiming, maxLosers, resolveTarget, TARGET_MAX } from "./timing";
-import { CUSTOM_MAX, DRINK_PENALTY, penaltyText, pickPenalty } from "./penalties";
+import { CUSTOM_MAX, DRINK_PENALTY, penaltyText, PER_LOSER_PUSHUPS, pickPenalty } from "./penalties";
 import {
   currentDrawer,
+  stuckChain,
   GRACE_MS,
   hasPassed,
   judgeShiritori,
@@ -75,6 +76,7 @@ import {
   PURPOSE_MAX,
   ROULETTE_COUNTDOWN_MS,
   ROULETTE_MIN,
+  ROULETTE_PENALTY,
   scoreLiarRound,
   scoreMatchRound,
   startLiar,
@@ -313,7 +315,7 @@ import {
 import { HOI_DIRS, HOI_MIN, HOI_ROUND_CHOICES, hoiPickers, nextHoi, revealHoi, startHoi } from "./hoi";
 import { actSk, isSkType, judgeSk, SK_MIN, skConfig, startSk, tickSk, viewSk, type SkState, type TeamMap } from "./shinken";
 import { addChair, applyPreset, moveSeat, newSeats, removeChair, seatPerson, shuffleSeats, SEAT_SHUFFLE_MS, turnOrder, unseatPerson } from "./seats";
-import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, Seats, Team } from "./types";
+import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, RouletteSpin, Seats, Team } from "./types";
 import { MAX_PLAYERS, NAME_MAX } from "./types";
 
 export const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
@@ -961,7 +963,13 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       // Avoid picking the same person twice in a row when possible.
       const pool = g.participants.length > 1 && last ? g.participants.filter((id) => id !== last.playerId) : g.participants;
       const purpose = Array.from((msg.purpose ?? "").trim()).slice(0, PURPOSE_MAX).join("") || "指名";
-      r.spins.push({ playerId: pool[Math.floor(ctx.rand() * pool.length)], purpose, revealAt: ctx.now + ROULETTE_COUNTDOWN_MS });
+      const spin: RouletteSpin = { playerId: pool[Math.floor(ctx.rand() * pool.length)], purpose, revealAt: ctx.now + ROULETTE_COUNTDOWN_MS };
+      if (purpose === ROULETTE_PENALTY) {
+        // Nothing twice until most have come up. The one counted by losers makes no sense for a single person.
+        const recent = r.spins.flatMap((x) => x.penalty ?? []).slice(-10);
+        spin.penalty = pickPenalty([PER_LOSER_PUSHUPS, ...recent], ctx.rand);
+      }
+      r.spins.push(spin);
       return s;
     }
 
@@ -1530,7 +1538,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (m.stage !== "guess") return s;
       const out: Record<string, string> = {};
       for (const id of g.participants) {
-        if (id === playerId) continue;
+        if (id === playerId || !m.images[id]) continue; // nothing to guess when nothing was drawn
         const t = msg.guesses?.[id];
         if (typeof t !== "string" || !m.choices[id]?.includes(t)) throw new RoomError("全員の絵に答えてください");
         out[id] = t;
@@ -1881,6 +1889,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       findPlayer(s, playerId);
       const g = s.game;
       if (s.phase !== "playing" || !g) throw new RoomError("ゲーム中ではありません");
+      requireParticipant(g, playerId);
       if (g.traitor) return s; // every mission has its own time limit
       if (g.bomb) {
         // Open a tile for whoever's turn it is (for example, a phone that went offline).
@@ -1985,10 +1994,11 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
           finishRound(s, ctx);
           return s;
         }
-        // Skip whoever is drawing now (for example, a phone that went offline).
-        for (const chain of g.shiritori.chains) {
-          const drawer = currentDrawer(chain);
-          if (drawer) chain.turns.push({ playerId: drawer, image: null, word: null, missed: true });
+        // Skip whoever is drawing now (for example, a phone that went offline). The other team keeps drawing.
+        const chain = stuckChain(g.shiritori, s.players);
+        const drawer = chain && currentDrawer(chain);
+        if (drawer) {
+          chain.turns.push({ playerId: drawer, image: null, word: null, missed: true });
           chain.turnStartedAt = ctx.now;
         }
         return s;

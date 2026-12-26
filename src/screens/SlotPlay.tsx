@@ -125,7 +125,22 @@ export function SlotPlay({ state, me, send }: RoomProps) {
     <main className="page slot-game">
       <h2 className="page-title">スロット勝負</h2>
       {!playing ? (
-        <Watching />
+        <>
+          <Watching />
+          <ul className="ranking">
+            {g.participants.map((id) => (
+              <li key={id}>
+                <span className="rank slot-total">{slotTotal(sl.spins[id])}</span>
+                <div className="slot-who">
+                  <span className="who">
+                    {nameOf(state, id)} <small className="note">{(sl.spins[id] ?? []).length}/{SLOT_SPINS}回</small>
+                  </span>
+                  <SpinHistory spins={sl.spins[id]} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       ) : (
         <>
           <p className="label">
@@ -179,8 +194,22 @@ export function SlotPlay({ state, me, send }: RoomProps) {
         ))}
       </ul>
       <p className="hint">2つそろうと5点（7は10点）。チェリーは1個につき2点。</p>
-      <Scoreboard state={state} me={me} scores={Object.fromEntries(g.participants.map((id) => [id, slotTotal(sl.spins[id])]))} />
+      {playing && <Scoreboard state={state} me={me} scores={Object.fromEntries(g.participants.map((id) => [id, slotTotal(sl.spins[id])]))} />}
     </main>
+  );
+}
+
+function SpinHistory({ spins = [] }: { spins?: string[][] }) {
+  return (
+    <span className="slot-history">
+      {spins.map((spin, i) => (
+        <span key={i}>
+          {spin.map((name, j) => (
+            <SlotSymbol key={j} name={name} />
+          ))}
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -195,15 +224,7 @@ export function SlotResult({ state, me }: RoomProps) {
           <span className="rank slot-total">{slotTotal(sl.spins[id])}</span>
           <div className="slot-who">
             <span className="who">{nameOf(state, id)}</span>
-            <span className="slot-history">
-              {(sl.spins[id] ?? []).map((spin, i) => (
-                <span key={i}>
-                  {spin.map((name, j) => (
-                    <SlotSymbol key={j} name={name} />
-                  ))}
-                </span>
-              ))}
-            </span>
+            <SpinHistory spins={sl.spins[id]} />
           </div>
           {r.winners.includes(id) && <span className="mark win">勝ち</span>}
           {r.losers.includes(id) && <span className="mark lose">負け</span>}

@@ -88,6 +88,13 @@ export function currentDrawer(chain: ShiritoriChain): string | null {
   return chain.order.length ? chain.order[chain.turns.length % chain.order.length] : null;
 }
 
+/** The one drawing the others may have to skip: someone offline first, otherwise whoever has been at it the longest. */
+export function stuckChain(sh: { chains: ShiritoriChain[] }, players: Player[]): ShiritoriChain | null {
+  const offline = (c: ShiritoriChain) => !players.find((p) => p.id === currentDrawer(c))?.connected;
+  const up = sh.chains.filter((c) => currentDrawer(c)).sort((a, b) => Number(offline(b)) - Number(offline(a)) || a.turnStartedAt - b.turnStartedAt);
+  return up[0] ?? null;
+}
+
 /** Everyone may pass once per game. */
 export function hasPassed(chain: ShiritoriChain, playerId: string): boolean {
   return chain.turns.some((t) => t.passed && t.playerId === playerId);

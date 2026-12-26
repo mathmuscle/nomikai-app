@@ -3,8 +3,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
-import { nameOf } from "./common";
-import { clock, useSecondsLeft, Watching } from "./PartyPlay";
+import { CloseEarly, nameOf, SkipButton } from "./common";
+import { clock, useSecondsLeft, Watching, WatchProgress } from "./PartyPlay";
 import DrawPad, { type DrawPadHandle } from "./DrawPad";
 import { ANSWER_MAX, ROULETTE_PURPOSES, STATEMENT_MAX, TEL_GUESS_SECONDS, telCurrent, telKind } from "../../shared/party3";
 import type { RoomState } from "../../shared/types";
@@ -110,7 +110,7 @@ export function MatchPlay({ state, me, send }: RoomProps) {
               )}
             </form>
           ) : (
-            <Watching />
+            <WatchProgress state={state} label="答えた" done={Object.keys(m.answers).filter((id) => !editors.includes(id))} />
           )}
           <p className="summary">
             回答 {answered}/{g.participants.length}人
@@ -118,9 +118,9 @@ export function MatchPlay({ state, me, send }: RoomProps) {
           {editors.length > 0 ? (
             <p className="hint">{editors.map((id) => nameOf(state, id)).join("、")}が書き直し中。終わるまで締め切れません。</p>
           ) : (
-            <button className="btn ghost" onClick={() => send({ type: "matchNext" })}>
+            <CloseEarly key={m.index} state={state} me={me} ask="まだの人がいても、回答を締め切りますか？" yes="締め切る" onConfirm={() => send({ type: "matchNext" })}>
               締め切って答えを見る
-            </button>
+            </CloseEarly>
           )}
         </>
       ) : (
@@ -135,9 +135,11 @@ export function MatchPlay({ state, me, send }: RoomProps) {
             ))}
           </div>
           <Scoreboard state={state} me={me} scores={m.scores} />
-          <button className="btn primary big" onClick={() => send({ type: "matchNext" })}>
-            {isLast ? "結果を見る" : "次のお題へ"}
-          </button>
+          {playing && (
+            <button className="btn primary big stay" onClick={() => send({ type: "matchNext" })}>
+              {isLast ? "結果を見る" : "次のお題へ"}
+            </button>
+          )}
         </>
       )}
     </main>
@@ -220,9 +222,9 @@ export function LiarPlay({ state, me, send }: RoomProps) {
         <p className="summary">
           書けた人 {written}/{g.participants.length}人
         </p>
-        <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
+        <CloseEarly state={state} me={me} ask="まだの人がいても、書けた人だけで始めますか？" yes="始める" onConfirm={() => send({ type: "closeRound" })}>
           書けた人だけで始める
-        </button>
+        </CloseEarly>
       </main>
     );
   }
@@ -266,16 +268,18 @@ export function LiarPlay({ state, me, send }: RoomProps) {
           <p className="summary">
             投票 {voted}/{voters.length}人
           </p>
-          <button className="btn ghost" onClick={() => send({ type: "liarNext" })}>
+          <CloseEarly key={l.index} state={state} me={me} ask="まだの人がいても、投票を締め切りますか？" yes="締め切る" onConfirm={() => send({ type: "liarNext" })}>
             締め切ってウソを見る
-          </button>
+          </CloseEarly>
         </>
       ) : (
         <>
           <Scoreboard state={state} me={me} scores={l.scores} />
-          <button className="btn primary big" onClick={() => send({ type: "liarNext" })}>
-            {isLast ? "結果を見る" : "次の人へ"}
-          </button>
+          {playing && (
+            <button className="btn primary big" onClick={() => send({ type: "liarNext" })}>
+              {isLast ? "結果を見る" : "次の人へ"}
+            </button>
+          )}
         </>
       )}
     </main>
@@ -362,9 +366,9 @@ export function TelPlay({ state, me, send }: RoomProps) {
       </div>
       <p className="hint">最後まで回ったら、元のお題と比べて答え合わせします。</p>
       {current && (
-        <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
+        <SkipButton state={state} me={me} who={current} step={t.steps.length} ms={90_000} onSkip={() => send({ type: "closeRound" })}>
           {nameOf(state, current)} さんを飛ばす（スマホが止まったとき）
-        </button>
+        </SkipButton>
       )}
     </main>
   );
@@ -529,6 +533,7 @@ export function YubiPlay({ state, send }: RoomProps) {
 
 export function RoulettePlay({ state, me, send }: RoomProps) {
   const r = state.game!.roulette!;
+  const playing = state.game!.participants.includes(me);
   const g = state.game!;
   const [purpose, setPurpose] = useState(ROULETTE_PURPOSES[0]);
   const last = r.spins[r.spins.length - 1];
@@ -571,22 +576,28 @@ export function RoulettePlay({ state, me, send }: RoomProps) {
           <>
             <span className="mash-label">{last.purpose}は</span>
             <span className="roulette-name big">{nameOf(state, last.playerId)} さん！</span>
+            {last.penalty && <strong className="roulette-penalty">{last.penalty}</strong>}
             {last.playerId === me && <span className="mark win">あなた！</span>}
           </>
         ) : (
           <span className="mash-label">何を決める？</span>
         )}
       </div>
-      <div className="moods">
-        {ROULETTE_PURPOSES.map((p) => (
-          <button key={p} className={`pill ${purpose === p ? "active" : ""}`} onClick={() => setPurpose(p)}>
-            {p}
-          </button>
-        ))}
-      </div>
-      <button className="btn primary big huge" disabled={counting} data-sound="none" onClick={() => send({ type: "rouletteSpin", purpose })}>
-        {counting ? "カウントダウン中…" : last ? "もう一回まわす" : "ルーレットをまわす"}
-      </button>
+      {!playing && <Watching />}
+      {playing && (
+        <div className="moods">
+          {ROULETTE_PURPOSES.map((p) => (
+            <button key={p} className={`pill ${purpose === p ? "active" : ""}`} onClick={() => setPurpose(p)}>
+              {p}
+            </button>
+          ))}
+        </div>
+      )}
+      {playing && (
+        <button className="btn primary big huge" disabled={counting} data-sound="none" onClick={() => send({ type: "rouletteSpin", purpose })}>
+          {counting ? "カウントダウン中…" : last ? "もう一回まわす" : "ルーレットをまわす"}
+        </button>
+      )}
       {r.spins.length > 1 && (
         <p className="hint">
           これまで：
@@ -596,9 +607,9 @@ export function RoulettePlay({ state, me, send }: RoomProps) {
             .join("、")}
         </p>
       )}
-      <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
+      <CloseEarly state={state} me={me} ask="ルーレットを全員分終わりにしますか？" yes="終わる" onConfirm={() => send({ type: "closeRound" })}>
         終わる
-      </button>
+      </CloseEarly>
     </main>
   );
 }
