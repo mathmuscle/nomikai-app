@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
-import { PlayerChip } from "./common";
+import { CloseEarly, PlayerChip } from "./common";
 
 type Local = "ready" | "running" | "done";
 
@@ -73,9 +73,9 @@ export default function TimingPlay({ state, me, send }: RoomProps) {
           return p ? <PlayerChip key={id} player={p} me={me} note={game.records[id] ? "記録済み" : "計測中"} /> : null;
         })}
       </div>
-      <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
+      <CloseEarly state={state} me={me} ask="まだの人がいても締め切りますか？未記録の人は最下位になります。" yes="締め切る" onConfirm={() => send({ type: "closeRound" })}>
         待たずに締め切る（未記録の人は最下位）
-      </button>
+      </CloseEarly>
     </main>
   );
 }

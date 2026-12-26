@@ -430,15 +430,6 @@ export function AtoPlay({ state, me, send }: RoomProps) {
   );
 }
 
-export function AtoResult(props: RoomProps) {
-  return (
-    <>
-      <p className="summary">得点（一番早い正解2点・ほかの正解1点・まちがい−1点）</p>
-      <Scoreboard state={props.state} me={props.me} scores={props.state.game!.ato!.scores} />
-    </>
-  );
-}
-
 // ---------------- みんなで神経衰弱 ----------------
 
 export function MemoryPlay({ state, me, send }: RoomProps) {
@@ -492,15 +483,5 @@ export function MemoryPlay({ state, me, send }: RoomProps) {
       <p className="hint">同じ数字の2枚でペア。そろったらもう1回めくれます。外れたら次の人へ。取ったペアが一番少ない人の負け。</p>
       <Scoreboard state={state} me={me} scores={memoryPairs(m, g.participants)} unit="組" />
     </main>
-  );
-}
-
-export function MemoryResult(props: RoomProps) {
-  const m = props.state.game!.memory!;
-  return (
-    <>
-      <p className="summary">取ったペアの数</p>
-      <Scoreboard state={props.state} me={props.me} scores={memoryPairs(m, props.state.game!.participants)} unit="組" />
-    </>
   );
 }

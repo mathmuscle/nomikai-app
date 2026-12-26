@@ -157,8 +157,8 @@ describe("目つぶりお絵かき", () => {
     for (const id of ["a", "b", "c"]) expect(m.choices[id]).toContain(m.topic[id]);
     s = send(s, "a", { type: "metsuImage", image: "data:a" });
     expect(publicView(s, "b").game!.metsu!.images).toEqual({});
-    now = m.endsAt + 1;
-    s = send(s, "b", { type: "roundTimeUp" });
+    s = send(s, "b", { type: "metsuImage", image: "data:b" });
+    s = send(s, "c", { type: "metsuImage", image: "data:c" });
     expect(s.game!.metsu!.stage).toBe("guess");
     const wrong = (id: string) => m.choices[id].find((t) => t !== m.topic[id])!;
     s = send(s, "a", { type: "metsuGuess", guesses: { b: m.topic.b, c: m.topic.c } });
@@ -166,6 +166,22 @@ describe("目つぶりお絵かき", () => {
     s = send(s, "c", { type: "metsuGuess", guesses: { a: m.topic.a, b: wrong("b") } });
     expect(s.phase).toBe("result");
     expect(s.game!.result!.losers).toEqual(["b"]);
+  });
+
+  it("someone who drew nothing needs no guess and can't score by luck", () => {
+    let s = started(["a", "b", "c"], { game: "metsu", config: {} });
+    const m = s.game!.metsu!;
+    s = send(s, "a", { type: "metsuImage", image: "data:a" });
+    s = send(s, "b", { type: "metsuImage", image: "data:b" });
+    now = m.endsAt + 1;
+    s = send(s, "b", { type: "roundTimeUp" });
+    expect(s.game!.metsu!.stage).toBe("guess");
+    expect(() => send(s, "a", { type: "metsuGuess", guesses: { c: m.topic.c } })).toThrow("全員の絵");
+    s = send(s, "a", { type: "metsuGuess", guesses: { b: m.topic.b, c: m.topic.c } }); // an older page still sends c
+    s = send(s, "b", { type: "metsuGuess", guesses: { a: m.topic.a } });
+    s = send(s, "c", { type: "metsuGuess", guesses: { a: m.topic.a, b: m.topic.b } });
+    expect(s.game!.result!.winners).toEqual(["a", "b"]);
+    expect(s.game!.result!.losers).toEqual(["c"]);
   });
 });
 

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
 import { HandIcon } from "./HandIcon";
-import { useSecondsLeft, Watching } from "./PartyPlay";
+import { useSecondsLeft, Watching, WatchProgress } from "./PartyPlay";
 import { CHICKEN_END_MS, chickenValue, HANDS, PITTARI_MAX_PICK, POKER_SWAPS, STEALTH_MAX_PICK } from "../../shared/party4";
 import type { KujiCard } from "../../shared/types";
 import { playCymbal, playOut, playSuccess, playTap } from "../sound";
@@ -85,9 +85,11 @@ export function HiloPlay({ state, me, send }: RoomProps) {
               </span>
               <span className="hilo-num small">{last.out ? "脱落！" : last.to === last.from ? "同じ！セーフ" : "セーフ！"}</span>
             </div>
-            <button className="btn primary big" onClick={() => send({ type: "hiloNext" })}>
-              {over ? "結果を見る" : "次の人へ"}
-            </button>
+            {g.participants.includes(me) && (
+              <button className="btn primary big stay" onClick={() => send({ type: "hiloNext" })}>
+                {over ? "結果を見る" : "次の人へ"}
+              </button>
+            )}
           </>
         )
       )}
@@ -261,9 +263,11 @@ export function JankenPlay({ state, me, send }: RoomProps) {
                   : `${last.out.map((id) => nameOf(state, id)).join("、")} が${j.config.rule === "win" ? "負けて抜けます" : "勝ち抜け"}`}
             </p>
             {rank && <RankGroups state={state} me={me} groups={j.groups ?? []} />}
-            <button className="btn primary big" onClick={() => send({ type: "jankenNext" })}>
-              {(rank ? !(j.groups ?? []).some((gr) => gr.length > 1) : j.alive.length <= 1) ? "結果を見る" : "次の勝負へ"}
-            </button>
+            {g.participants.includes(me) && (
+              <button className="btn primary big stay" onClick={() => send({ type: "jankenNext" })}>
+                {(rank ? !(j.groups ?? []).some((gr) => gr.length > 1) : j.alive.length <= 1) ? "結果を見る" : "次の勝負へ"}
+              </button>
+            )}
           </>
         )
       )}
@@ -370,7 +374,7 @@ export function PokerPlay({ state, me, send }: RoomProps) {
           </>
         )
       ) : (
-        <Watching />
+        <WatchProgress state={state} label="勝負！" done={p.ready} />
       )}
       <div className="card rules-card">
         <p>全員で勝負：一番大きい人の勝ち、一番小さい人の負け。</p>
@@ -496,7 +500,7 @@ export function PittariPlay({ state, me, send }: RoomProps) {
             {gr.done ? (
               <p className="watch-note">{team ? "ぴったり！相手チームを待っています。" : "ぴったり！"}</p>
             ) : (
-              <button className="btn primary big" onClick={() => send({ type: "pittariRetry" })}>
+              <button className="btn primary big stay" onClick={() => send({ type: "pittariRetry" })}>
                 もう一回
               </button>
             )}
@@ -514,7 +518,7 @@ export function PittariPlay({ state, me, send }: RoomProps) {
               選んだ人 {decided.length}/{gr.members.length}
               {!allIn && `（まだ：${gr.members.filter((id) => !decided.includes(id)).map((id) => nameOf(state, id)).join("、")}）`}
             </p>
-            <button className="btn primary big" disabled={!allIn} onClick={() => send({ type: "pittariReveal" })}>
+            <button className={`btn primary big ${allIn ? "stay" : ""}`} disabled={!allIn} onClick={() => send({ type: "pittariReveal" })}>
               {allIn ? "結果を見る" : "全員が選ぶと押せます"}
             </button>
           </>
@@ -532,7 +536,22 @@ export function PittariPlay({ state, me, send }: RoomProps) {
           {team ? "少ない回数でそろえたチームの勝ち。" : ""}
         </p>
       </div>
-      {mine ? groupView(mine) : <Watching />}
+      {mine ? (
+        groupView(mine)
+      ) : (
+        <>
+          <WatchProgress state={state} label="選んだ" done={p.groups.flatMap((gr) => (gr.revealed ? gr.members : (gr.decided ?? [])))} />
+          {p.groups.map((gr) => (
+            <section key={gr.team ?? ""} className="card survey-summary">
+              <h3 className="question-small">
+                {gr.team ? `チーム${gr.team}：` : ""}目標 {gr.target}
+                {gr.done ? "・ぴったり！" : ""}
+              </h3>
+              <p className="hint">{gr.tries.length ? `これまでの合計：${gr.tries.map((t) => t.sum).join(" → ")}` : "1回目を選んでいます"}</p>
+            </section>
+          ))}
+        </>
+      )}
       {team && (
         <p className="hint">
           {p.groups
@@ -606,9 +625,13 @@ export function WaraiPlay({ state, me, send }: RoomProps) {
           </div>
         ))}
       </div>
-      <button className="btn primary big" disabled={!playing} onClick={() => send({ type: "waraiNext" })}>
-        {isLast ? "結果を見る" : "次の人が読む"}
-      </button>
+      {playing ? (
+        <button className="btn primary big stay" onClick={() => send({ type: "waraiNext" })}>
+          {isLast ? "結果を見る" : "次の人が読む"}
+        </button>
+      ) : (
+        <Watching />
+      )}
       <p className="hint">一番たくさん笑った人の負け。一度も笑わなかった人の勝ち。読む人が笑ってもカウントします。</p>
     </main>
   );

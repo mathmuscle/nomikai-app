@@ -3,7 +3,7 @@ import { applyMessage, newRoom, publicView, RoomError } from "./room";
 import { allReady } from "./testing";
 import { judgeTiming, rankTiming, resolveTarget } from "./timing";
 import { DRINK_PENALTY, PENALTIES, penaltyText } from "./penalties";
-import { connects, currentDrawer, findBreaks, lastDrawing, lastSound, toHiragana } from "./shiritori";
+import { connects, currentDrawer, stuckChain, findBreaks, lastDrawing, lastSound, toHiragana } from "./shiritori";
 import type { ClientMessage, RoomState, TimingConfig } from "./types";
 
 const ctx = { now: 1000, rand: () => 0.5 };
@@ -140,6 +140,13 @@ describe("timing game", () => {
     expect(rows[0].playerId).toBe("a");
     expect(s.game!.result!.losers).toHaveLength(1);
     expect(rows.slice(1).every((r) => r.elapsedMs === null)).toBe(true);
+  });
+
+  it("only players can end a round early", () => {
+    let s = startTiming(roomWith(["a", "b", "c"]), ["a", "b"]);
+    expect(() => applyMessage(s, "c", { type: "closeRound" }, ctx)).toThrow("参加していません");
+    s = applyMessage(s, "b", { type: "closeRound" }, ctx);
+    expect(s.phase).toBe("result");
   });
 
   it("caps loser count at participants - 1", () => {
@@ -307,6 +314,16 @@ describe("絵しりとり", () => {
     t = applyMessage(t, "a", { type: "toSelect" }, ctx);
     t = allReady(applyMessage(t, "a", { type: "selectGame", game: "shiritori", config: { mode: "solo", minutes: 99 } }, ctx), ctx);
     expect(t.game!.shiritori!.config.minutes).toBe(10);
+  });
+
+  it("closing in a team game skips only the offline drawer, not the other team's", () => {
+    let s = startShiritori(["a", "b", "c", "d"], "team");
+    const [one, two] = s.game!.shiritori!.chains;
+    s.players.find((p) => p.id === currentDrawer(two))!.connected = false;
+    expect(stuckChain(s.game!.shiritori!, s.players)).toBe(two);
+    const by = s.players.find((p) => p.id !== currentDrawer(one) && p.connected)!.id;
+    s = applyMessage(s, by, { type: "closeRound" }, ctx);
+    expect(s.game!.shiritori!.chains.map((c) => c.turns.length)).toEqual([0, 1]);
   });
 
   it("closing skips the current drawer as missed", () => {

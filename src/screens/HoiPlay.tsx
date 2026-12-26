@@ -152,12 +152,3 @@ export function HoiPlay({ state, me, send }: RoomProps) {
     </main>
   );
 }
-
-export function HoiResult(props: RoomProps) {
-  return (
-    <>
-      <p className="summary">当てた・かわした点数</p>
-      <Scoreboard state={props.state} me={props.me} scores={props.state.game!.hoi!.scores} />
-    </>
-  );
-}

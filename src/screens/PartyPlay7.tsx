@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
-import { nameOf } from "./common";
-import { clock, Watching } from "./PartyPlay";
+import { CloseEarly, nameOf } from "./common";
+import { clock, Watching, WatchProgress } from "./PartyPlay";
 import { useMsLeft } from "./PartyPlay3";
 import { useDue } from "./PartyPlay6";
 import DrawPad, { type DrawPadHandle } from "./DrawPad";
@@ -100,7 +100,7 @@ export function BingoPlay({ state, me, send }: RoomProps) {
             return (
               <button
                 key={i}
-                className={`bingo-cell ${hit ? "hit" : ""} ${n === current && shown && !hit ? "now" : ""}`}
+                className={`bingo-cell ${n === 0 ? "free" : ""} ${hit ? "hit" : ""} ${n === current && shown && !hit ? "now" : ""}`}
                 data-sound="none"
                 disabled={hit || !shown}
                 onClick={() => {
@@ -124,14 +124,14 @@ export function BingoPlay({ state, me, send }: RoomProps) {
       {done.length > 0 && <p className="summary">ビンゴ：{done.map((id) => nameOf(state, id)).join("、")}</p>}
       <p className="hint">出た数字が自分のカードにあったらタップして空けよう。空けるべき人が全員空けたら次の数字が出ます。最下位が決まるまで続けます。</p>
       <p className="hint">これまで：{b.order.slice(0, b.called).slice(-12).join("・")}</p>
-      {shown && waiting > 0 && waited >= BINGO_SKIP_MS && (
+      {card && shown && waiting > 0 && waited >= BINGO_SKIP_MS && (
         <button className="btn" onClick={() => send({ type: "bingoNext" })}>
           待たずに次の数字へ
         </button>
       )}
-      <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
+      <CloseEarly state={state} me={me} ask="ビンゴを全員分終わりにしますか？" yes="終わる" onConfirm={() => send({ type: "closeRound" })}>
         ここで終わる
-      </button>
+      </CloseEarly>
     </main>
   );
 }
@@ -241,9 +241,9 @@ export function MaruPlay({ state, me, send }: RoomProps) {
       ) : (
         <p className="watch-note">{m.out[me] + 1}問目で脱落しました。みんなの迷いっぷりを見守ろう。</p>
       )}
-      <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
+      <CloseEarly state={state} me={me} ask="○×サバイバルを全員分終わりにしますか？" yes="終わる" onConfirm={() => send({ type: "closeRound" })}>
         ここで終わって結果を見る
-      </button>
+      </CloseEarly>
     </main>
   );
 }
@@ -254,15 +254,6 @@ export function MaruResult(props: RoomProps) {
   const ids = state.game!.participants;
   return (
     <>
-      <div className="chips">
-        {[...ids]
-          .sort((a, b) => (m.out[b] ?? m.items.length) - (m.out[a] ?? m.items.length))
-          .map((id) => (
-            <span key={id} className={`chip ${id === me ? "me" : ""}`}>
-              {nameOf(state, id)} <small className="note">{m.out[id] === undefined ? "生き残り" : `${m.out[id] + 1}問目で脱落`}</small>
-            </span>
-          ))}
-      </div>
       {m.history.map((ans, i) => {
         const it = m.items[i];
         return (
@@ -330,7 +321,7 @@ export function MetsuPlay({ state, me, send }: RoomProps) {
           <span className={`timer ${left <= 5 ? "hurry" : ""}`}>{toDraw > 0 ? "--" : left}</span>
         </div>
         {!playing ? (
-          <Watching />
+          <WatchProgress state={state} label="描けた" done={m.decided ?? []} />
         ) : !drawing ? (
           <p className="summary">
             描けた！みんなを待っています（{(m.decided ?? []).length} / {g.participants.length}人）
@@ -362,21 +353,32 @@ export function MetsuPlay({ state, me, send }: RoomProps) {
   }
 
   const others = g.participants.filter((id) => id !== me);
+  const toGuess = others.filter((id) => m.images[id]);
+  const blank = others.filter((id) => !m.images[id]);
+  const unanswered = toGuess.filter((id) => !picks[id]).length;
   return (
     <main className="page metsu">
       <h2 className="page-title">何の絵？</h2>
       {!playing ? (
-        <Watching />
+        <>
+          <WatchProgress state={state} label="答えた" done={m.decided ?? []} />
+          {toGuess.map((id) => (
+            <section key={id} className="card metsu-guess">
+              <span className="sticker-title tilt">{nameOf(state, id)} さんの絵</span>
+              <img src={m.images[id]} alt={`${nameOf(state, id)}の絵`} />
+            </section>
+          ))}
+        </>
       ) : done ? (
         <p className="summary">
           回答済み（{(m.decided ?? []).length} / {g.participants.length}人）
         </p>
       ) : (
         <>
-          {others.map((id) => (
+          {toGuess.map((id) => (
             <section key={id} className="card metsu-guess">
               <span className="sticker-title tilt">{nameOf(state, id)} さんの絵</span>
-              {m.images[id] ? <img src={m.images[id]} alt={`${nameOf(state, id)}の絵`} /> : <p className="hint">描けませんでした</p>}
+              <img src={m.images[id]} alt={`${nameOf(state, id)}の絵`} />
               <div className="moods">
                 {m.choices[id].map((t) => (
                   <button key={t} className={`pill ${picks[id] === t ? "active" : ""}`} onClick={() => setPicks((p) => ({ ...p, [id]: t }))}>
@@ -386,14 +388,15 @@ export function MetsuPlay({ state, me, send }: RoomProps) {
               </div>
             </section>
           ))}
-          <button className="btn primary big" disabled={others.some((id) => !picks[id])} onClick={() => send({ type: "metsuGuess", guesses: picks })}>
-            {others.some((id) => !picks[id]) ? "全員の絵に答えてね" : "これで決定"}
+          {blank.length > 0 && <p className="hint">{blank.map((id) => nameOf(state, id)).join("、")} さんは描けなかったので0点です。</p>}
+          <button className={`btn primary big ${unanswered === 0 ? "stay" : ""}`} disabled={unanswered > 0} onClick={() => send({ type: "metsuGuess", guesses: picks })}>
+            {unanswered > 0 ? `あと${unanswered}枚の絵に答えてね` : toGuess.length > 0 ? "これで決定" : "結果を待つ"}
           </button>
         </>
       )}
-      <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
+      <CloseEarly state={state} me={me} ask="まだの人がいても、回答を締め切りますか？" yes="結果を見る" onConfirm={() => send({ type: "closeRound" })}>
         そろっていないけど結果を見る
-      </button>
+      </CloseEarly>
     </main>
   );
 }
@@ -449,19 +452,7 @@ export function SugoPlay({ state, me, send }: RoomProps) {
 
   return (
     <main className="page sugo">
-      <div className={`turn-banner ${mine ? "mine" : ""}`}>{mine ? "あなたの番！" : `${nameOf(state, turn)} さんの番`}</div>
-      <div className="sugo-board">
-        {sugoSquares(su).map((sq, i) => {
-          const here = g.participants.filter((id) => su.pos[id] === i);
-          return (
-            <div key={i} className={`sugo-sq ${i === 0 ? "start" : i === SUGO_GOAL ? "goal" : ""} ${su.last && su.pos[su.last.id] === i && su.stage === "task" ? "now" : ""}`}>
-              <span className="sq-no">{i === 0 ? "S" : i === SUGO_GOAL ? "G" : i}</span>
-              <span className="sq-text">{sq}</span>
-              {here.length > 0 && <span className="sq-who">{here.map((id) => nameOf(state, id)).join("・")}</span>}
-            </div>
-          );
-        })}
-      </div>
+      {/* The task takes the banner's place, so it is on the screen together with the board. */}
       {su.stage === "task" && su.last ? (
         <div className="card topic-card acting">
           <span className="sticker-title tilt">
@@ -475,14 +466,27 @@ export function SugoPlay({ state, me, send }: RoomProps) {
           )}
         </div>
       ) : (
-        mine && (
-          <button className="btn primary big huge" data-sound="none" onClick={() => send({ type: "sugoRoll" })}>
-            サイコロを振る
-          </button>
-        )
+        <div className={`turn-banner ${mine ? "mine" : ""}`}>{mine ? "あなたの番！" : `${nameOf(state, turn)} さんの番`}</div>
       )}
-      {su.stage === "task" && !rolling && (
-        <button className="btn primary big" onClick={() => send({ type: "sugoDone" })}>
+      <div className="sugo-board">
+        {sugoSquares(su).map((sq, i) => {
+          const here = g.participants.filter((id) => su.pos[id] === i);
+          return (
+            <div key={i} className={`sugo-sq ${i === 0 ? "start" : i === SUGO_GOAL ? "goal" : ""} ${su.last && su.pos[su.last.id] === i && su.stage === "task" ? "now" : ""}`}>
+              <span className="sq-no">{i === 0 ? "S" : i === SUGO_GOAL ? "G" : i}</span>
+              <span className="sq-text">{sq}</span>
+              {here.length > 0 && <span className="sq-who">{here.map((id) => nameOf(state, id)).join("・")}</span>}
+            </div>
+          );
+        })}
+      </div>
+      {su.stage === "roll" && mine && (
+        <button className="btn primary big huge stay" data-sound="none" onClick={() => send({ type: "sugoRoll" })}>
+          サイコロを振る
+        </button>
+      )}
+      {su.stage === "task" && !rolling && g.participants.includes(me) && (
+        <button className="btn primary big stay" onClick={() => send({ type: "sugoDone" })}>
           できた！次の人へ
         </button>
       )}
@@ -534,7 +538,7 @@ export function DefusePlay({ state, me, send }: RoomProps) {
               </button>
             ))}
           </div>
-          <button className="btn primary big" disabled={own.draft.length < 4} onClick={() => send({ type: "defuseGuess", code: own.draft })}>
+          <button className="btn primary big stay" disabled={own.draft.length < 4} onClick={() => send({ type: "defuseGuess", code: own.draft })}>
             このコードで解除（残り{DEFUSE_TRIES - own.guesses.length}回）
           </button>
           <DefuseMisses state={state} bomb={own} />

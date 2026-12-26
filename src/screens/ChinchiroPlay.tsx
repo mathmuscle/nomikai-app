@@ -220,13 +220,3 @@ export function ChinchiroPlay({ state, me, send }: RoomProps) {
     </main>
   );
 }
-
-export function ChinchiroResult({ state, me }: { state: RoomState; me: string }) {
-  const c = state.game!.chinchiro!;
-  return (
-    <>
-      <p className="summary">最終得点（{c.history.length}回勝負）</p>
-      <ChinchiroScores state={state} me={me} scores={c.scores} />
-    </>
-  );
-}

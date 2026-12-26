@@ -3,8 +3,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
-import { ConfirmButton, nameOf } from "./common";
-import { Watching } from "./PartyPlay";
+import { CloseEarly, nameOf } from "./common";
+import { Watching, WatchProgress } from "./PartyPlay";
 import { Scoreboard, useMsLeft } from "./PartyPlay3";
 import { useTimeUp } from "./PartyPlay4";
 import { NUMTOUCH_COUNT, NUMTOUCH_MISS_MS, STROOP_COLORS, fillCommand, kingSlots, tiltRadius, tiltStanding, tiltWind, turnWind } from "../../shared/party5";
@@ -31,7 +31,7 @@ function LoserPicker({ state, onDecide }: { state: RoomProps["state"]; onDecide:
           </div>
         ))}
       </div>
-      <button className="btn primary big" disabled={losers.length === 0} onClick={() => onDecide(losers)}>
+      <button className={`btn primary big ${losers.length ? "stay" : ""}`} disabled={losers.length === 0} onClick={() => onDecide(losers)}>
         {losers.length === 0 ? "負けた人を選んでね" : "この結果で決定"}
       </button>
     </>
@@ -108,14 +108,14 @@ export function KingPlay({ state, me, send }: RoomProps) {
       ) : (
         <p className="hint">王様が命令と番号を選んでいます…</p>
       )}
-      {k.command && (
-        <button className="btn primary big" onClick={() => send({ type: "kingNext" })}>
+      {k.command && g.participants.includes(me) && (
+        <button className="btn primary big stay" onClick={() => send({ type: "kingNext" })}>
           次のラウンド
         </button>
       )}
-      <ConfirmButton className="btn ghost" ask="王様ゲームを全員分終わりにしますか？" yes="終わる" onConfirm={() => send({ type: "closeRound" })}>
+      <CloseEarly state={state} me={me} ask="王様ゲームを全員分終わりにしますか？" yes="終わる" onConfirm={() => send({ type: "closeRound" })}>
         終わる
-      </ConfirmButton>
+      </CloseEarly>
     </main>
   );
 }
@@ -198,8 +198,9 @@ export function NyokkiPlay({ state, send }: RoomProps) {
 
 // ---------------- マジカルバナナ ----------------
 
-export function BananaPlay({ state, send }: RoomProps) {
+export function BananaPlay({ state, me, send }: RoomProps) {
   const b = state.game!.banana!;
+  const playing = state.game!.participants.includes(me);
   const [beat, setBeat] = useState(false);
   const [n, setN] = useState(0);
   useEffect(() => {
@@ -222,11 +223,11 @@ export function BananaPlay({ state, send }: RoomProps) {
         <button className={`btn big ${beat ? "selected" : ""}`} data-sound="none" onClick={() => setBeat(!beat)}>
           {beat ? "リズムを止める" : "リズムを鳴らす"}
         </button>
-        <button className="btn big" onClick={() => send({ type: "bananaNext" })}>
+        <button className="btn big" disabled={!playing} onClick={() => send({ type: "bananaNext" })}>
           別のお題
         </button>
       </div>
-      <LoserPicker state={state} onDecide={(losers) => send({ type: "bananaResult", losers })} />
+      {playing ? <LoserPicker state={state} onDecide={(losers) => send({ type: "bananaResult", losers })} /> : <Watching />}
     </main>
   );
 }
@@ -280,7 +281,7 @@ export function UnuborePlay({ state, me, send }: RoomProps) {
       <main className="page unubore">
         {topicCard}
         {!playing ? (
-          <Watching />
+          <WatchProgress state={state} label="投票した" done={u.decided ?? []} />
         ) : done ? (
           <p className="summary">
             投票済み（{(u.decided ?? []).length} / {n}人）
@@ -310,7 +311,7 @@ export function UnuborePlay({ state, me, send }: RoomProps) {
               ))}
             </div>
             <button
-              className="btn primary big"
+              className={`btn primary big ${ranks.length === u.picks && guess !== null ? "stay" : ""}`}
               disabled={ranks.length !== u.picks || guess === null}
               onClick={() => send({ type: "unuboreSubmit", ranks, guess: guess! })}
             >
@@ -318,9 +319,9 @@ export function UnuborePlay({ state, me, send }: RoomProps) {
             </button>
           </>
         )}
-        <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
+        <CloseEarly state={state} me={me} ask="まだの人がいても、投票を締め切りますか？" yes="発表する" onConfirm={() => send({ type: "closeRound" })}>
           そろっていないけど発表する
-        </button>
+        </CloseEarly>
       </main>
     );
   }
@@ -335,7 +336,7 @@ export function UnuborePlay({ state, me, send }: RoomProps) {
           const gap = unuboreGapView(u, id);
           return (
             <li key={id} className={`${gap !== null && gap > 0 ? "loser" : gap === 0 ? "winner" : ""} ${id === me ? "me" : ""}`}>
-              <span className="rank">{placeText(u.lo[id], u.hi[id])}</span>
+              <span className="rank place">{placeText(u.lo[id], u.hi[id])}</span>
               <span className="who">
                 {nameOf(state, id)}{" "}
                 <small className="note">
@@ -347,7 +348,9 @@ export function UnuborePlay({ state, me, send }: RoomProps) {
           );
         })}
       </ul>
-      {u.revealed < n ? (
+      {!playing ? (
+        <Watching />
+      ) : u.revealed < n ? (
         <button className="btn primary big huge" data-sound="none" onClick={() => send({ type: "unuboreReveal" })}>
           {u.revealed === 0 ? `${n}位から発表する` : "次の人を発表"}
         </button>
@@ -382,7 +385,7 @@ export function UnuboreResult(props: RoomProps) {
           const gap = unuboreGapView(u, id);
           return (
             <li key={id} className={`${r.winners.includes(id) ? "winner" : ""} ${r.losers.includes(id) ? "loser" : ""} ${id === me ? "me" : ""}`}>
-              <span className="rank">{placeText(u.lo[id], u.hi[id])}</span>
+              <span className="rank place">{placeText(u.lo[id], u.hi[id])}</span>
               <span className="who">
                 {nameOf(state, id)}{" "}
                 <small className="note">
@@ -458,12 +461,14 @@ export function ApproxPlay({ state, me, send }: RoomProps) {
             })}
           </ul>
           <Scoreboard state={state} me={me} scores={a.scores} />
-          <button className="btn primary big" onClick={() => send({ type: "approxNext" })}>
-            {a.index + 1 >= a.items.length ? "結果を見る" : "次の問題"}
-          </button>
+          {playing && (
+            <button className="btn primary big stay" onClick={() => send({ type: "approxNext" })}>
+              {a.index + 1 >= a.items.length ? "結果を見る" : "次の問題"}
+            </button>
+          )}
         </>
       ) : !playing ? (
-        <Watching />
+        <WatchProgress state={state} label="答えた" done={a.decided ?? []} />
       ) : done ? (
         <p className="summary">
           回答済み（{(a.decided ?? []).length} / {g.participants.length}人）
@@ -486,20 +491,11 @@ export function ApproxPlay({ state, me, send }: RoomProps) {
         </form>
       )}
       {!a.revealed && (
-        <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
+        <CloseEarly key={a.index} state={state} me={me} ask="まだの人がいても、回答を締め切りますか？" yes="答えを見る" onConfirm={() => send({ type: "closeRound" })}>
           そろっていないけど答えを見る
-        </button>
+        </CloseEarly>
       )}
     </main>
-  );
-}
-
-export function ApproxResult(props: RoomProps) {
-  return (
-    <>
-      <p className="summary">得点（ニアピン+1・一番遠い−1）</p>
-      <Scoreboard state={props.state} me={props.me} scores={props.state.game!.approx!.scores} />
-    </>
   );
 }
 
@@ -982,15 +978,6 @@ export function StroopPlay({ state, me, send }: RoomProps) {
       {mine && !st.revealed && <p className="summary">回答済み。みんなを待っています…</p>}
       <Scoreboard state={state} me={me} scores={st.scores} />
     </main>
-  );
-}
-
-export function StroopResult(props: RoomProps) {
-  return (
-    <>
-      <p className="summary">得点（一番早い正解2点・ほかの正解1点）</p>
-      <Scoreboard state={props.state} me={props.me} scores={props.state.game!.stroop!.scores} />
-    </>
   );
 }
 

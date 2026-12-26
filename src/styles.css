@@ -989,6 +989,9 @@ input:focus {
   padding: 10px 0;
   border-bottom: 2px dashed var(--ink);
 }
+.penalties .penalty + .penalty-actions {
+  margin-top: 14px;
+}
 .penalties .penalty:last-of-type {
   border-bottom: none;
   margin-bottom: 10px;
@@ -3026,7 +3029,7 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
 }
 .relay-fuse {
   font-family: var(--head);
-  font-size: 44px;
+  font-size: 34px;
   background: var(--ink);
   color: var(--yellow);
   border-radius: 999px;
@@ -3726,6 +3729,9 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
 }
 .bingo-cell.hit {
   background: var(--coral);
+}
+.bingo-cell.free {
+  font-size: min(14px, 3.7vw);
 }
 .bingo-cell.now {
   outline: 4px solid var(--mint);
@@ -6091,4 +6097,72 @@ button.ng-row.pick {
   letter-spacing: 0.04em;
   user-select: all;
   -webkit-user-select: all;
+}
+
+/* The next thing to press stays in reach at the bottom of the screen when the page is longer than it. */
+.btn.stay,
+.stay {
+  position: sticky;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 4;
+}
+.umi-result li.won {
+  background: var(--mint);
+}
+.umi-result li.lost {
+  background: var(--pink);
+}
+.umi-result li {
+  position: relative;
+}
+/* 爆弾解除: hints, code, keys and the button on one screen. */
+.defuse .topic-card {
+  padding-block: 14px 10px;
+}
+.defuse .topic-card .secret-word {
+  font-size: 18px;
+  line-height: 1.45;
+}
+.page.defuse {
+  gap: 12px;
+}
+.defuse-own .defuse-code span {
+  height: 46px;
+  font-size: 28px;
+}
+.defuse-own {
+  gap: 10px;
+}
+/* ウミガメの島: a smaller island on short screens leaves room for the dice and the buttons. */
+.page.umigame {
+  gap: 10px;
+}
+.umigame .turn-banner {
+  padding-block: 6px;
+}
+.umi-board {
+  width: min(100%, max(290px, (100dvh - 346px) * 340 / 390));
+  margin-inline: auto;
+}
+/* すごろく: the task sits above the board. */
+.page.sugo,
+.page.pittari {
+  gap: 12px;
+}
+.sugo .topic-card {
+  padding-block: 16px 10px;
+}
+.sugo .topic-card .secret-word {
+  font-size: 20px;
+}
+/* ぴったり合計: the target, all ten numbers and 結果を見る on one screen. */
+.pittari .rules-card {
+  padding: 10px 14px;
+}
+.pittari .hilo-card {
+  padding: 8px;
+  gap: 0;
+}
+.pittari .hilo-num {
+  font-size: 56px;
 }

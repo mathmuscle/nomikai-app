@@ -7,6 +7,7 @@ import { judgeTiming, maxLosers, resolveTarget, TARGET_MAX } from "./timing";
 import { CUSTOM_MAX, DRINK_PENALTY, penaltyText, PER_LOSER_PUSHUPS, pickPenalty } from "./penalties";
 import {
   currentDrawer,
+  stuckChain,
   GRACE_MS,
   hasPassed,
   judgeShiritori,
@@ -1537,7 +1538,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (m.stage !== "guess") return s;
       const out: Record<string, string> = {};
       for (const id of g.participants) {
-        if (id === playerId) continue;
+        if (id === playerId || !m.images[id]) continue; // nothing to guess when nothing was drawn
         const t = msg.guesses?.[id];
         if (typeof t !== "string" || !m.choices[id]?.includes(t)) throw new RoomError("全員の絵に答えてください");
         out[id] = t;
@@ -1888,6 +1889,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       findPlayer(s, playerId);
       const g = s.game;
       if (s.phase !== "playing" || !g) throw new RoomError("ゲーム中ではありません");
+      requireParticipant(g, playerId);
       if (g.traitor) return s; // every mission has its own time limit
       if (g.bomb) {
         // Open a tile for whoever's turn it is (for example, a phone that went offline).
@@ -1992,10 +1994,11 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
           finishRound(s, ctx);
           return s;
         }
-        // Skip whoever is drawing now (for example, a phone that went offline).
-        for (const chain of g.shiritori.chains) {
-          const drawer = currentDrawer(chain);
-          if (drawer) chain.turns.push({ playerId: drawer, image: null, word: null, missed: true });
+        // Skip whoever is drawing now (for example, a phone that went offline). The other team keeps drawing.
+        const chain = stuckChain(g.shiritori, s.players);
+        const drawer = chain && currentDrawer(chain);
+        if (drawer) {
+          chain.turns.push({ playerId: drawer, image: null, word: null, missed: true });
           chain.turnStartedAt = ctx.now;
         }
         return s;

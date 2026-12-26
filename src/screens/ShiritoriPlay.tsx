@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
-import { nameOf, PlayerChip } from "./common";
-import { currentDrawer, drawnTurns, hasPassed, lastDrawing, lastSound, validWord, WORD_MAX } from "../../shared/shiritori";
+import { nameOf, PlayerChip, SkipButton } from "./common";
+import { currentDrawer, drawnTurns, hasPassed, lastDrawing, lastSound, validWord, WORD_MAX, stuckChain } from "../../shared/shiritori";
 import { clock, useSecondsLeft } from "./PartyPlay";
 
 const SIZE = 320;
@@ -40,6 +40,9 @@ export default function ShiritoriPlay({ state, me, send }: RoomProps) {
     );
   }
 
+  const stuckAt = stuckChain(sh, state.players);
+  const stuck = stuckAt && currentDrawer(stuckAt);
+
   return (
     <main className="page waiting-shiritori">
       <div className="draw-head">
@@ -77,9 +80,11 @@ export default function ShiritoriPlay({ state, me, send }: RoomProps) {
           return p ? <PlayerChip key={id} player={p} me={me} /> : null;
         })}
       </div>
-      <button className="btn ghost" onClick={() => send({ type: "closeRound" })}>
-        描いている人を飛ばす（スマホが止まったとき）
-      </button>
+      {stuck && (
+        <SkipButton state={state} me={me} who={stuck} step={`${stuckAt.team}-${stuckAt.turns.length}`} ms={45_000} onSkip={() => send({ type: "closeRound" })}>
+          {nameOf(state, stuck)} さんを飛ばす（スマホが止まったとき）
+        </SkipButton>
+      )}
     </main>
   );
 }

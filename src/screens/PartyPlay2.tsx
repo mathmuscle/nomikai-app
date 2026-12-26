@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
-import { nameOf } from "./common";
+import { CloseEarly, nameOf, SkipButton } from "./common";
 import { clock, useSecondsLeft, Watching } from "./PartyPlay";
 import { gestureScores, kokonTurn, QUIZ_COUNTDOWN_MS } from "../../shared/party2";
 import { playCymbal, playOut, playSuccess, playTap } from "../sound";
@@ -61,9 +61,17 @@ export function NumberPlay({ state, me, send }: RoomProps) {
         {numberCard}
         {!playing && <Watching />}
         <p className="hint">数字は言わずに、お題に合うものにたとえて伝えよう。例：数字が大きいなら「お寿司」、小さいなら「ゴーヤ」。</p>
-        <button className="btn primary big" onClick={() => send({ type: "numberArrange" })}>
-          {left === 0 ? "時間です！並べ替えへ" : "並べ替えに進む"}
-        </button>
+        {left > 0 ? (
+          <CloseEarly state={state} me={me} ask="話し合いを終わりにして、全員で並べ替えに進みますか？" yes="並べ替えに進む" onConfirm={() => send({ type: "numberArrange" })}>
+            並べ替えに進む
+          </CloseEarly>
+        ) : (
+          playing && (
+            <button className="btn primary big" onClick={() => send({ type: "numberArrange" })}>
+              時間です！並べ替えへ
+            </button>
+          )
+        )}
       </main>
     );
   }
@@ -199,9 +207,9 @@ export function GesturePlay({ state, me, send }: RoomProps) {
           <p className="card">{nameOf(state, actor)} さんがスタートするのを待っています。</p>
         )}
         <GestureScores state={state} />
-        <button className="btn ghost" onClick={() => send({ type: "gestureEnd" })}>
+        <SkipButton state={state} me={me} who={actor} step={ge.current} onSkip={() => send({ type: "gestureEnd" })}>
           {nameOf(state, actor)} さんを飛ばす
-        </button>
+        </SkipButton>
       </main>
     );
   }
@@ -231,9 +239,16 @@ export function GesturePlay({ state, me, send }: RoomProps) {
         </>
       )}
       <p className="summary">正解 {turn?.correct.length ?? 0}個</p>
-      <button className="btn ghost" onClick={() => send({ type: "gestureEnd" })}>
-        終わって次の人へ
-      </button>
+      {mine ? (
+        <button className="btn ghost" onClick={() => send({ type: "gestureEnd" })}>
+          終わって次の人へ
+        </button>
+      ) : (
+        // The actor's phone moves on by itself when time is up; this is for when it can't.
+        <SkipButton state={state} me={me} who={actor} step={`${ge.current}-${left > 0}`} ms={left > 0 ? 600_000 : 5_000} onSkip={() => send({ type: "gestureEnd" })}>
+          次の人へ進める
+        </SkipButton>
+      )}
     </main>
   );
 }
@@ -353,9 +368,9 @@ export function QuizPlay({ state, me, send }: RoomProps) {
           <p className="summary">
             回答 {answered}/{g.participants.length}人
           </p>
-          <button className="btn ghost" onClick={() => send({ type: "quizNext" })}>
+          <CloseEarly key={q.index} state={state} me={me} ask="まだの人がいても、回答を締め切りますか？" yes="締め切る" onConfirm={() => send({ type: "quizNext" })}>
             締め切って答えを見る
-          </button>
+          </CloseEarly>
         </>
       ) : (
         <>
@@ -368,9 +383,11 @@ export function QuizPlay({ state, me, send }: RoomProps) {
           <QuizAnswers state={state} me={me} question={qq} answers={q.answers} />
           <p className="label">ここまでの点数</p>
           <QuizScores state={state} me={me} />
-          <button className="btn primary big" onClick={() => send({ type: "quizNext" })}>
-            {isLast ? "結果を見る" : "次の問題へ"}
-          </button>
+          {playing && (
+            <button className="btn primary big stay" onClick={() => send({ type: "quizNext" })}>
+              {isLast ? "結果を見る" : "次の問題へ"}
+            </button>
+          )}
         </>
       )}
     </main>
