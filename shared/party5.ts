@@ -298,7 +298,7 @@ export const APPROX_QUESTIONS: { q: string; unit: string; answer: number }[] = [
   { q: "うるう年ではない1年は何時間？", unit: "時間", answer: 8760 },
   { q: "大人の人間の骨は何本？", unit: "本", answer: 206 },
   { q: "大人の歯は親知らずを入れて何本？", unit: "本", answer: 32 },
-  { q: "ピアノ（標準的なもの）の鍵盤の数は？", unit: "鍵", answer: 88 },
+  { q: "ピアノ（標準的なもの）の鍵盤の数は？", unit: "個", answer: 88 },
   { q: "将棋盤のマスの数は？", unit: "マス", answer: 81 },
   { q: "囲碁の盤（19路）の交点の数は？", unit: "個", answer: 361 },
   { q: "ルービックキューブ（3×3）の表面の色マスは全部で？", unit: "マス", answer: 54 },
@@ -401,6 +401,19 @@ export const APPROX_QUESTIONS: { q: string; unit: string; answer: number }[] = [
   { q: "石油の1バレルは何リットル？（約）", unit: "L", answer: 159 },
   { q: "1貫は何グラム？", unit: "g", answer: 3750 },
 ];
+
+/** Units that are easy to mix up, spelled out with how they convert. The others (本, 枚, 年…) are clear as they are. */
+export const APPROX_UNITS: Record<string, { name: string; hint?: string }> = {
+  mm: { name: "ミリメートル", hint: "1cm＝10mm" },
+  cm: { name: "センチメートル", hint: "1m＝100cm" },
+  m: { name: "メートル", hint: "1km＝1,000m" },
+  km: { name: "キロメートル", hint: "1km＝1,000m" },
+  "m²": { name: "平方メートル", hint: "1辺1mの正方形＝1m²" },
+  "km²": { name: "平方キロメートル", hint: "1辺1kmの正方形＝1km²" },
+  g: { name: "グラム", hint: "1kg＝1,000g" },
+  ml: { name: "ミリリットル", hint: "1L＝1,000ml" },
+  L: { name: "リットル" },
+};
 
 export function startApprox(questions: number, players: string[], rand: Rand, teams: TeamMap | null = null): ApproxState {
   return {
