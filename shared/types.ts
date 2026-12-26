@@ -10,6 +10,8 @@ export interface Player {
   team: Team | null;
   connected: boolean;
   joinedAt: number;
+  /** When their phone went offline. Not set while it is connected. */
+  awaySince?: number;
 }
 
 export interface PlayerStats {
@@ -368,9 +370,13 @@ export type Hand = "rock" | "scissors" | "paper";
 export interface JankenConfig {
   /** win = 勝ち残り, lose = 負け残り, rank = 順位決め (winners and losers keep playing within their group) */
   rule: "win" | "lose" | "rank";
+  /** 親 対 全員: everyone plays against one person's hand. Not for 順位決め. */
+  oya?: boolean;
 }
 export interface JankenState {
   config: JankenConfig;
+  /** 親 対 全員: the one everybody plays against. Never in `alive`, and neither wins nor loses. */
+  oya?: string;
   alive: string[];
   hands: Record<string, Hand>;
   stage: "pick" | "reveal";
@@ -711,14 +717,11 @@ export interface DefuseState {
 // ---- 一斉あっちむいてホイ ----
 export type HoiDir = "up" | "down" | "left" | "right";
 export interface HoiState {
-  /** rounds = how many times someone becomes the pointer. */
-  config: { rounds: number };
-  round: number;
+  config: { hearts: number };
+  /** Who points when, going round and round. */
+  order: string[];
   /** Counts every ホイ in the game. */
   turn: number;
-  pointer: string;
-  /** Still in this round (without the pointer). Those hit this time leave when the next ホイ starts. */
-  alive: string[];
   /** Others' picks are hidden until revealed. */
   answers: Record<string, HoiDir>;
   /** Who hasn't picked yet. Filled in for each phone only. */
@@ -731,11 +734,8 @@ export interface HoiState {
   nextAt: number;
   /** Hit by this ホイ. */
   outs: string[];
-  /** Who points next, once this round is decided. */
-  next: string | null;
-  /** Where the pointer pointed earlier in this round. */
-  past: HoiDir[];
-  scores: Record<string, number>;
+  /** Hearts left. The first to reach 0 loses. */
+  hearts: Record<string, number>;
 }
 
 // ---- ババ抜き ----
@@ -1263,7 +1263,7 @@ export type GameSpec =
   | { game: "metsu"; config: Record<string, never> }
   | { game: "sugo"; config: Record<string, never> }
   | { game: "defuse"; config: DefuseConfig }
-  | { game: "hoi"; config: { rounds: number } }
+  | { game: "hoi"; config: { hearts: number } }
   | { game: "baba"; config: Record<string, never> }
   | { game: "nana"; config: Record<string, never> }
   | { game: "doubt"; config: Record<string, never> }
@@ -1494,7 +1494,12 @@ export type SentMessage = ClientMessage & { at?: string };
 export type ServerMessage =
   | { type: "state"; state: RoomState }
   | ({ type: "tiltPos"; id: string } & TiltPos)
-  | { type: "error"; message: string };
+  /** `full`: they could not join because the room has no place left. */
+  | { type: "error"; message: string; full?: boolean };
 
-export const MAX_PLAYERS = 12;
-export const NAME_MAX = 12;
+/** Most people in one room. */
+export const MAX_PLAYERS = 30;
+/** Most people in one game, unless the game is made for a big group (see MAX_PLAYERS_BY_GAME). */
+export const USUAL_MAX_PLAYERS = 12;
+/** In a full room, someone offline this long gives their place to a newcomer. A locked phone alone must not lose it. */
+export const AWAY_MS = 3 * 60_000;

@@ -30,7 +30,7 @@ const names = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`);
 
 /** Hands as given, with p0 about to throw away from `tiles + drawn`. */
 function set(hands: string[], drawn: string, config = {}): MahjongState {
-  const m = startMahjong(mahjongConfig(config), names(hands.length), 0, seeded(5));
+  const m = startMahjong(mahjongConfig({ riichi: true, ...config }), names(hands.length), 0, seeded(5));
   hands.forEach((h, i) => (m.hands[i].tiles = t(h)));
   m.drawn = drawn;
   m.lucky = "g9";
@@ -228,7 +228,7 @@ describe("見えるもの", () => {
 
 describe("部屋で通して遊ぶ", () => {
   let now = 1_000_000;
-  function room(n: number, seed: number, config: object = {}) {
+  function room(n: number, seed: number, config: object = { riichi: true }) {
     const rand = seeded(seed);
     const ctx = (): Context => ({ now, rand });
     const send = (s: RoomState, id: string, m: SentMessage) => applyMessage(s, id, m, ctx());

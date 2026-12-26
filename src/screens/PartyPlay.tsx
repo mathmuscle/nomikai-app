@@ -102,7 +102,7 @@ export function WolfPlay({ state, me, send }: RoomProps) {
         </div>
         {wordCard}
         {!playing && <Watching />}
-        <p className="hint">お題について話そう。1人だけ（7人以上なら2人）違うお題の「ウルフ」がいます。自分がウルフかもしれません。</p>
+        <p className="hint">お題について話そう。1人だけ（7人以上なら2人）違うお題の「ウルフ」がいます。自分がウルフかもしれません。見つかっても、みんなのお題を当てれば逆転勝ちです。</p>
         {playing &&
           (left === 0 ? (
             <button className="btn primary big" onClick={() => send({ type: "wolfStartVote" })}>
@@ -127,6 +127,7 @@ export function WolfPlay({ state, me, send }: RoomProps) {
     return (
       <main className="page wolf">
         <h2 className="page-title">ウルフは誰？</h2>
+        <p className="hint">同票だと、ウルフの逃げ切り勝ちです。</p>
         {wordCard}
         {playing ? (
           <div className="vote-list">

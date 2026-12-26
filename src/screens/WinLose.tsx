@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import type { RoomState } from "../../shared/types";
+import { useState, type ReactNode } from "react";
+import { USUAL_MAX_PLAYERS, type RoomState } from "../../shared/types";
 import { nameOf } from "./common";
 
 interface Props {
@@ -12,15 +12,22 @@ interface Props {
   note?: (id: string) => ReactNode;
 }
 
+/** In a big group only the top and yourself show until someone opens the list. */
+const TOP_ROWS = 5;
+
 /** Everyone in one list: winners first, losers last, with their scores. */
 export function WinLose({ state, me, scores, unit = "点", note }: Props) {
+  const [all, setAll] = useState(false);
   const { winners, losers } = state.game!.result!;
   const group = (id: string) => (winners.includes(id) ? 0 : losers.includes(id) ? 2 : 1);
   const score = (id: string) => scores?.[id] ?? 0;
   const ids = [...state.game!.participants].sort((a, b) => group(a) - group(b) || score(b) - score(a));
+  const folded = ids.length > USUAL_MAX_PLAYERS && !all;
+  const shown = folded ? ids.filter((id, i) => i < TOP_ROWS || id === me) : ids;
   return (
+    <>
     <ul className="ranking">
-      {ids.map((id) => (
+      {shown.map((id) => (
         <li key={id} className={`${winners.includes(id) ? "winner" : ""} ${losers.includes(id) ? "loser" : ""} ${id === me ? "me" : ""}`}>
           <span className="who">
             {nameOf(state, id)}
@@ -31,5 +38,11 @@ export function WinLose({ state, me, scores, unit = "点", note }: Props) {
         </li>
       ))}
     </ul>
+    {folded && (
+      <button className="btn small" onClick={() => setAll(true)}>
+        全員の結果を見る（{ids.length}人）
+      </button>
+    )}
+    </>
   );
 }

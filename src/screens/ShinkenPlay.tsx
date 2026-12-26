@@ -201,7 +201,7 @@ function Moji2({ state, me, send, g, act, inGame }: SkProps<Moji2State>) {
       <button className={`btn small ${sound ? "selected" : ""}`} data-sound="none" onClick={() => setSound(!sound)}>
         {sound ? "このスマホでリズムを鳴らしています" : "このスマホでもリズムを鳴らす"}
       </button>
-      <p className="hint">2文字で終わる言葉を渡されたら、続きの代わりに「なし」。順番はリズムに合わせて自動で進みます。</p>
+      <p className="hint">2文字の言葉（「ちば」など）は使えません。言ったらアウト。順番はリズムに合わせて自動で進みます。</p>
       <CloseButton state={state} me={me} send={send} />
     </main>
   );
@@ -337,9 +337,7 @@ function Limit({ state, me, send, g, act, inGame }: SkProps<LimitState>) {
               ? `${nameOf(state, e.id)} さん 脱落！`
               : e.kind === "shielded"
                 ? `${nameOf(state, e.id)} さん、7文字のお守りでセーフ！`
-                : e.kind === "revive"
-                  ? `7文字成功！${nameOf(state, e.who!)} さんが復活！`
-                  : `7文字成功！${nameOf(state, e.id)} さんは次のアウトを1回防げます`}
+                : `7文字成功！${nameOf(state, e.id)} さんは次のアウトを1回防げます`}
           </strong>
         </div>
       ) : g.stage === "lap" ? (
@@ -627,13 +625,21 @@ function Kakehoi({ state, me, g, act, inGame }: SkProps<KakehoiState>) {
       ) : pointing || facing ? (
         <>
           <p className="summary">
-            {pointing ? "相手が向きそうな方向を指して、ドボンを狙おう" : `指と同じ向きならドボン。今 ${g.scores[scoreKey]}点`}
+            {pointing ? "相手が向きそうな方向を指して、ドボンを狙おう。指す人に点は入りません" : `指と同じ向きならドボン。今 ${g.scores[scoreKey]}点`}
           </p>
           <div className="hoi-cross">
             {DIRS.map((d) => (
-              <button key={d} className={`btn big hoi-${d} ${mine === d ? "selected" : ""}`} aria-label={`${LABELS[d]} ${KAKEHOI_POINTS[d]}点`} aria-pressed={mine === d} onClick={() => act({ act: "face", dir: d })}>
+              <button key={d} className={`btn big hoi-${d} ${mine === d ? "selected" : ""}`} aria-label={pointing ? `${LABELS[d]} 相手が向くと${KAKEHOI_POINTS[d]}点` : `${LABELS[d]} ${KAKEHOI_POINTS[d]}点`} aria-pressed={mine === d} onClick={() => act({ act: "face", dir: d })}>
                 {pointing ? <PointIcon dir={d} /> : <FaceIcon dir={d} />}
-                <b className="sk-pt">{KAKEHOI_POINTS[d]}点</b>
+                {pointing ? (
+                  <small className="sk-theirs">
+                    相手が向くと
+                    <br />
+                    {KAKEHOI_POINTS[d]}点
+                  </small>
+                ) : (
+                  <b className="sk-pt">{KAKEHOI_POINTS[d]}点</b>
+                )}
               </button>
             ))}
             <span className="hoi-center">{mine ? LABELS[mine] : "？"}</span>

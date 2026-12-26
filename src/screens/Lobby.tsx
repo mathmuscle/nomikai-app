@@ -4,8 +4,9 @@ import type { RoomProps } from "./RoomScreen";
 import { bestOf, DURATIONS, fitsBest, GAMES, KINDS, kindOf, maxPlayersOf, recommend, suggest, type Duration, type GameInfo, type Kind } from "../games";
 import { maxLosers, TARGET_MAX, TARGET_MIN } from "../../shared/timing";
 import type { DaifugoRules, GameType, MahjongConfig, Mode, Team, UmigameConfig } from "../../shared/types";
-import { NAME_MAX } from "../../shared/types";
-import { cleanName, joinedPlayers, OMAKASE_MS } from "../../shared/room";
+import { USUAL_MAX_PLAYERS } from "../../shared/types";
+import { fitName, nameProblem } from "../../shared/name";
+import { joinedPlayers, OMAKASE_MS } from "../../shared/room";
 import { MINUTES_MAX, MINUTES_MIN } from "../../shared/shiritori";
 import { BOMB_TILE_CHOICES, NG_MINUTE_CHOICES, SURVEY_QUESTION_CHOICES, WOLF_MINUTE_CHOICES } from "../../shared/party";
 import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "../../shared/party3";
@@ -14,7 +15,7 @@ import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/p
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
 import { GHOST_SECS, isSkType, SK_CHOICES, type SkType } from "../../shared/shinken";
 import { TRAITOR_MISSION_CHOICES } from "../../shared/traitor";
-import { HOI_ROUND_CHOICES } from "../../shared/hoi";
+import { HOI_HEART_CHOICES, HOI_HEARTS } from "../../shared/hoi";
 import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
 import { HANDS_MAX, MAHJONG_LAP_CHOICES, mahjongConfig, shareHands } from "../../shared/mahjong";
 import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, jankenRules, kujiRules, MAHJONG_BASICS, MAHJONG_LAPS, MAHJONG_OPTIONS, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
@@ -134,10 +135,12 @@ function Invite({ code }: { code: string }) {
 function MyPanel({ name, team, send }: { name: string; team: Team | null; send: RoomProps["send"] }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(name);
+  const problem = nameProblem(value);
   useEffect(() => setValue(name), [name]);
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    const n = cleanName(value);
+    if (problem) return;
+    const n = fitName(value);
     if (n) {
       send({ type: "setName", name: n });
       localStorage.setItem("nomikai:name", n);
@@ -149,10 +152,15 @@ function MyPanel({ name, team, send }: { name: string; team: Team | null; send: 
       <h3 className="sticker-title">自分</h3>
       {editing ? (
         <form className="row" onSubmit={save}>
-          <input value={value} onChange={(e) => setValue(e.target.value)} maxLength={NAME_MAX * 2} autoFocus />
-          <button className="btn small" type="submit">
+          <input value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
+          <button className="btn small" type="submit" disabled={!!problem}>
             保存
           </button>
+          {problem && (
+            <p className="hint error-text" role="alert">
+              {problem}
+            </p>
+          )}
         </form>
       ) : (
         <div className="row">
@@ -241,6 +249,11 @@ export function GamePicker({ state, me, send }: RoomProps) {
     <>
       <h2 className="page-title">何して遊ぶ？</h2>
       <p className="summary">{playing}人で遊ぶ</p>
+      {playing > USUAL_MAX_PLAYERS && (
+        <p className="hint">
+          {USUAL_MAX_PLAYERS + 1}人以上で遊べるゲームだけ出ています。見学する人を決めて{USUAL_MAX_PLAYERS}人以下にすると、ほかのゲームも選べます。
+        </p>
+      )}
       <GameSearch query={query} onQuery={setQuery} />
     </>
   );
@@ -568,7 +581,7 @@ function GameCard(props: {
         />
       )}
       {open && game.id === "kuji" && <KujiSetup state={props.state} send={props.send} />}
-      {open && game.id === "janken" && <JankenSetup send={props.send} />}
+      {open && game.id === "janken" && <JankenSetup playerCount={props.playerCount} send={props.send} />}
       {open && game.id === "poker" && (
         <SimpleSetup
           hint={RULES.poker}
@@ -682,7 +695,7 @@ function GameCard(props: {
       {open && game.id === "umigame" && <UmigameSetup state={props.state} send={props.send} />}
       {open && game.id === "traitor" && (
         <ChoiceSetup
-          label="ミッションの数" choices={TRAITOR_MISSION_CHOICES} initial={3} suffix="つ"
+          label="ミッションの数（最大）" choices={TRAITOR_MISSION_CHOICES} initial={3} suffix="つ"
           hint={RULES.traitor}
           onStart={(missions) => props.send({ type: "selectGame", game: "traitor", config: { missions } })}
         />
@@ -691,9 +704,9 @@ function GameCard(props: {
       {open && isSkType(game.id) && <SkSetup game={game.id} state={props.state} send={props.send} />}
       {open && game.id === "hoi" && (
         <ChoiceSetup
-          label="指す人の交代" choices={HOI_ROUND_CHOICES} initial={4} suffix="人分"
+          label="1人のハートの数" choices={HOI_HEART_CHOICES} initial={HOI_HEARTS} suffix="個"
           hint={RULES.hoi}
-          onStart={(rounds) => props.send({ type: "selectGame", game: "hoi", config: { rounds } })}
+          onStart={(hearts) => props.send({ type: "selectGame", game: "hoi", config: { hearts } })}
         />
       )}
       {open && game.id === "baba" && (
@@ -944,10 +957,36 @@ function DefuseSetup({ state, send }: { state: RoomProps["state"]; send: RoomPro
   );
 }
 
-function JankenSetup({ send }: { send: RoomProps["send"] }) {
+/** From this many people 「みんなで」 takes about ten あいこ to get anywhere, so 「親 対 全員」 comes chosen. */
+const OYA_FROM = 8;
+
+function JankenSetup({ playerCount, send }: { playerCount: number; send: RoomProps["send"] }) {
   const [rule, setRule] = useState<"win" | "lose" | "rank">("win");
+  const [versus, setVersus] = useState(playerCount >= OYA_FROM);
+  const mustOya = playerCount > USUAL_MAX_PLAYERS;
+  const oya = playerCount >= 3 && (versus || mustOya);
   return (
     <div className="setup">
+      {playerCount >= 3 && (
+        <div className="field">
+          <span>勝負の相手</span>
+          <div className="row">
+            <button
+              className={`btn small ${oya ? "selected" : ""}`}
+              onClick={() => {
+                setVersus(true);
+                if (rule === "rank") setRule("win");
+              }}
+            >
+              親 対 全員
+            </button>
+            <button className={`btn small ${oya ? "" : "selected"}`} disabled={mustOya} onClick={() => setVersus(false)}>
+              みんなで
+            </button>
+          </div>
+          {mustOya && <small className="hint">{USUAL_MAX_PLAYERS + 1}人以上だとあいこばかりになるので、「親 対 全員」で遊びます。</small>}
+        </div>
+      )}
       <div className="field">
         <span>ルール</span>
         <div className="row">
@@ -957,13 +996,15 @@ function JankenSetup({ send }: { send: RoomProps["send"] }) {
           <button className={`btn small ${rule === "lose" ? "selected" : ""}`} onClick={() => setRule("lose")}>
             負け残り
           </button>
-          <button className={`btn small ${rule === "rank" ? "selected" : ""}`} onClick={() => setRule("rank")}>
-            順位決め
-          </button>
+          {!oya && (
+            <button className={`btn small ${rule === "rank" ? "selected" : ""}`} onClick={() => setRule("rank")}>
+              順位決め
+            </button>
+          )}
         </div>
       </div>
-      <p className="hint">{jankenRules(rule)}</p>
-      <button className="btn primary big" onClick={() => send({ type: "selectGame", game: "janken", config: { rule } })}>
+      <p className="hint">{jankenRules({ rule, oya })}</p>
+      <button className="btn primary big" onClick={() => send({ type: "selectGame", game: "janken", config: { rule, oya } })}>
         このゲームで遊ぶ
       </button>
     </div>
@@ -1056,6 +1097,7 @@ function MahjongSetup({ state, send }: { state: RoomProps["state"]; send: RoomPr
             <input type="checkbox" checked={config[k]} onChange={(e) => setConfig({ ...config, [k]: e.target.checked })} />
             <span>
               {MAHJONG_OPTIONS[k].name}
+              {k === "riichi" && "（慣れてきたらオン）"}
               <small>{MAHJONG_OPTIONS[k].text}</small>
             </span>
           </label>
@@ -1227,6 +1269,8 @@ function teamProblem(state: RoomProps["state"], minPerTeam: number): string | nu
 /** Team setup shown inside a game's settings when チーム戦 is chosen. Anyone can move anyone. */
 function TeamAssign({ state, send }: { state: RoomProps["state"]; send: RoomProps["send"] }) {
   const ids = joinedPlayers(state);
+  const [open, setOpen] = useState(ids.length <= USUAL_MAX_PLAYERS);
+  const size = (team: Team | null) => ids.filter((id) => state.players.find((p) => p.id === id)!.team === team).length;
   return (
     <div className="team-assign">
       <div className="team-assign-head">
@@ -1235,7 +1279,17 @@ function TeamAssign({ state, send }: { state: RoomProps["state"]; send: RoomProp
           ランダムに分ける
         </button>
       </div>
-      {ids.map((id) => {
+      {ids.length > USUAL_MAX_PLAYERS && (
+        <>
+          <p className="summary">
+            A {size("A")}人・B {size("B")}人{size(null) > 0 && `・まだ ${size(null)}人`}
+          </p>
+          <button className="btn small" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? "名前を閉じる" : "1人ずつ変える"}
+          </button>
+        </>
+      )}
+      {open && ids.map((id) => {
         const p = state.players.find((x) => x.id === id)!;
         return (
           <div key={id} className="team-assign-row">

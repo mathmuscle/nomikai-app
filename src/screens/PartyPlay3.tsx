@@ -8,6 +8,7 @@ import { clock, useSecondsLeft, Watching, WatchProgress } from "./PartyPlay";
 import DrawPad, { type DrawPadHandle } from "./DrawPad";
 import { ANSWER_MAX, ROULETTE_PURPOSES, STATEMENT_MAX, TEL_GUESS_SECONDS, telCurrent, telKind } from "../../shared/party3";
 import type { RoomState } from "../../shared/types";
+import { YUBI_STEPS } from "../rules";
 import { playCymbal, playDrumroll, playSuccess, playTap } from "../sound";
 
 /** Milliseconds left until `at`, updated often (for short countdowns). */
@@ -508,7 +509,15 @@ export function YubiPlay({ state, send }: RoomProps) {
   return (
     <main className="page yubi">
       <h2 className="page-title">指スマ</h2>
-      <p className="hint">指スマはリアルで遊んでね。終わったら、勝った人と負けた人を選んで決定します。</p>
+      <section className="card">
+        <span className="sticker-title tilt">遊び方</span>
+        <ol className="ready-rules">
+          {YUBI_STEPS.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      </section>
+      <p className="hint">終わったら、勝った人と負けた人を選んで決定します。</p>
       <div className="ng-list">
         {g.participants.map((id) => (
           <div key={id} className={`card ng-row ${picks[id] === "win" ? "won" : picks[id] === "lose" ? "out" : ""}`}>

@@ -4,6 +4,7 @@ import { PlayerChip } from "./common";
 import { gameSummary, gameTitle } from "./Entry";
 import { pointsFor, rulesFor } from "../rules";
 import { SeatOrder } from "./Seating";
+import { ChinchiroHands } from "./ChinchiroHands";
 
 /** 準備OK: shows the rules, and the game starts once every participant has tapped OK. */
 export default function Ready({ state, me, send }: RoomProps) {
@@ -42,6 +43,12 @@ export default function Ready({ state, me, send }: RoomProps) {
           </button>
         )}
       </section>
+
+      {spec.game === "chinchiro" && (
+        <section className="card">
+          <ChinchiroHands />
+        </section>
+      )}
 
       <SeatOrder state={state} players={ready.participants} />
 

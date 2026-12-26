@@ -26,7 +26,9 @@ import {
   SUM_TRIES,
   sumWithin,
   TILT_HEAD_START_MS,
-  traitorScore,
+  missionsNeeded,
+  missionsWonBy,
+  traitorOutcome,
 } from "../../shared/traitor";
 import type { MissionKind, MissionResult, TraitorAct, TraitorMission, TraitorState } from "../../shared/types";
 import { playConfirm, playCymbal, playOut, playSuccess, playTap } from "../sound";
@@ -92,7 +94,7 @@ function RoleCard({ state, me, t, onSeen, kind }: PlayProps & { onSeen?: () => v
       {open ? (
         <>
           <strong>{bad ? "裏切り者" : "仲間"}</strong>
-          <span>{bad ? "バレないようにミッションを失敗させよう" : "ミッションを成功させて、裏切り者を見つけよう"}</span>
+          <span>{bad ? `先に${missionsNeeded(t.missions.length)}つ失敗させて、投票でも見つからなければ勝ち` : `先に${missionsNeeded(t.missions.length)}つ成功させれば勝ち。だめでも、投票で裏切り者を当てれば逆転勝ち`}</span>
           {others.length > 0 && <span>もう1人の裏切り者：{others.map((id) => nameOf(state, id)).join("、")}</span>}
           {kind && <span>{bad ? `コツ：${MISSIONS[kind].trick}` : "コツ：わざとらしいミスをした人を覚えておこう"}</span>}
         </>
@@ -157,7 +159,7 @@ function Brief(props: PlayProps) {
     <main className="page traitor">
       <Tally t={t} />
       <p className="label">
-        ミッション {t.index + 1} / {t.missions.length}
+        ミッション {t.index + 1}・先に{missionsNeeded(t.missions.length)}つ成功で仲間の勝ち、{missionsNeeded(t.missions.length)}つ失敗で投票へ
       </p>
       <h2 className="page-title">{info.name}</h2>
       <section className="card">
@@ -207,7 +209,8 @@ function Report(props: PlayProps) {
     const timer = window.setTimeout(r.ok ? playSuccess : playOut, 400);
     return () => window.clearTimeout(timer);
   }, [t.index, r.ok]);
-  const last = t.index + 1 >= t.missions.length;
+  const side = missionsWonBy(t);
+  const need = missionsNeeded(t.missions.length);
   return (
     <main className="page traitor">
       <Tally t={t} />
@@ -228,10 +231,10 @@ function Report(props: PlayProps) {
         </div>
       )}
       {m?.kind !== "draw" && <Rows state={state} me={me} result={r} />}
-      <p className="hint">怪しい人はいた？ 気になったことを話してみよう。</p>
+      <p className="hint">{side === "friends" ? `${need}つ成功！投票なしで仲間の勝ちです。` : side ? `${need}つ失敗…。裏切り者を投票で当てれば、仲間の逆転勝ち！` : "怪しい人はいた？ 気になったことを話してみよう。"}</p>
       {playing && (
         <button className="btn primary big" onClick={() => send({ type: "traitorNext" })}>
-          {last ? "話し合いへ" : "次のミッションへ"}
+          {side === "friends" ? "結果を見る" : side ? "話し合いへ" : "次のミッションへ"}
         </button>
       )}
     </main>
@@ -942,7 +945,7 @@ function TiltMission(props: MissionProps<"tilt">) {
 
 export function TraitorResult({ state, me }: RoomProps) {
   const t = state.game!.traitor!;
-  const { caught, friends, traitors, friendsWin } = traitorScore(t);
+  const { caught, cleared, friendsWin } = traitorOutcome(t);
   const names = (ids: string[]) => ids.map((id) => nameOf(state, id)).join("、");
   return (
     <>
@@ -950,34 +953,30 @@ export function TraitorResult({ state, me }: RoomProps) {
         <span className="sticker-title tilt">裏切り者は</span>
         <strong>{names(t.traitors)}</strong>
       </div>
-      <p className="summary">
-        {t.votedOut ? `投票で選ばれたのは ${nameOf(state, t.votedOut)}。${caught ? "見事に的中！" : "ハズレ…"}` : "投票は同数で決まらず、裏切り者は逃げ切り！"}
-      </p>
-      <div className="traitor-score">
-        <div className={`card ${friendsWin ? "won" : ""}`}>
-          <span>仲間</span>
-          <strong>{friends}点</strong>
-          <small>{caught ? "ミッション成功＋的中2点" : "外したので0点に"}</small>
-        </div>
-        <div className={`card ${friendsWin ? "" : "won"}`}>
-          <span>裏切り者</span>
-          <strong>{traitors}点</strong>
-          <small>ミッション失敗の数</small>
-        </div>
+      <div className={`card traitor-end ${friendsWin ? "" : "bad"}`}>
+        <strong>{friendsWin ? "仲間の勝ち！" : "裏切り者の勝ち！"}</strong>
+        <span>
+          {cleared
+            ? `先にミッションを${missionsNeeded(t.missions.length)}つ成功させた！`
+            : t.votedOut
+              ? `投票で選ばれたのは ${nameOf(state, t.votedOut)}。${caught ? "見事に的中！" : "ハズレ…"}`
+              : "投票は同数で決まらず、裏切り者は逃げ切り"}
+        </span>
       </div>
-      <p className="summary">{friendsWin ? "仲間の勝ち！" : "裏切り者の勝ち！"}</p>
       <PastMissions state={state} me={me} t={t} />
-      <details className="card traitor-past">
-        <summary>誰が誰に投票した？</summary>
-        <ul className="traitor-rows">
-          {t.order.map((id) => (
-            <li key={id} className={id === me ? "me" : ""}>
-              <span>{nameOf(state, id)}</span>
-              <strong>{t.votes[id] ? `→ ${nameOf(state, t.votes[id])}` : "投票なし"}</strong>
-            </li>
-          ))}
-        </ul>
-      </details>
+      {!cleared && (
+        <details className="card traitor-past">
+          <summary>誰が誰に投票した？</summary>
+          <ul className="traitor-rows">
+            {t.order.map((id) => (
+              <li key={id} className={id === me ? "me" : ""}>
+                <span>{nameOf(state, id)}</span>
+                <strong>{t.votes[id] ? `→ ${nameOf(state, t.votes[id])}` : "投票なし"}</strong>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </>
   );
 }

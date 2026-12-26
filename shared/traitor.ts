@@ -17,7 +17,6 @@ type M<K extends MissionKind> = Extract<TraitorMission, { kind: K }>;
 export const TRAITOR_MIN = 4;
 export const TRAITOR_MISSION_CHOICES = [3, 5];
 /** Points the others get for finding a traitor. */
-export const TRAITOR_CATCH_POINTS = 2;
 export const TRAITOR_TALK_MS = 120_000;
 /** Time for the phones' last messages to arrive after a deadline. */
 const LATE_MS = 2_500;
@@ -332,8 +331,10 @@ export function nextTraitor(t: TraitorState, now: number, rand: Rand) {
     t.mission = makeMission(t, t.missions[t.index], now, rand);
     t.stage = "play";
   } else if (t.stage === "report") {
+    const side = missionsWonBy(t);
     t.mission = null;
-    if (t.index + 1 < t.missions.length) {
+    if (side === "friends") t.stage = "done";
+    else if (!side && t.index + 1 < t.missions.length) {
       t.index++;
       t.stage = "brief";
     } else {
@@ -388,25 +389,38 @@ function closeVote(t: TraitorState) {
   t.step++;
 }
 
-export interface TraitorScore {
+export interface TraitorOutcome {
   caught: boolean;
-  friends: number;
-  traitors: number;
+  /** Enough missions succeeded: the friends win without a vote. */
+  cleared: boolean;
   friendsWin: boolean;
 }
 
-/** A point per mission to whichever side it went to. Finding a traitor adds 2; missing them wipes the friends' points. */
-export function traitorScore(t: TraitorState): TraitorScore {
+/** How many missions decide it, for either side: more than half. */
+export function missionsNeeded(missions: number): number {
+  return Math.floor(missions / 2) + 1;
+}
+
+/** Which side the missions have gone to, or null while both still have a chance. */
+export function missionsWonBy(t: TraitorState): "friends" | "traitors" | null {
+  const need = missionsNeeded(t.missions.length);
   const good = t.results.filter((r) => r.ok).length;
+  return good >= need ? "friends" : t.results.length - good >= need ? "traitors" : null;
+}
+
+/**
+ * The traitors have to do both: spoil enough missions, and stay hidden in the vote.
+ * The missions stop as soon as either side has enough, so there is never one that doesn't matter.
+ */
+export function traitorOutcome(t: TraitorState): TraitorOutcome {
   const caught = t.votedOut !== null && t.traitors.includes(t.votedOut);
-  const friends = caught ? good + TRAITOR_CATCH_POINTS : 0;
-  const traitors = t.results.length - good;
-  return { caught, friends, traitors, friendsWin: caught && friends >= traitors };
+  const cleared = missionsWonBy(t) === "friends";
+  return { caught, cleared, friendsWin: caught || cleared };
 }
 
 export function judgeTraitor(t: TraitorState, players: string[]) {
   if (t.stage !== "done") return { winners: [], losers: [] };
-  const { friendsWin } = traitorScore(t);
+  const { friendsWin } = traitorOutcome(t);
   const wins = (id: string) => t.traitors.includes(id) !== friendsWin;
   return { winners: players.filter(wins), losers: players.filter((id) => !wins(id)) };
 }

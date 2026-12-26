@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { navigate } from "../App";
 import { forgetLastRoom, getSavedName, saveLastRoom, saveName, useRoom } from "../useRoom";
-import { cleanName } from "../../shared/room";
+import { AWAY_MS, MAX_PLAYERS } from "../../shared/types";
+import { fitName, NAME_MAX, nameProblem } from "../../shared/name";
 import type { ClientMessage, RoomState } from "../../shared/types";
-import { NAME_MAX } from "../../shared/types";
 import Lobby, { GamePicker } from "./Lobby";
 import Entry from "./Entry";
 import Ready from "./Ready";
@@ -87,7 +87,7 @@ function RoomBody({ code, name, joined, inRoom, room, onName }: {
   room: ReturnType<typeof useRoom>;
   onName: (name: string) => void;
 }) {
-  const { state, status, error, send, playerId } = room;
+  const { state, status, error, full, retryJoin, send, playerId } = room;
 
   if (status === "missing" || status === "expired") {
     return (
@@ -123,6 +123,21 @@ function RoomBody({ code, name, joined, inRoom, room, onName }: {
   if (!inRoom && !joined) {
     body = (
       <NameForm initial={name} code={code} onSubmit={onName} />
+    );
+  } else if (!inRoom && full) {
+    body = (
+      <main className="page center">
+        <h2>この部屋は満員です</h2>
+        <p>
+          入れるのは{MAX_PLAYERS}人までです。帰った人がいるときは、その人の接続が切れて{AWAY_MS / 60_000}分たつと入れます。ゲーム中なら、終わってからもう一度試してください。
+        </p>
+        <button className="btn primary big" onClick={retryJoin}>
+          もう一度入ってみる
+        </button>
+        <button className="btn" onClick={() => navigate("/")}>
+          トップに戻る
+        </button>
+      </main>
     );
   } else if (!inRoom) {
     body = <p className="center">参加中…</p>;
@@ -342,10 +357,11 @@ function RoomBody({ code, name, joined, inRoom, room, onName }: {
 
 function NameForm({ initial, code, onSubmit }: { initial: string; code: string; onSubmit: (name: string) => void }) {
   const [value, setValue] = useState(initial);
+  const problem = nameProblem(value);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const n = cleanName(value);
-    if (n) onSubmit(n);
+    const n = fitName(value);
+    if (n && !problem) onSubmit(n);
   };
   return (
     <main className="page center">
@@ -356,12 +372,14 @@ function NameForm({ initial, code, onSubmit }: { initial: string; code: string; 
           id="name"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          maxLength={NAME_MAX * 2}
           placeholder="例：なおと"
           autoFocus
           autoComplete="nickname"
         />
-        <button className="btn primary big" type="submit" disabled={!cleanName(value)}>
+        <p className={problem ? "hint error-text" : "hint"} role={problem ? "alert" : undefined}>
+          {problem ?? `${NAME_MAX}文字まで（半角英数は${NAME_MAX * 2}文字）`}
+        </p>
+        <button className="btn primary big" type="submit" disabled={!fitName(value) || !!problem}>
           参加する
         </button>
       </form>

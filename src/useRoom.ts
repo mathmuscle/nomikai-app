@@ -55,6 +55,7 @@ export function useRoom(code: string, name: string) {
   const [state, setState] = useState<RoomState | null>(null);
   const [status, setStatus] = useState<ConnStatus>("checking");
   const [error, setError] = useState<string | null>(null);
+  const [full, setFull] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
   // The step on screen and when it came up, for the buttons that anyone can press.
   const step = useRef({ at: "", since: 0 });
@@ -100,7 +101,10 @@ export function useRoom(code: string, name: string) {
           setState(msg.state);
         }
         else if (msg.type === "tiltPos") tiltLive.set(msg.id, { x: msg.x, y: msg.y, wind: msg.wind });
-        else if (msg.type === "error") setError(msg.message);
+        else if (msg.type === "error") {
+          if (msg.full) setFull(true);
+          else setError(msg.message);
+        }
       };
       ws.onclose = (ev) => {
         if (wsRef.current === ws) wsRef.current = null;
@@ -159,5 +163,10 @@ export function useRoom(code: string, name: string) {
     else if (msg.type !== "tiltPos") setError("接続が切れています。再接続中です");
   }, []);
 
-  return { state, status, error, send, playerId };
+  const retryJoin = useCallback(() => {
+    setFull(false);
+    send({ type: "join", playerId, name: nameRef.current });
+  }, [send, playerId]);
+
+  return { state, status, error, full, retryJoin, send, playerId };
 }

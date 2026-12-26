@@ -279,7 +279,7 @@ export function DarumaPlay({ state, me, send }: RoomProps) {
         <h2 className="page-title">だるまさんストップ</h2>
         <span className="timer">{toStart > 0 ? "--" : left}</span>
       </div>
-      <div className="daruma-track card">
+      <div className={`daruma-track card ${g.participants.length > 6 ? "two" : ""}`}>
         {g.participants.map((id) => {
           const p = id === me ? view.p : d.finished[id] !== undefined ? DARUMA_GOAL : d.progress[id] ?? 0;
           return (
@@ -298,7 +298,7 @@ export function DarumaPlay({ state, me, send }: RoomProps) {
         <p className="summary">ゴール！</p>
       ) : (
         <button
-          className={`daruma-pad ${toStart > 0 ? "wait" : view.green ? "go" : "stop"} ${view.caught ? "caught" : ""}`}
+          className={`daruma-pad stay ${toStart > 0 ? "wait" : view.green ? "go" : "stop"} ${view.caught ? "caught" : ""}`}
           data-sound="none"
           onPointerDown={press(true)}
           onPointerUp={press(false)}

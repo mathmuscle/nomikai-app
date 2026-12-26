@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
-import { nameOf } from "./common";
+import { nameOf, fewNames } from "./common";
 import { HandIcon } from "./HandIcon";
 import { useSecondsLeft, Watching, WatchProgress } from "./PartyPlay";
 import { CHICKEN_END_MS, chickenValue, HANDS, PITTARI_MAX_PICK, POKER_SWAPS, STEALTH_MAX_PICK } from "../../shared/party4";
@@ -163,11 +163,47 @@ export function KujiPlay({ state, me, send }: RoomProps) {
 
 // ---------------- ジャンケン大会 ----------------
 
+/** 親 対 全員: the 親's hand, then everyone else by the hand they chose. */
+function OyaReveal({ state, me }: { state: RoomProps["state"]; me: string }) {
+  const j = state.game!.janken!;
+  const last = j.history[j.history.length - 1];
+  const others = Object.keys(last.hands).filter((id) => id !== j.oya);
+  const stayed = (id: string) => !last.out.includes(id);
+  const groups = HANDS.map((hand) => ({ hand, ids: others.filter((id) => last.hands[id] === hand) })).filter((gr) => gr.ids.length > 0);
+  // Whoever stays is on top. When nobody got anywhere, all of them stay.
+  groups.sort((a, b) => Number(stayed(b.ids[0])) - Number(stayed(a.ids[0])));
+  return (
+    <>
+      <div className="card oya-card">
+        <strong>親・{nameOf(state, j.oya!)}</strong>
+        <HandIcon hand={last.hands[j.oya!]} />
+        {others.includes(me) && last.out.length > 0 && <span className={`mark ${stayed(me) === (j.config.rule === "win") ? "win" : "lose"}`}>{stayed(me) ? "あなたは残り" : "あなたは抜け"}</span>}
+      </div>
+      {groups.map(({ hand, ids }) => (
+        <div key={hand} className={`card oya-group ${last.out.length > 0 && stayed(ids[0]) ? "stayed" : ""}`}>
+          <div className="oya-group-head">
+            <HandIcon hand={hand} />
+            <strong>{ids.length}人</strong>
+          </div>
+          <div className="chips">
+            {ids.map((id) => (
+              <span key={id} className={`chip ${id === me ? "me" : ""}`}>
+                {nameOf(state, id)}
+              </span>
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
 export function JankenPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const j = g.janken!;
   const left = useSecondsLeft(j.endsAt);
   const alive = j.alive.includes(me);
+  const isOya = j.oya === me;
   const mine = j.hands[me];
   const last = j.history[j.history.length - 1];
   const rank = j.config.rule === "rank";
@@ -208,7 +244,12 @@ export function JankenPlay({ state, me, send }: RoomProps) {
               )}
             </span>
           </div>
-          {alive ? (
+          {j.oya && (
+            <div className="turn-banner" role="status">
+              {isOya ? "あなたが親！全員と勝負" : `親は${nameOf(state, j.oya)}さん。${j.config.rule === "win" ? "勝った" : "負けた"}人だけ残る`}
+            </div>
+          )}
+          {alive || isOya ? (
             <div className="janken-hands">
               {HANDS.map((hd) => (
                 <button key={hd} className={`btn big ${mine === hd ? "selected" : ""}`} onClick={() => send({ type: "jankenHand", hand: hd })}>
@@ -223,12 +264,14 @@ export function JankenPlay({ state, me, send }: RoomProps) {
           ) : (
             <Watching />
           )}
-          {(j.waiting?.length ?? 0) > 0 && <p className="hint">まだの人：{j.waiting!.map((id) => nameOf(state, id)).join("、")}</p>}
+          {(j.waiting?.length ?? 0) > 0 && <p className="hint">まだの人：{fewNames(state, j.waiting!)}</p>}
         </>
       ) : (
         last && (
           <>
-            {rank && last.groups ? (
+            {j.oya ? (
+              <OyaReveal state={state} me={me} />
+            ) : rank && last.groups ? (
               last.groups.map((gr, gi) => (
                 <div key={gi} className="ng-list janken-group">
                   {gr.map((id) => (
@@ -256,7 +299,13 @@ export function JankenPlay({ state, me, send }: RoomProps) {
             </div>
             )}
             <p className="summary">
-              {last.out.length === 0
+              {j.oya
+                ? last.out.length === 0
+                  ? `誰も親に${j.config.rule === "win" ? "勝てず" : "負けず"}、もう一回！`
+                  : j.alive.length === 1
+                    ? `${nameOf(state, j.alive[0])}さんが最後の1人！`
+                    : `${last.out.length}人が抜けて、残り${j.alive.length}人`
+                : last.out.length === 0
                 ? "あいこ！もう一回"
                 : rank
                   ? "順位が動きました"

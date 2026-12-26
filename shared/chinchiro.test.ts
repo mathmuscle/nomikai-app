@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom } from "./room";
 import { allReady } from "./testing";
-import { handOf, payout, rollingIds, stageOnScreen, strength } from "./chinchiro";
+import { HAND_NAME, handOf, multOf, payout, rollingIds, stageOnScreen, strength } from "./chinchiro";
+import { CHINCHIRO_HANDS } from "../src/rules";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
 let now = 1000;
@@ -141,5 +142,16 @@ describe("チンチロの振る演出", () => {
     expect(stageOnScreen(c, [])).toBe("parent");
     expect(stageOnScreen({ ...c, stage: "settle" }, ["p"])).toBe("parent");
     expect(stageOnScreen({ ...c, stage: "settle" }, [])).toBe("settle");
+  });
+});
+
+describe("役の早見表", () => {
+  it("強い順に並び、名前と倍率が実際の計算と合っている", () => {
+    const rolled = CHINCHIRO_HANDS.map((h) => ({ ...h, hand: handOf(h.dice ?? [1, 2, 4]) }));
+    expect(rolled.map((h) => h.name)).toEqual(rolled.map((h) => HAND_NAME[h.hand.kind]));
+    expect(rolled).toHaveLength(Object.keys(HAND_NAME).length);
+    const power = rolled.map((h) => strength(h.hand));
+    expect(power).toEqual([...power].sort((a, b) => b - a));
+    for (const h of rolled.filter((x) => x.name !== "ヒフミ")) expect(h.rate).toBe(`${multOf(h.hand)}倍`);
   });
 });

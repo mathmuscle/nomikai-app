@@ -2466,7 +2466,7 @@ body:has(.page.mash) #root {
 }
 .kuji-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 .kuji-ticket {
@@ -2483,6 +2483,7 @@ body:has(.page.mash) #root {
   color: var(--ink);
   font: inherit;
   cursor: pointer;
+  padding: 4px 1px;
 }
 .kuji-ticket:nth-child(odd) {
   transform: rotate(-2deg);
@@ -2792,6 +2793,78 @@ body:has(.page.chinchiro) #root {
   min-height: 60px;
   padding: 4px 8px;
   font-size: min(20px, 5vw);
+}
+.cc-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.cc-help {
+  min-height: 46px;
+  padding: 2px 8px;
+  font-size: 13px;
+  line-height: 1.2;
+}
+.hands-table ol {
+  margin: 12px 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  list-style: none;
+}
+.hands-table li {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--ink);
+}
+.hands-table li > b {
+  max-width: 5em;
+  text-align: right;
+  font-size: 14px;
+}
+.hands-table small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.hands-table p {
+  margin: 0;
+  font-weight: 800;
+  text-align: center;
+}
+.hands-dice {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+}
+.hands-dice .die {
+  width: 26px;
+  height: 26px;
+  padding: 3px;
+  border-width: 2px;
+  border-radius: 5px;
+  box-shadow: none;
+}
+.hands-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow-y: auto;
+  background: rgba(30, 30, 36, 0.6);
+}
+.hands-sheet > .card {
+  width: 100%;
+  max-width: 420px;
+}
+.hands-sheet .btn.big {
+  width: 100%;
+  margin-top: 12px;
 }
 /* 9 people or more. */
 .crowd,
@@ -3546,10 +3619,22 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
 }
 .daruma-lane {
   display: grid;
-  grid-template-columns: 5.5em 1fr;
+  grid-template-columns: 6.1em 1fr;
   align-items: center;
   gap: 8px;
   font-size: 13px;
+}
+.daruma-lane .who {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 7 people or more: two columns, so the pad fits on the same screen. */
+.daruma-track.two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
 }
 .daruma-lane.me {
   font-weight: 800;
@@ -3568,7 +3653,7 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
 }
 .daruma-pad {
   width: 100%;
-  min-height: 300px;
+  min-height: min(300px, 38dvh);
   border: var(--border);
   box-shadow: var(--shadow-lg);
   display: flex;
@@ -4013,10 +4098,18 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
   width: 44px;
   height: 44px;
 }
-.hoi-past .hoi-icon {
-  width: 28px;
-  height: 28px;
+.hearts {
+  display: inline-flex;
+  gap: 2px;
   vertical-align: middle;
+}
+.hearts svg {
+  width: 18px;
+  height: 18px;
+}
+.hoi .ng-row .hearts {
+  display: flex;
+  margin-top: 4px;
 }
 .hoi-center {
   grid-area: mid;
@@ -4038,6 +4131,10 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
 }
 .hoi-cross .btn.selected {
   background: var(--yellow);
+}
+.hoi-word {
+  font-size: 14px;
+  line-height: 1;
 }
 .hoi-up { grid-area: up; }
 .hoi-down { grid-area: down; }
@@ -5920,23 +6017,19 @@ button.ng-row.pick {
 .traitor-reveal > strong {
   display: block;
 }
-.traitor-score {
+.traitor-end {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: 4px;
   text-align: center;
-}
-.traitor-score .won {
   background: var(--mint);
 }
-.traitor-score strong {
-  display: block;
+.traitor-end.bad {
+  background: var(--coral);
+}
+.traitor-end strong {
   font-family: var(--head);
   font-weight: 400;
-  font-size: 32px;
-}
-.traitor-score small {
-  font-size: 12px;
+  font-size: 26px;
 }
 
 /* 気になるゲーム: saving to folders */
@@ -6165,4 +6258,51 @@ button.ng-row.pick {
 }
 .pittari .hilo-num {
   font-size: 56px;
+}
+
+/* ---------- 大人数（13人以上） ---------- */
+.maru-count {
+  font-size: 18px;
+}
+.maru-count strong {
+  font-family: var(--head);
+  font-size: 48px;
+  line-height: 1.1;
+}
+.oya-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--yellow);
+}
+.oya-card .hand-icon {
+  width: 72px;
+  height: 72px;
+}
+.oya-card .mark {
+  position: static;
+  margin-left: auto;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.oya-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.oya-group.stayed {
+  background: var(--mint);
+}
+.oya-group-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+}
+
+/* 名前の入力: a name that is too long can't be sent, so the button must look that way. */
+.name-form .btn:disabled {
+  background: var(--paper-dark);
+  color: var(--muted);
 }

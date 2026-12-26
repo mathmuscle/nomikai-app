@@ -128,11 +128,19 @@ export const JANKEN_SECONDS = 10;
 export const HANDS: Hand[] = ["rock", "scissors", "paper"];
 const BEATS: Record<Hand, Hand> = { rock: "scissors", scissors: "paper", paper: "rock" };
 
-export function startJanken(config: JankenConfig, players: string[], now: number): JankenState {
+/** Everyone who picks a hand this round. */
+export function jankenPickers(j: JankenState): string[] {
+  return j.oya ? [j.oya, ...j.alive] : j.alive;
+}
+
+export function startJanken(config: JankenConfig, players: string[], now: number, rand: Rand): JankenState {
   const rule = config.rule === "lose" || config.rule === "rank" ? config.rule : "win";
+  const versus = !!config.oya && rule !== "rank";
+  const oya = versus ? players[Math.floor(rand() * players.length)] : undefined;
   return {
-    config: { rule },
-    alive: [...players],
+    config: { rule, ...(versus ? { oya: true } : {}) },
+    ...(oya ? { oya } : {}),
+    alive: players.filter((id) => id !== oya),
     hands: {},
     stage: "pick",
     round: 1,
@@ -153,10 +161,11 @@ export function winningHands(hands: Hand[]): Hand[] {
 /**
  * Missing hands are picked at random. あいこ: everyone plays again.
  * 勝ち残り keeps the winners, 負け残り keeps the losers.
+ * 親 対 全員: only those who beat the 親 (勝ち残り) or lost to them (負け残り) stay; if that is nobody, everyone plays again.
  * 順位決め: every unsettled group plays at the same time; each splits into winners (higher places) and losers.
  */
 export function resolveJanken(j: JankenState, rand: Rand) {
-  for (const id of j.alive) if (!j.hands[id]) j.hands[id] = HANDS[Math.floor(rand() * 3)];
+  for (const id of jankenPickers(j)) if (!j.hands[id]) j.hands[id] = HANDS[Math.floor(rand() * 3)];
   const split = (ids: string[]) => {
     const win = winningHands(ids.map((id) => j.hands[id]));
     const winners = ids.filter((id) => win.includes(j.hands[id]));
@@ -173,8 +182,15 @@ export function resolveJanken(j: JankenState, rand: Rand) {
     });
     j.history.push({ hands: { ...j.hands }, out, groups: playing });
   } else {
-    const r = split(j.alive);
-    const keep = r.win.length === 0 ? j.alive : j.config.rule === "win" ? r.winners : r.losers;
+    let keep: string[];
+    if (j.oya) {
+      const against = j.hands[j.oya];
+      keep = j.alive.filter((id) => (j.config.rule === "win" ? BEATS[j.hands[id]] === against : BEATS[against] === j.hands[id]));
+    } else {
+      const r = split(j.alive);
+      keep = j.config.rule === "win" ? r.winners : r.losers;
+    }
+    if (keep.length === 0) keep = j.alive;
     const out = j.alive.filter((id) => !keep.includes(id));
     for (const id of out) j.outRound[id] = j.round;
     j.history.push({ hands: { ...j.hands }, out });
