@@ -55,7 +55,6 @@ const TITLES: Record<GameSpec["game"], string> = {
   memory: "みんなで神経衰弱",
   bingo: "5×5ビンゴ",
   maru: "○×サバイバル",
-  metsu: "目つぶりお絵かき",
   sugo: "罰ゲームすごろく",
   defuse: "爆弾解除",
   hoi: "一斉あっちむいてホイ",
@@ -156,8 +155,6 @@ export function gameSummary(spec: GameSpec): string {
       return "1〜50・最下位が決まるまで";
     case "maru":
       return "最大15問";
-    case "metsu":
-      return "目を閉じて25秒";
     case "sugo":
       return "軽いお題だけ";
     case "defuse":

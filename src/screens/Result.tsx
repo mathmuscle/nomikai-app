@@ -13,11 +13,10 @@ import { KUJI_LABEL, RankGroups } from "./PartyPlay4";
 import { chickenDiff, chickenValue, kujiCardOf } from "../../shared/party4";
 import { gestureScores } from "../../shared/party2";
 import { memoryPairs } from "../../shared/party6";
-import { metsuCorrect } from "../../shared/party7";
 import { useEffect, useRef, useState } from "react";
 import { ShinkenResult } from "./ShinkenPlay";
 import { TraitorResult } from "./TraitorPlay";
-import { BingoResult, DefuseResult, MaruResult, MetsuResult } from "./PartyPlay7";
+import { BingoResult, DefuseResult, MaruResult } from "./PartyPlay7";
 import { BabaResult, DoubtResult, NanaResult } from "./CardPlay";
 import { DaifugoResult } from "./DaifugoPlay";
 import { MahjongResult } from "./MahjongPlay";
@@ -155,15 +154,6 @@ export default function Result(props: RoomProps) {
             note={(id) => (game.maru!.out[id] === undefined ? "生き残り" : `${game.maru!.out[id] + 1}問目で脱落`)}
           />
           <MaruResult {...props} />
-        </>
-      ) : game.metsu ? (
-        <>
-          <WinLose
-            {...props}
-            scores={metsuCorrect(game.metsu, game.participants)}
-            note={(id) => (game.metsu!.images[id] ? `${metsuCorrect(game.metsu!, game.participants)[id]}人正解` : "描けなかった")}
-          />
-          <MetsuResult {...props} />
         </>
       ) : game.umigame ? (
         <UmigameResult {...props} />

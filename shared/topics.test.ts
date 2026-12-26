@@ -3,7 +3,7 @@ import { NG_WORDS, SURVEY_QUESTIONS } from "./party";
 import { GESTURE_TOPICS, KOKON_TOPICS } from "./party2";
 import { WARAI_LINES } from "./party4";
 import { BANANA_WORDS, KING_COMMANDS } from "./party5";
-import { METSU_TOPICS, SUGO_TASKS } from "./party7";
+import { SUGO_TASKS } from "./party7";
 import { lastSound, START_WORDS } from "./shiritori";
 
 describe("お題", () => {
@@ -16,7 +16,6 @@ describe("お題", () => {
     ["マジカルバナナ", BANANA_WORDS, 130],
     ["王様ゲーム", KING_COMMANDS, 101],
     ["すごろく", SUGO_TASKS, 101],
-    ["目つぶりお絵かき", METSU_TOPICS, 101],
     ["絵しりとり", START_WORDS, 101],
   ])("%s: enough topics, none twice", (_, topics: readonly string[], min) => {
     expect(topics.length).toBeGreaterThanOrEqual(min);

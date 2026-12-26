@@ -279,13 +279,6 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
     if (m.revealed || m.out[id] !== undefined || m.answers[id] !== undefined) return null;
     return plan(m.index, [1_000, 6_000], () => ({ type: "maruAnswer", value: chance(0.75) === m.items[m.index].a }));
   }
-  if (g.metsu) {
-    const m = g.metsu;
-    if (m.stage === "draw") return m.images[id] !== undefined ? null : plan("draw", [6_000, 15_000], () => ({ type: "metsuImage", image: botDrawing(m.topic[id]) }));
-    if (m.guesses[id]) return null;
-    const guess = (p: string) => (chance(0.6) ? m.topic[p] : one(m.choices[p]));
-    return plan("guess", [4_000, 10_000], () => ({ type: "metsuGuess", guesses: Object.fromEntries(others.filter((p) => m.images[p]).map((p) => [p, guess(p)])) }));
-  }
   if (g.sugo) {
     const su = g.sugo;
     if (sugoTurn(su) !== id) return null;
