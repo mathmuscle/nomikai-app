@@ -1,4 +1,4 @@
-import { GHOST_SECS, SK_CHOICES } from "../../shared/shinken";
+import { SK_CHOICES, skSecs } from "../../shared/shinken";
 import type { RoomProps } from "./RoomScreen";
 import { PlayerChip } from "./common";
 import { joinedPlayers } from "../../shared/room";
@@ -202,7 +202,7 @@ export function gameSummary(spec: GameSpec): string {
     case "kakejan": {
       const { suffix } = SK_CHOICES[spec.game];
       const unit = { gocha: "", moji2: "1人", taku2: "最大", limit: "最大", ghost: "", kakehoi: "", kakejan: "" }[spec.game];
-      const each = spec.game === "ghost" ? `／1問${spec.config.secs ?? GHOST_SECS[0]}秒` : "";
+      const each = spec.game === "ghost" || spec.game === "limit" ? `／${spec.game === "ghost" ? "1問" : "1人"}${skSecs(spec.game, spec.config)}秒` : "";
       return `${unit}${spec.config.n}${suffix}${each}／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     }
     case "timing":

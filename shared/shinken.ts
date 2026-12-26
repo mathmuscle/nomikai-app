@@ -15,7 +15,7 @@ export interface SkConfig {
   mode: Mode;
   /** The one number that can be chosen; what it means depends on the game (see SK_CHOICES). */
   n: number;
-  /** おばけ only: seconds per question. */
+  /** Seconds per question or per turn, for the games in SK_SECS. */
   secs?: number;
 }
 
@@ -31,6 +31,13 @@ export const SK_CHOICES: Record<SkType, { label: string; suffix: string; choices
   kakehoi: { label: "全員が指す回数", suffix: "回ずつ", choices: [1, 2, 3], initial: 1 },
   kakejan: { label: "勝負の回数", suffix: "回戦", choices: [5], initial: 5 },
 };
+
+/** The games whose time can be chosen as well. */
+export const SK_SECS: Partial<Record<SkType, { label: string; choices: number[]; initial: number }>> = {
+  limit: { label: "1人の制限時間", choices: [5, 10, 15, 20, 30], initial: 10 },
+  ghost: { label: "1問の制限時間", choices: [25, 40, 60], initial: 25 },
+};
+export const skSecs = (type: SkType, config: SkConfig): number | undefined => config.secs ?? SK_SECS[type]?.initial;
 
 function shuffled<T>(items: readonly T[], rand: Rand): T[] {
   const a = [...items];
@@ -332,7 +339,6 @@ function taku2Tick(g: Taku2State, now: number, rand: Rand): boolean {
 // ---------------- 文字数しばりしりとり ----------------
 
 export const LIMIT_DRAW_MS = 7_000;
-export const LIMIT_TURN_MS = 10_000;
 /** The clock shows 0 this long before the turn is lost, so that the others can still press 言えた. */
 export const LIMIT_GRACE_MS = 2_000;
 export const LIMIT_SHOW_MS = 3_500;
@@ -397,7 +403,7 @@ export function limitWho(g: LimitState): string | null {
 function limitTurn(g: LimitState, now: number) {
   g.stage = "turn";
   g.event = null;
-  g.endsAt = now + LIMIT_TURN_MS;
+  g.endsAt = now + skSecs("limit", g.config)! * 1000;
   g.seq++;
 }
 
@@ -558,9 +564,7 @@ export function gochaRight(q: GochaQ, picks: number[]): boolean {
 
 // ---------------- おばけの仲間はずれ ----------------
 
-/** Seconds per question. The first one is preselected. */
-export const GHOST_SECS = [25, 40, 60];
-export const ghostMs = (config: SkConfig) => (config.secs ?? GHOST_SECS[0]) * 1000;
+export const ghostMs = (config: SkConfig) => skSecs("ghost", config)! * 1000;
 
 export interface GhostQ {
   type: "law" | "word";
@@ -872,9 +876,10 @@ export function skConfig(type: SkType, config: Partial<SkConfig> | undefined): S
   const { choices, initial } = SK_CHOICES[type];
   const n = Number(config?.n);
   const base: SkConfig = { mode: config?.mode === "team" ? "team" : "solo", n: choices.includes(n) ? n : initial };
-  if (type !== "ghost") return base;
+  const time = SK_SECS[type];
+  if (!time) return base;
   const secs = Number(config?.secs);
-  return { ...base, secs: GHOST_SECS.includes(secs) ? secs : GHOST_SECS[0] };
+  return { ...base, secs: time.choices.includes(secs) ? secs : time.initial };
 }
 
 /** `order` is the turn order, which follows the seating chart. */

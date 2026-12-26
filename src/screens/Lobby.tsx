@@ -14,7 +14,7 @@ import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "..
 import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QUIZ_QUESTION_CHOICES } from "../../shared/party2";
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
-import { GHOST_SECS, isSkType, SK_CHOICES, type SkType } from "../../shared/shinken";
+import { isSkType, SK_CHOICES, SK_SECS, type SkType } from "../../shared/shinken";
 import { TRAITOR_MISSION_CHOICES } from "../../shared/traitor";
 import { HOI_LAP_CHOICES, hoiLapsFor } from "../../shared/hoi";
 import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
@@ -1180,19 +1180,20 @@ function ChoiceSetup(props: {
 /** The 真剣遊戯 games. おばけ also lets people choose the time for one question. */
 function SkSetup(props: { game: SkType; state: RoomProps["state"]; send: RoomProps["send"] }) {
   const { game } = props;
-  const [secs, setSecs] = useState(GHOST_SECS[0]);
+  const time = SK_SECS[game];
+  const [secs, setSecs] = useState(time?.initial);
   return (
     <ModeChoiceSetup
       state={props.state} send={props.send}
       {...SK_CHOICES[game]}
       hint="" rule={(mode) => skRules(game, mode)}
-      onStart={(n, mode) => props.send({ type: "selectGame", game, config: game === "ghost" ? { n, mode, secs } : { n, mode } })}
+      onStart={(n, mode) => props.send({ type: "selectGame", game, config: time ? { n, mode, secs } : { n, mode } })}
     >
-      {game === "ghost" && (
+      {time && (
         <div className="field">
-          <span>1問の制限時間</span>
+          <span>{time.label}</span>
           <div className="row">
-            {GHOST_SECS.map((c) => (
+            {time.choices.map((c) => (
               <button key={c} className={`btn small ${secs === c ? "selected" : ""}`} onClick={() => setSecs(c)}>
                 {c}秒
               </button>
