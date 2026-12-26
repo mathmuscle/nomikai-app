@@ -105,6 +105,7 @@ import {
   HANDS,
   judgeHilo,
   jankenDone,
+  jankenPickers,
   judgeJanken,
   judgeKuji,
   judgePoker,
@@ -181,6 +182,7 @@ import {
   startMetsu,
   startSugo,
   SUGO_MIN,
+  judgeSugo,
   sugoOver,
   sugoTurn,
 } from "./party7";
@@ -312,15 +314,46 @@ import {
   viewMahjong,
   winOnDraw,
 } from "./mahjong";
-import { HOI_DIRS, HOI_MIN, HOI_ROUND_CHOICES, hoiPickers, nextHoi, revealHoi, startHoi } from "./hoi";
+import { HOI_DIRS, HOI_HEART_CHOICES, HOI_HEARTS, HOI_MIN, nextHoi, revealHoi, startHoi } from "./hoi";
 import { actSk, isSkType, judgeSk, SK_MIN, skConfig, startSk, tickSk, viewSk, type SkState, type TeamMap } from "./shinken";
-import { addChair, applyPreset, moveSeat, newSeats, removeChair, seatPerson, shuffleSeats, SEAT_SHUFFLE_MS, turnOrder, unseatPerson } from "./seats";
+import { addChair, applyPreset, CHAIRS_MAX, moveSeat, newSeats, removeChair, seatPerson, shuffleSeats, SEAT_SHUFFLE_MS, turnOrder, unseatPerson } from "./seats";
 import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, RouletteSpin, Seats, Team } from "./types";
-import { MAX_PLAYERS, NAME_MAX } from "./types";
+import { AWAY_MS, MAX_PLAYERS, USUAL_MAX_PLAYERS } from "./types";
+import { fitName, NAME_MAX, nameLength } from "./name";
 
 export const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
 
 export class RoomError extends Error {}
+export class RoomFullError extends RoomError {}
+
+/** Notes who is connected right now, and since when the others have been away. */
+export function markOnline(s: RoomState, online: Set<string>, now: number) {
+  for (const p of s.players) {
+    p.connected = online.has(p.id);
+    if (p.connected) delete p.awaySince;
+    else p.awaySince ??= now;
+  }
+}
+
+/** Frees the place of whoever has been away longest. Nobody the current game or its result still needs. */
+function freePlace(s: RoomState, now: number): boolean {
+  const needed = (id: string) => {
+    if (s.phase === "ready") return !!s.ready?.participants.includes(id);
+    return (s.phase === "playing" || s.phase === "result") && !!s.game?.participants.includes(id);
+  };
+  const gone = s.players
+    .filter((p) => !p.connected && p.awaySince !== undefined && now - p.awaySince >= AWAY_MS && !needed(p.id))
+    .sort((a, b) => a.awaySince! - b.awaySince!)[0];
+  if (!gone) return false;
+  s.players = s.players.filter((p) => p !== gone);
+  // Their stats stay, so they pick up where they left off if they come back.
+  delete s.entries[gone.id];
+  if (s.seats) {
+    unseatPerson(s.seats, gone.id);
+    s.seats.away = s.seats.away.filter((id) => id !== gone.id);
+  }
+  return true;
+}
 
 export function newRoom(code: string, now: number): RoomState {
   return {
@@ -339,11 +372,6 @@ export function newRoom(code: string, now: number): RoomState {
   };
 }
 
-export function cleanName(name: string): string {
-  const trimmed = (name ?? "").replace(/\s+/g, " ").trim();
-  return Array.from(trimmed).slice(0, NAME_MAX).join("");
-}
-
 function findPlayer(state: RoomState, id: string): Player {
   const p = state.players.find((x) => x.id === id);
   if (!p) throw new RoomError("部屋に参加していません");
@@ -354,7 +382,7 @@ function uniqueName(state: RoomState, id: string, name: string): string {
   const taken = new Set(state.players.filter((p) => p.id !== id).map((p) => p.name));
   if (!taken.has(name)) return name;
   for (let i = 2; ; i++) {
-    const candidate = `${name}${i}`;
+    const candidate = `${fitName(name, NAME_MAX - nameLength(`${i}`))}${i}`;
     if (!taken.has(candidate)) return candidate;
   }
 }
@@ -375,15 +403,16 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
 
   switch (msg.type) {
     case "join": {
-      const name = cleanName(msg.name);
+      const name = fitName(msg.name);
       if (!name) throw new RoomError("ニックネームを入力してください");
       const existing = s.players.find((p) => p.id === playerId);
       if (existing) {
-        existing.name = uniqueName(s, playerId, name);
+        // Reconnecting under the same name changes nothing, even one from before names were this short.
+        if (fitName(existing.name) !== name) existing.name = uniqueName(s, playerId, name);
         existing.connected = true;
         return s;
       }
-      if (s.players.length >= MAX_PLAYERS) throw new RoomError(`この部屋は満員です（最大${MAX_PLAYERS}人）`);
+      if (s.players.length >= MAX_PLAYERS && !freePlace(s, ctx.now)) throw new RoomFullError(`この部屋は満員です（最大${MAX_PLAYERS}人）`);
       s.players.push({ id: playerId, name: uniqueName(s, playerId, name), team: null, connected: true, joinedAt: ctx.now });
       s.entries[playerId] ??= "join";
       s.stats[playerId] ??= { played: 0, wins: 0, losses: 0 };
@@ -393,7 +422,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
 
     case "setName": {
       const p = findPlayer(s, playerId);
-      const name = cleanName(msg.name);
+      const name = fitName(msg.name);
       if (!name) throw new RoomError("ニックネームを入力してください");
       p.name = uniqueName(s, playerId, name);
       return s;
@@ -507,7 +536,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const seats = seating(s, playerId);
       findPlayer(s, msg.playerId);
       if (msg.away) unseatPerson(seats, msg.playerId);
-      else seatPerson(seats, msg.playerId);
+      else if (!seatPerson(seats, msg.playerId)) throw new RoomError(`席に着けるのは${CHAIRS_MAX}人までです`);
       return s;
     }
 
@@ -1018,7 +1047,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (g.hoi) {
         const h = g.hoi;
         if (!h.revealed && ctx.now >= h.endsAt) revealHoi(h, ctx.now, ctx.rand);
-        else if (h.revealed && ctx.now >= h.nextAt && !nextHoi(h, g.participants, ctx.now)) finishRound(s, ctx);
+        else if (h.revealed && ctx.now >= h.nextAt && !nextHoi(h, ctx.now)) finishRound(s, ctx);
       }
       if (g.doubt && g.doubt.play && ctx.now >= g.doubt.windowEndsAt) {
         passDoubtWindow(g.doubt);
@@ -1092,11 +1121,11 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     case "jankenHand": {
       const g = playing(s, "janken");
       const j = g.janken!;
-      if (!j.alive.includes(playerId)) throw new RoomError("もう抜けています");
+      if (!jankenPickers(j).includes(playerId)) throw new RoomError("もう抜けています");
       if (j.stage !== "pick") throw new RoomError("今は選べません");
       if (!HANDS.includes(msg.hand)) throw new RoomError("選び直してください");
       j.hands[playerId] = msg.hand;
-      if (j.alive.every((id) => j.hands[id])) resolveJanken(j, ctx.rand);
+      if (jankenPickers(j).every((id) => j.hands[id])) resolveJanken(j, ctx.rand);
       return s;
     }
 
@@ -1656,10 +1685,9 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       requireParticipant(g, playerId);
       const h = g.hoi!;
       if (h.revealed) return s;
-      if (!hoiPickers(h).includes(playerId)) throw new RoomError("アウトになったので、次の指す人まで見守ってください");
       if (!HOI_DIRS.includes(msg.dir)) throw new RoomError("方向を選び直してください");
       h.answers[playerId] = msg.dir;
-      if (hoiPickers(h).every((id) => h.answers[id])) revealHoi(h, ctx.now, ctx.rand);
+      if (h.order.every((id) => h.answers[id])) revealHoi(h, ctx.now, ctx.rand);
       return s;
     }
 
@@ -2015,7 +2043,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (!pen) throw new RoomError("あなたの罰ゲームはありません");
       if (pen.rerolled) throw new RoomError("引き直しは1回だけです");
       if (pen.kind !== "random") throw new RoomError("ランダムの罰ゲームだけ変更できます");
-      pen.text = penaltyText(pickPenalty([pen.text], ctx.rand), r.losers.length);
+      pen.text = penaltyText(pickPenalty([pen.text], ctx.rand), r.penalties.length);
       pen.rerolled = true;
       return s;
     }
@@ -2289,8 +2317,17 @@ export function specOf(g: Game): GameSpec {
   return { game: "timing", config: g.config };
 }
 
-/** Most players a game can take, where it is fewer than the app's 12. */
-export const MAX_PLAYERS_BY_GAME: Partial<Record<Game["type"], number>> = { baba: 8, nana: 8, doubt: 8, daifugo: 6, umigame: UMIGAME_MAX };
+/**
+ * Most players a game can take, where it isn't the usual 12: fewer for card games, and the whole room
+ * for games that everyone plays at the same time.
+ */
+export const MAX_PLAYERS_BY_GAME: Partial<Record<Game["type"], number>> = {
+  baba: 8, nana: 8, doubt: 8, daifugo: 6, umigame: UMIGAME_MAX,
+  janken: MAX_PLAYERS, maru: MAX_PLAYERS, quiz: MAX_PLAYERS, mash: MAX_PLAYERS,
+};
+
+/** Most 罰ゲーム after a game with more than the usual 12 people. */
+export const BIG_GROUP_PENALTIES = 3;
 
 /** How long the names flash by before おまかせ shows its game. */
 export const OMAKASE_MS = 2200;
@@ -2414,13 +2451,13 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "yubi") return { ...solo, type: "yubi", yubi: { config: {}, winners: [], losers: [] } };
   if (spec.game === "roulette") return { ...solo, type: "roulette", roulette: { config: {}, spins: [] } };
   if (spec.game === "hilo") return { ...solo, type: "hilo", hilo: startHilo([], 0, () => 0) };
-  if (spec.game === "kuji") return { ...solo, type: "kuji", kuji: { config: fitKuji(spec.config, MAX_PLAYERS), deck: [], picks: {} } };
-  if (spec.game === "janken") return { ...solo, type: "janken", janken: startJanken(spec.config, [], 0) };
+  if (spec.game === "kuji") return { ...solo, type: "kuji", kuji: { config: fitKuji(spec.config, USUAL_MAX_PLAYERS), deck: [], picks: {} } };
+  if (spec.game === "janken") return { ...solo, type: "janken", janken: startJanken(spec.config, [], 0, () => 0) };
   if (spec.game === "bingo") return { ...solo, type: "bingo", bingo: startBingo([], 0, () => 0) };
   if (spec.game === "maru") return { ...solo, type: "maru", maru: startMaru(0, () => 0) };
   if (spec.game === "metsu") return { ...solo, type: "metsu", metsu: startMetsu([], 0, () => 0) };
   if (spec.game === "sugo") return { ...solo, type: "sugo", sugo: startSugo([], () => 0) };
-  if (spec.game === "hoi") return { ...solo, type: "hoi", hoi: startHoi(choose(spec.config.rounds, HOI_ROUND_CHOICES, 4), [], 0, () => 0) };
+  if (spec.game === "hoi") return { ...solo, type: "hoi", hoi: startHoi(choose(spec.config.hearts, HOI_HEART_CHOICES, HOI_HEARTS), [], 0) };
   if (spec.game === "baba") return { ...solo, type: "baba", baba: { order: [], hands: {}, turn: "", finished: [], aim: null, draws: 0, showUntil: 0, last: null } };
   if (spec.game === "nana") return { ...solo, type: "nana", nana: { order: [], hands: {}, board: [], turn: "", passes: {}, finished: [], busted: [], last: null } };
   if (spec.game === "doubt") return { ...solo, type: "doubt", doubt: startDoubt([], () => 0) };
@@ -2491,8 +2528,12 @@ function buildGame(spec: GameSpec): Game {
 function checkPlayers(s: RoomState, g: Game, joined: string[]) {
   const minPlayers = MIN_PLAYERS_BY_GAME[g.type] ?? 2;
   if (joined.length < minPlayers) throw new RoomError(`このゲームは参加者が${minPlayers}人以上必要です`);
-  const maxPlayers = MAX_PLAYERS_BY_GAME[g.type] ?? MAX_PLAYERS;
+  const maxPlayers = MAX_PLAYERS_BY_GAME[g.type] ?? USUAL_MAX_PLAYERS;
   if (joined.length > maxPlayers) throw new RoomError(`このゲームは${maxPlayers}人までです。見学する人を決めてください`);
+  if (g.janken?.config.oya && joined.length < 3) throw new RoomError("「親 対 全員」は参加者が3人以上必要です");
+  // With this many hands all three kinds nearly always come out, so it would be あいこ forever.
+  if (g.janken && !g.janken.config.oya && joined.length > USUAL_MAX_PLAYERS)
+    throw new RoomError(`${USUAL_MAX_PLAYERS + 1}人以上のジャンケン大会は「親 対 全員」で遊べます`);
   if (g.config.mode === "team") {
     const teamOf = (id: string): Team | null => findPlayer(s, id).team;
     if (joined.some((id) => teamOf(id) === null)) throw new RoomError("チーム戦では、参加者全員がチームAかBに入ってください");
@@ -2538,7 +2579,7 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.yamanote) g.yamanote = { config: {}, topic: pickTopic(ctx.rand), count: 1 };
   if (g.hilo) g.hilo = startHilo(order, ctx.now, ctx.rand);
   if (g.kuji) g.kuji = startKuji(g.kuji.config, joined, ctx.rand);
-  if (g.janken) g.janken = startJanken(g.janken.config, joined, ctx.now);
+  if (g.janken) g.janken = startJanken(g.janken.config, joined, ctx.now, ctx.rand);
   if (g.poker) g.poker = startPoker(joined, ctx.rand);
   if (g.chicken) g.chicken = startChicken(ctx.now, ctx.rand);
   if (g.warai) g.warai = startWarai(order, ctx.rand);
@@ -2550,7 +2591,7 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.metsu) g.metsu = startMetsu(joined, ctx.now, ctx.rand);
   if (g.sugo) g.sugo = startSugo(order, ctx.rand);
   if (g.defuse) g.defuse = startDefuse(joined, ctx.now, ctx.rand, g.config.mode === "team" ? (id) => findPlayer(s, id).team : undefined);
-  if (g.hoi) g.hoi = startHoi(g.hoi.config.rounds, joined, ctx.now, ctx.rand);
+  if (g.hoi) g.hoi = startHoi(g.hoi.config.hearts, order, ctx.now);
   if (g.sk) {
     const teams = g.config.mode === "team" ? (Object.fromEntries(joined.map((id) => [id, findPlayer(s, id).team])) as TeamMap) : null;
     g.sk = startSk(g.sk.kind, g.sk.config, order, teams, ctx.now, ctx.rand);
@@ -2642,11 +2683,11 @@ function finishRound(s: RoomState, ctx: Context) {
                     : g.metsu
                     ? { rows: [], ...judgeScores(metsuCorrect(g.metsu, g.participants), g.participants) }
                     : g.sugo
-                    ? { rows: [], winners: g.sugo.goals.slice(0, 1), losers: g.participants.filter((id) => !g.sugo!.goals.includes(id)) }
+                    ? { rows: [], ...judgeSugo(g.sugo) }
                     : g.defuse
                     ? { rows: [], ...judgeDefuse(g.defuse) }
                     : g.hoi
-                    ? { rows: [], ...judgeScores(g.hoi.scores, g.participants) }
+                    ? { rows: [], ...judgeScores(g.hoi.hearts, g.participants) }
                     : g.sk
                     ? { rows: [], ...judgeSk(g.sk, g.participants) }
                     : g.baba
@@ -2707,10 +2748,14 @@ function finishRound(s: RoomState, ctx: Context) {
                       ? { rows: [], winners: [], losers: [] }
                   : judgeTiming(g.config, g.participants, g.records, g.targetSec ?? 0, s.players);
   const used: string[] = [];
-  const penalties = judged.losers.map((id) => {
+  // In a big group a dozen people can lose at once, so 罰ゲーム goes to a few of them, drawn by lot.
+  const punished = [...judged.losers];
+  if (g.participants.length > USUAL_MAX_PLAYERS)
+    while (punished.length > BIG_GROUP_PENALTIES) punished.splice(Math.floor(ctx.rand() * punished.length), 1);
+  const penalties = punished.map((id) => {
     const raw = pickPenalty(used, ctx.rand);
     used.push(raw);
-    const text = penaltyText(raw, judged.losers.length);
+    const text = penaltyText(raw, punished.length);
     return { playerId: id, text, kind: "random" as const, rerolled: false };
   });
   g.result = { ...judged, penalties };
@@ -2851,7 +2896,7 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     const j = g.janken;
     const hands: typeof j.hands = {};
     if (viewerId && j.hands[viewerId]) hands[viewerId] = j.hands[viewerId];
-    game = { ...game, janken: { ...j, hands, waiting: j.alive.filter((id) => !j.hands[id]) } };
+    game = { ...game, janken: { ...j, hands, waiting: jankenPickers(j).filter((id) => !j.hands[id]) } };
   }
   if (playingNow && g.poker) {
     const p = g.poker;
@@ -2919,7 +2964,7 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
   if (playingNow && g.hoi && !g.hoi.revealed) {
     const h = g.hoi;
     const answers: HoiState["answers"] = viewerId && h.answers[viewerId] ? { [viewerId]: h.answers[viewerId] } : {};
-    game = { ...game, hoi: { ...h, answers, waiting: hoiPickers(h).filter((id) => !h.answers[id]) } };
+    game = { ...game, hoi: { ...h, answers, waiting: h.order.filter((id) => !h.answers[id]) } };
   }
   if (playingNow && g.sk) game = { ...game, sk: viewSk(g.sk, viewerId) };
   if (playingNow && g.baba) {

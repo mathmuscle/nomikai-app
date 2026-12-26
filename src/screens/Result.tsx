@@ -3,6 +3,7 @@ import type { RoomProps } from "./RoomScreen";
 import { formatSec, nameOf } from "./common";
 import Penalties from "./Penalties";
 import Stats from "./Stats";
+import { Hearts } from "./HoiPlay";
 import { WinLose } from "./WinLose";
 import { SurveyBars } from "./PartyPlay";
 import { QuizReview } from "./PartyPlay2";
@@ -177,8 +178,8 @@ export default function Result(props: RoomProps) {
         <ShinkenResult {...props} />
       ) : game.hoi ? (
         <>
-          <p className="summary">当てた・かわした点数</p>
-          <WinLose {...props} scores={game.hoi.scores} />
+          <p className="summary">残ったハートの数</p>
+          <WinLose {...props} scores={game.hoi.hearts} note={(id) => <Hearts left={game.hoi!.hearts[id]} max={game.hoi!.config.hearts} />} />
         </>
       ) : game.baba ? (
         <BabaResult {...props} />
@@ -733,18 +734,23 @@ function JankenResult(props: RoomProps) {
   return (
     <>
       <p className="summary">
+        {j.oya && `親 対 全員（親は${nameOf(props.state, j.oya)}さん）・`}
         {j.config.rule === "win" ? "勝ち残り" : j.config.rule === "lose" ? "負け残り" : "順位決め"}・{j.history.length}回勝負
       </p>
       {j.config.rule === "rank" ? <RankGroups state={props.state} me={props.me} groups={j.groups ?? []} /> : <WinLose {...props} />}
       {j.history.map((round, i) => (
         <p key={i} className="hint">
           {i + 1}回目：
-          {Object.entries(round.hands).map(([id, hd]) => (
+          {j.oya ? (
+            <>
+              親 <HandIcon hand={round.hands[j.oya]} /> {Object.keys(round.hands).length - 1}人 → {Object.keys(round.hands).length - 1 - round.out.length}人
+            </>
+          ) : Object.entries(round.hands).map(([id, hd]) => (
             <span key={id} className="hand-of">
               {nameOf(props.state, id)} <HandIcon hand={hd} />
             </span>
           ))}
-          {round.out.length === 0 ? "（あいこ）" : ""}
+          {round.out.length === 0 ? (j.oya ? "（やり直し）" : "（あいこ）") : ""}
         </p>
       ))}
     </>

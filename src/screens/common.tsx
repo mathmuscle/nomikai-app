@@ -16,6 +16,13 @@ export function nameOf(state: RoomState, id: string): string {
   return state.players.find((p) => p.id === id)?.name ?? "（退出した人）";
 }
 
+/** 「A、B、C ほか9人」: names in one line that stays short however many people there are. */
+export function fewNames(state: RoomState, ids: string[], max = 12): string {
+  if (ids.length <= max) return ids.map((id) => nameOf(state, id)).join("、");
+  const shown = Math.min(5, max);
+  return `${ids.slice(0, shown).map((id) => nameOf(state, id)).join("、")} ほか${ids.length - shown}人`;
+}
+
 /** How often this person has played a game in this room. */
 export function playedCount(state: RoomState, me: string, gameId: string): number {
   return state.stats[me]?.games?.[gameId as GameType] ?? 0;

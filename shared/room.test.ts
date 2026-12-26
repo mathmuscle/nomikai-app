@@ -42,8 +42,8 @@ describe("joining", () => {
     expect(s.players[0].name).toBe("A2");
   });
 
-  it("caps the room at 12", () => {
-    const s = roomWith(Array.from({ length: 12 }, (_, i) => `p${i}`));
+  it("caps the room at 30", () => {
+    const s = roomWith(Array.from({ length: 30 }, (_, i) => `p${i}`));
     expect(() => applyMessage(s, "x", { type: "join", playerId: "x", name: "x" }, ctx)).toThrow(RoomError);
   });
 

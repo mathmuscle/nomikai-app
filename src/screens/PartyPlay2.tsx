@@ -6,7 +6,7 @@ import { CloseEarly, nameOf, SkipButton } from "./common";
 import { clock, useSecondsLeft, Watching } from "./PartyPlay";
 import { gestureScores, kokonTurn, QUIZ_COUNTDOWN_MS } from "../../shared/party2";
 import { playCymbal, playOut, playSuccess, playTap } from "../sound";
-import type { QuizQuestion, QuizState, RoomState } from "../../shared/types";
+import { USUAL_MAX_PLAYERS, type QuizQuestion, type QuizState, type RoomState } from "../../shared/types";
 
 // ---------------- 価値観ナンバー ----------------
 
@@ -407,9 +407,19 @@ function answerRows(ids: string[], question: QuizQuestion, answers: QuizState["a
 
 /** Who got this question right or wrong, one row per player. */
 function QuizAnswers({ state, me, question, answers }: { state: RoomState; me: string; question: QuizQuestion; answers: QuizState["answers"] }) {
+  const all = answerRows(state.game!.participants, question, answers);
+  const big = all.length > USUAL_MAX_PLAYERS;
+  // In a big group: how many got it, the fastest five, and yourself.
+  const rows = big ? all.filter((r, i) => r.id === me || (r.ok && i < 5)) : all;
   return (
+    <>
+    {big && (
+      <p className="summary">
+        正解 {all.filter((r) => r.ok).length}人・不正解 {all.filter((r) => r.a && !r.ok).length}人・未回答 {all.filter((r) => !r.a).length}人
+      </p>
+    )}
     <ul className="quiz-answers">
-      {answerRows(state.game!.participants, question, answers).map(({ id, a, ok }) => (
+      {rows.map(({ id, a, ok }) => (
         <li key={id} className={`${ok ? "ok" : "ng"} ${id === me ? "me" : ""}`}>
           <span className="quiz-mark">{ok ? "○" : "×"}</span>
           <strong>
@@ -420,6 +430,7 @@ function QuizAnswers({ state, me, question, answers }: { state: RoomState; me: s
         </li>
       ))}
     </ul>
+    </>
   );
 }
 
@@ -441,8 +452,13 @@ export function QuizReview({ state, me }: { state: RoomState; me: string }) {
             <p>
               正解：<strong>{qq.choices[qq.answer!]}</strong>
             </p>
+            {state.game!.participants.length > USUAL_MAX_PLAYERS && (
+              <p>
+                {state.game!.participants.length}人中 {Object.values(answers).filter((a) => a.choice === qq.answer).length}人が正解
+              </p>
+            )}
             <div className="chips">
-              {answerRows(state.game!.participants, qq, answers).map(({ id, a, ok }) => (
+              {answerRows(state.game!.participants.length > USUAL_MAX_PLAYERS ? state.game!.participants.filter((id) => id === me) : state.game!.participants, qq, answers).map(({ id, a, ok }) => (
                 <span key={id} className={`chip ${ok ? "ok" : "ng"} ${id === me ? "me" : ""}`}>
                   {ok ? "○" : "×"} {nameOf(state, id)}
                   {!ok && <small className="note">{a ? qq.choices[a.choice] : "未回答"}</small>}
@@ -458,7 +474,8 @@ export function QuizReview({ state, me }: { state: RoomState; me: string }) {
 
 export function QuizScores({ state, me }: { state: RoomState; me: string }) {
   const q = state.game!.quiz!;
-  const rows = Object.entries(q.scores).sort((a, b) => b[1] - a[1]);
+  const all = Object.entries(q.scores).sort((a, b) => b[1] - a[1]);
+  const rows = all.length > USUAL_MAX_PLAYERS ? all.filter(([id], i) => i < 5 || id === me) : all;
   return (
     <div className="chips">
       {rows.map(([id, n]) => (
