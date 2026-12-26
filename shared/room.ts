@@ -130,6 +130,7 @@ import {
   judgePittari,
   judgeStealth,
   judgeWarai,
+  waraiListeners,
   startWarai,
   STEALTH_MAX_PICK,
   STEALTH_MIN,
@@ -267,6 +268,11 @@ import {
   dealKing,
   fillCommand,
   judgeTilt,
+  tiltOver,
+  judgeRelay,
+  judgeApproxTeams,
+  approxSides,
+  NUMTOUCH_COUNT,
   pickBananaWord,
   startTiltPlay,
   TILT_MIN,
@@ -339,6 +345,7 @@ import {
   winOnDraw,
 } from "./mahjong";
 import { HOI_DIRS, HOI_LAP_CHOICES, HOI_LAPS, HOI_MIN, nextHoi, revealHoi, startHoi } from "./hoi";
+import { numberHolder, passNumbersOn, touchNumber } from "./teamplay";
 import { actSk, isSkType, judgeSk, SK_MIN, skConfig, startSk, tickSk, viewSk, type SkState, type TeamMap } from "./shinken";
 import { addChair, applyPreset, CHAIRS_MAX, moveSeat, newSeats, removeChair, seatPerson, shuffleSeats, SEAT_SHUFFLE_MS, turnOrder, unseatPerson } from "./seats";
 import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Penalty, Player, RoomState, RouletteSpin, Seats, Team } from "./types";
@@ -1288,7 +1295,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const g = playing(s, "warai");
       requireParticipant(g, playerId);
       const w = g.warai!;
-      if (!g.participants.includes(msg.target)) throw new RoomError("選び直してください");
+      if (!waraiListeners(w, g.participants).includes(msg.target)) throw new RoomError("選び直してください");
       w.laughs[msg.target] = Math.max(0, (w.laughs[msg.target] ?? 0) + (msg.delta === -1 ? -1 : 1));
       return s;
     }
@@ -1451,8 +1458,11 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (a.revealed) return s;
       const v = Number(msg.value);
       if (!Number.isFinite(v) || v < 0 || v > 1e12) throw new RoomError("数字を入れ直してください");
-      a.answers[playerId] = v;
-      if (g.participants.every((id) => a.answers[id] !== undefined)) revealApprox(a, g.participants);
+      // チーム戦: the first answer is the team's, and anyone in it may change it until the other team has answered too.
+      const side = a.teams ? a.teams[playerId] : playerId;
+      a.answers[side] = v;
+      if (a.teams) a.by = { ...a.by, [side]: playerId };
+      if (approxSides(a, g.participants).every((id) => a.answers[id] !== undefined)) revealApprox(a, g.participants);
       return s;
     }
 
@@ -1465,6 +1475,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       else {
         a.index++;
         a.answers = {};
+        a.by = {};
         a.revealed = false;
       }
       return s;
@@ -1489,7 +1500,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (t.stage !== "play" || ctx.now < t.startAt) return s;
       if (t.falls.some((f) => f.id === playerId)) return s;
       t.falls.push({ id: playerId, ms: Math.min(ctx.now, t.endsAt) - t.startAt });
-      if (ctx.now >= t.endsAt || t.falls.length >= g.participants.length - 1) finishRound(s, ctx);
+      if (ctx.now >= t.endsAt || tiltOver(t, g.participants)) finishRound(s, ctx);
       return s;
     }
 
@@ -1510,13 +1521,25 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const g = playing(s, "numtouch");
       requireParticipant(g, playerId);
       const n = g.numtouch!;
-      if (ctx.now < n.startAt || n.times[playerId] !== undefined) return s;
+      if (n.teams || ctx.now < n.startAt || n.times[playerId] !== undefined) return s;
       if (ctx.now <= n.endsAt) {
         const misses = Number.isInteger(msg.misses) && msg.misses > 0 ? msg.misses : 0;
         n.misses[playerId] = misses;
         n.times[playerId] = ctx.now - n.startAt + misses * NUMTOUCH_MISS_MS;
       }
       if (ctx.now > n.endsAt || g.participants.every((id) => n.times[id] !== undefined)) finishRound(s, ctx);
+      return s;
+    }
+
+    case "numtouchTap": {
+      if (s.phase !== "playing") return s; // a late tap after the round ended
+      const g = playing(s, "numtouch");
+      requireParticipant(g, playerId);
+      const n = g.numtouch!;
+      const team = n.teams?.find((t) => t.members.includes(playerId));
+      if (!team || ctx.now < n.startAt) return s;
+      if (ctx.now <= n.endsAt) touchNumber(team, playerId, Number(msg.value), NUMTOUCH_COUNT, ctx.now);
+      if (ctx.now > n.endsAt || team.doneAt !== null) finishRound(s, ctx);
       return s;
     }
 
@@ -2217,6 +2240,18 @@ function playForOffline(s: RoomState, ids: string[], ctx: Context) {
     g.unubore.stage = "vote";
     return;
   }
+  if (g.numtouch) {
+    const online = (p: string) => findPlayer(s, p).connected;
+    for (const t of g.numtouch.teams ?? []) {
+      const away = numberHolder(t);
+      if (!away || !ids.includes(away)) continue;
+      const here = t.members.filter(online);
+      if (here.length > 0) passNumbersOn(t, away, here);
+      else touchNumber(t, away, t.next, NUMTOUCH_COUNT, Math.max(ctx.now, t.lockedUntil));
+      if (t.doneAt !== null) return finishRound(s, ctx);
+    }
+    return;
+  }
   if (g.kuji) {
     const k = g.kuji;
     for (const p of ids) k.picks[p] = k.deck.findIndex((_, i) => !Object.values(k.picks).includes(i));
@@ -2351,18 +2386,18 @@ export function specOf(g: Game): GameSpec {
   if (g.poker) return { game: "poker", config: {} };
   if (g.chicken) return { game: "chicken", config: {} };
   if (g.pittari) return { game: "pittari", config: g.pittari.config };
-  if (g.warai) return { game: "warai", config: {} };
+  if (g.warai) return { game: "warai", config: { mode: g.config.mode } };
   if (g.stealth) return { game: "stealth", config: {} };
   if (g.chinchiro) return { game: "chinchiro", config: {} };
   if (g.king) return { game: "king", config: {} };
-  if (g.relay) return { game: "relay", config: {} };
+  if (g.relay) return { game: "relay", config: { mode: g.config.mode } };
   if (g.nyokki) return { game: "nyokki", config: {} };
   if (g.unubore) return { game: "unubore", config: {} };
-  if (g.approx) return { game: "approx", config: g.approx.config };
-  if (g.tilt) return { game: "tilt", config: {} };
+  if (g.approx) return { game: "approx", config: { ...g.approx.config, mode: g.config.mode } };
+  if (g.tilt) return { game: "tilt", config: { mode: g.config.mode } };
   if (g.banana) return { game: "banana", config: {} };
   if (g.stroop) return { game: "stroop", config: g.stroop.config };
-  if (g.numtouch) return { game: "numtouch", config: {} };
+  if (g.numtouch) return { game: "numtouch", config: { mode: g.config.mode } };
   if (g.stack) return { game: "stack", config: { mode: g.config.mode } };
   if (g.stackRace) return { game: "stack", config: { mode: "team", race: true } };
   if (g.slot) return { game: "slot", config: {} };
@@ -2499,6 +2534,8 @@ function buildGame(spec: GameSpec): Game {
     };
   }
   const solo = { ...base, config: { target: 0, loserCount: 1, mode: "solo" as const }, shiritori: null };
+  const mode = (spec.config as { mode?: unknown }).mode === "team" ? ("team" as const) : ("solo" as const);
+  const withMode = { ...solo, config: { ...solo.config, mode } };
   // Placeholder states hold the config; startGame fills in the rest.
   if (spec.game === "bomb")
     return { ...solo, type: "bomb", bomb: { config: { tiles: choose(spec.config.tiles, BOMB_TILE_CHOICES, 16) }, order: [], bomb: null, opened: [] } };
@@ -2540,17 +2577,17 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "ato") return { ...solo, type: "ato", ato: startAto(choose(spec.config.questions, ATO_QUESTION_CHOICES, 5), [], 0, () => 0) };
   if (spec.game === "memory") return { ...solo, type: "memory", memory: startMemory([], 0, () => 0) };
   if (spec.game === "stroop") return { ...solo, type: "stroop", stroop: startStroop(choose(spec.config.questions, STROOP_QUESTION_CHOICES, 5), [], 0, () => 0) };
-  if (spec.game === "numtouch") return { ...solo, type: "numtouch", numtouch: startNumTouch(0, () => 0) };
-  if (spec.game === "tilt") return { ...solo, type: "tilt", tilt: { stage: "ready", ready: [], startAt: 0, endsAt: 0, falls: [] } };
+  if (spec.game === "numtouch") return { ...withMode, type: "numtouch", numtouch: startNumTouch(0, () => 0) };
+  if (spec.game === "tilt") return { ...withMode, type: "tilt", tilt: { stage: "ready", ready: [], startAt: 0, endsAt: 0, falls: [] } };
   if (spec.game === "banana") return { ...solo, type: "banana", banana: { word: "バナナ", round: 1, losers: [] } };
   if (spec.game === "king") return { ...solo, type: "king", king: { round: 0, king: "", numbers: {}, draft: "", command: null } };
-  if (spec.game === "relay") return { ...solo, type: "relay", relay: { order: [], holder: "", topic: "", passes: 0, startedAt: 0, explodesAt: 0 } };
+  if (spec.game === "relay") return { ...withMode, type: "relay", relay: { order: [], holder: "", topic: "", passes: 0, startedAt: 0, explodesAt: 0 } };
   if (spec.game === "nyokki") return { ...solo, type: "nyokki", nyokki: { losers: [] } };
   if (spec.game === "unubore") return { ...solo, type: "unubore", unubore: startUnubore([], () => 0) };
-  if (spec.game === "approx") return { ...solo, type: "approx", approx: startApprox(choose(spec.config.questions, APPROX_QUESTION_CHOICES, 3), [], () => 0) };
+  if (spec.game === "approx") return { ...withMode, type: "approx", approx: startApprox(choose(spec.config.questions, APPROX_QUESTION_CHOICES, 3), [], () => 0) };
   if (spec.game === "chinchiro")
     return { ...solo, type: "chinchiro", chinchiro: { parents: [], round: 0, stage: "bet", bets: {}, rolls: {}, scores: {}, history: [] } };
-  if (spec.game === "warai") return { ...solo, type: "warai", warai: { order: [], index: 0, lines: [], laughs: {} } };
+  if (spec.game === "warai") return { ...withMode, type: "warai", warai: { order: [], index: 0, lines: [], laughs: {} } };
   if (spec.game === "stealth") return { ...solo, type: "stealth", stealth: { picks: {} } };
   if (spec.game === "chicken") return { ...solo, type: "chicken", chicken: { startsAt: 0, bustAt: 0, stops: {} } };
   if (spec.game === "poker") return { ...solo, type: "poker", poker: { cards: {}, swaps: {}, ready: [] } };
@@ -2563,8 +2600,6 @@ function buildGame(spec: GameSpec): Game {
     // Only the kind and the settings matter here; startGame deals the real one.
     return { ...base, type: spec.game, config: { target: 0, loserCount: 1, mode: config.mode }, shiritori: null, sk: { kind: spec.game, config } as SkState };
   }
-  const mode = spec.config.mode === "team" ? ("team" as const) : ("solo" as const);
-  const withMode = { ...base, config: { target: 0, loserCount: 1, mode }, shiritori: null };
   if (spec.game === "stack" && mode === "team" && spec.config.race === true) return { ...withMode, type: "stack", stackRace: { towers: [] } };
   if (spec.game === "stack") return { ...withMode, type: "stack", stack: startStack([], 0, () => 0) };
   if (spec.game === "defuse") return { ...withMode, type: "defuse", defuse: { bombs: [], endsAt: 0 } };
@@ -2633,7 +2668,7 @@ function checkPlayers(s: RoomState, g: Game, joined: string[]) {
     if (joined.some((id) => teamOf(id) === null)) throw new RoomError("チーム戦では、参加者全員がチームAかBに入ってください");
     if (!joined.some((id) => teamOf(id) === "A") || !joined.some((id) => teamOf(id) === "B"))
       throw new RoomError("チームAとチームBに1人以上ずつ必要です");
-    if ((g.type === "shiritori" || g.type === "pittari" || g.type === "defuse") && ["A", "B"].some((t) => joined.filter((id) => teamOf(id) === t).length < 2))
+    if ((g.type === "shiritori" || g.type === "pittari" || g.type === "defuse" || g.type === "numtouch") && ["A", "B"].some((t) => joined.filter((id) => teamOf(id) === t).length < 2))
       throw new RoomError("このゲームのチーム戦は、各チーム2人以上必要です");
   }
 }
@@ -2654,6 +2689,7 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   // Games where people take turns get them in this order; g.participants stays in joining order.
   const order = turnOrder(s.seats, joined, ctx.rand);
   g.targetSec = g.type === "timing" ? resolveTarget(g.config, ctx.rand) : null;
+  const teams = g.config.mode === "team" ? (Object.fromEntries(joined.map((id) => [id, findPlayer(s, id).team])) as TeamMap) : null;
   if (g.shiritori) {
     g.shiritori.chains = makeChains(g.shiritori.config, order, s.players, ctx.now, ctx.rand);
     g.shiritori.endsAt = ctx.now + g.shiritori.config.minutes * 60_000;
@@ -2678,19 +2714,16 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.janken) g.janken = startJanken(g.janken.config, joined, ctx.now, ctx.rand);
   if (g.poker) g.poker = startPoker(joined, ctx.rand);
   if (g.chicken) g.chicken = startChicken(ctx.now, ctx.rand);
-  if (g.warai) g.warai = startWarai(order, ctx.rand);
+  if (g.warai) g.warai = startWarai(order, ctx.rand, teams);
   if (g.chinchiro) g.chinchiro = startChinchiro(order);
   if (g.king) dealKing(g.king, joined, ctx.rand);
-  if (g.relay) g.relay = startRelay(order, ctx.now, ctx.rand);
+  if (g.relay) g.relay = startRelay(order, ctx.now, ctx.rand, teams);
   if (g.bingo) g.bingo = startBingo(joined, ctx.now, ctx.rand);
   if (g.maru) g.maru = startMaru(ctx.now, ctx.rand);
   if (g.sugo) g.sugo = startSugo(order, ctx.rand);
   if (g.defuse) g.defuse = startDefuse(joined, ctx.now, ctx.rand, g.config.mode === "team" ? (id) => findPlayer(s, id).team : undefined);
   if (g.hoi) g.hoi = startHoi(g.hoi.config.laps, order, ctx.now);
-  if (g.sk) {
-    const teams = g.config.mode === "team" ? (Object.fromEntries(joined.map((id) => [id, findPlayer(s, id).team])) as TeamMap) : null;
-    g.sk = startSk(g.sk.kind, g.sk.config, order, teams, ctx.now, ctx.rand);
-  }
+  if (g.sk) g.sk = startSk(g.sk.kind, g.sk.config, order, teams, ctx.now, ctx.rand);
   if (g.baba) g.baba = startBaba(order, ctx.rand);
   if (g.nana) g.nana = startNana(order, ctx.rand);
   if (g.doubt) g.doubt = startDoubt(order, ctx.rand);
@@ -2710,11 +2743,12 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.daruma) g.daruma = startDaruma(joined, ctx.now, ctx.rand);
   if (g.ato) g.ato = startAto(g.ato.config.questions, joined, ctx.now, ctx.rand);
   if (g.memory) g.memory = startMemory(order, ctx.now, ctx.rand);
+  if (g.tilt) g.tilt.teams = teams;
   if (g.stroop) g.stroop = startStroop(g.stroop.config.questions, joined, ctx.now, ctx.rand);
-  if (g.numtouch) g.numtouch = startNumTouch(ctx.now, ctx.rand);
+  if (g.numtouch) g.numtouch = startNumTouch(ctx.now, ctx.rand, order, teams);
   if (g.banana) g.banana = { word: pickBananaWord("", ctx.rand), round: 1, losers: [] };
   if (g.unubore) g.unubore = startUnubore(joined, ctx.rand);
-  if (g.approx) g.approx = startApprox(g.approx.config.questions, joined, ctx.rand);
+  if (g.approx) g.approx = startApprox(g.approx.config.questions, joined, ctx.rand, teams);
   if (g.pittari) g.pittari = startPittari(g.pittari.config, joined, (id) => findPlayer(s, id).team, ctx.rand);
   g.startedAt = ctx.now;
   s.game = g;
@@ -2778,7 +2812,7 @@ function finishRound(s: RoomState, ctx: Context) {
                     : g.chicken
                     ? { rows: [], ...judgeChicken(g.chicken, g.participants) }
                     : g.relay
-                    ? { rows: [], winners: g.participants.filter((id) => id !== g.relay!.holder), losers: [g.relay.holder] }
+                    ? { rows: [], ...judgeRelay(g.relay, g.participants) }
                     : g.bingo
                     ? { rows: [], ...judgeBingo(g.bingo, g.participants) }
                     : g.maru
@@ -2830,7 +2864,7 @@ function finishRound(s: RoomState, ctx: Context) {
                     : g.unubore
                     ? { rows: [], ...(g.unubore.stage === "reveal" ? judgeUnubore(g.unubore, g.participants) : { winners: [], losers: [] }) }
                     : g.approx
-                    ? { rows: [], ...judgeScores(g.approx.scores, g.participants) }
+                    ? { rows: [], ...(g.approx.teams ? judgeApproxTeams(g.approx, g.participants) : judgeScores(g.approx.scores, g.participants)) }
                     : g.king
                     ? { rows: [], winners: [], losers: [] }
                     : g.chinchiro
@@ -3111,7 +3145,7 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
   }
   if (g.approx) {
     const a = g.approx;
-    const answers = a.revealed || state.phase !== "playing" ? a.answers : Object.fromEntries(Object.entries(a.answers).filter(([id]) => id === viewerId));
+    const answers = a.revealed || state.phase !== "playing" ? a.answers : Object.fromEntries(Object.entries(a.answers).filter(([id]) => id === (a.teams ? viewerId && a.teams[viewerId] : viewerId)));
     const items = a.items.map((it, i) => (i < a.index || (i === a.index && (a.revealed || state.phase !== "playing")) ? it : { ...it, answer: -1 }));
     game = { ...game, approx: { ...a, answers, items, decided: Object.keys(a.answers) } };
   }

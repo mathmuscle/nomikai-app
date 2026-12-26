@@ -1,3 +1,4 @@
+import { ApproxTeamPlay, NumTouchTeamPlay, WaraiTeamPlay } from "./TeamPlay";
 import { useEffect, useState } from "react";
 import { navigate } from "../App";
 import { forgetLastRoom, getSavedName, saveLastRoom, saveName, useRoom } from "../useRoom";
@@ -241,7 +242,7 @@ export function RoomBody({ code, name, joined, inRoom, room, onName }: {
             body = <ChinchiroPlay {...props} />;
             break;
           case "warai":
-            body = <WaraiPlay {...props} />;
+            body = state.game.warai?.teams ? <WaraiTeamPlay {...props} /> : <WaraiPlay {...props} />;
             break;
           case "stealth":
             body = <StealthPlay {...props} />;
@@ -268,7 +269,7 @@ export function RoomBody({ code, name, joined, inRoom, room, onName }: {
             body = <UnuborePlay key={state.game.startedAt ?? 0} {...props} />;
             break;
           case "approx":
-            body = <ApproxPlay {...props} />;
+            body = state.game.approx?.teams ? <ApproxTeamPlay {...props} /> : <ApproxPlay {...props} />;
             break;
           case "tilt":
             body = <TiltPlay key={state.game.startedAt ?? 0} {...props} />;
@@ -277,7 +278,7 @@ export function RoomBody({ code, name, joined, inRoom, room, onName }: {
             body = <StroopPlay {...props} />;
             break;
           case "numtouch":
-            body = <NumTouchPlay key={state.game.startedAt ?? 0} {...props} />;
+            body = state.game.numtouch?.teams ? <NumTouchTeamPlay key={state.game.startedAt ?? 0} {...props} /> : <NumTouchPlay key={state.game.startedAt ?? 0} {...props} />;
             break;
           case "stack":
             body = <StackPlay {...props} />;

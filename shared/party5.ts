@@ -2,8 +2,10 @@
 
 import { SURVEY_QUESTIONS } from "./party";
 import { KOKON_TOPICS } from "./party2";
+import type { TeamMap } from "./shinken";
+import { alternateTurn, dealNumbers, higherTeam, judgeTeamWin, NUMTOUCH_TEAM_LIMIT_MS, numTouchWinner, splitTeams, TEAMS } from "./teamplay";
 import { missionPlayer } from "./traitor";
-import type { ApproxState, KingState, NumTouchState, RelayState, RoomState, StroopQuestion, StroopState, TiltPos, TiltState, UnuboreState } from "./types";
+import type { ApproxState, KingState, NumTouchState, RelayState, RoomState, StroopQuestion, StroopState, Team, TiltPos, TiltState, UnuboreState } from "./types";
 
 type Rand = () => number;
 
@@ -176,9 +178,10 @@ export const RELAY_MIN = 3;
 export const RELAY_MIN_MS = 20_000;
 export const RELAY_MAX_MS = 60_000;
 
-export function startRelay(players: string[], now: number, rand: Rand): RelayState {
+export function startRelay(players: string[], now: number, rand: Rand, teams: TeamMap | null = null): RelayState {
   const order = [...players];
   return {
+    teams: teams && splitTeams(order, teams),
     order,
     holder: order[0],
     topic: KOKON_TOPICS[Math.floor(rand() * KOKON_TOPICS.length)],
@@ -189,9 +192,25 @@ export function startRelay(players: string[], now: number, rand: Rand): RelaySta
 }
 
 export function passRelay(r: RelayState) {
-  const i = r.order.indexOf(r.holder);
-  r.holder = r.order[(i + 1) % r.order.length];
+  r.holder = nextRelay(r);
   r.passes++;
+}
+
+/** Who gets the bomb next. */
+export function nextRelay(r: RelayState): string {
+  if (r.teams) return alternateTurn(r.teams, r.passes + 1);
+  return r.order[(r.order.indexOf(r.holder) + 1) % r.order.length];
+}
+
+export function relayTeamOf(r: RelayState, id: string): Team | null {
+  return r.teams?.find((t) => t.members.includes(id))?.team ?? null;
+}
+
+/** Whoever holds the bomb loses, in チーム戦 with their whole team. */
+export function judgeRelay(r: RelayState, players: string[]) {
+  const team = relayTeamOf(r, r.holder);
+  const lost = (id: string) => (team ? relayTeamOf(r, id) === team : id === r.holder);
+  return { winners: players.filter((id) => !lost(id)), losers: players.filter(lost) };
 }
 
 // ---------------- たけのこニョッキ ----------------
@@ -383,20 +402,28 @@ export const APPROX_QUESTIONS: { q: string; unit: string; answer: number }[] = [
   { q: "1貫は何グラム？", unit: "g", answer: 3750 },
 ];
 
-export function startApprox(questions: number, players: string[], rand: Rand): ApproxState {
+export function startApprox(questions: number, players: string[], rand: Rand, teams: TeamMap | null = null): ApproxState {
   return {
+    teams,
+    by: {},
     config: { questions },
     items: shuffle(APPROX_QUESTIONS, rand).slice(0, questions),
     index: 0,
     answers: {},
     revealed: false,
-    scores: Object.fromEntries(players.map((id) => [id, 0])),
+    scores: Object.fromEntries((teams ? TEAMS : players).map((id) => [id, 0])),
     history: [],
   };
 }
 
-/** Closest gets +1 and farthest −1 (ties share it). Everyone the same distance: nothing. */
-export function revealApprox(a: ApproxState, players: string[]) {
+/** Who gives an answer: every player, or in チーム戦 each team. */
+export function approxSides(a: ApproxState, players: string[]): string[] {
+  return a.teams ? TEAMS : players;
+}
+
+/** Closest gets +1 and farthest −1 (ties share it); in チーム戦 only the closer team's +1. Everyone the same distance: nothing. */
+export function revealApprox(a: ApproxState, participants: string[]) {
+  const players = approxSides(a, participants);
   const answer = a.items[a.index].answer;
   const dist = (id: string) => (a.answers[id] === undefined ? Infinity : Math.abs(a.answers[id] - answer));
   const ds = players.map(dist);
@@ -405,11 +432,16 @@ export function revealApprox(a: ApproxState, players: string[]) {
   if (min !== max) {
     for (const id of players) {
       if (dist(id) === min) a.scores[id] = (a.scores[id] ?? 0) + 1;
-      if (dist(id) === max) a.scores[id] = (a.scores[id] ?? 0) - 1;
+      if (dist(id) === max && !a.teams) a.scores[id] = (a.scores[id] ?? 0) - 1;
     }
   }
   a.history?.push({ ...a.answers });
   a.revealed = true;
+}
+
+/** 個人戦 is judged by the points alone; in チーム戦 the team with more points wins. */
+export function judgeApproxTeams(a: ApproxState, players: string[]) {
+  return judgeTeamWin(a.teams!, players, higherTeam(a.scores.A, a.scores.B));
 }
 
 // ---------------- 傾けバランス ----------------
@@ -478,9 +510,20 @@ export function relayTilt(s: RoomState, from: string, msg: TiltPos): { to: strin
   return { to: s.players.map((p) => p.id).filter((id) => !standing.includes(id)), pos: { x: clamp(x), y: clamp(y), wind } };
 }
 
-/** First to drop the ball loses; whoever is still holding on wins. Nobody fell: no result. */
+export function tiltTeamStanding(t: TiltState, players: string[], team: Team): number {
+  return tiltStanding(t, players).filter((id) => t.teams![id] === team).length;
+}
+
+/** One person is left, or in チーム戦 one team has nobody left. */
+export function tiltOver(t: TiltState, players: string[]): boolean {
+  if (t.teams) return TEAMS.some((team) => tiltTeamStanding(t, players, team) === 0);
+  return t.falls.length >= players.length - 1;
+}
+
+/** チーム戦: the team with more people still balancing wins. 個人戦: first to drop the ball loses; whoever is still holding on wins. Nobody fell: no result. */
 export function judgeTilt(t: TiltState, players: string[]) {
   if (t.falls.length === 0) return { winners: [], losers: [] };
+  if (t.teams) return judgeTeamWin(t.teams, players, higherTeam(tiltTeamStanding(t, players, "A"), tiltTeamStanding(t, players, "B")));
   const fell = new Set(t.falls.map((f) => f.id));
   const standing = players.filter((id) => !fell.has(id));
   return { winners: standing.length ? standing : [t.falls[t.falls.length - 1].id], losers: [t.falls[0].id] };
@@ -579,14 +622,16 @@ export const NUMTOUCH_LIMIT_MS = 60_000;
 /** Added to the time for every wrong number touched. */
 export const NUMTOUCH_MISS_MS = 1_000;
 
-export function startNumTouch(now: number, rand: Rand): NumTouchState {
+export function startNumTouch(now: number, rand: Rand, players: string[] = [], teams: TeamMap | null = null): NumTouchState {
+  const layout = shuffle(
+    Array.from({ length: NUMTOUCH_COUNT }, (_, i) => i + 1),
+    rand,
+  );
   return {
-    layout: shuffle(
-      Array.from({ length: NUMTOUCH_COUNT }, (_, i) => i + 1),
-      rand,
-    ),
+    layout,
+    teams: teams && dealNumbers(layout, splitTeams(players, teams)),
     startAt: now + NUMTOUCH_LEAD_MS,
-    endsAt: now + NUMTOUCH_LEAD_MS + NUMTOUCH_LIMIT_MS,
+    endsAt: now + NUMTOUCH_LEAD_MS + (teams ? NUMTOUCH_TEAM_LIMIT_MS : NUMTOUCH_LIMIT_MS),
     times: {},
     misses: {},
   };
@@ -594,6 +639,10 @@ export function startNumTouch(now: number, rand: Rand): NumTouchState {
 
 /** Fastest (including the seconds added for misses) wins; the slowest (anyone who didn't finish counts as slowest) loses. */
 export function judgeNumTouch(n: NumTouchState, players: string[]) {
+  if (n.teams) {
+    const teams = Object.fromEntries(n.teams.flatMap((t) => t.members.map((id) => [id, t.team])));
+    return judgeTeamWin(teams, players, numTouchWinner(n.teams));
+  }
   const t = (id: string) => n.times[id] ?? Infinity;
   const vals = players.map(t);
   const best = Math.min(...vals);

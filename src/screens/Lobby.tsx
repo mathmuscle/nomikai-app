@@ -21,7 +21,7 @@ import { HITOKOTO_ROUND_CHOICES, hitokotoRoundsFor } from "../../shared/hitokoto
 import { HOI_LAP_CHOICES, hoiLapsFor } from "../../shared/hoi";
 import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
 import { HANDS_MAX, MAHJONG_LAP_CHOICES, mahjongConfig, shareHands } from "../../shared/mahjong";
-import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, gestureScoreRule, katakanaScoreRule, hitokotoScoreRule, jankenRules, kujiRules, MAHJONG_BASICS, MAHJONG_LAPS, MAHJONG_OPTIONS, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
+import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, gestureScoreRule, katakanaScoreRule, hitokotoScoreRule, jankenRules, kujiRules, MAHJONG_BASICS, MAHJONG_LAPS, MAHJONG_OPTIONS, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules, teamGameRules } from "../rules";
 import { SeatLink, useShuffling } from "./Seating";
 import { useSavedIds } from "../SavedGames";
 import { GameSearch, GameTags } from "../GameSearch";
@@ -620,9 +620,9 @@ function GameCard(props: {
         />
       )}
       {open && game.id === "warai" && (
-        <SimpleSetup
-          hint={RULES.warai}
-          onStart={() => props.send({ type: "selectGame", game: "warai", config: {} })}
+        <ModeSetup
+          state={props.state} send={props.send} hint={(mode) => teamGameRules("warai", mode)}
+          onStart={(mode) => props.send({ type: "selectGame", game: "warai", config: { mode } })}
         />
       )}
       {open && game.id === "stealth" && (
@@ -638,9 +638,9 @@ function GameCard(props: {
         />
       )}
       {open && game.id === "relay" && (
-        <SimpleSetup
-          hint={RULES.relay}
-          onStart={() => props.send({ type: "selectGame", game: "relay", config: {} })}
+        <ModeSetup
+          state={props.state} send={props.send} hint={(mode) => teamGameRules("relay", mode)}
+          onStart={(mode) => props.send({ type: "selectGame", game: "relay", config: { mode } })}
         />
       )}
       {open && game.id === "nyokki" && (
@@ -662,16 +662,17 @@ function GameCard(props: {
         />
       )}
       {open && game.id === "approx" && (
-        <ChoiceSetup
+        <ModeChoiceSetup
+          state={props.state} send={props.send}
           label="問題の数" choices={APPROX_QUESTION_CHOICES} initial={3} suffix="問"
-          hint={RULES.approx}
-          onStart={(questions) => props.send({ type: "selectGame", game: "approx", config: { questions } })}
+          hint="" rule={(mode) => teamGameRules("approx", mode)}
+          onStart={(questions, mode) => props.send({ type: "selectGame", game: "approx", config: { questions, mode } })}
         />
       )}
       {open && game.id === "tilt" && (
-        <SimpleSetup
-          hint={RULES.tilt}
-          onStart={() => props.send({ type: "selectGame", game: "tilt", config: {} })}
+        <ModeSetup
+          state={props.state} send={props.send} hint={(mode) => teamGameRules("tilt", mode)}
+          onStart={(mode) => props.send({ type: "selectGame", game: "tilt", config: { mode } })}
         />
       )}
       {open && game.id === "stroop" && (
@@ -682,9 +683,9 @@ function GameCard(props: {
         />
       )}
       {open && game.id === "numtouch" && (
-        <SimpleSetup
-          hint={RULES.numtouch}
-          onStart={() => props.send({ type: "selectGame", game: "numtouch", config: {} })}
+        <ModeSetup
+          state={props.state} send={props.send} hint={(mode) => teamGameRules("numtouch", mode)} minPerTeam={2}
+          onStart={(mode) => props.send({ type: "selectGame", game: "numtouch", config: { mode } })}
         />
       )}
       {open && game.id === "bingo" && (
@@ -1216,6 +1217,17 @@ function SkSetup(props: { game: SkType; state: RoomProps["state"]; send: RoomPro
   );
 }
 
+/** For games with nothing to choose but 個人戦 or チーム戦. */
+function ModeSetup(props: { state: RoomProps["state"]; send: RoomProps["send"]; hint: (mode: Mode) => string; minPerTeam?: number; onStart: (mode: Mode) => void }) {
+  return (
+    <ModeChoiceSetup
+      state={props.state} send={props.send} label="" choices={[]} initial={0} suffix=""
+      hint="" rule={props.hint} minPerTeam={props.minPerTeam}
+      onStart={(_, mode) => props.onStart(mode)}
+    />
+  );
+}
+
 function ModeChoiceSetup(props: {
   state: RoomProps["state"];
   send: RoomProps["send"];
@@ -1226,6 +1238,7 @@ function ModeChoiceSetup(props: {
   hint: string;
   /** What follows the hint: how it is won. */
   rule?: (mode: Mode) => string;
+  minPerTeam?: number;
   onStart: (value: number, mode: Mode) => void;
   /** More settings, shown under the first one. */
   children?: ReactNode;
@@ -1264,7 +1277,7 @@ function ModeChoiceSetup(props: {
         {(props.rule ?? scoreRule)(mode)}
       </p>
       {mode === "team" && <TeamAssign state={props.state} send={props.send} />}
-      <StartButton problem={mode === "team" ? teamProblem(props.state, 1) : null} onClick={() => props.onStart(value, mode)} />
+      <StartButton problem={mode === "team" ? teamProblem(props.state, props.minPerTeam ?? 1) : null} onClick={() => props.onStart(value, mode)} />
     </div>
   );
 }

@@ -13,13 +13,14 @@ import { katakanaCanJudge, katakanaSpeaker } from "./katakana";
 import { canDrawWin, canRiichi, handOf, waitsOf } from "./mahjong";
 import { bombTurn, ngAlive } from "./party";
 import { kokonTurn } from "./party2";
-import { HANDS, jankenPickers, pittariGroupOf, PITTARI_MAX_PICK, POKER_SWAPS, STEALTH_MAX_PICK } from "./party4";
+import { HANDS, jankenPickers, pittariGroupOf, PITTARI_MAX_PICK, POKER_SWAPS, STEALTH_MAX_PICK, waraiListeners } from "./party4";
 import { kingSlots } from "./party5";
 import { DARUMA_GOAL, darumaGreen, memoryTurn, SLOT_SPINS, SLOT_SYMBOLS, stackHolder } from "./party6";
 import { bingoCurrent, bingoWaiting, defuseBombOf, shuffle, sugoTurn } from "./party7";
 import { ghostMs, janSideOf, kakehoiPickers, limitWho, moji2Turn, moji2Who, taku2Right, taku2Who, type SkAct, type SkState } from "./shinken";
 import { connects, currentDrawer, lastDrawing, lastSound, START_WORDS } from "./shiritori";
 import { stepOf } from "./step";
+import { numberHolder } from "./teamplay";
 import { missionPlayer, SUM_MAX } from "./traitor";
 import type { ClientMessage, DefuseBomb, Game, RoomState, ShiritoriChain, StackState, TraitorAct, TraitorState } from "./types";
 import { umigameActor, umigameOver } from "./umigame";
@@ -202,7 +203,10 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
   if (g.warai) {
     // Now and then a bot owns up to a laugh, at most once for each line.
     const w = g.warai;
-    const due = range(w.index + 1).filter((i) => hash(`${id}/${i}/${g.startedAt}`) < 0.3).length;
+    // チーム戦: only at lines the other team read, and only while it is their turn to hold out.
+    if (!waraiListeners(w, g.participants).includes(id)) return null;
+    const heard = (i: number) => !w.teams || w.teams[w.order[i]] !== w.teams[id];
+    const due = range(w.index + 1).filter((i) => heard(i) && hash(`${id}/${i}/${g.startedAt}`) < 0.3).length;
     if ((w.laughs[id] ?? 0) >= due) return null;
     return plan(w.index, [3_000, 9_000], () => ({ type: "waraiLaugh", target: id, delta: 1 }));
   }
@@ -238,7 +242,9 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
   }
   if (g.approx) {
     const a = g.approx;
-    if (a.revealed || a.answers[id] !== undefined) return null;
+    if (a.revealed || a.answers[a.teams ? a.teams[id] : id] !== undefined) return null;
+    // The person testing answers for their own team.
+    if (a.teams && a.teams[id] === a.teams[viewer]) return null;
     return plan(a.index, [3_000, 9_000], () => ({ type: "approxAnswer", value: Math.round(a.items[a.index].answer * (0.6 + rand() * 0.9)) }));
   }
   if (g.tilt) {
@@ -251,6 +257,11 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
     const st = g.stroop;
     if (st.revealed || st.answers[id]) return null;
     return plan(st.index, [700, 2_400], () => ({ type: "stroopAnswer", choice: chance(0.8) ? st.q.ink : one(st.q.choices) }), st.showAt);
+  }
+  if (g.numtouch?.teams) {
+    const t = g.numtouch.teams.find((x) => x.members.includes(id));
+    if (!t || numberHolder(t) !== id) return null;
+    return plan(`${t.next}/${t.misses}`, [900, 3_000], () => ({ type: "numtouchTap", value: t.next }), Math.max(g.numtouch.startAt, t.lockedUntil));
   }
   if (g.numtouch) {
     if (g.numtouch.times[id] !== undefined) return null;
