@@ -49,6 +49,7 @@ export const RULES: Record<FixedRules, string> = {
   number: "1〜100の秘密の数字が配られます。お題は3つから選べます。数字は言わずに、数字の大きさに合うものをお題の中から言って伝え合います。例：お題が「人気の食べ物」で、数字が90なら「お寿司」、10なら「ゴーヤ」。みんなの答えを聞いて、上から大きい順に並びます。間違った位置の人が負け。",
   kokon: "お題に合うものを順番に口で答えます。言えたら誰かが「言えた」を押して次の人へ。詰まった人が負け。",
   gesture: "演じる人のスマホにだけお題が出ます。声を出さずに体で表現して、ほかの人が声に出して当てます。全員1回ずつ演じます。",
+  katakana: "説明する人のスマホにだけお題が出ます。カタカナの言葉を使わずに、口だけで説明します。「パン」「テレビ」のように、ふだんカタカナで書く言葉はぜんぶ禁止。ほかの人は声に出して当てます。答える人はカタカナを使ってOK。説明する人がうっかり言ったら、気づいた人が「アウト！」をタップ。1点減って次のお題に変わります。全員1回ずつ説明します。",
   quiz: "全員のスマホに同じ4択が出ます。正解で1点、一番早く正解した人はさらに1点。1問ごとに全員の正解・不正解が出て、最後に全問を振り返れます。",
   match: "お題に全員がこっそり答えます。答えは必ずひらがなで書きます。同じ答えの人が1人いるごとに1点。",
   mash: "3秒のカウントダウンのあと、画面をひたすら連打。",
@@ -97,6 +98,11 @@ export function scoreRule(mode: Mode): string {
 /** ジェスチャー当て: who gets the points, then how it is won. */
 export function gestureScoreRule(mode: Mode): string {
   return (mode === "team" ? "1つ当ててもらえるごとに、演じた人に1点。" : "1つ当たるごとに、演じた人と当てた人に1点ずつ。") + scoreRule(mode);
+}
+
+/** カタカナ禁止説明: who judges in teams, who gets the points, then how it is won. */
+export function katakanaScoreRule(mode: Mode): string {
+  return (mode === "team" ? "答えるのは同じチームの人、「アウト！」を押すのは相手チームの人。1つ当ててもらえるごとに、説明した人に1点。" : "1つ当たるごとに、説明した人と当てた人に1点ずつ。") + scoreRule(mode);
 }
 
 export function shiritoriRules(mode: Mode): string {
@@ -331,6 +337,8 @@ function rulesText(spec: GameSpec, players: number): string {
       return daifugoText(spec.config);
     case "gesture":
       return RULES.gesture + gestureScoreRule(spec.config.mode);
+    case "katakana":
+      return RULES.katakana + katakanaScoreRule(spec.config.mode);
     case "quiz":
     case "match":
     case "mash":
@@ -360,6 +368,12 @@ export function pointsFor(spec: GameSpec): string[] | null {
         "お題を、声を出さずに体だけで表現する",
         "ほかの人は、声に出して当てる",
         spec.config.mode === "team" ? "演じた人に点が入る。平均点が高いチームの勝ち" : "演じた人と当てた人に1点ずつ。一番点が高い人の勝ち",
+      ];
+    case "katakana":
+      return [
+        "カタカナの言葉を使わずに、お題を口だけで説明する",
+        spec.config.mode === "team" ? "うっかり言ったら、相手チームが「アウト！」をタップ。1点減る" : "うっかり言ったら、気づいた人が「アウト！」をタップ。1点減る",
+        spec.config.mode === "team" ? "当ててもらえたら1点。平均点が高いチームの勝ち" : "当たったら、説明した人と当てた人に1点ずつ。一番点が高い人の勝ち",
       ];
     case "number":
       return ["1〜100の数字が配られる。数字は言わずに、大きさに合うものをお題の中から言う", "例：お題が「人気の食べ物」で、90なら「お寿司」、10なら「ゴーヤ」", "みんなで大きい順に並ぶ。間違った位置の人が負け"];
@@ -490,6 +504,8 @@ export function listRules(id: string): RuleSection[] {
       return [section(null, umigameRules("short"))];
     case "gesture":
       return [section(null, RULES.gesture), section("個人戦", gestureScoreRule("solo")), section("チーム戦", gestureScoreRule("team"))];
+    case "katakana":
+      return [section(null, RULES.katakana), section("個人戦", katakanaScoreRule("solo")), section("チーム戦", katakanaScoreRule("team"))];
     case "quiz":
     case "match":
     case "mash":

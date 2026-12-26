@@ -8,6 +8,7 @@ import { DOUBT_WINDOW_MS, babaActive, babaTarget, doubtTurn, nanaPlayable, rankO
 import { BET_MAX, childrenOf, parentOf, settled } from "./chinchiro";
 import { canPlayDaifugo, daifugoFoul, strength } from "./daifugo";
 import { HOI_DIRS } from "./hoi";
+import { katakanaCanJudge, katakanaSpeaker } from "./katakana";
 import { canDrawWin, canRiichi, handOf, waitsOf } from "./mahjong";
 import { bombTurn, ngAlive } from "./party";
 import { kokonTurn } from "./party2";
@@ -125,6 +126,18 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
     if (ge.stage === "ready") return plan(`start${ge.current}`, [1_500, 3_000], () => ({ type: "gestureStart" }));
     if (now >= ge.endsAt) return plan(`end${ge.current}`, [200, 600], () => ({ type: "gestureEnd" }));
     return plan(`act${ge.current}`, [3_000, 7_000], () => (chance(0.75) ? { type: "gestureMark", result: "correct", by: one(others) } : { type: "gestureMark", result: "pass" }));
+  }
+  if (g.katakana) {
+    const k = g.katakana;
+    if (katakanaSpeaker(k) !== id) {
+      if (k.stage !== "talking" || !katakanaCanJudge(k, id, g.participants, s.players)) return null;
+      // One plan per turn, so the whole group catches someone about once in a turn or two.
+      const secs = k.config.seconds * 1000;
+      return plan(`out${k.current}`, [4_000, secs * Math.max(1.5, others.length / 1.5)], () => ({ type: "katakanaOut", seq: k.seq }));
+    }
+    if (k.stage === "ready") return plan(`start${k.current}`, [1_500, 3_000], () => ({ type: "katakanaStart" }));
+    if (now >= k.endsAt) return plan(`end${k.current}`, [200, 600], () => ({ type: "katakanaEnd" }));
+    return plan(`word${k.seq}`, [4_000, 9_000], () => (chance(0.8) ? { type: "katakanaMark", result: "correct", by: one(others), seq: k.seq } : { type: "katakanaMark", result: "pass", seq: k.seq }));
   }
   if (g.quiz) {
     const q = g.quiz;

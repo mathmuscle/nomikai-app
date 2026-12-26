@@ -12,6 +12,7 @@ import TimingPlay from "./TimingPlay";
 import ShiritoriPlay from "./ShiritoriPlay";
 import Result from "./Result";
 import { BombPlay, NgPlay, SurveyPlay, WolfPlay } from "./PartyPlay";
+import { KatakanaPlay } from "./KatakanaPlay";
 import { GesturePlay, KokonPlay, NumberPlay, QuizPlay } from "./PartyPlay2";
 import { ChinchiroPlay } from "./ChinchiroPlay";
 import { UmigamePlay } from "./UmigamePlay";
@@ -192,6 +193,9 @@ export function RoomBody({ code, name, joined, inRoom, room, onName }: {
             break;
           case "gesture":
             body = <GesturePlay {...props} />;
+            break;
+          case "katakana":
+            body = <KatakanaPlay {...props} />;
             break;
           case "quiz":
             body = <QuizPlay {...props} />;

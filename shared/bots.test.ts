@@ -83,7 +83,7 @@ describe("ひとりで試す：見ているだけで最後まで進む", () => {
   });
 
   const teams: [GameType, object][] = [
-    ["timing", { target: 3 }], ["shiritori", { minutes: 1 }], ["gesture", {}], ["quiz", {}], ["match", {}], ["mash", {}], ["pittari", {}], ["defuse", {}],
+    ["timing", { target: 3 }], ["shiritori", { minutes: 1 }], ["gesture", {}], ["katakana", {}], ["quiz", {}], ["match", {}], ["mash", {}], ["pittari", {}], ["defuse", {}],
     ["stack", {}], ["stack", { race: true }], ["gocha", {}], ["moji2", {}], ["taku2", {}], ["limit", {}], ["ghost", {}], ["kakehoi", {}], ["kakejan", {}],
   ];
   it.each(teams)("チーム戦の %s %o", (id, extra) => {

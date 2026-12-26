@@ -42,6 +42,21 @@ import {
   WOLF_MINUTE_CHOICES,
 } from "./party";
 import {
+  KATAKANA_MIN,
+  KATAKANA_SECOND_CHOICES,
+  KATAKANA_SECONDS,
+  KATAKANA_SETTLE_MS,
+  katakanaBegin,
+  katakanaCanJudge,
+  katakanaMark,
+  katakanaNext,
+  katakanaOut,
+  katakanaScores,
+  katakanaSpeaker,
+  katakanaUndo,
+  startKatakana,
+} from "./katakana";
+import {
   GESTURE_MIN,
   GESTURE_SECOND_CHOICES,
   gestureScores,
@@ -809,6 +824,46 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       ge.stage = "ready";
       ge.topic = null;
       if (ge.current >= ge.order.length) finishRound(s, ctx);
+      return s;
+    }
+
+    case "katakanaStart": {
+      const k = playing(s, "katakana").katakana!;
+      if (katakanaSpeaker(k) !== playerId) throw new RoomError("今はあなたの番ではありません");
+      if (k.stage === "ready") katakanaBegin(k, ctx.now);
+      return s;
+    }
+
+    case "katakanaMark": {
+      const g = playing(s, "katakana");
+      const k = g.katakana!;
+      if (katakanaSpeaker(k) !== playerId || k.stage !== "talking") throw new RoomError("今はあなたの番ではありません");
+      if (msg.seq !== k.seq) return s; // someone tapped アウト first
+      const by = k.config.mode === "solo" && msg.by !== playerId && g.participants.includes(msg.by ?? "") ? msg.by! : null;
+      katakanaMark(k, msg.result === "correct" ? "correct" : "pass", by, ctx.now);
+      return s;
+    }
+
+    case "katakanaOut": {
+      const g = playing(s, "katakana");
+      const k = g.katakana!;
+      if (!katakanaCanJudge(k, playerId, g.participants, s.players)) throw new RoomError("今は「アウト」を押せません");
+      // Several people often tap at once; only the first counts.
+      if (k.stage !== "talking" || msg.seq !== k.seq || ctx.now >= k.endsAt || ctx.now - k.topicAt < KATAKANA_SETTLE_MS) return s;
+      katakanaOut(k, playerId, ctx.now);
+      return s;
+    }
+
+    case "katakanaUndo": {
+      const k = playing(s, "katakana").katakana!;
+      if (k.stage === "talking" && msg.seq === k.seq && k.lastOut?.by === playerId) katakanaUndo(k);
+      return s;
+    }
+
+    case "katakanaEnd": {
+      const g = playing(s, "katakana");
+      requireParticipant(g, playerId);
+      if (katakanaNext(g.katakana!)) finishRound(s, ctx);
       return s;
     }
 
@@ -1983,7 +2038,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         finishRound(s, ctx);
         return s;
       }
-      if (g.survey || g.number || g.kokon || g.gesture || g.quiz || g.match || g.mash || g.liar || g.yamanote || g.yubi || g.roulette) {
+      if (g.survey || g.number || g.kokon || g.gesture || g.katakana || g.quiz || g.match || g.mash || g.liar || g.yamanote || g.yubi || g.roulette) {
         finishRound(s, ctx);
         return s;
       }
@@ -2236,6 +2291,7 @@ export function specOf(g: Game): GameSpec {
   if (g.number) return { game: "number", config: g.number.config };
   if (g.kokon) return { game: "kokon", config: g.kokon.config };
   if (g.gesture) return { game: "gesture", config: g.gesture.config };
+  if (g.katakana) return { game: "katakana", config: g.katakana.config };
   if (g.quiz) return { game: "quiz", config: g.quiz.config };
   if (g.match) return { game: "match", config: g.match.config };
   if (g.mash) return { game: "mash", config: g.mash.config };
@@ -2310,6 +2366,7 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   number: NUMBER_MIN,
   kokon: KOKON_MIN,
   gesture: GESTURE_MIN,
+  katakana: KATAKANA_MIN,
   quiz: QUIZ_MIN,
   match: MATCH_MIN,
   mash: MASH_MIN,
@@ -2472,6 +2529,12 @@ function buildGame(spec: GameSpec): Game {
       type: "gesture",
       gesture: { config: { mode, seconds: choose(spec.config.seconds, GESTURE_SECOND_CHOICES, 60) }, order: [], turns: [], current: 0, stage: "ready", endsAt: 0, topic: null, deck: [] },
     };
+  if (spec.game === "katakana")
+    return {
+      ...withMode,
+      type: "katakana",
+      katakana: startKatakana({ mode, seconds: choose(spec.config.seconds, KATAKANA_SECOND_CHOICES, KATAKANA_SECONDS) }, [], [], () => 0),
+    };
   if (spec.game === "match")
     return {
       ...withMode,
@@ -2554,6 +2617,7 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.number) g.number = startNumber(g.number.config, joined, ctx.now, ctx.rand);
   if (g.kokon) g.kokon = startKokon(g.kokon.config, order, ctx.now, ctx.rand);
   if (g.gesture) g.gesture = startGesture(g.gesture.config, order, s.players, ctx.rand);
+  if (g.katakana) g.katakana = startKatakana(g.katakana.config, order, s.players, ctx.rand);
   if (g.quiz) g.quiz = startQuiz(g.quiz.config, joined, ctx.now, ctx.rand);
   if (g.match) g.match = startMatch(g.match.config, joined, ctx.rand);
   if (g.mash) g.mash = startMash(g.mash.config, ctx.now);
@@ -2613,7 +2677,9 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
 function judgeByScores(g: Game, s: RoomState) {
   const scores = g.gesture
     ? gestureScores(g.gesture)
-    : g.mash
+    : g.katakana
+      ? katakanaScores(g.katakana)
+      : g.mash
       ? g.mash.counts
       : (g.quiz ?? g.match ?? g.liar)!.scores;
   return g.config.mode === "team" ? judgeTeamScores(scores, g.participants, s.players) : judgeScores(scores, g.participants);
@@ -2650,7 +2716,7 @@ function finishRound(s: RoomState, ctx: Context) {
               ? { rows: [], ...judgeNumber(g.number, g.participants) }
               : g.kokon
                 ? { rows: [], ...judgeKokon(g.kokon, g.participants) }
-                : g.gesture || g.quiz || g.match || g.mash || g.liar
+                : g.gesture || g.katakana || g.quiz || g.match || g.mash || g.liar
                   ? { rows: [], ...judgeByScores(g, s) }
                   : g.hilo
                     ? { rows: [], ...judgeHilo(g.hilo) }
@@ -2820,6 +2886,10 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     const ge = g.gesture;
     const actor = ge.order[ge.current];
     game = { ...g, gesture: { ...ge, deck: [], topic: playingNow && actor !== viewerId ? null : ge.topic } };
+  }
+  if (g.katakana) {
+    const k = g.katakana;
+    game = { ...g, katakana: { ...k, deck: [], topic: playingNow && katakanaSpeaker(k) !== viewerId ? null : k.topic } };
   }
   if (playingNow && g.match && !g.match.revealed) {
     const answers: Record<string, string> = {};

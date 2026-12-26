@@ -11,6 +11,7 @@ import { UmigameResult } from "./UmigamePlay";
 import { HandIcon } from "./HandIcon";
 import { KUJI_LABEL, RankGroups } from "./PartyPlay4";
 import { chickenDiff, chickenValue, kujiCardOf } from "../../shared/party4";
+import { katakanaScores } from "../../shared/katakana";
 import { gestureScores } from "../../shared/party2";
 import { memoryPairs } from "../../shared/party6";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -108,6 +109,8 @@ function GameResult(props: RoomProps) {
         <KokonResult {...props} />
       ) : game.gesture ? (
         <GestureResult {...props} />
+      ) : game.katakana ? (
+        <KatakanaResult {...props} />
       ) : game.quiz ? (
         <QuizResult {...props} />
       ) : game.match ? (
@@ -587,6 +590,27 @@ function GestureResult(props: RoomProps) {
             {nameOf(state, t.playerId)}：正解{t.correct.length}個
           </h3>
           {t.correct.length > 0 && <p className="topic-list">正解：{t.correct.map((x, i) => (t.guessedBy?.[i] ? `${x}（${nameOf(state, t.guessedBy[i]!)}）` : x)).join("、")}</p>}
+          {t.passed.length > 0 && <p className="topic-list">パス：{t.passed.join("、")}</p>}
+        </section>
+      ))}
+    </>
+  );
+}
+
+function KatakanaResult(props: RoomProps) {
+  const { state } = props;
+  const k = state.game!.katakana!;
+  return (
+    <>
+      <TeamScores {...props} />
+      <WinLose {...props} scores={katakanaScores(k)} />
+      {k.turns.map((t) => (
+        <section key={t.playerId} className="card gesture-turn">
+          <h3 className="question-small">
+            {nameOf(state, t.playerId)}：正解{t.correct.length}個・アウト{t.outs.length}回
+          </h3>
+          {t.correct.length > 0 && <p className="topic-list">正解：{t.correct.map((c) => (c.by ? `${c.topic}（${nameOf(state, c.by)}）` : c.topic)).join("、")}</p>}
+          {t.outs.length > 0 && <p className="topic-list">アウト：{t.outs.map((o) => `${o.topic}（気づいた人：${nameOf(state, o.by)}）`).join("、")}</p>}
           {t.passed.length > 0 && <p className="topic-list">パス：{t.passed.join("、")}</p>}
         </section>
       ))}

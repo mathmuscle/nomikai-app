@@ -22,7 +22,7 @@ export interface PlayerStats {
   games?: Partial<Record<GameType, number>>;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | SkType;
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "katakana" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | SkType;
 
 export type Mode = "solo" | "team";
 
@@ -190,6 +190,37 @@ export interface GestureState {
   endsAt: number;
   /** The topic being acted now. Only the actor's phone sees it. */
   topic: string | null;
+  deck: string[];
+}
+
+// ---- カタカナ禁止説明 ----
+export interface KatakanaConfig {
+  mode: Mode;
+  seconds: number;
+}
+export interface KatakanaTurn {
+  playerId: string;
+  /** Guessed words, with who guessed each (個人戦). */
+  correct: { topic: string; by: string | null }[];
+  /** Words lost by saying a カタカナ word, with who caught it. */
+  outs: { topic: string; by: string }[];
+  passed: string[];
+}
+export interface KatakanaState {
+  config: KatakanaConfig;
+  order: string[];
+  turns: KatakanaTurn[];
+  /** Index into order of who is speaking. */
+  current: number;
+  stage: "ready" | "talking";
+  endsAt: number;
+  /** The word being described now. Only the speaker's phone sees it. */
+  topic: string | null;
+  topicAt: number;
+  /** Goes up with every new word, so a tap meant for the word before is ignored. */
+  seq: number;
+  /** The アウト that brought up the current word. Whoever tapped it can still take it back. */
+  lastOut: { topic: string; by: string } | null;
   deck: string[];
 }
 
@@ -1142,6 +1173,7 @@ export interface Game {
   number?: NumberState | null;
   kokon?: KokonState | null;
   gesture?: GestureState | null;
+  katakana?: KatakanaState | null;
   quiz?: QuizState | null;
   match?: MatchState | null;
   mash?: MashState | null;
@@ -1217,6 +1249,7 @@ export type GameSpec =
   | { game: "number"; config: NumberConfig }
   | { game: "kokon"; config: KokonConfig }
   | { game: "gesture"; config: GestureConfig }
+  | { game: "katakana"; config: KatakanaConfig }
   | { game: "quiz"; config: QuizConfig }
   | { game: "match"; config: MatchConfig }
   | { game: "mash"; config: MashConfig }
@@ -1362,6 +1395,11 @@ export type ClientMessage =
   | { type: "gestureStart" }
   | { type: "gestureMark"; result: "correct" | "pass"; by?: string }
   | { type: "gestureEnd" }
+  | { type: "katakanaStart" }
+  | { type: "katakanaMark"; result: "correct" | "pass"; by?: string; seq: number }
+  | { type: "katakanaOut"; seq: number }
+  | { type: "katakanaUndo"; seq: number }
+  | { type: "katakanaEnd" }
   | { type: "quizAnswer"; choice: number }
   | { type: "quizNext" }
   | { type: "matchAnswer"; text: string }

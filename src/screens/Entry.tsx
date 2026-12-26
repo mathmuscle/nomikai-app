@@ -23,6 +23,7 @@ const TITLES: Record<GameSpec["game"], string> = {
   number: "価値観ナンバー",
   kokon: "古今東西（山手線ゲーム）",
   gesture: "ジェスチャー当て",
+  katakana: "カタカナ禁止説明",
   quiz: "早押しクイズ",
   match: "以心伝心",
   mash: "連打バトル",
@@ -103,6 +104,7 @@ export function gameSummary(spec: GameSpec): string {
     case "kokon":
       return `1人${spec.config.seconds}秒`;
     case "gesture":
+    case "katakana":
       return `1人${spec.config.seconds}秒／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "match":
       return `${spec.config.rounds}問／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
