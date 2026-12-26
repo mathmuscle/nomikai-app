@@ -4191,18 +4191,10 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
   width: 44px;
   height: 44px;
 }
-.hearts {
-  display: inline-flex;
-  gap: 2px;
-  vertical-align: middle;
-}
-.hearts svg {
-  width: 18px;
-  height: 18px;
-}
-.hoi .ng-row .hearts {
-  display: flex;
-  margin-top: 4px;
+.hoi-hits {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
 }
 .hoi-center {
   grid-area: mid;

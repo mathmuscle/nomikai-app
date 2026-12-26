@@ -717,7 +717,8 @@ export interface DefuseState {
 // ---- 一斉あっちむいてホイ ----
 export type HoiDir = "up" | "down" | "left" | "right";
 export interface HoiState {
-  config: { hearts: number };
+  /** laps = how many times each player points. */
+  config: { laps: number };
   /** Who points when, going round and round. */
   order: string[];
   /** Counts every ホイ in the game. */
@@ -734,8 +735,8 @@ export interface HoiState {
   nextAt: number;
   /** Hit by this ホイ. */
   outs: string[];
-  /** Hearts left. The first to reach 0 loses. */
-  hearts: Record<string, number>;
+  /** How often each player faced the pointed way. The most hits lose. */
+  hits: Record<string, number>;
 }
 
 // ---- ババ抜き ----
@@ -1263,7 +1264,7 @@ export type GameSpec =
   | { game: "metsu"; config: Record<string, never> }
   | { game: "sugo"; config: Record<string, never> }
   | { game: "defuse"; config: DefuseConfig }
-  | { game: "hoi"; config: { hearts: number } }
+  | { game: "hoi"; config: { laps: number } }
   | { game: "baba"; config: Record<string, never> }
   | { game: "nana"; config: Record<string, never> }
   | { game: "doubt"; config: Record<string, never> }

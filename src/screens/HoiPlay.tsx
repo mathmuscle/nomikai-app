@@ -6,7 +6,7 @@ import { nameOf } from "./common";
 import { useSecondsLeft, Watching } from "./PartyPlay";
 import { useMsLeft } from "./PartyPlay3";
 import { useDue } from "./PartyPlay6";
-import { HOI_DIRS, hoiFaces, hoiLosers, hoiPointer } from "../../shared/hoi";
+import { HOI_DIRS, hoiFaces, hoiLast, hoiPointer, hoiTurns } from "../../shared/hoi";
 import type { HoiDir } from "../../shared/types";
 import { playCymbal, playOut, playSuccess } from "../sound";
 
@@ -69,19 +69,6 @@ export function FaceIcon({ dir }: { dir: HoiDir | null }) {
   );
 }
 
-/** Hearts left, with the lost ones hollow. */
-export function Hearts({ left, max }: { left: number; max: number }) {
-  return (
-    <span className="hearts" role="img" aria-label={`ハート残り${left}個`}>
-      {Array.from({ length: Math.max(left, max) }, (_, i) => (
-        <svg key={i} viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 21C4 15 2 11 2.5 7.5 3.5 2.5 9.5 2 12 7c2.5-5 8.5-4.5 9.5.5C22 11 20 15 12 21z" fill={i < left ? "#ff6b4a" : "#fffdf5"} stroke={INK} strokeWidth="2.4" strokeLinejoin="round" />
-        </svg>
-      ))}
-    </span>
-  );
-}
-
 export function HoiPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const h = g.hoi!;
@@ -94,7 +81,6 @@ export function HoiPlay({ state, me, send }: RoomProps) {
   const secs = useSecondsLeft(h.endsAt);
   const toShow = useMsLeft(h.showAt);
   const shown = h.revealed && toShow === 0;
-  const losers = hoiLosers(h);
   const nextPointer = hoiPointer(h, h.turn + 1);
   useDue(h.revealed ? h.nextAt : h.endsAt, send);
   useEffect(() => {
@@ -107,7 +93,7 @@ export function HoiPlay({ state, me, send }: RoomProps) {
   return (
     <main className="page hoi">
       <div className="draw-head">
-        <p className="label">{h.turn + 1}回目・ハートが0になったら負け</p>
+        <p className="label">{h.turn + 1} / {hoiTurns(h)}回目・アウトが多い人の負け</p>
         {!h.revealed && <span className={`timer ${secs <= 3 ? "hurry" : ""}`}>{secs}</span>}
       </div>
       <div className={`turn-banner ${pointing ? "mine" : ""}`}>{pointing ? "あなたが指す人！" : `指す人は ${nameOf(state, pointer)} さん`}</div>
@@ -117,14 +103,14 @@ export function HoiPlay({ state, me, send }: RoomProps) {
           {shown && <PointIcon dir={h.answers[pointer]} />}
           <span className="pad-big">{shown ? "ホイ！" : "あっちむいて…"}</span>
           {shown && picking && (
-            <strong>{pointing ? (h.outs.length ? `${h.outs.length}人に当てた！` : "だれにも当たらなかった") : hit ? "同じ方向！ハートが1つ減った" : "よけた！セーフ"}</strong>
+            <strong>{pointing ? (h.outs.length ? `${h.outs.length}人に当てた！` : "だれにも当たらなかった") : hit ? "同じ方向！アウト" : "よけた！セーフ"}</strong>
           )}
         </div>
       ) : (
         <>
           {picking ? (
             <>
-              <p className="summary">{pointing ? "同じ方向を向いた人のハートが減る" : "指と同じ方向を向くとハートが減る"}</p>
+              <p className="summary">{pointing ? "みんなが向きそうな方向を指して当てよう" : "指と違う方向を向こう。同じだとアウト"}</p>
               <div className="hoi-cross">
                 {HOI_DIRS.map((d) => (
                   <button
@@ -157,17 +143,17 @@ export function HoiPlay({ state, me, send }: RoomProps) {
                 <div key={id} className={`card ng-row ${out ? "out" : "won"} ${id === me ? "me" : ""}`}>
                   <span className="who">
                     {nameOf(state, id)}
-                    <Hearts left={h.hearts[id]} max={h.config.hearts} />
+                    <small className="hoi-hits">アウト {h.hits[id]}回</small>
                   </span>
                   <FaceIcon dir={h.answers[id]} />
-                  <span className={`mark ${out ? "lose" : "win"}`}>{out ? "ハート−1" : "セーフ"}</span>
+                  <span className={`mark ${out ? "lose" : "win"}`}>{out ? "アウト" : "セーフ"}</span>
                 </div>
               );
             })}
           </div>
           <p className="summary">
-            {losers.length
-              ? `${losers.map((id) => `${nameOf(state, id)} さん`).join("、")}のハートが0に！`
+            {hoiLast(h)
+              ? `全員が${h.config.laps}回ずつ指しました！`
               : nextPointer === me
                 ? "次はあなたが指す人"
                 : `次に指す人は ${nameOf(state, nextPointer)} さん`}
@@ -175,15 +161,18 @@ export function HoiPlay({ state, me, send }: RoomProps) {
         </>
       )}
 
-      {/* Held back until 「ホイ！」 so the hearts don't give the result away; then they are in the rows above. */}
+      {/* Held back until 「ホイ！」 so the counts don't give the result away; then they are in the rows above. */}
       {!h.revealed && (
-        <div className="chips">
-          {h.order.map((id) => (
-            <span key={id} className={`chip ${id === me ? "me" : ""}`}>
-              {nameOf(state, id)} <Hearts left={h.hearts[id]} max={h.config.hearts} />
-            </span>
-          ))}
-        </div>
+        <>
+          <p className="hint">アウトの回数</p>
+          <div className="chips">
+            {h.order.map((id) => (
+              <span key={id} className={`chip ${id === me ? "me" : ""}`}>
+                {nameOf(state, id)} <small className="note">{h.hits[id]}回</small>
+              </span>
+            ))}
+          </div>
+        </>
       )}
     </main>
   );

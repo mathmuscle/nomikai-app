@@ -314,7 +314,7 @@ import {
   viewMahjong,
   winOnDraw,
 } from "./mahjong";
-import { HOI_DIRS, HOI_HEART_CHOICES, HOI_HEARTS, HOI_MIN, nextHoi, revealHoi, startHoi } from "./hoi";
+import { HOI_DIRS, HOI_LAP_CHOICES, HOI_LAPS, HOI_MIN, nextHoi, revealHoi, startHoi } from "./hoi";
 import { actSk, isSkType, judgeSk, SK_MIN, skConfig, startSk, tickSk, viewSk, type SkState, type TeamMap } from "./shinken";
 import { addChair, applyPreset, CHAIRS_MAX, moveSeat, newSeats, removeChair, seatPerson, shuffleSeats, SEAT_SHUFFLE_MS, turnOrder, unseatPerson } from "./seats";
 import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Penalty, Player, RoomState, RouletteSpin, Seats, Team } from "./types";
@@ -2456,7 +2456,7 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "maru") return { ...solo, type: "maru", maru: startMaru(0, () => 0) };
   if (spec.game === "metsu") return { ...solo, type: "metsu", metsu: startMetsu([], 0, () => 0) };
   if (spec.game === "sugo") return { ...solo, type: "sugo", sugo: startSugo([], () => 0) };
-  if (spec.game === "hoi") return { ...solo, type: "hoi", hoi: startHoi(choose(spec.config.hearts, HOI_HEART_CHOICES, HOI_HEARTS), [], 0) };
+  if (spec.game === "hoi") return { ...solo, type: "hoi", hoi: startHoi(choose(spec.config.laps, HOI_LAP_CHOICES, HOI_LAPS), [], 0) };
   if (spec.game === "baba") return { ...solo, type: "baba", baba: { order: [], hands: {}, turn: "", finished: [], aim: null, draws: 0, showUntil: 0, last: null } };
   if (spec.game === "nana") return { ...solo, type: "nana", nana: { order: [], hands: {}, board: [], turn: "", passes: {}, finished: [], busted: [], last: null } };
   if (spec.game === "doubt") return { ...solo, type: "doubt", doubt: startDoubt([], () => 0) };
@@ -2590,7 +2590,7 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.metsu) g.metsu = startMetsu(joined, ctx.now, ctx.rand);
   if (g.sugo) g.sugo = startSugo(order, ctx.rand);
   if (g.defuse) g.defuse = startDefuse(joined, ctx.now, ctx.rand, g.config.mode === "team" ? (id) => findPlayer(s, id).team : undefined);
-  if (g.hoi) g.hoi = startHoi(g.hoi.config.hearts, order, ctx.now);
+  if (g.hoi) g.hoi = startHoi(g.hoi.config.laps, order, ctx.now);
   if (g.sk) {
     const teams = g.config.mode === "team" ? (Object.fromEntries(joined.map((id) => [id, findPlayer(s, id).team])) as TeamMap) : null;
     g.sk = startSk(g.sk.kind, g.sk.config, order, teams, ctx.now, ctx.rand);
@@ -2692,7 +2692,7 @@ function finishRound(s: RoomState, ctx: Context) {
                     : g.defuse
                     ? { rows: [], ...judgeDefuse(g.defuse) }
                     : g.hoi
-                    ? { rows: [], ...judgeScores(g.hoi.hearts, g.participants) }
+                    ? { rows: [], ...judgeScores(Object.fromEntries(Object.entries(g.hoi.hits).map(([id, n]) => [id, -n])), g.participants) }
                     : g.sk
                     ? { rows: [], ...judgeSk(g.sk, g.participants) }
                     : g.baba
