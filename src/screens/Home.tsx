@@ -5,6 +5,7 @@ import { GAMES } from "../games";
 import { useSavedCount } from "../SavedGames";
 import TopBar, { type TopBarHandle } from "../TopBar";
 import { getLastRoom } from "../useRoom";
+import { SOLO_PATH } from "./SoloScreen";
 
 export default function Home() {
   const [busy, setBusy] = useState(false);
@@ -86,6 +87,13 @@ export default function Home() {
           </button>
           <button className="btn" onClick={() => list.current?.showGames(true)}>
             気になるゲーム（{savedCount}）
+          </button>
+        </section>
+        <section className="browse solo-entry">
+          <h2>ひとりで試す</h2>
+          <p>足りない人は自動で動きます。スマホ1台で、好きな人数のゲームを動かせます。</p>
+          <button className="btn" onClick={() => navigate(SOLO_PATH)}>
+            ひとりで試してみる
           </button>
         </section>
         <p className="hint">QRコードを読み取った人は、このページを飛ばして部屋に入れます。</p>

@@ -6306,3 +6306,81 @@ button.ng-row.pick {
   background: var(--paper-dark);
   color: var(--muted);
 }
+
+/* ---------- ひとりで試す ---------- */
+.solo-presets,
+.solo-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.solo-tab {
+  position: fixed;
+  right: 0;
+  top: 42%;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  writing-mode: vertical-rl;
+  padding: 10px 3px;
+  border: var(--border);
+  border-right: none;
+  border-radius: 12px 0 0 12px;
+  background: #fffdf6;
+  color: var(--ink);
+  font-family: var(--head);
+  font-size: 13px;
+  line-height: 1.2;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.solo-tab.other {
+  background: var(--coral);
+}
+.solo-tab small {
+  font-size: 11px;
+}
+.solo-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: end center;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  touch-action: manipulation;
+}
+.solo-back {
+  position: absolute;
+  inset: 0;
+  background: rgba(30, 30, 36, 0.55);
+}
+.solo-sheet .card {
+  position: relative;
+  width: min(448px, 100%);
+  max-height: 80dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.solo-sheet .card > * {
+  flex: none;
+}
+.solo-sheet .sticker-title {
+  align-self: flex-start;
+  margin: 0;
+}
+.solo-sheet .solo-people {
+  margin-top: 0;
+}
+.solo-sheet .hint {
+  margin-top: 0;
+}
+.solo-start .page-title {
+  margin-top: 10px;
+}
+.browse.solo-entry {
+  background: #fffdf6;
+}
