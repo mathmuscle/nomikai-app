@@ -290,42 +290,42 @@ describe("投票と勝ち負け", () => {
   }
   const vote = (s: RoomState, target: string, spare: string) => people(T(s).order.length).reduce((r, id) => act(r, id, { do: "vote", target: id === target ? spare : target }), s);
 
-  it("当てれば仲間の勝ち。1つでも成功していればよい", () => {
+  it("当てれば仲間の勝ち", () => {
     const s = toVote([true, false, false]);
     const bad = T(s).traitors[0];
     const other = people(5).find((id) => id !== bad)!;
     const end = vote(s, bad, other);
     expect(end.phase).toBe("result");
-    expect(traitorOutcome(T(end))).toEqual({ caught: true, allFailed: false, friendsWin: true });
+    expect(traitorOutcome(T(end))).toEqual({ caught: true, allDone: false, friendsWin: true });
     expect(end.game!.result!.losers).toEqual([bad]);
     expect(end.stats[bad].games!.traitor).toBe(1);
   });
 
-  it("外せば、全部成功していても裏切り者の勝ち", () => {
-    const s = toVote([true, true, true]);
+  it("1つでも失敗していて投票を外せば、裏切り者の勝ち", () => {
+    const s = toVote([true, true, false]);
     const bad = T(s).traitors[0];
     const other = people(5).find((id) => id !== bad)!;
     const end = vote(s, other, bad);
-    expect(traitorOutcome(T(end))).toEqual({ caught: false, allFailed: false, friendsWin: false });
+    expect(traitorOutcome(T(end))).toEqual({ caught: false, allDone: false, friendsWin: false });
     expect(end.game!.result!.winners).toEqual([bad]);
     expect(end.game!.result!.losers).toHaveLength(4);
   });
 
-  it("全部失敗したら、投票なしで裏切り者の勝ち", () => {
-    const end = toVote([false, false, false]);
+  it("全部成功したら、投票なしで仲間の勝ち", () => {
+    const end = toVote([true, true, true]);
     expect(end.phase).toBe("result");
-    expect(traitorOutcome(T(end))).toEqual({ caught: false, allFailed: true, friendsWin: false });
-    expect(end.game!.result!.winners).toEqual(T(end).traitors);
+    expect(traitorOutcome(T(end))).toEqual({ caught: false, allDone: true, friendsWin: true });
+    expect(end.game!.result!.losers).toEqual(T(end).traitors);
   });
 
-  it("5つのうち4つ失敗しても、当てれば仲間の勝ち", () => {
-    const s = toVote([false, false, true, false, false]);
+  it.each([[[false, false, false]], [[false, false, false, false, false]]])("全部失敗させても、見つかれば裏切り者の負け（%j）", (results) => {
+    const s = toVote(results);
     const bad = T(s).traitors[0];
     expect(traitorOutcome(T(vote(s, bad, people(5).find((id) => id !== bad)!))).friendsWin).toBe(true);
   });
 
   it("同数なら1回だけ決選投票、また同数なら逃げ切り。途中の票は他の人に見えない", () => {
-    let s = toVote([true, true, true], 4);
+    let s = toVote([true, true, false], 4);
     const tie = (r: RoomState) => [["p0", "p1"], ["p1", "p0"], ["p2", "p1"], ["p3", "p0"]].reduce((x, [id, target]) => act(x, id, { do: "vote", target }), r);
     expect(T(publicView(act(s, "p0", { do: "vote", target: "p1" }), "p2")).votes).toEqual({ p0: "" });
     s = tie(s);

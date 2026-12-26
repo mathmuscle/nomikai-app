@@ -93,7 +93,7 @@ function RoleCard({ state, me, t, onSeen, kind }: PlayProps & { onSeen?: () => v
       {open ? (
         <>
           <strong>{bad ? "裏切り者" : "仲間"}</strong>
-          <span>{bad ? "バレないようにミッションを失敗させよう" : "ミッションを成功させて、裏切り者を見つけよう"}</span>
+          <span>{bad ? "1つ以上失敗させて、投票でも見つからなければ勝ち" : "ミッションを全部成功させるか、投票で裏切り者を当てれば勝ち"}</span>
           {others.length > 0 && <span>もう1人の裏切り者：{others.map((id) => nameOf(state, id)).join("、")}</span>}
           {kind && <span>{bad ? `コツ：${MISSIONS[kind].trick}` : "コツ：わざとらしいミスをした人を覚えておこう"}</span>}
         </>
@@ -229,7 +229,7 @@ function Report(props: PlayProps) {
         </div>
       )}
       {m?.kind !== "draw" && <Rows state={state} me={me} result={r} />}
-      <p className="hint">{traitorSkipsVote(t) ? "ミッションが全部失敗！投票なしで裏切り者の勝ちです。" : "怪しい人はいた？ 気になったことを話してみよう。"}</p>
+      <p className="hint">{traitorSkipsVote(t) ? "ミッションが全部成功！投票なしで仲間の勝ちです。" : "怪しい人はいた？ 気になったことを話してみよう。"}</p>
       {playing && (
         <button className="btn primary big" onClick={() => send({ type: "traitorNext" })}>
           {traitorSkipsVote(t) ? "結果を見る" : last ? "話し合いへ" : "次のミッションへ"}
@@ -943,7 +943,7 @@ function TiltMission(props: MissionProps<"tilt">) {
 
 export function TraitorResult({ state, me }: RoomProps) {
   const t = state.game!.traitor!;
-  const { caught, allFailed, friendsWin } = traitorOutcome(t);
+  const { caught, allDone, friendsWin } = traitorOutcome(t);
   const names = (ids: string[]) => ids.map((id) => nameOf(state, id)).join("、");
   return (
     <>
@@ -954,15 +954,15 @@ export function TraitorResult({ state, me }: RoomProps) {
       <div className={`card traitor-end ${friendsWin ? "" : "bad"}`}>
         <strong>{friendsWin ? "仲間の勝ち！" : "裏切り者の勝ち！"}</strong>
         <span>
-          {allFailed
-            ? "ミッションが全部失敗したので、裏切り者の作戦成功"
+          {allDone
+            ? "ミッションが全部成功！裏切り者は1つも失敗させられなかった"
             : t.votedOut
               ? `投票で選ばれたのは ${nameOf(state, t.votedOut)}。${caught ? "見事に的中！" : "ハズレ…"}`
               : "投票は同数で決まらず、裏切り者は逃げ切り"}
         </span>
       </div>
       <PastMissions state={state} me={me} t={t} />
-      {!allFailed && (
+      {!allDone && (
         <details className="card traitor-past">
           <summary>誰が誰に投票した？</summary>
           <ul className="traitor-rows">

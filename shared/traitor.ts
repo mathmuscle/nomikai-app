@@ -391,23 +391,26 @@ function closeVote(t: TraitorState) {
 
 export interface TraitorOutcome {
   caught: boolean;
-  /** Every mission failed: the traitors win without a vote. */
-  allFailed: boolean;
+  /** Every mission succeeded: the friends win without a vote. */
+  allDone: boolean;
   friendsWin: boolean;
 }
 
-const allFailed = (t: TraitorState) => t.results.length > 0 && t.results.every((r) => !r.ok);
+const allDone = (t: TraitorState) => t.results.length > 0 && t.results.every((r) => r.ok);
 
-/** The vote decides it: naming a traitor wins for the friends, unless not one mission succeeded. */
+/**
+ * The traitors have to do both: spoil at least one mission, and stay hidden in the vote.
+ * Spoiling more never helps them, so failing openly only gets them caught.
+ */
 export function traitorOutcome(t: TraitorState): TraitorOutcome {
   const caught = t.votedOut !== null && t.traitors.includes(t.votedOut);
-  const lost = allFailed(t);
-  return { caught, allFailed: lost, friendsWin: caught && !lost };
+  const done = allDone(t);
+  return { caught, allDone: done, friendsWin: caught || done };
 }
 
 /** True on the last report when there is nothing left to vote on. */
 export function traitorSkipsVote(t: TraitorState): boolean {
-  return t.stage === "report" && t.index + 1 >= t.missions.length && allFailed(t);
+  return t.stage === "report" && t.index + 1 >= t.missions.length && allDone(t);
 }
 
 export function judgeTraitor(t: TraitorState, players: string[]) {
