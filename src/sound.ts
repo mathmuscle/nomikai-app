@@ -172,8 +172,10 @@ export function playClap() {
 
 /** シュッ・パタッ: a playing card is lifted and turned over. */
 export function playFlip() {
-  hiss(0.2, 0.16, 0.3, 2600);
-  hiss(0.72, 0.05, 0.7, 1500);
+  hiss(0.2, 0.18, 0.7, 2600);
+  hiss(0.72, 0.06, 1, 1500);
+  // Noise alone is faint on a phone speaker.
+  note(1100, 0.72, 0.07, "triangle", 0.6, 700);
 }
 
 /** Fanfare for a right answer or a win: ド・ミ・ソ・ド. */
