@@ -232,8 +232,30 @@ describe("山手線・指スマ・ルーレット", () => {
       now += 5000;
       s = send(s, "a", { type: "rouletteSpin", purpose: "罰ゲーム" });
     }
-    const penalties = s.game!.roulette!.spins.slice(1).map((x) => x.penalty!);
+    const penalties = s.game!.roulette!.spins.slice(1).map((x) => x.penalty!.text);
     expect(penalties.every((p) => PENALTIES.includes(p) && p !== PER_LOSER_PUSHUPS)).toBe(true);
     expect(new Set(penalties).size).toBe(10);
+  });
+
+  it("ルーレットの「罰ゲーム」 can be changed by the person picked, just like after other games", () => {
+    let s = started(["a", "b", "c"], { game: "roulette", config: {} });
+    s = send(s, "a", { type: "rouletteSpin", purpose: "罰ゲーム" });
+    const pen = () => s.game!.roulette!.spins.at(-1)!.penalty!;
+    const me = pen().playerId;
+    const first = pen().text;
+    expect(() => send(s, me, { type: "reroll" })).toThrow("ありません"); // the name isn't out yet
+    now += 5000;
+    const other = ["a", "b", "c"].find((id) => id !== me)!;
+    expect(() => send(s, other, { type: "penaltyCustom", text: "x" })).toThrow("あなたの");
+    s = send(s, me, { type: "reroll" });
+    expect(pen().text).not.toBe(first);
+    expect(() => send(s, me, { type: "reroll" })).toThrow("1回だけ");
+    s = send(s, me, { type: "penaltyDrink" });
+    expect(pen()).toMatchObject({ text: "お酒を飲む", kind: "drink" });
+    s = send(s, me, { type: "penaltyCustom", text: "一発ギャグ" });
+    expect(pen()).toMatchObject({ text: "一発ギャグ", kind: "custom" });
+    s = send(s, "a", { type: "rouletteSpin", purpose: "乾杯の音頭" });
+    now += 5000;
+    expect(() => send(s, me, { type: "penaltyDrink" })).toThrow("ありません");
   });
 });

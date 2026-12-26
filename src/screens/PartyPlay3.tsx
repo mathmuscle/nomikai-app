@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { CloseEarly, nameOf, SkipButton } from "./common";
 import { clock, useSecondsLeft, Watching, WatchProgress } from "./PartyPlay";
+import { PenaltyActions } from "./Penalties";
 import DrawPad, { type DrawPadHandle } from "./DrawPad";
 import { ANSWER_MAX, ROULETTE_PURPOSES, STATEMENT_MAX, TEL_GUESS_SECONDS, telCurrent, telKind } from "../../shared/party3";
 import type { RoomState } from "../../shared/types";
@@ -585,13 +586,15 @@ export function RoulettePlay({ state, me, send }: RoomProps) {
           <>
             <span className="mash-label">{last.purpose}は</span>
             <span className="roulette-name big">{nameOf(state, last.playerId)} さん！</span>
-            {last.penalty && <strong className="roulette-penalty">{last.penalty}</strong>}
+            {last.penalty && <strong className="roulette-penalty">{last.penalty.text}</strong>}
+            {last.penalty?.kind === "custom" && <small>自分で決めた罰ゲーム</small>}
             {last.playerId === me && <span className="mark win">あなた！</span>}
           </>
         ) : (
           <span className="mash-label">何を決める？</span>
         )}
       </div>
+      {!counting && last?.penalty?.playerId === me && <PenaltyActions key={last.revealAt} state={state} mine={last.penalty} send={send} />}
       {!playing && <Watching />}
       {playing && (
         <div className="moods">
