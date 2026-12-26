@@ -82,6 +82,22 @@ describe("大人数の部屋", () => {
   });
 });
 
+describe("罰ゲームをする人数", () => {
+  it.each([[0, 4], [1, 1], [2, 2], [3, 3]])("%i を選ぶと、負けた4人のうち%i人", (penaltyCount, count) => {
+    let s = start(5, { game: "maru", config: {} });
+    s = send(s, "p0", { type: "setSettings", settings: { penaltyCount } });
+    s = send(s, "p0", { type: "setSettings", settings: { penaltyCount: 9 } }); // not a choice
+    s = send(s, "p0", { type: "maruAnswer", value: s.game!.maru!.items[0].a });
+    s.game!.maru!.endsAt = 0;
+    s = send(s, "p0", { type: "roundTimeUp" });
+    s = send(s, "p0", { type: "closeRound" });
+    const r = s.game!.result!;
+    expect(r.losers).toHaveLength(4);
+    expect(r.penalties).toHaveLength(count);
+    expect(r.penalties.every((p) => r.losers.includes(p.playerId))).toBe(true);
+  });
+});
+
 describe("ジャンケン大会：親 対 全員", () => {
   it("勝ち残り：親に勝った人だけ残り、あいこと負けは抜ける。親は勝ち負けなし", () => {
     let s = oyaGame(30, "win");

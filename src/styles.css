@@ -6407,3 +6407,132 @@ button.ng-row.pick {
 .browse.solo-entry {
   background: #fffdf6;
 }
+
+/* ---------- 結果発表: the drum roll, then one row at a time (times match reveal.ts) ---------- */
+.result-body {
+  display: contents;
+}
+.reveal-roll {
+  min-height: 220px;
+  display: grid;
+  place-items: center;
+  font-family: var(--head);
+  font-size: 32px;
+  animation: relay-shake 0.12s infinite alternate;
+}
+/* Clear of the buttons at the top and the bottom. */
+.result-body li {
+  scroll-margin: 80px 0 104px;
+}
+/* Until every row is open, only the list and what doesn't give it away. */
+.opening > :not(.ranking, .order-list, .umi-result, .topic-card, .summary),
+.opening > .spoiler {
+  display: none;
+}
+.opening li {
+  --i: 0;
+  --at: calc(var(--i) * var(--row-ms));
+}
+.opening li:nth-child(2) {
+  --i: 1;
+}
+.opening li:nth-child(3) {
+  --i: 2;
+}
+.opening li:nth-child(4) {
+  --i: 3;
+}
+.opening li:nth-child(5) {
+  --i: 4;
+}
+.opening li:nth-child(6) {
+  --i: 5;
+}
+.opening li:nth-child(7) {
+  --i: 6;
+}
+.opening li:nth-child(8) {
+  --i: 7;
+}
+.opening li:nth-child(9) {
+  --i: 8;
+}
+.opening li:nth-child(10) {
+  --i: 9;
+}
+.opening li:nth-child(11) {
+  --i: 10;
+}
+.opening li:nth-child(12) {
+  --i: 11;
+}
+.opening li:last-child {
+  --at: calc(var(--i) * var(--row-ms) + 900ms);
+}
+.opening .ranking > li::before,
+.opening .umi-result > li::before {
+  content: "？";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  background: var(--yellow);
+  font-family: var(--head);
+  font-size: 22px;
+  animation: reveal-cover 0.3s var(--at) ease-in both;
+}
+.opening .ranking > li > *,
+.opening .umi-result > li > * {
+  animation: reveal-show 0.01s var(--at) both;
+}
+.opening .ranking > li > .mark,
+.opening .umi-result > li > .mark,
+.opening .order-list > li > .order-num,
+.opening .order-list > li > .mark {
+  animation: reveal-show 0.01s calc(var(--at) + 0.3s) both;
+}
+/* 価値観ナンバー: the names are known already, so only the colour, the number and the mark wait. */
+.opening .order-list > li {
+  animation: reveal-colour 0.01s calc(var(--at) + 0.3s) backwards;
+}
+@keyframes reveal-cover {
+  to {
+    transform: scaleY(0);
+  }
+}
+@keyframes reveal-show {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes reveal-colour {
+  from {
+    background: var(--paper);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal-roll {
+    animation: none;
+  }
+}
+.chicken-range {
+  font-family: var(--head);
+  font-size: 22px;
+  background: var(--yellow);
+  color: var(--ink);
+  border: var(--border);
+  padding: 2px 12px;
+}
+.guesser-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.guesser-grid .btn {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

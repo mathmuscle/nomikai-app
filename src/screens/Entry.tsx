@@ -1,6 +1,7 @@
 import { SK_CHOICES, skSecs } from "../../shared/shinken";
 import type { RoomProps } from "./RoomScreen";
 import { PlayerChip } from "./common";
+import { PenaltyCount } from "./Penalties";
 import { joinedPlayers } from "../../shared/room";
 import { MIN_PLAYERS_BY_GAME } from "../../shared/room";
 import type { GameSpec, TimingConfig } from "../../shared/types";
@@ -118,7 +119,7 @@ export function gameSummary(spec: GameSpec): string {
     case "roulette":
       return "5秒カウントダウン";
     case "hilo":
-      return "外れたら脱落";
+      return "1人外れたら終わり";
     case "kuji":
       return `当たり${spec.config.hits}・ハズレ${spec.config.misses}`;
     case "janken":
@@ -244,6 +245,10 @@ export default function Entry({ state, me, send }: RoomProps) {
           ))}
         </div>
         <p className="hint">前回の選択がそのまま入っています。変えたい人だけ押してください。接続が切れている人は見学になっています。</p>
+      </section>
+
+      <section className="card">
+        <PenaltyCount state={state} send={send} />
       </section>
 
       {pending ? (

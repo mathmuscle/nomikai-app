@@ -30,6 +30,9 @@ export const PENALTIES = [
 
 export const DRINK_PENALTY = "お酒を飲む";
 
+/** 罰ゲームをする人数 to choose from. 0 = everyone who lost. */
+export const PENALTY_COUNT_CHOICES = [0, 1, 2, 3];
+
 export const CUSTOM_MAX = 40;
 
 /** Picks a penalty, avoiding `exclude` when possible. `rand` returns [0, 1). */
@@ -39,7 +42,7 @@ export function pickPenalty(exclude: string[] = [], rand: () => number = Math.ra
   return from[Math.floor(rand() * from.length)];
 }
 
-/** Fills in numbers that depend on the round, such as 負けた人数×5回. */
+/** Fills in numbers that depend on the round, such as 負けた人数×5回. `losers`: how many got a 罰ゲーム. */
 export function penaltyText(text: string, losers: number): string {
   return text === PER_LOSER_PUSHUPS ? `腕立て伏せ${losers * 5}回（負けた人数×5回）` : text;
 }

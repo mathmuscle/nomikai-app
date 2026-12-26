@@ -434,9 +434,14 @@ export function nextTopic(g: GestureState): string {
   return g.deck.shift()!;
 }
 
+/** One point to whoever acted for each right answer and, in 個人戦, one to whoever guessed it. */
 export function gestureScores(g: GestureState): Record<string, number> {
   const scores: Record<string, number> = {};
-  for (const t of g.turns) scores[t.playerId] = (scores[t.playerId] ?? 0) + t.correct.length;
+  const add = (id: string, n: number) => (scores[id] = (scores[id] ?? 0) + n);
+  for (const t of g.turns) {
+    add(t.playerId, t.correct.length);
+    for (const id of t.guessedBy ?? []) if (id) add(id, 1);
+  }
   return scores;
 }
 

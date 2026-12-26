@@ -124,7 +124,7 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
     if (ge.order[ge.current] !== id) return null;
     if (ge.stage === "ready") return plan(`start${ge.current}`, [1_500, 3_000], () => ({ type: "gestureStart" }));
     if (now >= ge.endsAt) return plan(`end${ge.current}`, [200, 600], () => ({ type: "gestureEnd" }));
-    return plan(`act${ge.current}`, [3_000, 7_000], () => ({ type: "gestureMark", result: chance(0.75) ? "correct" : "pass" }));
+    return plan(`act${ge.current}`, [3_000, 7_000], () => (chance(0.75) ? { type: "gestureMark", result: "correct", by: one(others) } : { type: "gestureMark", result: "pass" }));
   }
   if (g.quiz) {
     const q = g.quiz;

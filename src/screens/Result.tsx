@@ -13,7 +13,7 @@ import { KUJI_LABEL, RankGroups } from "./PartyPlay4";
 import { chickenDiff, chickenValue, kujiCardOf } from "../../shared/party4";
 import { gestureScores } from "../../shared/party2";
 import { memoryPairs } from "../../shared/party6";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ShinkenResult } from "./ShinkenPlay";
 import { TraitorResult } from "./TraitorPlay";
 import { BingoResult, DefuseResult, MaruResult } from "./PartyPlay7";
@@ -23,23 +23,8 @@ import { MahjongResult } from "./MahjongPlay";
 import { DarumaResult, StackResult } from "./PartyPlay6";
 import { SlotResult } from "./SlotPlay";
 import { ApproxReview, NumTouchResult, RelayResult, TiltResult, UnuboreResult } from "./PartyPlay5";
-import { playCymbal, playDrumroll, playOut, playSuccess } from "../sound";
+import { useReveal } from "./reveal";
 
-const ROLL_MS = 1200;
-
-/** Drum roll and ジャン! when the result appears, then a fanfare or a buzzer for this phone's player. */
-function useResultSound(gameKey: number | null, won: boolean, lost: boolean) {
-  useEffect(() => {
-    playDrumroll(ROLL_MS);
-    const timers = [
-      window.setTimeout(playCymbal, ROLL_MS),
-      window.setTimeout(() => (won ? playSuccess() : lost ? playOut() : undefined), ROLL_MS + 500),
-    ];
-    return () => timers.forEach((t) => window.clearTimeout(t));
-    // Only once per finished game.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameKey]);
-}
 import type { BreakReason } from "../../shared/types";
 
 const BREAK_LABEL: Record<BreakReason, string> = {
@@ -49,14 +34,64 @@ const BREAK_LABEL: Record<BreakReason, string> = {
 };
 
 export default function Result(props: RoomProps) {
-  const { state, me, send } = props;
-  const game = state.game!;
-  const penaltyEnd = useRef<HTMLDivElement>(null);
-  useResultSound(game.startedAt, game.result!.winners.includes(me), game.result!.losers.includes(me));
+  // A new round starts its own reveal.
+  return <ResultScreen key={props.state.gamesPlayed} {...props} />;
+}
 
+/** The drum roll first with nothing on the screen, then the places one by one, then everything else. */
+function ResultScreen(props: RoomProps) {
+  const { state, me, send } = props;
+  const penaltyEnd = useRef<HTMLDivElement>(null);
+  const { stage, rowMs, body, skip } = useReveal(state, me);
+  if (stage === "roll")
+    return (
+      <main className="page result">
+        <h2 className="page-title tilt-banner">結果発表</h2>
+        <div className="card reveal-roll" role="status">
+          <span>結果は…</span>
+        </div>
+      </main>
+    );
   return (
     <main className="page result">
       <h2 className="page-title tilt-banner">結果発表</h2>
+      <div ref={body} className={`result-body ${stage === "rows" ? "opening" : ""}`} style={{ "--row-ms": `${rowMs}ms` } as CSSProperties}>
+        <GameResult {...props} />
+      </div>
+      {stage === "rows" ? (
+        <button className="btn ghost" onClick={skip}>
+          すぐに全部見る
+        </button>
+      ) : (
+        <>
+          <Penalties {...props} />
+          <div ref={penaltyEnd} />
+          <StatsToggle state={state} me={me} />
+          <section className="card next-step">
+            <h3 className="sticker-title tilt">ほかの進め方</h3>
+            <button className="btn ghost" onClick={() => send({ type: "openEntry", sameGame: true })}>
+              参加する人を変えて同じゲーム
+            </button>
+            <button className="btn" onClick={() => send({ type: "openSeating" })}>
+              席替えチェンジ！
+            </button>
+            <p className="hint">同じメンバーならすぐ次の回が始まります。人が増えたり減ったりしたときは参加確認に進みます。</p>
+          </section>
+          <InviteToggle code={state.code} />
+          <button className="btn ghost" onClick={() => send({ type: "toLobby" })}>
+            待合室に戻る
+          </button>
+          <NextBar {...props} penaltyEnd={penaltyEnd} />
+        </>
+      )}
+    </main>
+  );
+}
+
+function GameResult(props: RoomProps) {
+  const game = props.state.game!;
+  return (
+    <>
       {game.shiritori ? (
         <ShiritoriResult {...props} />
       ) : game.bomb ? (
@@ -204,25 +239,7 @@ export default function Result(props: RoomProps) {
       ) : (
         <TimingResult {...props} />
       )}
-      <Penalties {...props} />
-      <div ref={penaltyEnd} />
-      <StatsToggle state={state} me={me} />
-      <section className="card next-step">
-        <h3 className="sticker-title tilt">ほかの進め方</h3>
-        <button className="btn ghost" onClick={() => send({ type: "openEntry", sameGame: true })}>
-          参加する人を変えて同じゲーム
-        </button>
-        <button className="btn" onClick={() => send({ type: "openSeating" })}>
-          席替えチェンジ！
-        </button>
-        <p className="hint">同じメンバーならすぐ次の回が始まります。人が増えたり減ったりしたときは参加確認に進みます。</p>
-      </section>
-      <InviteToggle code={state.code} />
-      <button className="btn ghost" onClick={() => send({ type: "toLobby" })}>
-        待合室に戻る
-      </button>
-      <NextBar {...props} penaltyEnd={penaltyEnd} />
-    </main>
+    </>
   );
 }
 
@@ -521,7 +538,7 @@ function NumberResult(props: RoomProps) {
   const r = state.game!.result!;
   return (
     <>
-      <p className="summary">{r.losers.length === 0 ? "全員ぴったり！全員の勝ち" : "答え合わせ（大きい順）"}</p>
+      <p className="summary spoiler">{r.losers.length === 0 ? "全員ぴったり！全員の勝ち" : "答え合わせ（大きい順）"}</p>
       <div className="card topic-card">
         <span className="sticker-title tilt">お題</span>
         <strong>{n.topic}</strong>
@@ -563,13 +580,13 @@ function GestureResult(props: RoomProps) {
   return (
     <>
       <TeamScores {...props} />
-      <WinLose {...props} scores={gestureScores(ge)} unit="個" />
+      <WinLose {...props} scores={gestureScores(ge)} />
       {ge.turns.map((t) => (
         <section key={t.playerId} className="card gesture-turn">
           <h3 className="question-small">
             {nameOf(state, t.playerId)}：正解{t.correct.length}個
           </h3>
-          {t.correct.length > 0 && <p className="topic-list">正解：{t.correct.join("、")}</p>}
+          {t.correct.length > 0 && <p className="topic-list">正解：{t.correct.map((x, i) => (t.guessedBy?.[i] ? `${x}（${nameOf(state, t.guessedBy[i]!)}）` : x)).join("、")}</p>}
           {t.passed.length > 0 && <p className="topic-list">パス：{t.passed.join("、")}</p>}
         </section>
       ))}
@@ -692,9 +709,6 @@ function HiloResult(props: RoomProps) {
   return (
     <>
       <p className="summary">数字の流れ：{[h.history[0]?.from, ...h.history.map((x) => x.to)].filter((n) => n !== undefined).join(" → ")}</p>
-      <p className="hint">
-        {h.alive.length > 0 && `最後まで残った人：${h.alive.map((id) => nameOf(props.state, id)).join("、")}`}
-      </p>
       <WinLose {...props} />
     </>
   );
@@ -703,9 +717,13 @@ function HiloResult(props: RoomProps) {
 function KujiResult(props: RoomProps) {
   const { state, me } = props;
   const k = state.game!.kuji!;
+  // ハズレ last, so that it is the last to turn over.
+  const place = { hit: 0, safe: 1, miss: 2 };
+  const order = (id: string) => place[kujiCardOf(k, id) ?? "safe"];
+  const ids = [...state.game!.participants].sort((a, b) => order(a) - order(b));
   return (
     <ul className="ranking">
-      {state.game!.participants.map((id) => {
+      {ids.map((id) => {
         const c = kujiCardOf(k, id) ?? "safe";
         return (
           <li key={id} className={`${c === "hit" ? "winner" : ""} ${c === "miss" ? "loser" : ""} ${id === me ? "me" : ""}`}>
@@ -779,7 +797,7 @@ function ChickenResult(props: RoomProps) {
   const ids = [...state.game!.participants].sort((a, b) => Math.abs(chickenDiff(c, a)) - Math.abs(chickenDiff(c, b)));
   return (
     <>
-      <p className="summary">隠れていた上限は {limit}！</p>
+      <p className="summary">隠れていた上限は {limit}！{c.range && `（ヒントは${c.range.join("〜")}）`}</p>
       <ul className="ranking">
         {ids.map((id) => {
           const won = r.winners.includes(id);
@@ -835,7 +853,9 @@ function StealthResult(props: RoomProps) {
   const { state, me } = props;
   const st = state.game!.stealth!;
   const r = state.game!.result!;
-  const ids = [...state.game!.participants].sort((a, b) => (st.picks[b] ?? 0) - (st.picks[a] ?? 0));
+  // The losers last, so that they are the last to turn over.
+  const lost = (id: string) => Number(r.losers.includes(id));
+  const ids = [...state.game!.participants].sort((a, b) => lost(a) - lost(b) || (st.picks[b] ?? 0) - (st.picks[a] ?? 0));
   const count = (n: number) => ids.filter((id) => st.picks[id] === n).length;
   return (
     <ul className="ranking">
