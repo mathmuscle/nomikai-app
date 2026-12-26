@@ -123,7 +123,7 @@ export function gameSummary(spec: GameSpec): string {
     case "kuji":
       return `当たり${spec.config.hits}・ハズレ${spec.config.misses}`;
     case "janken":
-      return spec.config.rule === "lose" ? "負け残り" : spec.config.rule === "rank" ? "順位決め" : "勝ち残り";
+      return (spec.config.oya ? "親 対 全員・" : "") + (spec.config.rule === "lose" ? "負け残り" : spec.config.rule === "rank" ? "順位決め" : "勝ち残り");
     case "poker":
       return "交換は2回まで";
     case "chicken":

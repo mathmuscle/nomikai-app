@@ -52,11 +52,13 @@ export function applyPreset(seats: Seats, preset: SeatPreset) {
 
 /** The first chart: everyone whose phone is connected, facing each other in the order they joined. */
 export function newSeats(players: Player[]): Seats {
+  const here = players.filter((p) => p.connected).map((p) => p.id);
+  const at = here.slice(0, CHAIRS_MAX);
   const seats: Seats = {
     shape: "table",
     sides: [0, 0, 0, 0],
-    at: players.filter((p) => p.connected).map((p) => p.id),
-    away: players.filter((p) => !p.connected).map((p) => p.id),
+    at,
+    away: players.map((p) => p.id).filter((id) => !at.includes(id)),
     last: null,
   };
   applyPreset(seats, "face");
@@ -110,16 +112,23 @@ export function removeChair(seats: Seats, side: number): boolean {
   return true;
 }
 
-/** Gives someone an empty chair, bringing one more to the table if every chair is taken. */
-export function seatPerson(seats: Seats, id: string) {
-  seats.away = seats.away.filter((x) => x !== id);
-  if (seats.at.includes(id)) return;
+/**
+ * Gives someone an empty chair, bringing one more to the table if every chair is taken.
+ * False when the table is full: they stay away from it.
+ */
+export function seatPerson(seats: Seats, id: string): boolean {
+  if (seats.at.includes(id)) return true;
   if (!seats.at.includes(null)) {
     // Keep the shape: the emptiest side in use, the long sides first.
     const used = [1, 3, 0, 2].filter((i) => seats.sides[i] > 0 && seats.sides[i] < SIDE_MAX[i]).sort((a, b) => seats.sides[a] - seats.sides[b]);
-    addChair(seats, used[0] ?? 1);
+    if (!addChair(seats, used[0] ?? 1)) {
+      if (!seats.away.includes(id)) seats.away.push(id);
+      return false;
+    }
   }
+  seats.away = seats.away.filter((x) => x !== id);
   seats.at[seats.at.indexOf(null)] = id;
+  return true;
 }
 
 /** Someone who isn't at the table: their chair goes too. */

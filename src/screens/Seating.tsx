@@ -211,7 +211,7 @@ export default function Seating({ state, me, send }: RoomProps) {
             );
           })}
         </div>
-        <p className="hint">その場にいない人は、タップして外してください。</p>
+        <p className="hint">その場にいない人は、タップして外してください。席に着けるのは{CHAIRS_MAX}人までです。</p>
       </section>
 
       <button className="btn ghost" disabled={shuffling} onClick={() => send({ type: "seatClear" })}>

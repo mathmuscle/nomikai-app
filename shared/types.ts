@@ -368,9 +368,13 @@ export type Hand = "rock" | "scissors" | "paper";
 export interface JankenConfig {
   /** win = 勝ち残り, lose = 負け残り, rank = 順位決め (winners and losers keep playing within their group) */
   rule: "win" | "lose" | "rank";
+  /** 親 対 全員: everyone plays against one person's hand. Not for 順位決め. */
+  oya?: boolean;
 }
 export interface JankenState {
   config: JankenConfig;
+  /** 親 対 全員: the one everybody plays against. Never in `alive`, and neither wins nor loses. */
+  oya?: string;
   alive: string[];
   hands: Record<string, Hand>;
   stage: "pick" | "reveal";
@@ -1496,5 +1500,8 @@ export type ServerMessage =
   | ({ type: "tiltPos"; id: string } & TiltPos)
   | { type: "error"; message: string };
 
-export const MAX_PLAYERS = 12;
+/** Most people in one room. */
+export const MAX_PLAYERS = 30;
+/** Most people in one game, unless the game is made for a big group (see MAX_PLAYERS_BY_GAME). */
+export const USUAL_MAX_PLAYERS = 12;
 export const NAME_MAX = 12;

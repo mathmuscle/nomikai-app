@@ -107,7 +107,15 @@ export function defuseRules(mode: DefuseConfig["mode"]): string {
   );
 }
 
-export function jankenRules(rule: JankenConfig["rule"]): string {
+export function jankenRules({ rule, oya }: JankenConfig): string {
+  if (oya)
+    return (
+      "ランダムに選ばれた親1人と、ほかの全員が一斉にジャンケン。手は10秒以内に選びます。" +
+      (rule === "win"
+        ? "親に勝った人だけ残り、あいこと負けは抜けます。最後の1人が勝ち、最初に抜けた人が負け。誰も親に勝てなかったらやり直し。"
+        : "親に負けた人だけ残り、あいこと勝ちは抜けます。最後の1人が負け、最初に抜けた人が勝ち。誰も親に負けなかったらやり直し。") +
+      "親には勝ち負けがつきません。"
+    );
   const how =
     rule === "win"
       ? "全員が10秒以内に手を選んで一斉にジャンケン。勝った人だけ残り、最後の1人が勝ち。最初に抜けた人が負け。"
@@ -281,7 +289,7 @@ function rulesText(spec: GameSpec, players: number): string {
     case "defuse":
       return defuseRules(spec.config.mode);
     case "janken":
-      return jankenRules(spec.config.rule);
+      return jankenRules(spec.config);
     case "umigame":
       return umigameRules(spec.config.length, players);
     case "mahjong":
@@ -321,6 +329,11 @@ export function pointsFor(spec: GameSpec): string[] | null {
       return ["出た数字が自分のカードにあったら、タップして空ける", "空ける人が全員空けたら、次の数字へ進む", "最初にビンゴした人の勝ち、最後までできなかった人の負け"];
     case "maru":
       return ["問題に、10秒以内に○か×で答える", "時間内なら選び直せる。みんなの選択も見える", "間違えたら脱落。最後の1人の勝ち、最初に脱落した人の負け"];
+    case "janken":
+      if (!spec.config.oya) return null;
+      return spec.config.rule === "win"
+        ? ["親1人と、ほかの全員が一斉にジャンケン", "親に勝った人だけ残る。あいこと負けは抜ける", "最後の1人の勝ち、最初に抜けた人の負け"]
+        : ["親1人と、ほかの全員が一斉にジャンケン", "親に負けた人だけ残る。あいこと勝ちは抜ける", "最後の1人の負け、最初に抜けた人の勝ち"];
     case "stack":
       return spec.config.mode === "team" && spec.config.race
         ? ["動くブロックをタップで落として、チームごとに積み上げる", "はみ出した分は削れて細くなる", "崩れたらそこまで。高く積んだチームの勝ち"]
@@ -399,9 +412,11 @@ export function listRules(id: string): RuleSection[] {
       ];
     case "janken":
       return [
-        section("勝ち残り", jankenRules("win")),
-        section("負け残り", jankenRules("lose")),
-        section("順位決め", jankenRules("rank")),
+        section("勝ち残り", jankenRules({ rule: "win" })),
+        section("負け残り", jankenRules({ rule: "lose" })),
+        section("順位決め", jankenRules({ rule: "rank" })),
+        section("親 対 全員（勝ち残り）", jankenRules({ rule: "win", oya: true })),
+        section("親 対 全員（負け残り）", jankenRules({ rule: "lose", oya: true })),
       ];
     case "kuji":
       return [section(null, kujiRules(1, 1))];

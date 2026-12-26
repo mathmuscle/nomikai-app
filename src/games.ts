@@ -2,7 +2,7 @@
 // Games with available: false are listed as coming soon.
 
 import { MAX_PLAYERS_BY_GAME } from "../shared/room";
-import { MAX_PLAYERS } from "../shared/types";
+import { USUAL_MAX_PLAYERS } from "../shared/types";
 
 export const DURATIONS = [1, 3, 5, 10, 15, 20, 30] as const;
 export type Duration = (typeof DURATIONS)[number];
@@ -36,11 +36,11 @@ const KIND_OF: Record<string, Kind> = {
 
 /** Recommended number of players [from, to]. */
 const BEST: Record<string, [number, number]> = {
-  timing: [2, 8], shiritori: [4, 10], wordwolf: [4, 8], ngword: [3, 8], number: [3, 8], survey: [4, 12], quiz: [2, 8], kokon: [3, 8],
-  gesture: [4, 10], bomb: [2, 6], match: [3, 10], mash: [2, 12], yamanote: [3, 10], yubi: [3, 6], hilo: [2, 8], kuji: [3, 12],
-  janken: [3, 12], poker: [3, 8], chicken: [2, 10], pittari: [3, 8], warai: [3, 8], stealth: [4, 10], chinchiro: [3, 8], roulette: [3, 12],
+  timing: [2, 8], shiritori: [4, 10], wordwolf: [4, 8], ngword: [3, 8], number: [3, 8], survey: [4, 12], quiz: [2, 30], kokon: [3, 8],
+  gesture: [4, 10], bomb: [2, 6], match: [3, 10], mash: [2, 30], yamanote: [3, 10], yubi: [3, 6], hilo: [2, 8], kuji: [3, 12],
+  janken: [3, 30], poker: [3, 8], chicken: [2, 10], pittari: [3, 8], warai: [3, 8], stealth: [4, 10], chinchiro: [3, 8], roulette: [3, 12],
   king: [4, 10], relay: [4, 10], nyokki: [4, 8], banana: [3, 8], tilt: [2, 8], stroop: [2, 8], numtouch: [2, 10], unubore: [5, 10],
-  approx: [3, 10], stack: [2, 6], slot: [2, 8], daruma: [2, 10], ato: [2, 8], memory: [2, 5], bingo: [3, 12], maru: [3, 12],
+  approx: [3, 10], stack: [2, 6], slot: [2, 8], daruma: [2, 10], ato: [2, 8], memory: [2, 5], bingo: [3, 12], maru: [3, 30],
   metsu: [3, 8], sugo: [3, 6], defuse: [3, 6], hoi: [3, 10], baba: [3, 6], nana: [3, 6], doubt: [3, 6], daifugo: [4, 6], umigame: [3, 6], traitor: [5, 10], mahjong: [3, 5],
   gocha: [2, 12], moji2: [3, 10], taku2: [3, 12], limit: [3, 10], ghost: [2, 12], kakehoi: [2, 8], kakejan: [2, 12],
 };
@@ -52,7 +52,7 @@ export function bestOf(id: string): [number, number] {
   return BEST[id] ?? [2, 12];
 }
 export function maxPlayersOf(id: string): number {
-  return (MAX_PLAYERS_BY_GAME as Record<string, number | undefined>)[id] ?? MAX_PLAYERS;
+  return (MAX_PLAYERS_BY_GAME as Record<string, number | undefined>)[id] ?? USUAL_MAX_PLAYERS;
 }
 
 export interface GameInfo {
@@ -105,7 +105,7 @@ export const GAMES: GameInfo[] = [
   { id: "yubi", name: "指スマ", description: "リアルで遊んで、勝ち負けだけ入力", minMinutes: 1, maxMinutes: 10, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },
   { id: "hilo", name: "ハイ＆ロー", description: "順番に、前の人の数字より上か下かを当てる。外れたら脱落", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype"], available: true },
   { id: "kuji", name: "くじ引き", description: "人数分のくじから早い者勝ちで1枚。当たりとハズレの数を選べる", minMinutes: 1, maxMinutes: 1, minPlayers: 2, team: false, moods: ["hype", "talk"], available: true },
-  { id: "janken", name: "ジャンケン大会", description: "全員のスマホで一斉にジャンケン。勝ち残りか負け残りを選べる", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype"], available: true },
+  { id: "janken", name: "ジャンケン大会", description: "全員のスマホで一斉にジャンケン。人数が多いときは「親 対 全員」ですぐ決まる", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype"], available: true },
   { id: "poker", name: "インディアンポーカー", description: "自分の数字だけ見えない。スマホをおでこに当てて、交換は2回まで", minMinutes: 3, maxMinutes: 5, minPlayers: 2, team: false, moods: ["hype", "talk"], available: true },
   { id: "chicken", name: "チキンレース", description: "増え続ける数字を好きなところでストップ。隠れた上限に一番近い人の勝ち", minMinutes: 1, maxMinutes: 1, minPlayers: 2, team: false, moods: ["hype"], available: true },
   { id: "pittari", name: "ぴったり合計", description: "話したら負け。1〜10を出し合って、合計を目標の数字ぴったりに。全員でもチーム戦でも", minMinutes: 1, maxMinutes: 5, minPlayers: 2, team: true, moods: ["talk", "brain"], available: true },

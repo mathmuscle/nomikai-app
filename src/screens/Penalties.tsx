@@ -14,6 +14,11 @@ export default function Penalties({ state, me, send }: RoomProps) {
   return (
     <section className="card penalties">
       <h3 className="sticker-title tilt">罰ゲーム</h3>
+      {r.losers.length > r.penalties.length && (
+        <p className="hint">
+          負けた人が{r.losers.length}人いるので、抽選で{r.penalties.length}人だけ
+        </p>
+      )}
       {r.penalties.map((p) => (
         <div key={p.playerId} className="penalty">
           <strong>{nameOf(state, p.playerId)}</strong>

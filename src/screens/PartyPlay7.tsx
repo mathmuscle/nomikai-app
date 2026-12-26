@@ -9,7 +9,7 @@ import { useDue } from "./PartyPlay6";
 import DrawPad, { type DrawPadHandle } from "./DrawPad";
 import Illust from "./Illust";
 import { BINGO_EMPTY_MS, BINGO_SKIP_MS, bingoCurrent, bingoLines, bingoReach, canPressDefuse, DEFUSE_TRIES, defuseBlown, defuseBombOf, maruAlive, METSU_DRAW_MS, metsuCorrect, SUGO_GOAL, sugoSquares, sugoTurn } from "../../shared/party7";
-import type { DefuseBomb } from "../../shared/types";
+import { USUAL_MAX_PLAYERS, type DefuseBomb } from "../../shared/types";
 import { isMuted, playConfirm, playCymbal, playOut, playSuccess, playTap } from "../sound";
 
 function speak(text: string) {
@@ -167,6 +167,8 @@ export function MaruPlay({ state, me, send }: RoomProps) {
   // Those who faced this question, including anyone it has just knocked out.
   const facing = [...alive, ...wentOut];
   const canAnswer = alive.includes(me) && !m.revealed;
+  // Too many names for one screen: count heads until enough people are out.
+  const big = facing.length > USUAL_MAX_PLAYERS;
   const undecided = facing.filter((id) => m.answers[id] === undefined);
   const left = Math.ceil(useMsLeft(m.endsAt) / 1000);
   useDue(m.endsAt, send);
@@ -193,7 +195,13 @@ export function MaruPlay({ state, me, send }: RoomProps) {
         ) : (
           <span className="maru-mark">{mark}</span>
         )}
-        <div className="chips">{facing.filter((id) => m.answers[id] === value).map(chip)}</div>
+        {big ? (
+          <span className="maru-count">
+            <strong>{facing.filter((id) => m.answers[id] === value).length}</strong>人
+          </span>
+        ) : (
+          <div className="chips">{facing.filter((id) => m.answers[id] === value).map(chip)}</div>
+        )}
       </div>
     );
   };
@@ -216,17 +224,23 @@ export function MaruPlay({ state, me, send }: RoomProps) {
       </div>
       {undecided.length > 0 && (
         <div className="maru-undecided">
-          <small className="note">{m.revealed ? "答えなし" : "まだ選んでいない人"}</small>
-          <div className="chips">{undecided.map(chip)}</div>
+          <small className="note">
+            {m.revealed ? "答えなし" : "まだ選んでいない人"}
+            {big && `：${undecided.length}人`}
+          </small>
+          {!big && <div className="chips">{undecided.map(chip)}</div>}
         </div>
       )}
       {m.revealed ? (
         <div className={`card maru-answer ${item.a ? "yes" : "no"}`}>
           <span className="maru-mark">{item.a ? "○" : "×"}</span>
           <div>
+            {big && facing.includes(me) && <strong>{wentOut.includes(me) ? "あなたは脱落…" : "あなたは勝ち残り！"}</strong>}
             <strong>
               {wentOut.length > 0
-                ? `${wentOut.map((id) => nameOf(state, id)).join("、")} 脱落！`
+                ? big
+                  ? `${wentOut.length}人が脱落！残り${alive.length}人`
+                  : `${wentOut.map((id) => nameOf(state, id)).join("、")} 脱落！`
                 : alive.some((id) => m.answers[id] === item.a)
                   ? "全員正解！"
                   : "全員まちがい！今回は誰も脱落しません"}
@@ -251,7 +265,7 @@ export function MaruPlay({ state, me, send }: RoomProps) {
 export function MaruResult(props: RoomProps) {
   const { state, me } = props;
   const m = state.game!.maru!;
-  const ids = state.game!.participants;
+  const faced = (i: number) => state.game!.participants.filter((id) => (m.out[id] ?? Infinity) >= i);
   return (
     <>
       {m.history.map((ans, i) => {
@@ -267,8 +281,13 @@ export function MaruResult(props: RoomProps) {
                 <small className="hint">{it.note}</small>
               </div>
             </div>
+            {faced(i).length > USUAL_MAX_PLAYERS && (
+              <p className="summary">
+                {faced(i).length}人中 {faced(i).filter((id) => ans[id] === it.a).length}人が正解
+              </p>
+            )}
             <div className="chips">
-              {ids.filter((id) => (m.out[id] ?? Infinity) >= i).map((id) => {
+              {(faced(i).length > USUAL_MAX_PLAYERS ? faced(i).filter((id) => id === me) : faced(i)).map((id) => {
                 const a = ans[id];
                 const ok = a === it.a;
                 return (

@@ -6166,3 +6166,44 @@ button.ng-row.pick {
 .pittari .hilo-num {
   font-size: 56px;
 }
+
+/* ---------- 大人数（13人以上） ---------- */
+.maru-count {
+  font-size: 18px;
+}
+.maru-count strong {
+  font-family: var(--head);
+  font-size: 48px;
+  line-height: 1.1;
+}
+.oya-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--yellow);
+}
+.oya-card .hand-icon {
+  width: 72px;
+  height: 72px;
+}
+.oya-card .mark {
+  position: static;
+  margin-left: auto;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.oya-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.oya-group.stayed {
+  background: var(--mint);
+}
+.oya-group-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+}
