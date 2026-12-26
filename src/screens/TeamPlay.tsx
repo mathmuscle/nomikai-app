@@ -6,7 +6,7 @@ import { CloseEarly, nameOf, useStalled } from "./common";
 import { Watching } from "./PartyPlay";
 import { useMsLeft } from "./PartyPlay3";
 import { useTimeUp } from "./PartyPlay4";
-import { fmt } from "./PartyPlay5";
+import { ApproxUnit, fmt } from "./PartyPlay5";
 import { TeamTotals } from "./ShinkenPlay";
 import { waraiListeners, waraiTeamLaughs } from "../../shared/party4";
 import { NUMTOUCH_COUNT } from "../../shared/party5";
@@ -231,6 +231,7 @@ export function ApproxTeamPlay({ state, me, send }: RoomProps) {
       <div className="card topic-card">
         <span className="sticker-title tilt">チームで相談しよう</span>
         <strong className="secret-word">{item.q}</strong>
+        <ApproxUnit unit={item.unit} />
       </div>
       {a.revealed ? (
         <>
@@ -278,7 +279,7 @@ export function ApproxTeamPlay({ state, me, send }: RoomProps) {
                 <span className="unit">{item.unit}</span>
               </div>
               <button className="btn primary big" type="submit" disabled={!ok}>
-                チームの答えにする
+                {ok ? `「${withUnit(num)}」で決定` : "チームの答えにする"}
               </button>
               <p className="hint">だれか1人が入力すれば、チームの答えになります。</p>
             </form>

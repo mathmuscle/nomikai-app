@@ -7,7 +7,7 @@ import { CloseEarly, nameOf } from "./common";
 import { Watching, WatchProgress } from "./PartyPlay";
 import { Scoreboard, useMsLeft } from "./PartyPlay3";
 import { useTimeUp } from "./PartyPlay4";
-import { NUMTOUCH_COUNT, NUMTOUCH_MISS_MS, STROOP_COLORS, fillCommand, kingSlots, nextRelay, relayTeamOf, tiltRadius, tiltStanding, tiltTeamStanding, tiltWind, turnWind } from "../../shared/party5";
+import { APPROX_UNITS, NUMTOUCH_COUNT, NUMTOUCH_MISS_MS, STROOP_COLORS, fillCommand, kingSlots, nextRelay, relayTeamOf, tiltRadius, tiltStanding, tiltTeamStanding, tiltWind, turnWind } from "../../shared/party5";
 import type { TiltPos, TiltState } from "../../shared/types";
 import { TeamDot, TeamOutcome } from "./TeamPlay";
 import { TeamTotals } from "./ShinkenPlay";
@@ -427,6 +427,23 @@ export function UnuboreResult(props: RoomProps) {
 /** Years are written without a comma (1958年, not 1,958年). */
 export const fmt = (v: number, unit: string) => (unit === "年" ? String(v) : v.toLocaleString("ja-JP"));
 
+/** Under the question: the unit to answer in, spelled out. */
+export function ApproxUnit({ unit }: { unit: string }) {
+  const u = APPROX_UNITS[unit];
+  return (
+    <p className="approx-unit">
+      {unit === "" ? (
+        <b>単位なし（数字だけ）</b>
+      ) : (
+        <>
+          単位は <b>{u ? `${unit}（${u.name}）` : unit}</b>
+          {u?.hint && <small>{u.hint}</small>}
+        </>
+      )}
+    </p>
+  );
+}
+
 export function ApproxPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const a = g.approx!;
@@ -453,6 +470,7 @@ export function ApproxPlay({ state, me, send }: RoomProps) {
       <div className="card topic-card">
         <span className="sticker-title tilt">だいたいでOK</span>
         <strong className="secret-word">{item.q}</strong>
+        <ApproxUnit unit={item.unit} />
       </div>
       {a.revealed ? (
         <>
@@ -505,7 +523,7 @@ export function ApproxPlay({ state, me, send }: RoomProps) {
             <span className="unit">{item.unit}</span>
           </div>
           <button className="btn primary big" type="submit" disabled={value === "" || !Number.isFinite(num)}>
-            これで決定
+            {value === "" || !Number.isFinite(num) ? "これで決定" : `「${fmt(num, item.unit)}${item.unit}」で決定`}
           </button>
         </form>
       )}

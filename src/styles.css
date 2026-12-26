@@ -3526,6 +3526,19 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
 .approx-input .unit {
   font-size: 20px;
 }
+.approx-unit {
+  margin: 10px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.approx-unit b {
+  background: var(--yellow);
+  border: var(--border);
+  padding: 0 8px;
+  font-size: 18px;
+}
 .unit {
   font-family: var(--body);
   font-weight: 800;
