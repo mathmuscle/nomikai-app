@@ -176,6 +176,8 @@ export interface GestureConfig {
 export interface GestureTurn {
   playerId: string;
   correct: string[];
+  /** 個人戦: who guessed each of `correct`, in the same order. */
+  guessedBy?: (string | null)[];
   passed: string[];
 }
 export interface GestureState {
@@ -1078,6 +1080,8 @@ export interface ChickenState {
   startsAt: number;
   /** When the hidden limit is reached (the number keeps climbing past it). Phones see 0 until the result. */
   bustAt: number;
+  /** The limit is somewhere between these numbers. Everyone sees this from the start. Missing in rooms from before it existed. */
+  range?: [number, number];
   /** Milliseconds after startsAt when each player stopped. */
   stops: Record<string, number>;
 }
@@ -1261,6 +1265,8 @@ export type GameSpec =
 export interface RoomSettings {
   /** When true, a loser may choose to drink instead of the penalty. */
   drinkMode: boolean;
+  /** How many of the losers get a 罰ゲーム, drawn by lot. 0 or missing: all of them. */
+  penaltyCount?: number;
 }
 
 /** Chairs on [top, right, bottom, left] of the table, seen from above. */
@@ -1354,7 +1360,7 @@ export type ClientMessage =
   | { type: "kokonOk" }
   | { type: "kokonOut" }
   | { type: "gestureStart" }
-  | { type: "gestureMark"; result: "correct" | "pass" }
+  | { type: "gestureMark"; result: "correct" | "pass"; by?: string }
   | { type: "gestureEnd" }
   | { type: "quizAnswer"; choice: number }
   | { type: "quizNext" }

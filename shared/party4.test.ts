@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
 import { rankOf } from "./cards";
-import { CHICKEN_END_MS, fitKuji, hiloCards, judgeChicken, judgePoker, judgeStealth, winningHands } from "./party4";
+import { CHICKEN_END_MS, chickenRange, chickenValue, fitKuji, hiloCards, judgeChicken, judgePoker, judgeStealth, winningHands } from "./party4";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
 let now = 1000;
@@ -28,7 +28,7 @@ describe("ハイ＆ロー", () => {
     expect(new Set(cards).size).toBe(7);
   });
 
-  it("takes turns guessing against the previous number; never the same number; wrong is out; last one wins", () => {
+  it("takes turns guessing against the previous number; never the same number; the first wrong guess ends it", () => {
     let s = started(["a", "b", "c"], { game: "hilo", config: {} });
     const h = s.game!.hilo!;
     h.alive = ["a", "b", "c"];
@@ -48,8 +48,8 @@ describe("ハイ＆ロー", () => {
     s = send(s, "a", { type: "hiloGuess", guess: "high" }); // 10→5 wrong
     expect(s.game!.hilo!.history.at(-1)!.out).toBe(true);
     s = send(s, "a", { type: "hiloNext" });
-    expect(s.game!.hilo!.alive).toEqual(["b", "c"]);
-    expect(s.game!.hilo!.turn).toBe("b");
+    expect(s.phase).toBe("result");
+    expect(s.game!.result).toMatchObject({ winners: ["b", "c"], losers: ["a"] });
   });
 
   it("treats no guess at time-up as wrong", () => {
@@ -249,6 +249,11 @@ describe("チキンレース", () => {
     r = 0.5;
     let s = started(["a", "b", "c"], { game: "chicken", config: {} });
     expect(publicView(s, "a").game!.chicken!.bustAt).toBe(0);
+    const c = s.game!.chicken!;
+    const [from, to] = publicView(s, "a").game!.chicken!.range!;
+    const limit = chickenValue(c.bustAt - c.startsAt);
+    expect(to - from).toBe(100);
+    expect(limit >= from && limit <= to).toBe(true);
     expect(() => send(s, "a", { type: "chickenStop" })).toThrow();
     s = stop(s, "a", 5000);
     s = stop(s, "b", 10000);
@@ -332,5 +337,17 @@ describe("ステルス数字", () => {
 
   it("when nobody collides, the smallest number loses", () => {
     expect(judgeStealth({ a: 9, b: 4, c: 6 }, ["a", "b", "c"])).toEqual({ winners: ["a"], losers: ["b"] });
+  });
+});
+
+describe("チキンレースの範囲", () => {
+  it("どの上限でも、上限を必ず含む", () => {
+    for (let limit = 32; limit <= 480; limit++)
+      for (const r of [0, 0.25, 0.5, 0.75, 0.999]) {
+        const [from, to] = chickenRange(limit, () => r);
+        expect(from).toBeGreaterThanOrEqual(0);
+        expect(from % 10).toBe(0);
+        expect(limit >= from && limit <= to).toBe(true);
+      }
   });
 });

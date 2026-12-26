@@ -72,7 +72,7 @@ export function HiloPlay({ state, me, send }: RoomProps) {
   // Until the card has turned over, nothing on the screen may give the answer away.
   const isOut = (id: string) => h.outRound[id] !== undefined && (guessing || open || h.outRound[id] !== h.round);
   const stillIn = h.alive.filter((id) => !isOut(id));
-  const over = stillIn.length <= 1;
+  const over = stillIn.length < h.alive.length;
   const before = h.history[h.round - 2];
   useTimeUp(left, guessing, send);
 
@@ -87,7 +87,7 @@ export function HiloPlay({ state, me, send }: RoomProps) {
   return (
     <main className="page hilo">
       <p className="label">
-        {h.round}人目・残り{stillIn.length}人
+        {h.round}人目
       </p>
       <div className={`turn-banner ${mine ? "mine" : ""}`}>{mine ? "あなたの番！" : `${nameOf(state, h.turn)} さんの番`}</div>
       <div className={`card hilo-card ${open ? (last.out ? "bad" : "good") : ""}`}>
@@ -97,7 +97,7 @@ export function HiloPlay({ state, me, send }: RoomProps) {
           <HiloCard key={`to${h.round}`} label="次のカード" card={cards[h.round] ?? null} up={!guessing} named={open} />
         </div>
         <span className={open ? "hilo-num small" : "mash-label"} aria-live="polite">
-          {guessing ? "次は上？下？（1〜13）" : open ? (last.out ? "脱落！" : "セーフ！") : "めくります…"}
+          {guessing ? "次は上？下？（1〜13）" : open ? (last.out ? "はずれ！" : "セーフ！") : "めくります…"}
         </span>
       </div>
       {guessing ? (
@@ -113,10 +113,8 @@ export function HiloPlay({ state, me, send }: RoomProps) {
             </div>
           ) : !g.participants.includes(me) ? (
             <Watching />
-          ) : isOut(me) ? (
-            <p className="watch-note">脱落しました。みんなを応援しよう。</p>
           ) : null}
-          <p className="hint">残り{left}秒。時間内に選ばないと脱落です。前と同じ数字は出ません。</p>
+          <p className="hint">残り{left}秒。時間内に選ばないと負けです。前と同じ数字は出ません。</p>
         </>
       ) : (
         open &&
@@ -513,10 +511,12 @@ export function ChickenPlay({ state, me, send }: RoomProps) {
           <>
             <span className="mash-label">チキンレース</span>
             <span className="mash-big">{Math.ceil(toStart / 1000)}</span>
-            <span className="mash-label">数字が増えていきます。どこかに隠れた上限が…</span>
+            <span className="mash-label">{c.range ? "今回の上限は、このどこか" : "数字が増えていきます。どこかに隠れた上限が…"}</span>
+            {c.range && <span className="chicken-range">{c.range.join("〜")}</span>}
           </>
         ) : (
           <>
+            {c.range && <span className="chicken-range">上限は {c.range.join("〜")} のどこか</span>}
             <span className="mash-label">{stopped ? `あなたは ${chickenValue(myStop)} でストップ` : playing ? "タップでストップ！" : "見学中"}</span>
             <span className="mash-big">{value}</span>
             <span className="mash-label">ほかの人が止めたかは分かりません</span>

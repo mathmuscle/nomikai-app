@@ -19,11 +19,12 @@ import { TRAITOR_MISSION_CHOICES } from "../../shared/traitor";
 import { HOI_LAP_CHOICES, hoiLapsFor } from "../../shared/hoi";
 import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
 import { HANDS_MAX, MAHJONG_LAP_CHOICES, mahjongConfig, shareHands } from "../../shared/mahjong";
-import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, jankenRules, kujiRules, MAHJONG_BASICS, MAHJONG_LAPS, MAHJONG_OPTIONS, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
+import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, gestureScoreRule, jankenRules, kujiRules, MAHJONG_BASICS, MAHJONG_LAPS, MAHJONG_OPTIONS, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
 import { SeatLink, useShuffling } from "./Seating";
 import { useSavedIds } from "../SavedGames";
 import { GameSearch, GameTags } from "../GameSearch";
 import { searchGames } from "../tags";
+import { PenaltyCount } from "./Penalties";
 import Stats from "./Stats";
 import { PlayedCount, playedCount, PlayerChip } from "./common";
 
@@ -69,6 +70,7 @@ export default function Lobby({ state, me, send }: RoomProps) {
               <span>罰ゲームで「お酒を飲む」を選べる</span>
             </label>
             <p className="hint">負けた人は、出た罰ゲームの代わりに「お酒を飲む」を選べます。オフにすると選べません。</p>
+            <PenaltyCount state={state} send={send} />
           </section>
         </>
       )}
@@ -528,6 +530,7 @@ function GameCard(props: {
       {open && game.id === "gesture" && <ModeChoiceSetup state={props.state} send={props.send}
         label="1人の持ち時間" choices={GESTURE_SECOND_CHOICES} initial={60} suffix="秒"
         hint={RULES.gesture}
+        rule={gestureScoreRule}
         onStart={(seconds, mode) => props.send({ type: "selectGame", game: "gesture", config: { seconds, mode } })}
       />}
       {open && game.id === "quiz" && <ModeChoiceSetup state={props.state} send={props.send}

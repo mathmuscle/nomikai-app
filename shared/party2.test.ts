@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
-import { judgeScores, kokonTurn, NUMBER_TOPICS, QUIZ_BANK, QUIZ_COUNTDOWN_MS } from "./party2";
+import { gestureScores, judgeScores, kokonTurn, NUMBER_TOPICS, QUIZ_BANK, QUIZ_COUNTDOWN_MS } from "./party2";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
 let now = 1000;
@@ -85,8 +85,8 @@ describe("ジェスチャー当て", () => {
     expect(publicView(s, x).game!.gesture!.topic).toBeTruthy();
     expect(publicView(s, y).game!.gesture!.topic).toBeNull();
     expect(publicView(s, y).game!.gesture!.deck).toEqual([]);
-    s = send(s, x, { type: "gestureMark", result: "correct" });
-    s = send(s, x, { type: "gestureMark", result: "correct" });
+    s = send(s, x, { type: "gestureMark", result: "correct", by: y });
+    s = send(s, x, { type: "gestureMark", result: "correct", by: x }); // nobody gets a point for their own
     s = send(s, x, { type: "gestureMark", result: "pass" });
     s = send(s, y, { type: "gestureEnd" });
     s = send(s, y, { type: "gestureStart" });
@@ -96,8 +96,10 @@ describe("ジェスチャー当て", () => {
     expect(s.phase).toBe("result");
     const turnX = s.game!.gesture!.turns[0];
     expect(turnX.correct).toHaveLength(2);
+    expect(turnX.guessedBy).toEqual([y, null]);
     expect(turnX.passed).toHaveLength(1);
-    expect(s.game!.result!.winners).toEqual([x]);
+    expect(gestureScores(s.game!.gesture!)).toEqual({ [x]: 2, [y]: 2, [z]: 0 });
+    expect(s.game!.result!.winners.sort()).toEqual([x, y].sort());
     expect(s.game!.result!.losers).toEqual([z]);
   });
 
@@ -107,7 +109,7 @@ describe("ジェスチャー当て", () => {
     const teamOf = (id: string) => s.players.find((p) => p.id === id)!.team;
     expect(order.map(teamOf)).toEqual(["A", "B", "A", "B"]);
     s = send(s, order[0], { type: "gestureStart" });
-    s = send(s, order[0], { type: "gestureMark", result: "correct" });
+    s = send(s, order[0], { type: "gestureMark", result: "correct", by: order[2] }); // no extra point in teams
     for (let i = 0; i < 4; i++) s = send(s, "a", { type: "gestureEnd" });
     expect(s.game!.result!.teamScores).toEqual([
       { team: "A", score: 0.5 },

@@ -26,7 +26,7 @@ function firstOut(outRound: Record<string, number>): string[] {
 
 export const HILO_MIN = 2;
 export const HILO_SECONDS = 15;
-/** After this many turns the survivors win. */
+/** After this many turns without a wrong guess it is a draw. */
 export const HILO_MAX_TURNS = 40;
 
 function newDeck(rand: Rand): number[] {
@@ -79,23 +79,20 @@ export function hiloCards(h: Pick<HiloState, "current" | "history">): string[] {
   });
 }
 
+/** The first wrong guess ends it, so nobody is left watching. */
 export function hiloOver(h: HiloState): boolean {
-  const alive = h.alive.filter((id) => h.outRound[id] === undefined);
-  return alive.length <= 1 || h.round >= HILO_MAX_TURNS;
+  return Object.keys(h.outRound).length > 0 || h.round >= HILO_MAX_TURNS;
 }
 
-/** Next player still in the game (after whoever just played), then drop the knocked-out player. */
+/** The next player's turn. */
 export function nextHiloTurn(h: HiloState, now: number) {
-  const i = h.alive.indexOf(h.turn);
-  const ring = [...h.alive.slice(i + 1), ...h.alive.slice(0, i + 1)];
-  h.alive = h.alive.filter((id) => h.outRound[id] === undefined);
-  h.turn = ring.find((id) => h.alive.includes(id)) ?? h.alive[0];
+  h.turn = h.alive[(h.alive.indexOf(h.turn) + 1) % h.alive.length];
   h.round++;
   h.stage = "guess";
   h.endsAt = now + HILO_SECONDS * 1000;
 }
 
-/** Survivors win; the first to drop loses. */
+/** Whoever guessed wrong loses and everyone else wins. */
 export function judgeHilo(h: HiloState) {
   const losers = firstOut(h.outRound);
   if (losers.length === 0) return { winners: [], losers: [] };
@@ -357,10 +354,19 @@ export function chickenValue(ms: number): number {
   return Math.floor(t * (t + 4));
 }
 
+/** Phones are told that the limit is somewhere in a range this wide. */
+export const CHICKEN_RANGE = 100;
+
+/** A range in round tens with the limit anywhere inside it, so its middle gives nothing away. */
+export function chickenRange(limit: number, rand: Rand): [number, number] {
+  const from = Math.max(0, Math.floor((limit - rand() * (CHICKEN_RANGE - 10)) / 10) * 10);
+  return [from, from + CHICKEN_RANGE];
+}
+
 export function startChicken(now: number, rand: Rand): ChickenState {
   const startsAt = now + CHICKEN_COUNTDOWN_MS;
   const limitMs = CHICKEN_LIMIT_MIN_MS + Math.floor(rand() * (CHICKEN_LIMIT_MAX_MS - CHICKEN_LIMIT_MIN_MS));
-  return { startsAt, bustAt: startsAt + limitMs, stops: {} };
+  return { startsAt, bustAt: startsAt + limitMs, range: chickenRange(chickenValue(limitMs), rand), stops: {} };
 }
 
 /** How far a player's number is from the hidden limit: minus is below it, plus is over. Never stopping counts as stopping at the end. */

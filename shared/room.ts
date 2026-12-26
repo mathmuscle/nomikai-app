@@ -4,7 +4,7 @@
 import { stalledBy } from "./offline";
 import { isGuarded, stepOf } from "./step";
 import { judgeTiming, maxLosers, resolveTarget, TARGET_MAX } from "./timing";
-import { CUSTOM_MAX, DRINK_PENALTY, penaltyText, PER_LOSER_PUSHUPS, pickPenalty } from "./penalties";
+import { CUSTOM_MAX, DRINK_PENALTY, PENALTY_COUNT_CHOICES, penaltyText, PER_LOSER_PUSHUPS, pickPenalty } from "./penalties";
 import {
   currentDrawer,
   stuckChain,
@@ -451,6 +451,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     case "setSettings": {
       findPlayer(s, playerId);
       if (typeof msg.settings.drinkMode === "boolean") s.settings.drinkMode = msg.settings.drinkMode;
+      if (PENALTY_COUNT_CHOICES.includes(msg.settings.penaltyCount!)) s.settings.penaltyCount = msg.settings.penaltyCount;
       return s;
     }
 
@@ -787,7 +788,13 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const ge = g.gesture!;
       if (ge.order[ge.current] !== playerId || ge.stage !== "acting") throw new RoomError("今はあなたの番ではありません");
       const turn = ge.turns[ge.turns.length - 1];
-      if (ge.topic) (msg.result === "correct" ? turn.correct : turn.passed).push(ge.topic);
+      if (ge.topic) {
+        if (msg.result === "correct") {
+          turn.correct.push(ge.topic);
+          const by = ge.config.mode === "solo" && msg.by !== playerId && g.participants.includes(msg.by ?? "") ? msg.by! : null;
+          (turn.guessedBy ??= []).push(by);
+        } else turn.passed.push(ge.topic);
+      }
       ge.topic = nextTopic(ge);
       return s;
     }
@@ -2727,10 +2734,10 @@ function finishRound(s: RoomState, ctx: Context) {
                       ? { rows: [], winners: [], losers: [] }
                   : judgeTiming(g.config, g.participants, g.records, g.targetSec ?? 0, s.players);
   const used: string[] = [];
-  // In a big group a dozen people can lose at once, so 罰ゲーム goes to a few of them, drawn by lot.
+  // The room can choose how many losers get a 罰ゲーム, drawn by lot. In a big group a dozen people can lose at once, so it is always a few.
   const punished = [...judged.losers];
-  if (g.participants.length > USUAL_MAX_PLAYERS)
-    while (punished.length > BIG_GROUP_PENALTIES) punished.splice(Math.floor(ctx.rand() * punished.length), 1);
+  const most = Math.min(s.settings.penaltyCount || Infinity, g.participants.length > USUAL_MAX_PLAYERS ? BIG_GROUP_PENALTIES : Infinity);
+  while (punished.length > most) punished.splice(Math.floor(ctx.rand() * punished.length), 1);
   const penalties = punished.map((id) => {
     const raw = pickPenalty(used, ctx.rand);
     used.push(raw);

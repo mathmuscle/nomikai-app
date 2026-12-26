@@ -169,6 +169,7 @@ export function GesturePlay({ state, me, send }: RoomProps) {
   const ge = g.gesture!;
   const actor = ge.order[ge.current];
   const mine = actor === me;
+  const playing = g.participants.includes(me);
   const left = useSecondsLeft(ge.endsAt);
   const turn = ge.stage === "acting" ? ge.turns[ge.turns.length - 1] : null;
   const ended = useRef(false);
@@ -198,7 +199,7 @@ export function GesturePlay({ state, me, send }: RoomProps) {
         <h2 className="page-title">{mine ? "あなたが演じる番！" : `次は ${nameOf(state, actor)} さん`}</h2>
         {mine ? (
           <>
-            <p className="card">お題はあなたのスマホにだけ出ます。声を出さずに体だけで表現しよう。当ててもらえたら「正解」、無理なら「パス」。</p>
+            <p className="card">お題はあなたのスマホにだけ出ます。声を出さずに体だけで表現しよう。{ge.config.mode === "solo" ? "当たったら、当てた人の名前をタップ。" : "当ててもらえたら「正解」。"}無理なら「パス」。</p>
             <button className="btn primary big huge" onClick={() => send({ type: "gestureStart" })}>
               スタート（{ge.config.seconds}秒）
             </button>
@@ -224,9 +225,24 @@ export function GesturePlay({ state, me, send }: RoomProps) {
             <strong className="secret-word">{ge.topic}</strong>
           </div>
           <div className="gesture-btns">
-            <button className="btn primary big huge" data-sound="success" onClick={() => send({ type: "gestureMark", result: "correct" })}>
-              正解！
-            </button>
+            {ge.config.mode === "solo" ? (
+              <>
+                <p className="label">当たったら、当てた人をタップ（2人に1点ずつ）</p>
+                <div className="guesser-grid">
+                  {g.participants
+                    .filter((id) => id !== me)
+                    .map((id) => (
+                      <button key={id} className="btn primary" data-sound="success" onClick={() => send({ type: "gestureMark", result: "correct", by: id })}>
+                        {nameOf(state, id)}
+                      </button>
+                    ))}
+                </div>
+              </>
+            ) : (
+              <button className="btn primary big huge" data-sound="success" onClick={() => send({ type: "gestureMark", result: "correct" })}>
+                正解！
+              </button>
+            )}
             <button className="btn big" onClick={() => send({ type: "gestureMark", result: "pass" })}>
               パス
             </button>
@@ -235,7 +251,7 @@ export function GesturePlay({ state, me, send }: RoomProps) {
       ) : (
         <>
           <h2 className="page-title">{nameOf(state, actor)} さんが演技中</h2>
-          <p className="card">何を表しているか、声に出して当てよう！</p>
+          <p className="card">何を表しているか、声に出して当てよう！{ge.config.mode === "solo" && playing && "当てた人にも1点入ります。"}</p>
         </>
       )}
       <p className="summary">正解 {turn?.correct.length ?? 0}個</p>
@@ -259,9 +275,9 @@ function GestureScores({ state }: { state: RoomState }) {
   const scores = gestureScores(ge);
   return (
     <div className="chips">
-      {ge.turns.map((t) => (
-        <span key={t.playerId} className="chip">
-          {nameOf(state, t.playerId)} <small className="note">{scores[t.playerId] ?? 0}個</small>
+      {ge.order.map((id) => (
+        <span key={id} className="chip">
+          {nameOf(state, id)} <small className="note">{scores[id] ?? 0}点</small>
         </span>
       ))}
     </div>
