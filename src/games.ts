@@ -136,7 +136,7 @@ export const GAMES: GameInfo[] = [
   { id: "gocha", name: "バラバラ文字ならべ", description: "バラバラの文字を並べ替えて言葉を当てる。後半はいらない文字がまざる", minMinutes: 3, maxMinutes: 7, minPlayers: 2, team: true, moods: ["brain", "hype"], available: true },
   { id: "moji2", name: "頭2文字リレー", description: "前の人が言った2文字に続きをつけて、次の人に2文字を渡す。リズムに遅れたら脱落", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: true, moods: ["hype", "brain"], available: true },
   { id: "taku2", name: "勝ち残り2択", description: "「高いのはどっち？」に1人ずつ6秒で答える。勝ち残った方が次の問題にも出る", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: true, moods: ["brain", "talk"], available: true },
-  { id: "limit", name: "文字数しばりしりとり", description: "くじで決まった文字数でしりとり。10秒以内に言えなければ脱落", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: true, moods: ["brain", "hype"], available: true },
+  { id: "limit", name: "文字数しばりしりとり", description: "くじで決まった文字数でしりとり。時間内に言えなければ脱落", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: true, moods: ["brain", "hype"], available: true },
   { id: "ghost", name: "おばけの仲間はずれ", description: "せまってくるおばけから仲間はずれの2体を見つけてたたく", minMinutes: 3, maxMinutes: 5, minPlayers: 2, team: true, moods: ["hype", "brain"], available: true },
   { id: "kakehoi", name: "ドボンあっち向いてホイ", description: "向く方向で点が違う（右は100点）。指と同じ向きなら、ためた点がぜんぶ消えるドボン", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: true, moods: ["hype", "brain"], available: true },
   { id: "kakejan", name: "手札じゃんけん", description: "5枚のカードを1枚ずつ出し合う5回勝負。配られた手から相手の手札を読む", minMinutes: 3, maxMinutes: 5, minPlayers: 2, team: true, moods: ["brain", "hype"], available: true },

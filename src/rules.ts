@@ -1,6 +1,6 @@
 // Rules text, shown both in a game's settings and on the 準備OK screen before it starts.
 import type { DaifugoRules, DefuseConfig, GameSpec, JankenConfig, MahjongConfig, Mode, StackConfig, UmigameConfig } from "../shared/types";
-import { isSkType, type SkType } from "../shared/shinken";
+import { isSkType, skSecs, type SkType } from "../shared/shinken";
 import { DAIFUGO_RULE_KEYS } from "../shared/daifugo";
 import { MISSION_KINDS, MISSIONS, missionsNeeded } from "../shared/traitor";
 import { STICK_POINTS, BASE_POINTS, bonusesFor, DEALER_RATE, HANDS_MAX, SHARED_TURN_MS, TURN_MS } from "../shared/mahjong";
@@ -268,7 +268,7 @@ const SK_RULES: Record<SkType, { how: string; solo: string; team: string }> = {
     team: SURVIVAL_TEAM,
   },
   limit: {
-    how: "1周ごとに、くじで1人ずつ文字数が決まります。10秒以内に、その文字数でしりとりを続けて口で答えます。だれかが「言えた」か「アウト」を押して判定します。小さい文字も「ー」も1文字と数え、「ん」で終わったらアウト。後半は「ジャンル」（文字数は自由）と「7文字」のくじが入ります。7文字を言えたら、次のアウトを1回だけ防げます。" + LAP_RULE,
+    how: "1周ごとに、くじで1人ずつ文字数が決まります。制限時間（5〜30秒から選べます）以内に、その文字数でしりとりを続けて口で答えます。だれかが「言えた」か「アウト」を押して判定します。小さい文字も「ー」も1文字と数え、「ん」で終わったらアウト。後半は「ジャンル」（文字数は自由）と「7文字」のくじが入ります。7文字を言えたら、次のアウトを1回だけ防げます。" + LAP_RULE,
     solo: SURVIVAL_SOLO,
     team: SURVIVAL_TEAM,
   },
@@ -406,7 +406,7 @@ export function pointsFor(spec: GameSpec): string[] | null {
     case "taku2":
       return ["2択の問題に、1人ずつ6秒以内で答える", "正解した方は、次の問題にも残る", `間違いと時間切れは脱落。${LAST_ONE(spec.config.mode)}`];
     case "limit":
-      return ["くじで決まった文字数で、10秒以内にしりとりを続ける", "だれかが「言えた」か「アウト」を押して判定する", `言えなければ脱落。${LAST_ONE(spec.config.mode)}`];
+      return [`くじで決まった文字数で、${skSecs("limit", spec.config)}秒以内にしりとりを続ける`, "だれかが「言えた」か「アウト」を押して判定する", `言えなければ脱落。${LAST_ONE(spec.config.mode)}`];
     case "ghost":
       return ["おばけが目の前に来る前に、仲間はずれの2体をたたく", "たたけるのは1問に1回だけ", `正解で1点、一番早いと2点。${HIGH_SCORE(spec.config.mode)}`];
     case "kakehoi":
