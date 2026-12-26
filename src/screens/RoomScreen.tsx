@@ -79,7 +79,7 @@ export default function RoomScreen({ code }: { code: string }) {
   );
 }
 
-function RoomBody({ code, name, joined, inRoom, room, onName }: {
+export function RoomBody({ code, name, joined, inRoom, room, onName }: {
   code: string;
   name: string;
   joined: boolean;

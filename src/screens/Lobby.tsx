@@ -7,6 +7,7 @@ import type { DaifugoRules, GameType, MahjongConfig, Mode, Team, UmigameConfig }
 import { USUAL_MAX_PLAYERS } from "../../shared/types";
 import { fitName, nameProblem } from "../../shared/name";
 import { joinedPlayers, OMAKASE_MS } from "../../shared/room";
+import { SOLO_CODE } from "../../shared/solo";
 import { MINUTES_MAX, MINUTES_MIN } from "../../shared/shiritori";
 import { BOMB_TILE_CHOICES, NG_MINUTE_CHOICES, SURVEY_QUESTION_CHOICES, WOLF_MINUTE_CHOICES } from "../../shared/party";
 import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "../../shared/party3";
@@ -38,7 +39,7 @@ export default function Lobby({ state, me, send }: RoomProps) {
       <header className="room-header">
         <div className="room-tag">
           <span>ROOM</span>
-          <strong>{state.code}</strong>
+          <strong>{state.code === SOLO_CODE ? "ひとりで試す" : state.code}</strong>
         </div>
         <button className="member-count" onClick={() => setTab("members")}>
           {state.players.length}人
@@ -47,7 +48,7 @@ export default function Lobby({ state, me, send }: RoomProps) {
 
       {tab === "members" && (
         <>
-          <Invite code={state.code} />
+          {state.code !== SOLO_CODE && <Invite code={state.code} />}
           <section className="card">
             <h3 className="sticker-title">メンバー</h3>
             <div className="chips">
@@ -96,6 +97,7 @@ export default function Lobby({ state, me, send }: RoomProps) {
 /** A folded 招待QR for people who arrive after the games have started. */
 export function InviteToggle({ code }: { code: string }) {
   const [open, setOpen] = useState(false);
+  if (code === SOLO_CODE) return null;
   return (
     <div className="invite-toggle">
       <button className="btn ghost" onClick={() => setOpen(!open)}>
