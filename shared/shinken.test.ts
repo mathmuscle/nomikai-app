@@ -227,19 +227,17 @@ describe("文字数しばりしりとり", () => {
     expect(sk<LimitState>(s).kana).not.toBeNull();
   });
 
-  it("7文字 brings a teammate back, or else forgives the next miss", () => {
-    let s = due(started("limit", 4, "team"));
+  it("7文字 forgives the next miss, in teams too, and brings nobody back", () => {
+    const s = due(started("limit", 4, "team"));
     const g = sk<LimitState>(s);
     const who = limitWho(g)!;
     const mate = g.order.find((id) => id !== who && g.teams![id] === g.teams![who])!;
     g.cards[who] = { len: 7, genre: null };
-    const shield = act(s, who, { act: "limit", ok: true });
-    expect(sk<LimitState>(shield).event).toEqual({ id: who, kind: "shield" });
     g.out[mate] = 0;
     g.lapOrder = g.lapOrder.filter((id) => id !== mate);
-    s = act(s, who, { act: "limit", ok: true });
-    expect(sk<LimitState>(s).event).toEqual({ id: who, kind: "revive", who: mate });
-    expect(aliveOf(sk<LimitState>(s))).toContain(mate);
+    const after = sk<LimitState>(act(s, who, { act: "limit", ok: true }));
+    expect(after).toMatchObject({ event: { id: who, kind: "shield" }, shields: [who] });
+    expect(aliveOf(after)).not.toContain(mate);
   });
 
   it("a shield is used up instead of going out", () => {

@@ -1612,6 +1612,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       requireParticipant(g, playerId);
       if (msg.type === "traitorNext") nextTraitor(g.traitor!, ctx.now, ctx.rand);
       else swapMission(g.traitor!, ctx.rand);
+      if (g.traitor!.stage === "done") finishRound(s, ctx); // every mission failed: no vote
       return s;
     }
 

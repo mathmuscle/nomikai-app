@@ -353,13 +353,13 @@ export interface LimitState extends Survival {
   pos: number;
   revived: boolean;
   cards: Record<string, LimitCard>;
-  /** 7文字 answered with nobody to bring back: the next miss is forgiven. */
+  /** 7文字 answered: the next miss is forgiven. */
   shields: string[];
   /** The letter to start from: at the beginning of a lap and after someone goes out. null: go on from the last word. */
   kana: string | null;
   stage: "draw" | "turn" | "show" | "lap";
   /** What just happened, while stage is "show". */
-  event: { id: string; kind: "out" | "shielded" | "revive" | "shield"; who?: string } | null;
+  event: { id: string; kind: "out" | "shielded" | "shield" } | null;
   endsAt: number;
 }
 
@@ -416,11 +416,9 @@ function limitAnswer(g: LimitState, ok: boolean, now: number, rand: Rand) {
   if (ok) {
     g.kana = null;
     if (g.cards[id].len !== 7) return limitNext(g, now);
-    // 7文字: brings back the teammate who went out last, or protects the one who said it.
-    const back = g.teams ? Object.keys(g.out).filter((x) => g.teams![x] === g.teams![id] && !g.lapOrder.includes(x)).sort((a, b) => g.out[b] - g.out[a])[0] : undefined;
-    if (back) delete g.out[back];
-    else if (!g.shields.includes(id)) g.shields.push(id);
-    g.event = back ? { id, kind: "revive", who: back } : { id, kind: "shield" };
+    // 7文字: the next miss is forgiven.
+    if (!g.shields.includes(id)) g.shields.push(id);
+    g.event = { id, kind: "shield" };
   } else {
     g.kana = pickOne(KANA, rand);
     if (g.shields.includes(id)) {

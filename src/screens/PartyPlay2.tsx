@@ -60,7 +60,7 @@ export function NumberPlay({ state, me, send }: RoomProps) {
         {topicCard}
         {numberCard}
         {!playing && <Watching />}
-        <p className="hint">数字は言わずに、お題に合うものにたとえて伝えよう。例：数字が大きいなら「お寿司」、小さいなら「ゴーヤ」。</p>
+        <p className="hint">数字は言わずに、数字の大きさに合うものをお題の中から言おう。例：お題が「人気の食べ物」で、90なら「お寿司」、10なら「ゴーヤ」。</p>
         {left > 0 ? (
           <CloseEarly state={state} me={me} ask="話し合いを終わりにして、全員で並べ替えに進みますか？" yes="並べ替えに進む" onConfirm={() => send({ type: "numberArrange" })}>
             並べ替えに進む

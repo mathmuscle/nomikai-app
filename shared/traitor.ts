@@ -17,7 +17,6 @@ type M<K extends MissionKind> = Extract<TraitorMission, { kind: K }>;
 export const TRAITOR_MIN = 4;
 export const TRAITOR_MISSION_CHOICES = [3, 5];
 /** Points the others get for finding a traitor. */
-export const TRAITOR_CATCH_POINTS = 2;
 export const TRAITOR_TALK_MS = 120_000;
 /** Time for the phones' last messages to arrive after a deadline. */
 const LATE_MS = 2_500;
@@ -332,8 +331,10 @@ export function nextTraitor(t: TraitorState, now: number, rand: Rand) {
     t.mission = makeMission(t, t.missions[t.index], now, rand);
     t.stage = "play";
   } else if (t.stage === "report") {
+    const skipVote = traitorSkipsVote(t);
     t.mission = null;
-    if (t.index + 1 < t.missions.length) {
+    if (skipVote) t.stage = "done";
+    else if (t.index + 1 < t.missions.length) {
       t.index++;
       t.stage = "brief";
     } else {
@@ -388,25 +389,30 @@ function closeVote(t: TraitorState) {
   t.step++;
 }
 
-export interface TraitorScore {
+export interface TraitorOutcome {
   caught: boolean;
-  friends: number;
-  traitors: number;
+  /** Every mission failed: the traitors win without a vote. */
+  allFailed: boolean;
   friendsWin: boolean;
 }
 
-/** A point per mission to whichever side it went to. Finding a traitor adds 2; missing them wipes the friends' points. */
-export function traitorScore(t: TraitorState): TraitorScore {
-  const good = t.results.filter((r) => r.ok).length;
+const allFailed = (t: TraitorState) => t.results.length > 0 && t.results.every((r) => !r.ok);
+
+/** The vote decides it: naming a traitor wins for the friends, unless not one mission succeeded. */
+export function traitorOutcome(t: TraitorState): TraitorOutcome {
   const caught = t.votedOut !== null && t.traitors.includes(t.votedOut);
-  const friends = caught ? good + TRAITOR_CATCH_POINTS : 0;
-  const traitors = t.results.length - good;
-  return { caught, friends, traitors, friendsWin: caught && friends >= traitors };
+  const lost = allFailed(t);
+  return { caught, allFailed: lost, friendsWin: caught && !lost };
+}
+
+/** True on the last report when there is nothing left to vote on. */
+export function traitorSkipsVote(t: TraitorState): boolean {
+  return t.stage === "report" && t.index + 1 >= t.missions.length && allFailed(t);
 }
 
 export function judgeTraitor(t: TraitorState, players: string[]) {
   if (t.stage !== "done") return { winners: [], losers: [] };
-  const { friendsWin } = traitorScore(t);
+  const { friendsWin } = traitorOutcome(t);
   const wins = (id: string) => t.traitors.includes(id) !== friendsWin;
   return { winners: players.filter(wins), losers: players.filter((id) => !wins(id)) };
 }

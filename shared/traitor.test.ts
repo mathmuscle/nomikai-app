@@ -6,7 +6,7 @@ import { applyMessage, newRoom, publicView } from "./room";
 import { connects, START_WORDS } from "./shiritori";
 import { stepOf } from "./step";
 import { allReady } from "./testing";
-import { MISSION_KINDS, MISSIONS, missionDue, missionPlayer, numberWithin, traitorScore, traitorsFor, wrongPairs } from "./traitor";
+import { MISSION_KINDS, MISSIONS, missionDue, missionPlayer, numberWithin, traitorOutcome, traitorsFor, wrongPairs } from "./traitor";
 import { POSE_TOPICS, TRAITOR_MATCH } from "./traitorTopics";
 import type { MissionKind, RoomState, SentMessage, TraitorAct, TraitorMission } from "./types";
 
@@ -278,24 +278,25 @@ describe("秘密", () => {
 describe("投票と勝ち負け", () => {
   /** Three missions with these results, then the vote. */
   function toVote(results: boolean[], n = 5): RoomState {
-    let s = rolesSeen(start(n));
+    let s = rolesSeen(start(n, results.length));
     for (const ok of results) {
       s = until(send(s, "p0", { type: "traitorNext" }), tick);
       last(s).ok = ok;
       s = send(s, "p0", { type: "traitorNext" });
     }
+    if (s.phase === "result") return s;
     expect(T(s).stage).toBe("talk");
     return send(s, "p0", { type: "traitorNext" });
   }
   const vote = (s: RoomState, target: string, spare: string) => people(T(s).order.length).reduce((r, id) => act(r, id, { do: "vote", target: id === target ? spare : target }), s);
 
-  it("当てれば仲間に2点、2回失敗していても逆転できる", () => {
+  it("当てれば仲間の勝ち。1つでも成功していればよい", () => {
     const s = toVote([true, false, false]);
     const bad = T(s).traitors[0];
     const other = people(5).find((id) => id !== bad)!;
     const end = vote(s, bad, other);
     expect(end.phase).toBe("result");
-    expect(traitorScore(T(end))).toEqual({ caught: true, friends: 3, traitors: 2, friendsWin: true });
+    expect(traitorOutcome(T(end))).toEqual({ caught: true, allFailed: false, friendsWin: true });
     expect(end.game!.result!.losers).toEqual([bad]);
     expect(end.stats[bad].games!.traitor).toBe(1);
   });
@@ -305,15 +306,22 @@ describe("投票と勝ち負け", () => {
     const bad = T(s).traitors[0];
     const other = people(5).find((id) => id !== bad)!;
     const end = vote(s, other, bad);
-    expect(traitorScore(T(end))).toMatchObject({ friends: 0, friendsWin: false });
+    expect(traitorOutcome(T(end))).toEqual({ caught: false, allFailed: false, friendsWin: false });
     expect(end.game!.result!.winners).toEqual([bad]);
     expect(end.game!.result!.losers).toHaveLength(4);
   });
 
-  it("全部失敗していたら、当てても裏切り者の勝ち", () => {
-    const s = toVote([false, false, false]);
+  it("全部失敗したら、投票なしで裏切り者の勝ち", () => {
+    const end = toVote([false, false, false]);
+    expect(end.phase).toBe("result");
+    expect(traitorOutcome(T(end))).toEqual({ caught: false, allFailed: true, friendsWin: false });
+    expect(end.game!.result!.winners).toEqual(T(end).traitors);
+  });
+
+  it("5つのうち4つ失敗しても、当てれば仲間の勝ち", () => {
+    const s = toVote([false, false, true, false, false]);
     const bad = T(s).traitors[0];
-    expect(traitorScore(T(vote(s, bad, people(5).find((id) => id !== bad)!))).friendsWin).toBe(false);
+    expect(traitorOutcome(T(vote(s, bad, people(5).find((id) => id !== bad)!))).friendsWin).toBe(true);
   });
 
   it("同数なら1回だけ決選投票、また同数なら逃げ切り。途中の票は他の人に見えない", () => {
@@ -325,7 +333,7 @@ describe("投票と勝ち負け", () => {
     expect(T(act(s, "p0", { do: "vote", target: "p2" })).votes).toEqual({});
     s = tie(s);
     expect([s.phase, T(s).votedOut]).toEqual(["result", null]);
-    expect(traitorScore(T(s)).friendsWin).toBe(false);
+    expect(traitorOutcome(T(s)).friendsWin).toBe(false);
   });
 });
 

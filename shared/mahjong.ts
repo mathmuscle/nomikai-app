@@ -140,7 +140,7 @@ export function shareHands(order: string[]): string[][] {
 
 export function mahjongConfig(c: Partial<MahjongConfig> | null | undefined): MahjongConfig {
   const laps = c?.laps;
-  return { laps: laps === 0 || laps === 2 ? laps : 1, riichi: c?.riichi !== false, safe: c?.safe !== false };
+  return { laps: laps === 0 || laps === 2 ? laps : 1, riichi: c?.riichi === true, safe: c?.safe !== false };
 }
 
 export function roundsOf(m: MahjongState): number {

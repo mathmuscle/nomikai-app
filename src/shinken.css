@@ -333,6 +333,10 @@
 .sk .hoi-cross .btn {
   gap: 0;
 }
+.sk-theirs {
+  font-size: 12px;
+  line-height: 1.25;
+}
 .sk-pt {
   font-family: var(--head);
   font-weight: 400;

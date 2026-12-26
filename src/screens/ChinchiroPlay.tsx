@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
+import { HandsButton } from "./ChinchiroHands";
 import { DiceBowl, SeatDice, useRollingDice } from "./Dice";
 import { clockwiseFrom, Felt, NameTag } from "./Table";
 import { BET_MAX, BET_MIN, childrenOf, finalHand, handLabel, MAX_ROLLS, parentOf, settled, stageOnScreen, strength } from "../../shared/chinchiro";
@@ -151,8 +152,11 @@ export function ChinchiroPlay({ state, me, send }: RoomProps) {
 
   return (
     <main className="page chinchiro">
-      <div className={`turn-banner ${myBet || myThrow ? "mine" : ""}`} aria-live="polite">
-        <span>{banner}</span>
+      <div className="cc-top">
+        <div className={`turn-banner ${myBet || myThrow ? "mine" : ""}`} aria-live="polite">
+          <span>{banner}</span>
+        </div>
+        <HandsButton />
       </div>
 
       <Felt className={`cc-table ${others.length === 1 ? "duel" : others.length > 7 ? "crowd" : ""}`}>

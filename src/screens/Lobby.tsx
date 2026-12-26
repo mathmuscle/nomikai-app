@@ -1056,6 +1056,7 @@ function MahjongSetup({ state, send }: { state: RoomProps["state"]; send: RoomPr
             <input type="checkbox" checked={config[k]} onChange={(e) => setConfig({ ...config, [k]: e.target.checked })} />
             <span>
               {MAHJONG_OPTIONS[k].name}
+              {k === "riichi" && "（慣れてきたらオン）"}
               <small>{MAHJONG_OPTIONS[k].text}</small>
             </span>
           </label>
