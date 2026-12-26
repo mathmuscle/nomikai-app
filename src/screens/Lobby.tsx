@@ -682,12 +682,6 @@ function GameCard(props: {
           onStart={() => props.send({ type: "selectGame", game: "maru", config: {} })}
         />
       )}
-      {open && game.id === "metsu" && (
-        <SimpleSetup
-          hint={RULES.metsu}
-          onStart={() => props.send({ type: "selectGame", game: "metsu", config: {} })}
-        />
-      )}
       {open && game.id === "sugo" && (
         <SimpleSetup
           hint={RULES.sugo}

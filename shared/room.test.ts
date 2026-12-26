@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMessage, newRoom, publicView, RoomError } from "./room";
+import { applyMessage, dropRemovedGame, newRoom, publicView, RoomError } from "./room";
 import { allReady } from "./testing";
 import { judgeTiming, rankTiming, resolveTarget } from "./timing";
 import { DRINK_PENALTY, PENALTIES, penaltyText } from "./penalties";
@@ -440,5 +440,48 @@ describe("team setup from the game screen", () => {
     expect(teams.filter((t) => t === "A")).toHaveLength(2);
     s = allReady(applyMessage(s, "a", { type: "selectGame", game: "timing", config: { target: 10, loserCount: 1, mode: "team" } }, ctx), ctx);
     expect(s.phase).toBe("playing");
+  });
+});
+
+describe("a game taken out of the app", () => {
+  /** A room saved by the older version, as it comes out of storage. */
+  const saved = (over: object) => {
+    const s = structuredClone(roomWith(["a", "b", "c"]));
+    s.stats.a = { played: 2, wins: 1, losses: 0, games: { metsu: 2 } as never };
+    return Object.assign(s, over) as RoomState;
+  };
+  const game = { type: "metsu", metsu: { stage: "draw" }, participants: ["a", "b", "c"] };
+  const pendingGame = { game: "metsu", config: {} };
+
+  it.each([
+    ["playing", { phase: "playing", game }],
+    ["result", { phase: "result", game }],
+    ["ready", { phase: "ready", pendingGame, ready: { participants: ["a", "b", "c"], ok: [] } }],
+    ["entry", { phase: "entry", game, pendingGame }],
+  ])("a room saved in %s goes back to the participation check, and can go on to another game", (_, over) => {
+    const s = saved(over);
+    dropRemovedGame(s);
+    expect([s.phase, s.game, s.pendingGame, s.ready]).toEqual(["entry", null, null, null]);
+    expect(s.stats.a.played).toBe(2);
+    expect(applyMessage(s, "a", { type: "toSelect" }, ctx).phase).toBe("select");
+  });
+
+  it("forgets it as the chosen game", () => {
+    const s = saved({ phase: "select", pick: { game: "metsu", at: 0 } });
+    dropRemovedGame(s);
+    expect([s.phase, s.pick]).toEqual(["select", null]);
+  });
+
+  it("leaves the other games alone", () => {
+    const s = saved({ phase: "result", game: { type: "timing" }, pendingGame: { game: "maru", config: {} } });
+    const before = structuredClone(s);
+    dropRemovedGame(s);
+    expect(s).toEqual(before);
+  });
+
+  it("can't be chosen from a page opened before", () => {
+    const s = saved({ phase: "select" });
+    expect(() => applyMessage(s, "a", { type: "selectGame", game: "metsu", config: {} } as never, ctx)).toThrow("まだありません");
+    expect(() => applyMessage(s, "a", { type: "openSelect", game: "metsu" } as never, ctx)).toThrow("不明なゲーム");
   });
 });

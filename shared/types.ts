@@ -22,7 +22,7 @@ export interface PlayerStats {
   games?: Partial<Record<GameType, number>>;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "metsu" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | SkType;
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | SkType;
 
 export type Mode = "solo" | "team";
 
@@ -661,20 +661,6 @@ export interface MaruState {
   history: Record<string, boolean>[];
 }
 
-// ---- 目つぶりお絵かき ----
-export interface MetsuState {
-  stage: "draw" | "guess";
-  /** Each artist's topic. Only the artist sees theirs until the end. */
-  topic: Record<string, string>;
-  /** 4 choices for guessing each artist's drawing. */
-  choices: Record<string, string[]>;
-  images: Record<string, string>;
-  /** guesser → artist → topic guessed. */
-  guesses: Record<string, Record<string, string>>;
-  endsAt: number;
-  decided?: string[];
-}
-
 // ---- 罰ゲームすごろく ----
 export interface SugoState {
   /** This game's board, スタート to ゴール！. Missing in rooms made before boards were random. */
@@ -1185,7 +1171,6 @@ export interface Game {
   memory?: MemoryState | null;
   bingo?: BingoState | null;
   maru?: MaruState | null;
-  metsu?: MetsuState | null;
   sugo?: SugoState | null;
   defuse?: DefuseState | null;
   hoi?: HoiState | null;
@@ -1260,7 +1245,6 @@ export type GameSpec =
   | { game: "memory"; config: Record<string, never> }
   | { game: "bingo"; config: Record<string, never> }
   | { game: "maru"; config: Record<string, never> }
-  | { game: "metsu"; config: Record<string, never> }
   | { game: "sugo"; config: Record<string, never> }
   | { game: "defuse"; config: DefuseConfig }
   | { game: "hoi"; config: { hearts: number } }
@@ -1431,8 +1415,6 @@ export type ClientMessage =
   | { type: "bingoMark"; index: number }
   | { type: "bingoNext" }
   | { type: "maruAnswer"; value: boolean }
-  | { type: "metsuImage"; image: string }
-  | { type: "metsuGuess"; guesses: Record<string, string> }
   | { type: "sugoRoll" }
   | { type: "sugoDone" }
   /** One press on the shared keypad: a digit, or erasing the last digit or all of them. */

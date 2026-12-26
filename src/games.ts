@@ -30,7 +30,7 @@ const KIND_OF: Record<string, Kind> = {
   chinchiro: "luck", kuji: "luck", hilo: "luck", bomb: "luck", janken: "luck", slot: "luck", roulette: "luck", bingo: "luck", sugo: "luck", umigame: "luck",
   baba: "cards", nana: "cards", daifugo: "cards", memory: "cards",
   timing: "speed", mash: "speed", quiz: "speed", stroop: "speed", numtouch: "speed", ato: "speed", daruma: "speed", tilt: "speed", stack: "speed", gocha: "speed", ghost: "speed",
-  ngword: "real", kokon: "real", yamanote: "real", banana: "real", gesture: "real", shiritori: "real", metsu: "real", warai: "real", nyokki: "real", yubi: "real", relay: "real", king: "real", moji2: "real", limit: "real",
+  ngword: "real", kokon: "real", yamanote: "real", banana: "real", gesture: "real", shiritori: "real", warai: "real", nyokki: "real", yubi: "real", relay: "real", king: "real", moji2: "real", limit: "real",
   approx: "together", maru: "together", pittari: "together", match: "together", defuse: "together", survey: "together", taku2: "together",
 };
 
@@ -41,7 +41,7 @@ const BEST: Record<string, [number, number]> = {
   janken: [3, 30], poker: [3, 8], chicken: [2, 10], pittari: [3, 8], warai: [3, 8], stealth: [4, 10], chinchiro: [3, 8], roulette: [3, 12],
   king: [4, 10], relay: [4, 10], nyokki: [4, 8], banana: [3, 8], tilt: [2, 8], stroop: [2, 8], numtouch: [2, 10], unubore: [5, 10],
   approx: [3, 10], stack: [2, 6], slot: [2, 8], daruma: [2, 10], ato: [2, 8], memory: [2, 5], bingo: [3, 12], maru: [3, 30],
-  metsu: [3, 8], sugo: [3, 6], defuse: [3, 6], hoi: [3, 10], baba: [3, 6], nana: [3, 6], doubt: [3, 6], daifugo: [4, 6], umigame: [3, 6], traitor: [5, 10], mahjong: [3, 5],
+  sugo: [3, 6], defuse: [3, 6], hoi: [3, 10], baba: [3, 6], nana: [3, 6], doubt: [3, 6], daifugo: [4, 6], umigame: [3, 6], traitor: [5, 10], mahjong: [3, 5],
   gocha: [2, 12], moji2: [3, 10], taku2: [3, 12], limit: [3, 10], ghost: [2, 12], kakehoi: [2, 8], kakejan: [2, 12],
 };
 
@@ -128,7 +128,6 @@ export const GAMES: GameInfo[] = [
   { id: "memory", name: "みんなで神経衰弱", description: "全員のスマホに同じトランプ52枚。順番にめくって同じ数字のペアを集める", minMinutes: 5, maxMinutes: 15, minPlayers: 2, team: false, moods: ["brain", "talk"], available: true },
   { id: "bingo", name: "5×5ビンゴ", description: "読み上げた数字を自分で空ける。最後までビンゴできなかった人の負け", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: false, moods: ["hype"], available: true },
   { id: "maru", name: "○×サバイバル", description: "○か×かに全員で答える。間違えたらその場で脱落、最後の1人の勝ち", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: false, moods: ["talk", "brain"], available: true },
-  { id: "metsu", name: "目つぶりお絵かき", description: "見本を見てから目を閉じて描く。何の絵か当ててもらえなかった人の負け", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: false, moods: ["hype", "talk"], available: true },
   { id: "sugo", name: "罰ゲームすごろく", description: "止まったマスの軽いお題をこなしながらゴールを目指す", minMinutes: 5, maxMinutes: 20, minPlayers: 2, team: false, moods: ["hype", "talk"], available: true },
   { id: "umigame", name: "ウミガメの島", description: "カメに乗って島を一周。一番上に乗ったカメだけがたまごをもらえる。短縮版と通常版", minMinutes: 5, maxMinutes: 20, minPlayers: 2, team: false, moods: ["hype", "brain"], available: true },
   { id: "defuse", name: "爆弾解除", description: "1人ずつ違うヒントを口で伝え合い、4けたの解除コードを当てる。全員で協力でもチーム戦でも", minMinutes: 3, maxMinutes: 5, minPlayers: 3, team: true, moods: ["talk", "brain"], available: true },
