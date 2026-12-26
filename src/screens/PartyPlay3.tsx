@@ -571,6 +571,7 @@ export function RoulettePlay({ state, me, send }: RoomProps) {
           <>
             <span className="mash-label">{last.purpose}は</span>
             <span className="roulette-name big">{nameOf(state, last.playerId)} さん！</span>
+            {last.penalty && <strong className="roulette-penalty">{last.penalty}</strong>}
             {last.playerId === me && <span className="mark win">あなた！</span>}
           </>
         ) : (

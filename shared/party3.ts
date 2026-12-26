@@ -266,5 +266,7 @@ export function pickTopic(rand: Rand, not?: string): string {
 export const YUBI_MIN = 2;
 export const ROULETTE_MIN = 2;
 export const ROULETTE_COUNTDOWN_MS = 5000;
-export const ROULETTE_PURPOSES = ["次に話す人", "乾杯の音頭", "次のゲームの進行役", "注文する人", "一発ギャグ"];
+/** Spinning for this also picks what the person has to do. */
+export const ROULETTE_PENALTY = "罰ゲーム";
+export const ROULETTE_PURPOSES = ["次に話す人", "乾杯の音頭", "次のゲームの進行役", "注文する人", "一発ギャグ", ROULETTE_PENALTY];
 export const PURPOSE_MAX = 20;

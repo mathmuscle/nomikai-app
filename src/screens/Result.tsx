@@ -701,6 +701,7 @@ function RouletteResult({ state }: RoomProps) {
         <li key={i}>
           <span className="who">
             {s.purpose}：{nameOf(state, s.playerId)}
+            {s.penalty && `（${s.penalty}）`}
           </span>
         </li>
       ))}

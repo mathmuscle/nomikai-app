@@ -4,7 +4,7 @@
 import { stalledBy } from "./offline";
 import { isGuarded, stepOf } from "./step";
 import { judgeTiming, maxLosers, resolveTarget, TARGET_MAX } from "./timing";
-import { CUSTOM_MAX, DRINK_PENALTY, penaltyText, pickPenalty } from "./penalties";
+import { CUSTOM_MAX, DRINK_PENALTY, penaltyText, PER_LOSER_PUSHUPS, pickPenalty } from "./penalties";
 import {
   currentDrawer,
   GRACE_MS,
@@ -75,6 +75,7 @@ import {
   PURPOSE_MAX,
   ROULETTE_COUNTDOWN_MS,
   ROULETTE_MIN,
+  ROULETTE_PENALTY,
   scoreLiarRound,
   scoreMatchRound,
   startLiar,
@@ -313,7 +314,7 @@ import {
 import { HOI_DIRS, HOI_MIN, HOI_ROUND_CHOICES, hoiPickers, nextHoi, revealHoi, startHoi } from "./hoi";
 import { actSk, isSkType, judgeSk, SK_MIN, skConfig, startSk, tickSk, viewSk, type SkState, type TeamMap } from "./shinken";
 import { addChair, applyPreset, moveSeat, newSeats, removeChair, seatPerson, shuffleSeats, SEAT_SHUFFLE_MS, turnOrder, unseatPerson } from "./seats";
-import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, Seats, Team } from "./types";
+import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, RouletteSpin, Seats, Team } from "./types";
 import { MAX_PLAYERS, NAME_MAX } from "./types";
 
 export const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
@@ -961,7 +962,13 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       // Avoid picking the same person twice in a row when possible.
       const pool = g.participants.length > 1 && last ? g.participants.filter((id) => id !== last.playerId) : g.participants;
       const purpose = Array.from((msg.purpose ?? "").trim()).slice(0, PURPOSE_MAX).join("") || "指名";
-      r.spins.push({ playerId: pool[Math.floor(ctx.rand() * pool.length)], purpose, revealAt: ctx.now + ROULETTE_COUNTDOWN_MS });
+      const spin: RouletteSpin = { playerId: pool[Math.floor(ctx.rand() * pool.length)], purpose, revealAt: ctx.now + ROULETTE_COUNTDOWN_MS };
+      if (purpose === ROULETTE_PENALTY) {
+        // Nothing twice until most have come up. The one counted by losers makes no sense for a single person.
+        const recent = r.spins.flatMap((x) => x.penalty ?? []).slice(-10);
+        spin.penalty = pickPenalty([PER_LOSER_PUSHUPS, ...recent], ctx.rand);
+      }
+      r.spins.push(spin);
       return s;
     }
 

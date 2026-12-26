@@ -145,7 +145,7 @@ export const GAMES: GameInfo[] = [
   { id: "doubt", name: "ダウト", description: "1から順に裏向きで出す。ウソもOK、怪しいと思ったら「ダウト！」", minMinutes: 3, maxMinutes: 7, minPlayers: 3, team: false, moods: ["brain", "hype"], available: true },
   { id: "daifugo", name: "大富豪", description: "革命や8切りなど、使うルールをゲームごとに選べる。あがり順で大富豪から大貧民まで", minMinutes: 5, maxMinutes: 15, minPlayers: 3, team: false, moods: ["brain"], available: true },
   { id: "mahjong", name: "ミニ麻雀", description: "手持ち5枚で、3枚組を2つそろえたら上がり。麻雀を知らなくても遊べる。6人以上は2〜3人で1つの手を相談", minMinutes: 3, maxMinutes: 15, minPlayers: 2, team: false, moods: ["brain", "hype"], available: true },
-  { id: "roulette", name: "ルーレット指名", description: "5秒のカウントダウンで、次に話す人や乾杯の音頭をとる人を決める", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["talk", "hype"], available: true },
+  { id: "roulette", name: "ルーレット指名", description: "5秒のカウントダウンで、次に話す人や罰ゲームをする人を決める", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["talk", "hype"], available: true },
 ];
 
 /** Whether this many players is within the recommended range. */

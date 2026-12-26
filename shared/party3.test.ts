@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
+import { PENALTIES, PER_LOSER_PUSHUPS } from "./penalties";
 import { normalizeAnswer, telCurrent } from "./party3";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
@@ -221,5 +222,18 @@ describe("山手線・指スマ・ルーレット", () => {
     s = send(s, "a", { type: "rouletteSpin", purpose: "" });
     expect(s.game!.roulette!.spins[1].playerId).not.toBe(spin.playerId);
     expect(s.game!.roulette!.spins[1].purpose).toBe("指名");
+  });
+
+  it("ルーレットの「罰ゲーム」 also picks what to do, without repeating", () => {
+    let s = started(["a", "b", "c"], { game: "roulette", config: {} });
+    s = send(s, "a", { type: "rouletteSpin", purpose: "乾杯の音頭" });
+    expect(s.game!.roulette!.spins[0].penalty).toBeUndefined();
+    for (let i = 0; i < 10; i++) {
+      now += 5000;
+      s = send(s, "a", { type: "rouletteSpin", purpose: "罰ゲーム" });
+    }
+    const penalties = s.game!.roulette!.spins.slice(1).map((x) => x.penalty!);
+    expect(penalties.every((p) => PENALTIES.includes(p) && p !== PER_LOSER_PUSHUPS)).toBe(true);
+    expect(new Set(penalties).size).toBe(10);
   });
 });
