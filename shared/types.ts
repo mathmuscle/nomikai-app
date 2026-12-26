@@ -10,6 +10,8 @@ export interface Player {
   team: Team | null;
   connected: boolean;
   joinedAt: number;
+  /** When their phone went offline. Not set while it is connected. */
+  awaySince?: number;
 }
 
 export interface PlayerStats {
@@ -1498,10 +1500,12 @@ export type SentMessage = ClientMessage & { at?: string };
 export type ServerMessage =
   | { type: "state"; state: RoomState }
   | ({ type: "tiltPos"; id: string } & TiltPos)
-  | { type: "error"; message: string };
+  /** `full`: they could not join because the room has no place left. */
+  | { type: "error"; message: string; full?: boolean };
 
 /** Most people in one room. */
 export const MAX_PLAYERS = 30;
 /** Most people in one game, unless the game is made for a big group (see MAX_PLAYERS_BY_GAME). */
 export const USUAL_MAX_PLAYERS = 12;
-export const NAME_MAX = 12;
+/** In a full room, someone offline this long gives their place to a newcomer. A locked phone alone must not lose it. */
+export const AWAY_MS = 3 * 60_000;

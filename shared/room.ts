@@ -182,6 +182,7 @@ import {
   startMetsu,
   startSugo,
   SUGO_MIN,
+  judgeSugo,
   sugoOver,
   sugoTurn,
 } from "./party7";
@@ -317,11 +318,42 @@ import { HOI_DIRS, HOI_MIN, HOI_ROUND_CHOICES, hoiPickers, nextHoi, revealHoi, s
 import { actSk, isSkType, judgeSk, SK_MIN, skConfig, startSk, tickSk, viewSk, type SkState, type TeamMap } from "./shinken";
 import { addChair, applyPreset, CHAIRS_MAX, moveSeat, newSeats, removeChair, seatPerson, shuffleSeats, SEAT_SHUFFLE_MS, turnOrder, unseatPerson } from "./seats";
 import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Player, RoomState, RouletteSpin, Seats, Team } from "./types";
-import { MAX_PLAYERS, NAME_MAX, USUAL_MAX_PLAYERS } from "./types";
+import { AWAY_MS, MAX_PLAYERS, USUAL_MAX_PLAYERS } from "./types";
+import { fitName, NAME_MAX, nameLength } from "./name";
 
 export const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
 
 export class RoomError extends Error {}
+export class RoomFullError extends RoomError {}
+
+/** Notes who is connected right now, and since when the others have been away. */
+export function markOnline(s: RoomState, online: Set<string>, now: number) {
+  for (const p of s.players) {
+    p.connected = online.has(p.id);
+    if (p.connected) delete p.awaySince;
+    else p.awaySince ??= now;
+  }
+}
+
+/** Frees the place of whoever has been away longest. Nobody the current game or its result still needs. */
+function freePlace(s: RoomState, now: number): boolean {
+  const needed = (id: string) => {
+    if (s.phase === "ready") return !!s.ready?.participants.includes(id);
+    return (s.phase === "playing" || s.phase === "result") && !!s.game?.participants.includes(id);
+  };
+  const gone = s.players
+    .filter((p) => !p.connected && p.awaySince !== undefined && now - p.awaySince >= AWAY_MS && !needed(p.id))
+    .sort((a, b) => a.awaySince! - b.awaySince!)[0];
+  if (!gone) return false;
+  s.players = s.players.filter((p) => p !== gone);
+  // Their stats stay, so they pick up where they left off if they come back.
+  delete s.entries[gone.id];
+  if (s.seats) {
+    unseatPerson(s.seats, gone.id);
+    s.seats.away = s.seats.away.filter((id) => id !== gone.id);
+  }
+  return true;
+}
 
 export function newRoom(code: string, now: number): RoomState {
   return {
@@ -340,11 +372,6 @@ export function newRoom(code: string, now: number): RoomState {
   };
 }
 
-export function cleanName(name: string): string {
-  const trimmed = (name ?? "").replace(/\s+/g, " ").trim();
-  return Array.from(trimmed).slice(0, NAME_MAX).join("");
-}
-
 function findPlayer(state: RoomState, id: string): Player {
   const p = state.players.find((x) => x.id === id);
   if (!p) throw new RoomError("部屋に参加していません");
@@ -355,7 +382,7 @@ function uniqueName(state: RoomState, id: string, name: string): string {
   const taken = new Set(state.players.filter((p) => p.id !== id).map((p) => p.name));
   if (!taken.has(name)) return name;
   for (let i = 2; ; i++) {
-    const candidate = `${name}${i}`;
+    const candidate = `${fitName(name, NAME_MAX - nameLength(`${i}`))}${i}`;
     if (!taken.has(candidate)) return candidate;
   }
 }
@@ -376,15 +403,16 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
 
   switch (msg.type) {
     case "join": {
-      const name = cleanName(msg.name);
+      const name = fitName(msg.name);
       if (!name) throw new RoomError("ニックネームを入力してください");
       const existing = s.players.find((p) => p.id === playerId);
       if (existing) {
-        existing.name = uniqueName(s, playerId, name);
+        // Reconnecting under the same name changes nothing, even one from before names were this short.
+        if (fitName(existing.name) !== name) existing.name = uniqueName(s, playerId, name);
         existing.connected = true;
         return s;
       }
-      if (s.players.length >= MAX_PLAYERS) throw new RoomError(`この部屋は満員です（最大${MAX_PLAYERS}人）`);
+      if (s.players.length >= MAX_PLAYERS && !freePlace(s, ctx.now)) throw new RoomFullError(`この部屋は満員です（最大${MAX_PLAYERS}人）`);
       s.players.push({ id: playerId, name: uniqueName(s, playerId, name), team: null, connected: true, joinedAt: ctx.now });
       s.entries[playerId] ??= "join";
       s.stats[playerId] ??= { played: 0, wins: 0, losses: 0 };
@@ -394,7 +422,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
 
     case "setName": {
       const p = findPlayer(s, playerId);
-      const name = cleanName(msg.name);
+      const name = fitName(msg.name);
       if (!name) throw new RoomError("ニックネームを入力してください");
       p.name = uniqueName(s, playerId, name);
       return s;
@@ -2655,7 +2683,7 @@ function finishRound(s: RoomState, ctx: Context) {
                     : g.metsu
                     ? { rows: [], ...judgeScores(metsuCorrect(g.metsu, g.participants), g.participants) }
                     : g.sugo
-                    ? { rows: [], winners: g.sugo.goals.slice(0, 1), losers: g.participants.filter((id) => !g.sugo!.goals.includes(id)) }
+                    ? { rows: [], ...judgeSugo(g.sugo) }
                     : g.defuse
                     ? { rows: [], ...judgeDefuse(g.defuse) }
                     : g.hoi

@@ -2466,7 +2466,7 @@ body:has(.page.mash) #root {
 }
 .kuji-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 .kuji-ticket {
@@ -2483,6 +2483,7 @@ body:has(.page.mash) #root {
   color: var(--ink);
   font: inherit;
   cursor: pointer;
+  padding: 4px 1px;
 }
 .kuji-ticket:nth-child(odd) {
   transform: rotate(-2deg);
@@ -3546,10 +3547,22 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
 }
 .daruma-lane {
   display: grid;
-  grid-template-columns: 5.5em 1fr;
+  grid-template-columns: 6.1em 1fr;
   align-items: center;
   gap: 8px;
   font-size: 13px;
+}
+.daruma-lane .who {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 7 people or more: two columns, so the pad fits on the same screen. */
+.daruma-track.two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
 }
 .daruma-lane.me {
   font-weight: 800;
@@ -3568,7 +3581,7 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
 }
 .daruma-pad {
   width: 100%;
-  min-height: 300px;
+  min-height: min(300px, 38dvh);
   border: var(--border);
   box-shadow: var(--shadow-lg);
   display: flex;
@@ -6206,4 +6219,10 @@ button.ng-row.pick {
   flex-direction: column;
   align-items: center;
   flex: none;
+}
+
+/* 名前の入力: a name that is too long can't be sent, so the button must look that way. */
+.name-form .btn:disabled {
+  background: var(--paper-dark);
+  color: var(--muted);
 }

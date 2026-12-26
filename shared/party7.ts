@@ -550,8 +550,24 @@ export function rollSugo(s: SugoState, rand: Rand) {
   s.stage = "task";
 }
 
+/** With this many people it would take too long to wait for everyone, so it ends at the third goal. */
+export const SUGO_SHORT_FROM = 7;
+export const SUGO_SHORT_GOALS = 3;
+
+/** How many have to reach the goal for the game to end. */
+export function sugoGoalsNeeded(s: SugoState): number {
+  return s.order.length >= SUGO_SHORT_FROM ? SUGO_SHORT_GOALS : s.order.length - 1;
+}
+
 export function sugoOver(s: SugoState): boolean {
-  return s.goals.length >= s.order.length - 1;
+  return s.goals.length >= sugoGoalsNeeded(s);
+}
+
+/** The first to the goal wins; whoever is furthest behind loses (everyone on that square). */
+export function judgeSugo(s: SugoState): { winners: string[]; losers: string[] } {
+  const rest = s.order.filter((id) => !s.goals.includes(id));
+  const back = Math.min(...rest.map((id) => s.pos[id]));
+  return { winners: s.goals.slice(0, 1), losers: rest.filter((id) => s.pos[id] === back) };
 }
 
 // ---------------- 爆弾解除 ----------------
