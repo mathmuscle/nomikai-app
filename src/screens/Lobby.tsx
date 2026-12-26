@@ -14,7 +14,7 @@ import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/p
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
 import { GHOST_SECS, isSkType, SK_CHOICES, type SkType } from "../../shared/shinken";
 import { TRAITOR_MISSION_CHOICES } from "../../shared/traitor";
-import { HOI_ROUND_CHOICES } from "../../shared/hoi";
+import { HOI_HEART_CHOICES, HOI_HEARTS } from "../../shared/hoi";
 import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
 import { HANDS_MAX, MAHJONG_LAP_CHOICES, mahjongConfig, shareHands } from "../../shared/mahjong";
 import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, jankenRules, kujiRules, MAHJONG_BASICS, MAHJONG_LAPS, MAHJONG_OPTIONS, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
@@ -691,9 +691,9 @@ function GameCard(props: {
       {open && isSkType(game.id) && <SkSetup game={game.id} state={props.state} send={props.send} />}
       {open && game.id === "hoi" && (
         <ChoiceSetup
-          label="指す人の交代" choices={HOI_ROUND_CHOICES} initial={4} suffix="人分"
+          label="1人のハートの数" choices={HOI_HEART_CHOICES} initial={HOI_HEARTS} suffix="個"
           hint={RULES.hoi}
-          onStart={(rounds) => props.send({ type: "selectGame", game: "hoi", config: { rounds } })}
+          onStart={(hearts) => props.send({ type: "selectGame", game: "hoi", config: { hearts } })}
         />
       )}
       {open && game.id === "baba" && (

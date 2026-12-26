@@ -3,6 +3,7 @@ import type { RoomProps } from "./RoomScreen";
 import { formatSec, nameOf } from "./common";
 import Penalties from "./Penalties";
 import Stats from "./Stats";
+import { Hearts } from "./HoiPlay";
 import { WinLose } from "./WinLose";
 import { SurveyBars } from "./PartyPlay";
 import { QuizReview } from "./PartyPlay2";
@@ -177,8 +178,8 @@ export default function Result(props: RoomProps) {
         <ShinkenResult {...props} />
       ) : game.hoi ? (
         <>
-          <p className="summary">当てた・かわした点数</p>
-          <WinLose {...props} scores={game.hoi.scores} />
+          <p className="summary">残ったハートの数</p>
+          <WinLose {...props} scores={game.hoi.hearts} note={(id) => <Hearts left={game.hoi!.hearts[id]} max={game.hoi!.config.hearts} />} />
         </>
       ) : game.baba ? (
         <BabaResult {...props} />

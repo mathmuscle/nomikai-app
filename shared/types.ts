@@ -711,14 +711,11 @@ export interface DefuseState {
 // ---- 一斉あっちむいてホイ ----
 export type HoiDir = "up" | "down" | "left" | "right";
 export interface HoiState {
-  /** rounds = how many times someone becomes the pointer. */
-  config: { rounds: number };
-  round: number;
+  config: { hearts: number };
+  /** Who points when, going round and round. */
+  order: string[];
   /** Counts every ホイ in the game. */
   turn: number;
-  pointer: string;
-  /** Still in this round (without the pointer). Those hit this time leave when the next ホイ starts. */
-  alive: string[];
   /** Others' picks are hidden until revealed. */
   answers: Record<string, HoiDir>;
   /** Who hasn't picked yet. Filled in for each phone only. */
@@ -731,11 +728,8 @@ export interface HoiState {
   nextAt: number;
   /** Hit by this ホイ. */
   outs: string[];
-  /** Who points next, once this round is decided. */
-  next: string | null;
-  /** Where the pointer pointed earlier in this round. */
-  past: HoiDir[];
-  scores: Record<string, number>;
+  /** Hearts left. The first to reach 0 loses. */
+  hearts: Record<string, number>;
 }
 
 // ---- ババ抜き ----
@@ -1263,7 +1257,7 @@ export type GameSpec =
   | { game: "metsu"; config: Record<string, never> }
   | { game: "sugo"; config: Record<string, never> }
   | { game: "defuse"; config: DefuseConfig }
-  | { game: "hoi"; config: { rounds: number } }
+  | { game: "hoi"; config: { hearts: number } }
   | { game: "baba"; config: Record<string, never> }
   | { game: "nana"; config: Record<string, never> }
   | { game: "doubt"; config: Record<string, never> }

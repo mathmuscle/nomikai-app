@@ -132,7 +132,7 @@ export const GAMES: GameInfo[] = [
   { id: "sugo", name: "罰ゲームすごろく", description: "止まったマスの軽いお題をこなしながらゴールを目指す", minMinutes: 5, maxMinutes: 20, minPlayers: 2, team: false, moods: ["hype", "talk"], available: true },
   { id: "umigame", name: "ウミガメの島", description: "カメに乗って島を一周。一番上に乗ったカメだけがたまごをもらえる。短縮版と通常版", minMinutes: 5, maxMinutes: 20, minPlayers: 2, team: false, moods: ["hype", "brain"], available: true },
   { id: "defuse", name: "爆弾解除", description: "1人ずつ違うヒントを口で伝え合い、4けたの解除コードを当てる。全員で協力でもチーム戦でも", minMinutes: 3, maxMinutes: 5, minPlayers: 3, team: true, moods: ["talk", "brain"], available: true },
-  { id: "hoi", name: "一斉あっちむいてホイ", description: "指す人 対 全員の読み合い。同じ方向を向いたらアウト、最後まで残った人が次の指す人", minMinutes: 1, maxMinutes: 5, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },
+  { id: "hoi", name: "一斉あっちむいてホイ", description: "指す人 対 全員の読み合い。指と同じ方向を向くとハートが減り、最初に0になった人の負け", minMinutes: 1, maxMinutes: 5, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },
   { id: "gocha", name: "バラバラ文字ならべ", description: "バラバラの文字を並べ替えて言葉を当てる。後半はいらない文字がまざる", minMinutes: 3, maxMinutes: 7, minPlayers: 2, team: true, moods: ["brain", "hype"], available: true },
   { id: "moji2", name: "頭2文字リレー", description: "前の人が言った2文字に続きをつけて、次の人に2文字を渡す。リズムに遅れたら脱落", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: true, moods: ["hype", "brain"], available: true },
   { id: "taku2", name: "勝ち残り2択", description: "「高いのはどっち？」に1人ずつ6秒で答える。勝ち残った方が次の問題にも出る", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: true, moods: ["brain", "talk"], available: true },

@@ -4013,10 +4013,18 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
   width: 44px;
   height: 44px;
 }
-.hoi-past .hoi-icon {
-  width: 28px;
-  height: 28px;
+.hearts {
+  display: inline-flex;
+  gap: 2px;
   vertical-align: middle;
+}
+.hearts svg {
+  width: 18px;
+  height: 18px;
+}
+.hoi .ng-row .hearts {
+  display: flex;
+  margin-top: 4px;
 }
 .hoi-center {
   grid-area: mid;
@@ -4038,6 +4046,10 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
 }
 .hoi-cross .btn.selected {
   background: var(--yellow);
+}
+.hoi-word {
+  font-size: 14px;
+  line-height: 1;
 }
 .hoi-up { grid-area: up; }
 .hoi-down { grid-area: down; }
