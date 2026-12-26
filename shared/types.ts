@@ -22,7 +22,7 @@ export interface PlayerStats {
   games?: Partial<Record<GameType, number>>;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | SkType;
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "hitokoto" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | SkType;
 
 export type Mode = "solo" | "team";
 
@@ -191,6 +191,32 @@ export interface GestureState {
   /** The topic being acted now. Only the actor's phone sees it. */
   topic: string | null;
   deck: string[];
+}
+
+// ---- ひとこと演技当て ----
+export interface HitokotoConfig {
+  /** How many different words to say. Everyone acts once for each. */
+  rounds: number;
+}
+export interface HitokotoRound {
+  /** What everyone says. */
+  phrase: string;
+  feelings: string[];
+  /** Index into feelings for each person in order. -1 on phones that may not know it yet. */
+  answers: number[];
+}
+export interface HitokotoState {
+  config: HitokotoConfig;
+  order: string[];
+  rounds: HitokotoRound[];
+  /** Counts on through all rounds. */
+  turn: number;
+  /** What each person chose, as an index into feelings. Until the reveal, -1 for everyone else's. */
+  votes: Record<string, number>;
+  revealed: boolean;
+  scores: Record<string, number>;
+  /** Turns that were played (not the skipped ones). */
+  history: { actor: string; phrase: string; feeling: string; right: string[] }[];
 }
 
 // ---- 早押しクイズ ----
@@ -1142,6 +1168,7 @@ export interface Game {
   number?: NumberState | null;
   kokon?: KokonState | null;
   gesture?: GestureState | null;
+  hitokoto?: HitokotoState | null;
   quiz?: QuizState | null;
   match?: MatchState | null;
   mash?: MashState | null;
@@ -1217,6 +1244,7 @@ export type GameSpec =
   | { game: "number"; config: NumberConfig }
   | { game: "kokon"; config: KokonConfig }
   | { game: "gesture"; config: GestureConfig }
+  | { game: "hitokoto"; config: HitokotoConfig }
   | { game: "quiz"; config: QuizConfig }
   | { game: "match"; config: MatchConfig }
   | { game: "mash"; config: MashConfig }
@@ -1362,6 +1390,9 @@ export type ClientMessage =
   | { type: "gestureStart" }
   | { type: "gestureMark"; result: "correct" | "pass"; by?: string }
   | { type: "gestureEnd" }
+  /** `turn`: the turn the phone was showing. A choice can be changed until everyone has chosen. */
+  | { type: "hitokotoVote"; turn: number; choice: number }
+  | { type: "hitokotoNext" }
   | { type: "quizAnswer"; choice: number }
   | { type: "quizNext" }
   | { type: "matchAnswer"; text: string }

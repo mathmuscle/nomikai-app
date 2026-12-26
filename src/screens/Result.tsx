@@ -17,6 +17,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ShinkenResult } from "./ShinkenPlay";
 import { TraitorResult } from "./TraitorPlay";
 import { BingoResult, DefuseResult, MaruResult } from "./PartyPlay7";
+import { HitokotoResult } from "./HitokotoPlay";
 import { BabaResult, DoubtResult, NanaResult } from "./CardPlay";
 import { DaifugoResult } from "./DaifugoPlay";
 import { MahjongResult } from "./MahjongPlay";
@@ -108,6 +109,8 @@ function GameResult(props: RoomProps) {
         <KokonResult {...props} />
       ) : game.gesture ? (
         <GestureResult {...props} />
+      ) : game.hitokoto ? (
+        <HitokotoResult {...props} />
       ) : game.quiz ? (
         <QuizResult {...props} />
       ) : game.match ? (

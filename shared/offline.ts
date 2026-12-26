@@ -2,6 +2,7 @@
 
 import { babaActive, doubtTurn } from "./cards";
 import { childrenOf, parentOf, settled } from "./chinchiro";
+import { hitokotoActor, hitokotoWaiting } from "./hitokoto";
 import { sugoTurn } from "./party7";
 import { SLOT_SPINS } from "./party6";
 import { mahjongWaiting } from "./mahjong";
@@ -21,6 +22,12 @@ function waitingOn(s: RoomState): string[][] {
   if (g.traitor) return [traitorWaiting(g.traitor)];
   if (g.mahjong) return mahjongWaiting(g.mahjong);
   if (g.king) return g.king.command ? [] : [[g.king.king]];
+  if (g.hitokoto) {
+    if (g.hitokoto.revealed) return [];
+    // Once someone has chosen, the acting is over and only the others are awaited.
+    const acted = Object.keys(g.hitokoto.votes).length > 0;
+    return acted ? [hitokotoWaiting(g.hitokoto)] : [[hitokotoActor(g.hitokoto)], hitokotoWaiting(g.hitokoto)];
+  }
   if (g.unubore) return g.unubore.stage === "topic" ? [[g.unubore.chooser]] : [];
   if (g.kuji) return missing((id) => g.kuji!.picks[id] !== undefined);
   if (g.slot) return missing((id) => (g.slot!.spins[id]?.length ?? 0) >= SLOT_SPINS);

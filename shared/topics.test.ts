@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { HITOKOTO_FEELINGS, HITOKOTO_PHRASES } from "./hitokotoTopics";
 import { NG_WORDS, SURVEY_QUESTIONS } from "./party";
 import { GESTURE_TOPICS, KOKON_TOPICS } from "./party2";
 import { WARAI_LINES } from "./party4";
@@ -12,6 +13,8 @@ describe("お題", () => {
     ["NGワード", NG_WORDS, 150],
     ["古今東西", KOKON_TOPICS, 130],
     ["ジェスチャー", GESTURE_TOPICS, 190],
+    ["ひとこと演技当て（一言）", HITOKOTO_PHRASES, 101],
+    ["ひとこと演技当て（気持ち）", HITOKOTO_FEELINGS.flat(), 101],
     ["笑ったら負け", WARAI_LINES, 101],
     ["マジカルバナナ", BANANA_WORDS, 130],
     ["王様ゲーム", KING_COMMANDS, 101],

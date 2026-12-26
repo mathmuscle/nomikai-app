@@ -7,6 +7,7 @@
 import { DOUBT_WINDOW_MS, babaActive, babaTarget, doubtTurn, nanaPlayable, rankOf } from "./cards";
 import { BET_MAX, childrenOf, parentOf, settled } from "./chinchiro";
 import { canPlayDaifugo, daifugoFoul, strength } from "./daifugo";
+import { hitokotoActor, hitokotoAnswer, hitokotoRound } from "./hitokoto";
 import { HOI_DIRS } from "./hoi";
 import { canDrawWin, canRiichi, handOf, waitsOf } from "./mahjong";
 import { bombTurn, ngAlive } from "./party";
@@ -125,6 +126,11 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
     if (ge.stage === "ready") return plan(`start${ge.current}`, [1_500, 3_000], () => ({ type: "gestureStart" }));
     if (now >= ge.endsAt) return plan(`end${ge.current}`, [200, 600], () => ({ type: "gestureEnd" }));
     return plan(`act${ge.current}`, [3_000, 7_000], () => (chance(0.75) ? { type: "gestureMark", result: "correct", by: one(others) } : { type: "gestureMark", result: "pass" }));
+  }
+  if (g.hitokoto) {
+    const h = g.hitokoto;
+    if (h.revealed || hitokotoActor(h) === id || h.votes[id] !== undefined) return null;
+    return plan(h.turn, [4_000, 9_000], () => ({ type: "hitokotoVote", turn: h.turn, choice: chance(0.45) ? hitokotoAnswer(h) : Math.floor(rand() * hitokotoRound(h).feelings.length) }));
   }
   if (g.quiz) {
     const q = g.quiz;
@@ -595,6 +601,7 @@ function moveOn(g: Game, now: number, rand: Rand): { msg: ClientMessage; key?: s
     return g.number.stage === "arrange" ? { msg: { type: "numberSubmit" }, wait: talk } : null;
   }
   if (g.quiz) return g.quiz.revealed ? { msg: { type: "quizNext" } } : null;
+  if (g.hitokoto) return g.hitokoto.revealed ? { msg: { type: "hitokotoNext" } } : null;
   if (g.match) return g.match.revealed ? { msg: { type: "matchNext" } } : null;
   if (g.hilo) return g.hilo.stage === "reveal" ? { msg: { type: "hiloNext" }, key: g.hilo.round, wait: [3_000, 4_000] } : null;
   if (g.janken) return g.janken.stage === "reveal" ? { msg: { type: "jankenNext" }, key: g.janken.round } : null;

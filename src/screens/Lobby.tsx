@@ -16,6 +16,7 @@ import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/p
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
 import { isSkType, SK_CHOICES, SK_SECS, type SkType } from "../../shared/shinken";
 import { TRAITOR_MISSION_CHOICES } from "../../shared/traitor";
+import { HITOKOTO_ROUND_CHOICES, hitokotoRoundsFor } from "../../shared/hitokoto";
 import { HOI_LAP_CHOICES, hoiLapsFor } from "../../shared/hoi";
 import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
 import { HANDS_MAX, MAHJONG_LAP_CHOICES, mahjongConfig, shareHands } from "../../shared/mahjong";
@@ -533,6 +534,13 @@ function GameCard(props: {
         rule={gestureScoreRule}
         onStart={(seconds, mode) => props.send({ type: "selectGame", game: "gesture", config: { seconds, mode } })}
       />}
+      {open && game.id === "hitokoto" && (
+        <ChoiceSetup
+          label="お題の数（1つにつき全員が1回演じる）" choices={HITOKOTO_ROUND_CHOICES} initial={hitokotoRoundsFor(joinedPlayers(props.state).length)} suffix="つ"
+          hint={RULES.hitokoto}
+          onStart={(rounds) => props.send({ type: "selectGame", game: "hitokoto", config: { rounds } })}
+        />
+      )}
       {open && game.id === "quiz" && <ModeChoiceSetup state={props.state} send={props.send}
         label="問題数" choices={QUIZ_QUESTION_CHOICES} initial={5} suffix="問"
         hint={RULES.quiz}
