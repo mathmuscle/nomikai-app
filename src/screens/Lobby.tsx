@@ -4,8 +4,8 @@ import type { RoomProps } from "./RoomScreen";
 import { bestOf, DURATIONS, fitsBest, GAMES, KINDS, kindOf, maxPlayersOf, recommend, suggest, type Duration, type GameInfo, type Kind } from "../games";
 import { maxLosers, TARGET_MAX, TARGET_MIN } from "../../shared/timing";
 import type { DaifugoRules, GameType, MahjongConfig, Mode, Team, UmigameConfig } from "../../shared/types";
-import { NAME_MAX } from "../../shared/types";
-import { cleanName, joinedPlayers, OMAKASE_MS } from "../../shared/room";
+import { fitName, nameProblem } from "../../shared/name";
+import { joinedPlayers, OMAKASE_MS } from "../../shared/room";
 import { MINUTES_MAX, MINUTES_MIN } from "../../shared/shiritori";
 import { BOMB_TILE_CHOICES, NG_MINUTE_CHOICES, SURVEY_QUESTION_CHOICES, WOLF_MINUTE_CHOICES } from "../../shared/party";
 import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "../../shared/party3";
@@ -134,10 +134,12 @@ function Invite({ code }: { code: string }) {
 function MyPanel({ name, team, send }: { name: string; team: Team | null; send: RoomProps["send"] }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(name);
+  const problem = nameProblem(value);
   useEffect(() => setValue(name), [name]);
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    const n = cleanName(value);
+    if (problem) return;
+    const n = fitName(value);
     if (n) {
       send({ type: "setName", name: n });
       localStorage.setItem("nomikai:name", n);
@@ -149,10 +151,15 @@ function MyPanel({ name, team, send }: { name: string; team: Team | null; send: 
       <h3 className="sticker-title">自分</h3>
       {editing ? (
         <form className="row" onSubmit={save}>
-          <input value={value} onChange={(e) => setValue(e.target.value)} maxLength={NAME_MAX * 2} autoFocus />
-          <button className="btn small" type="submit">
+          <input value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
+          <button className="btn small" type="submit" disabled={!!problem}>
             保存
           </button>
+          {problem && (
+            <p className="hint error-text" role="alert">
+              {problem}
+            </p>
+          )}
         </form>
       ) : (
         <div className="row">

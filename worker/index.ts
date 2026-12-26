@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { applyMessage, newRoom, publicView, RoomError } from "../shared/room";
+import { applyMessage, markOnline, newRoom, publicView, RoomError, RoomFullError } from "../shared/room";
 import { relayTilt } from "../shared/party5";
 import { stalledBy } from "../shared/offline";
 import { handleKeep } from "../shared/keep";
@@ -186,14 +186,13 @@ export class Room extends DurableObject<Env> {
       return;
     }
     // Let the room logic see who is connected right now (offline players sit the next game out).
-    const online = this.onlineIds();
-    for (const p of this.state.players) p.connected = online.has(p.id);
+    markOnline(this.state, this.onlineIds(), Date.now());
     try {
       this.state = applyMessage(this.state, playerId, msg, { now: Date.now(), rand: Math.random });
     } catch (e) {
       const message = e instanceof RoomError ? e.message : "エラーが起きました";
       if (!(e instanceof RoomError)) console.error(e);
-      ws.send(JSON.stringify({ type: "error", message } satisfies ServerMessage));
+      ws.send(JSON.stringify({ type: "error", message, ...(e instanceof RoomFullError && { full: true }) } satisfies ServerMessage));
       return;
     }
     await this.ctx.storage.put("state", this.state);
@@ -204,11 +203,18 @@ export class Room extends DurableObject<Env> {
     try {
       ws.close();
     } catch {}
-    this.broadcast(ws);
+    await this.left(ws);
   }
 
   async webSocketError(ws: WebSocket) {
+    await this.left(ws);
+  }
+
+  private async left(ws: WebSocket) {
+    if (!this.state) return;
+    markOnline(this.state, this.onlineIds(ws), Date.now());
     this.broadcast(ws);
+    await this.ctx.storage.put("state", this.state);
   }
 
   async alarm() {

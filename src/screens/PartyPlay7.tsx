@@ -8,7 +8,7 @@ import { useMsLeft } from "./PartyPlay3";
 import { useDue } from "./PartyPlay6";
 import DrawPad, { type DrawPadHandle } from "./DrawPad";
 import Illust from "./Illust";
-import { BINGO_EMPTY_MS, BINGO_SKIP_MS, bingoCurrent, bingoLines, bingoReach, canPressDefuse, DEFUSE_TRIES, defuseBlown, defuseBombOf, maruAlive, METSU_DRAW_MS, metsuCorrect, SUGO_GOAL, sugoSquares, sugoTurn } from "../../shared/party7";
+import { BINGO_EMPTY_MS, BINGO_SKIP_MS, bingoCurrent, bingoLines, bingoReach, canPressDefuse, DEFUSE_TRIES, defuseBlown, defuseBombOf, maruAlive, METSU_DRAW_MS, metsuCorrect, SUGO_GOAL, SUGO_SHORT_FROM, SUGO_SHORT_GOALS, sugoSquares, sugoTurn } from "../../shared/party7";
 import type { DefuseBomb } from "../../shared/types";
 import { isMuted, playConfirm, playCymbal, playOut, playSuccess, playTap } from "../sound";
 
@@ -490,7 +490,7 @@ export function SugoPlay({ state, me, send }: RoomProps) {
           できた！次の人へ
         </button>
       )}
-      <p className="hint">止まったマスのお題をやろう。最後までゴールできなかった人の負け。ゴール：{su.goals.map((id) => nameOf(state, id)).join("、") || "まだ"}</p>
+      <p className="hint">止まったマスのお題をやろう。{su.order.length >= SUGO_SHORT_FROM ? `${SUGO_SHORT_GOALS}人がゴールしたら終わりで、一番後ろの人の負け。` : "最後までゴールできなかった人の負け。"}ゴール：{su.goals.map((id) => nameOf(state, id)).join("、") || "まだ"}</p>
     </main>
   );
 }
