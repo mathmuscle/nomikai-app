@@ -2341,6 +2341,99 @@ body:has(.page.mash) #root {
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }
+/* ハイ＆ロー: the last card, the guess, and the next card, which turns over. */
+.hilo-table {
+  display: grid;
+  grid-template-columns: 1fr 64px 1fr;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+.hilo-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.hilo-slot .hilo-owner {
+  font-size: 13px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hilo-guess {
+  font-family: var(--head);
+  font-size: 20px;
+  text-align: center;
+  white-space: nowrap;
+}
+.hilo-guess.late {
+  font-size: 14px;
+}
+.hilo-flip {
+  position: relative;
+  width: 94px;
+  height: 134px;
+}
+.hilo-flip .pcard {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  gap: 6px;
+  border-width: 3px;
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 var(--ink);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transform: perspective(700px) rotateY(0deg);
+}
+.hilo-flip .card-rank,
+.hilo-flip .card-suit {
+  font-size: 46px;
+}
+.hilo-flip .pcard:not(.back) {
+  transform: perspective(700px) rotateY(180deg);
+}
+.hilo-flip.up .pcard.back {
+  transform: perspective(700px) rotateY(-180deg);
+  animation: hilo-turn-back 0.9s ease-in-out;
+}
+.hilo-flip.up .pcard:not(.back) {
+  transform: perspective(700px) rotateY(0deg);
+  animation: hilo-turn-face 0.9s ease-in-out;
+}
+/* The card just turned over becomes the one to guess against. */
+.hilo-flip.moved {
+  animation: hilo-move 0.35s ease-out;
+}
+.hilo-flip.moved .pcard,
+.hilo-slot:first-child .hilo-flip .pcard {
+  animation: none;
+}
+@keyframes hilo-turn-back {
+  0% { transform: perspective(700px) translateY(0) rotateY(0deg); }
+  25% { transform: perspective(700px) translateY(-6px) rotateY(0deg); }
+  80% { transform: perspective(700px) translateY(-6px) rotateY(-180deg); }
+  100% { transform: perspective(700px) translateY(0) rotateY(-180deg); }
+}
+@keyframes hilo-turn-face {
+  0% { transform: perspective(700px) translateY(0) rotateY(180deg); }
+  25% { transform: perspective(700px) translateY(-6px) rotateY(180deg); }
+  80% { transform: perspective(700px) translateY(-6px) rotateY(0deg); }
+  100% { transform: perspective(700px) translateY(0) rotateY(0deg); }
+}
+@keyframes hilo-move {
+  from { transform: translateX(150%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hilo-flip,
+  .hilo-flip .pcard {
+    animation: none !important;
+  }
+}
 .hilo-buttons {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -3906,68 +3999,6 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
   line-height: 1;
 }
 
-/* ---------- 目つぶりお絵かき ---------- */
-.illust {
-  width: 110px;
-  height: 110px;
-  flex: none;
-  background: #fffdf6;
-  border: var(--border);
-}
-.metsu-topic {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px;
-  background: var(--yellow);
-}
-.metsu-topic.go {
-  background: var(--coral);
-}
-.metsu-topic .illust {
-  width: clamp(92px, 17dvh, 130px);
-  height: clamp(92px, 17dvh, 130px);
-}
-.metsu-topic > div {
-  flex: 1;
-  min-width: 0;
-}
-.metsu-topic p {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.35;
-}
-.metsu-topic .secret-word {
-  display: block;
-  font-size: 24px;
-  line-height: 1.3;
-}
-.metsu-topic .metsu-cue {
-  font-size: 15px;
-  font-weight: 800;
-}
-.metsu-guess {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.metsu-guess img {
-  width: 100%;
-  max-width: 320px;
-  border: var(--border);
-  align-self: center;
-}
-.metsu-guess.lost {
-  background: var(--pink);
-}
-.metsu-compare {
-  display: grid;
-  grid-template-columns: 110px 1fr;
-  gap: 10px;
-  align-items: start;
-}
-
 /* ---------- 罰ゲームすごろく ---------- */
 .sugo-board {
   display: grid;
@@ -4098,18 +4129,10 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
   width: 44px;
   height: 44px;
 }
-.hearts {
-  display: inline-flex;
-  gap: 2px;
-  vertical-align: middle;
-}
-.hearts svg {
-  width: 18px;
-  height: 18px;
-}
-.hoi .ng-row .hearts {
-  display: flex;
-  margin-top: 4px;
+.hoi-hits {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
 }
 .hoi-center {
   grid-area: mid;

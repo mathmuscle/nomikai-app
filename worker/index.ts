@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { upgradeOldHoi } from "../shared/hoi";
-import { applyMessage, markOnline, newRoom, publicView, RoomError, RoomFullError } from "../shared/room";
+import { applyMessage, dropRemovedGame, markOnline, newRoom, publicView, RoomError, RoomFullError } from "../shared/room";
 import { relayTilt } from "../shared/party5";
 import { stalledBy } from "../shared/offline";
 import { handleKeep } from "../shared/keep";
@@ -127,6 +127,7 @@ export class Room extends DurableObject<Env> {
         this.state.pendingGame ??= null;
         this.state.ready ??= null;
         upgradeOldHoi(this.state, Date.now());
+        dropRemovedGame(this.state);
       }
     });
   }

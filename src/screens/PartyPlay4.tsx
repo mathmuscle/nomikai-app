@@ -3,11 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf, fewNames } from "./common";
+import { Card } from "./CardPlay";
 import { HandIcon } from "./HandIcon";
 import { useSecondsLeft, Watching, WatchProgress } from "./PartyPlay";
-import { CHICKEN_END_MS, chickenValue, HANDS, PITTARI_MAX_PICK, POKER_SWAPS, STEALTH_MAX_PICK } from "../../shared/party4";
-import type { KujiCard } from "../../shared/types";
-import { playCymbal, playOut, playSuccess, playTap } from "../sound";
+import { CHICKEN_END_MS, chickenValue, HANDS, hiloCards, PITTARI_MAX_PICK, POKER_SWAPS, STEALTH_MAX_PICK } from "../../shared/party4";
+import { rankOf } from "../../shared/cards";
+import type { HiloState, KujiCard } from "../../shared/types";
+import { playCymbal, playFlip, playOut, playSuccess, playTap } from "../sound";
 
 export const KUJI_LABEL: Record<KujiCard, string> = { hit: "当たり", miss: "ハズレ", safe: "セーフ" };
 
@@ -26,37 +28,80 @@ export function useTimeUp(left: number, active: boolean, send: RoomProps["send"]
 
 // ---------------- ハイ＆ロー ----------------
 
+/** The card lifts, turns over, and only then does everyone learn who is out. Matches .hilo-flip in styles.css. */
+const HILO_FLIP_MS = 1100;
+const HILO_GUESS = { high: "▲ 上", low: "▼ 下" } as const;
+
+/** True once this turn's card has turned over. A phone that joins or reloads after that sees it face up at once. */
+function useHiloOpen(h: HiloState): boolean {
+  const revealed = h.stage === "reveal";
+  const [opened, setOpened] = useState(revealed ? h.round : 0);
+  useEffect(() => {
+    if (!revealed || opened === h.round) return;
+    playFlip();
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t = window.setTimeout(() => setOpened(h.round), calm ? 200 : HILO_FLIP_MS);
+    return () => window.clearTimeout(t);
+  }, [revealed, h.round, opened]);
+  return revealed && opened === h.round;
+}
+
+/** A card with its number underneath, since not everyone knows that J is 11. */
+function HiloCard({ label, card, up, named, className = "" }: { label: string; card: string | null; up: boolean; named: boolean; className?: string }) {
+  return (
+    <div className="hilo-slot">
+      <span className="mash-label hilo-owner">{label}</span>
+      <div className={`hilo-flip ${up ? "up" : ""} ${className}`}>
+        <Card c="" />
+        {card && <Card c={card} />}
+      </div>
+      <span className="mash-label">{card && named ? rankOf(card) : "？"}</span>
+    </div>
+  );
+}
+
 export function HiloPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const h = g.hilo!;
   const left = useSecondsLeft(h.endsAt);
   const mine = h.turn === me;
+  const guessing = h.stage === "guess";
+  const open = useHiloOpen(h);
   const last = h.history[h.history.length - 1];
-  const stillIn = h.alive.filter((id) => h.outRound[id] === undefined);
+  const cards = hiloCards(h);
+  // Until the card has turned over, nothing on the screen may give the answer away.
+  const isOut = (id: string) => h.outRound[id] !== undefined && (guessing || open || h.outRound[id] !== h.round);
+  const stillIn = h.alive.filter((id) => !isOut(id));
   const over = stillIn.length <= 1;
-  useTimeUp(left, h.stage === "guess", send);
+  const before = h.history[h.round - 2];
+  useTimeUp(left, guessing, send);
 
   useEffect(() => {
-    if (h.stage !== "reveal" || !last) return;
+    if (!open || !last) return;
     if (last.out) (last.playerId === me ? playOut : playCymbal)();
     else if (last.playerId === me) playSuccess();
     else playTap();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [h.stage, h.round]);
+  }, [open, h.round]);
 
   return (
     <main className="page hilo">
       <p className="label">
         {h.round}人目・残り{stillIn.length}人
       </p>
-      {h.stage === "guess" ? (
+      <div className={`turn-banner ${mine ? "mine" : ""}`}>{mine ? "あなたの番！" : `${nameOf(state, h.turn)} さんの番`}</div>
+      <div className={`card hilo-card ${open ? (last.out ? "bad" : "good") : ""}`}>
+        <div className="hilo-table">
+          <HiloCard key={`from${h.round}`} label={before ? `${nameOf(state, before.playerId)} さん` : "最初のカード"} card={cards[h.round - 1]} up named className={before ? "moved" : ""} />
+          <span className={`hilo-guess ${!guessing && !last.guess ? "late" : ""}`}>{guessing ? "▶" : last.guess ? HILO_GUESS[last.guess] : "時間切れ"}</span>
+          <HiloCard key={`to${h.round}`} label="次のカード" card={cards[h.round] ?? null} up={!guessing} named={open} />
+        </div>
+        <span className={open ? "hilo-num small" : "mash-label"} aria-live="polite">
+          {guessing ? "次は上？下？（1〜13）" : open ? (last.out ? "脱落！" : "セーフ！") : "めくります…"}
+        </span>
+      </div>
+      {guessing ? (
         <>
-          <div className={`turn-banner ${mine ? "mine" : ""}`}>{mine ? "あなたの番！" : `${nameOf(state, h.turn)} さんの番`}</div>
-          <div className="card hilo-card">
-            <span className="mash-label">{h.history.length ? `${nameOf(state, last.playerId)} さんの数字` : "最初の数字"}</span>
-            <span className="hilo-num">{h.current}</span>
-            <span className="mash-label">次は上？下？（1〜13）</span>
-          </div>
           {mine ? (
             <div className="hilo-buttons">
               <button className="btn big primary" onClick={() => send({ type: "hiloGuess", guess: "high" })}>
@@ -68,35 +113,23 @@ export function HiloPlay({ state, me, send }: RoomProps) {
             </div>
           ) : !g.participants.includes(me) ? (
             <Watching />
-          ) : h.outRound[me] !== undefined ? (
+          ) : isOut(me) ? (
             <p className="watch-note">脱落しました。みんなを応援しよう。</p>
           ) : null}
           <p className="hint">残り{left}秒。時間内に選ばないと脱落です。前と同じ数字は出ません。</p>
         </>
       ) : (
-        last && (
-          <>
-            <div className={`card hilo-card ${last.out ? "bad" : ""}`}>
-              <span className="mash-label">
-                {nameOf(state, last.playerId)} さんは{last.guess === "high" ? "上" : last.guess === "low" ? "下" : "時間切れ"}
-              </span>
-              <span className="mash-label">
-                {last.from} → <b>{last.to}</b>
-              </span>
-              <span className="hilo-num small">{last.out ? "脱落！" : last.to === last.from ? "同じ！セーフ" : "セーフ！"}</span>
-            </div>
-            {g.participants.includes(me) && (
-              <button className="btn primary big stay" onClick={() => send({ type: "hiloNext" })}>
-                {over ? "結果を見る" : "次の人へ"}
-              </button>
-            )}
-          </>
+        open &&
+        g.participants.includes(me) && (
+          <button className="btn primary big stay" onClick={() => send({ type: "hiloNext" })}>
+            {over ? "結果を見る" : "次の人へ"}
+          </button>
         )
       )}
       <div className="chips">
         {h.alive.map((id) => (
-          <span key={id} className={`chip ${id === me ? "me" : ""} ${h.outRound[id] !== undefined ? "offline" : ""}`}>
-            {id === h.turn && h.stage === "guess" ? "▶ " : ""}
+          <span key={id} className={`chip ${id === me ? "me" : ""} ${isOut(id) ? "offline" : ""}`}>
+            {id === h.turn && guessing ? "▶ " : ""}
             {nameOf(state, id)}
           </span>
         ))}

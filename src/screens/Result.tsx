@@ -3,7 +3,6 @@ import type { RoomProps } from "./RoomScreen";
 import { formatSec, nameOf } from "./common";
 import Penalties from "./Penalties";
 import Stats from "./Stats";
-import { Hearts } from "./HoiPlay";
 import { WinLose } from "./WinLose";
 import { SurveyBars } from "./PartyPlay";
 import { QuizReview } from "./PartyPlay2";
@@ -14,11 +13,10 @@ import { KUJI_LABEL, RankGroups } from "./PartyPlay4";
 import { chickenDiff, chickenValue, kujiCardOf } from "../../shared/party4";
 import { gestureScores } from "../../shared/party2";
 import { memoryPairs } from "../../shared/party6";
-import { metsuCorrect } from "../../shared/party7";
 import { useEffect, useRef, useState } from "react";
 import { ShinkenResult } from "./ShinkenPlay";
 import { TraitorResult } from "./TraitorPlay";
-import { BingoResult, DefuseResult, MaruResult, MetsuResult } from "./PartyPlay7";
+import { BingoResult, DefuseResult, MaruResult } from "./PartyPlay7";
 import { BabaResult, DoubtResult, NanaResult } from "./CardPlay";
 import { DaifugoResult } from "./DaifugoPlay";
 import { MahjongResult } from "./MahjongPlay";
@@ -157,15 +155,6 @@ export default function Result(props: RoomProps) {
           />
           <MaruResult {...props} />
         </>
-      ) : game.metsu ? (
-        <>
-          <WinLose
-            {...props}
-            scores={metsuCorrect(game.metsu, game.participants)}
-            note={(id) => (game.metsu!.images[id] ? `${metsuCorrect(game.metsu!, game.participants)[id]}人正解` : "描けなかった")}
-          />
-          <MetsuResult {...props} />
-        </>
       ) : game.umigame ? (
         <UmigameResult {...props} />
       ) : game.traitor ? (
@@ -178,8 +167,8 @@ export default function Result(props: RoomProps) {
         <ShinkenResult {...props} />
       ) : game.hoi ? (
         <>
-          <p className="summary">残ったハートの数</p>
-          <WinLose {...props} scores={game.hoi.hearts} note={(id) => <Hearts left={game.hoi!.hearts[id]} max={game.hoi!.config.hearts} />} />
+          <p className="summary">アウトの回数{game.result!.losers.length === 0 && "：全員同じで引き分け！"}</p>
+          <WinLose {...props} scores={Object.fromEntries(game.participants.map((id) => [id, -(game.hoi!.hits[id] ?? 0)]))} note={(id) => `${game.hoi!.hits[id] ?? 0}回`} />
         </>
       ) : game.baba ? (
         <BabaResult {...props} />
@@ -690,7 +679,7 @@ function RouletteResult({ state }: RoomProps) {
         <li key={i}>
           <span className="who">
             {s.purpose}：{nameOf(state, s.playerId)}
-            {s.penalty && `（${s.penalty}）`}
+            {s.penalty && `（${s.penalty.text}）`}
           </span>
         </li>
       ))}

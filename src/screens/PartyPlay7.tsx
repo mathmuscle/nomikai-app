@@ -1,14 +1,12 @@
-// Play and result screens for 5×5ビンゴ, ○×サバイバル, 目つぶりお絵かき, 罰ゲームすごろく and 爆弾解除.
+// Play and result screens for 5×5ビンゴ, ○×サバイバル, 罰ゲームすごろく and 爆弾解除.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { CloseEarly, nameOf } from "./common";
-import { clock, Watching, WatchProgress } from "./PartyPlay";
+import { clock, Watching } from "./PartyPlay";
 import { useMsLeft } from "./PartyPlay3";
 import { useDue } from "./PartyPlay6";
-import DrawPad, { type DrawPadHandle } from "./DrawPad";
-import Illust from "./Illust";
-import { BINGO_EMPTY_MS, BINGO_SKIP_MS, bingoCurrent, bingoLines, bingoReach, canPressDefuse, DEFUSE_TRIES, defuseBlown, defuseBombOf, maruAlive, METSU_DRAW_MS, metsuCorrect, SUGO_GOAL, SUGO_SHORT_FROM, SUGO_SHORT_GOALS, sugoSquares, sugoTurn } from "../../shared/party7";
+import { BINGO_EMPTY_MS, BINGO_SKIP_MS, bingoCurrent, bingoLines, bingoReach, canPressDefuse, DEFUSE_TRIES, defuseBlown, defuseBombOf, maruAlive, SUGO_GOAL, SUGO_SHORT_FROM, SUGO_SHORT_GOALS, sugoSquares, sugoTurn } from "../../shared/party7";
 import { USUAL_MAX_PLAYERS, type DefuseBomb } from "../../shared/types";
 import { isMuted, playConfirm, playCymbal, playOut, playSuccess, playTap } from "../sound";
 
@@ -300,144 +298,6 @@ export function MaruResult(props: RoomProps) {
           </section>
         );
       })}
-    </>
-  );
-}
-
-// ---------------- 目つぶりお絵かき ----------------
-
-export function MetsuPlay({ state, me, send }: RoomProps) {
-  const g = state.game!;
-  const m = g.metsu!;
-  const playing = g.participants.includes(me);
-  const pad = useRef<DrawPadHandle>(null);
-  const drawStart = m.endsAt - METSU_DRAW_MS;
-  const toDraw = useMsLeft(drawStart);
-  const left = Math.ceil(useMsLeft(m.endsAt) / 1000);
-  const [sent, setSent] = useState(false);
-  const [picks, setPicks] = useState<Record<string, string>>({});
-  const done = (m.decided ?? []).includes(me);
-  useDue(m.stage === "draw" ? m.endsAt : 0, send);
-
-  // Send whatever is drawn when time runs out.
-  useEffect(() => {
-    if (m.stage !== "draw" || sent || !playing) return;
-    const t = window.setTimeout(() => {
-      setSent(true);
-      send({ type: "metsuImage", image: pad.current?.getImage() ?? "" });
-    }, Math.max(0, m.endsAt - Date.now() - 400));
-    return () => window.clearTimeout(t);
-  }, [m.stage, m.endsAt, sent, playing, send]);
-
-  if (m.stage === "draw") {
-    const topic = m.topic[me];
-    const drawing = playing && !sent && !done;
-    return (
-      // While drawing, the whole turn is pinned to one screen like in 絵しりとり: nobody can scroll with their eyes closed.
-      <main className={`page metsu ${drawing ? "shiritori-turn" : ""}`}>
-        <div className="draw-head">
-          <h2 className="page-title">目つぶりお絵かき</h2>
-          <span className={`timer ${left <= 5 ? "hurry" : ""}`}>{toDraw > 0 ? "--" : left}</span>
-        </div>
-        {!playing ? (
-          <WatchProgress state={state} label="描けた" done={m.decided ?? []} />
-        ) : !drawing ? (
-          <p className="summary">
-            描けた！みんなを待っています（{(m.decided ?? []).length} / {g.participants.length}人）
-          </p>
-        ) : (
-          <>
-            <div className={`card metsu-topic ${toDraw > 0 ? "" : "go"}`}>
-              <Illust name={topic} />
-              <div>
-                <p>お題（あなたにだけ見えます）</p>
-                <strong className="secret-word">{topic}</strong>
-                <p className="metsu-cue">{toDraw > 0 ? `見本を覚えて！${Math.ceil(toDraw / 1000)}秒後に目を閉じて描きます` : "目を閉じて描こう！"}</p>
-              </div>
-            </div>
-            <DrawPad ref={pad} />
-            <button
-              className="btn primary big"
-              onClick={() => {
-                setSent(true);
-                send({ type: "metsuImage", image: pad.current?.getImage() ?? "" });
-              }}
-            >
-              描けた
-            </button>
-          </>
-        )}
-      </main>
-    );
-  }
-
-  const others = g.participants.filter((id) => id !== me);
-  const toGuess = others.filter((id) => m.images[id]);
-  const blank = others.filter((id) => !m.images[id]);
-  const unanswered = toGuess.filter((id) => !picks[id]).length;
-  return (
-    <main className="page metsu">
-      <h2 className="page-title">何の絵？</h2>
-      {!playing ? (
-        <>
-          <WatchProgress state={state} label="答えた" done={m.decided ?? []} />
-          {toGuess.map((id) => (
-            <section key={id} className="card metsu-guess">
-              <span className="sticker-title tilt">{nameOf(state, id)} さんの絵</span>
-              <img src={m.images[id]} alt={`${nameOf(state, id)}の絵`} />
-            </section>
-          ))}
-        </>
-      ) : done ? (
-        <p className="summary">
-          回答済み（{(m.decided ?? []).length} / {g.participants.length}人）
-        </p>
-      ) : (
-        <>
-          {toGuess.map((id) => (
-            <section key={id} className="card metsu-guess">
-              <span className="sticker-title tilt">{nameOf(state, id)} さんの絵</span>
-              <img src={m.images[id]} alt={`${nameOf(state, id)}の絵`} />
-              <div className="moods">
-                {m.choices[id].map((t) => (
-                  <button key={t} className={`pill ${picks[id] === t ? "active" : ""}`} onClick={() => setPicks((p) => ({ ...p, [id]: t }))}>
-                    {t}
-                  </button>
-                ))}
-              </div>
-            </section>
-          ))}
-          {blank.length > 0 && <p className="hint">{blank.map((id) => nameOf(state, id)).join("、")} さんは描けなかったので0点です。</p>}
-          <button className={`btn primary big ${unanswered === 0 ? "stay" : ""}`} disabled={unanswered > 0} onClick={() => send({ type: "metsuGuess", guesses: picks })}>
-            {unanswered > 0 ? `あと${unanswered}枚の絵に答えてね` : toGuess.length > 0 ? "これで決定" : "結果を待つ"}
-          </button>
-        </>
-      )}
-      <CloseEarly state={state} me={me} ask="まだの人がいても、回答を締め切りますか？" yes="結果を見る" onConfirm={() => send({ type: "closeRound" })}>
-        そろっていないけど結果を見る
-      </CloseEarly>
-    </main>
-  );
-}
-
-export function MetsuResult(props: RoomProps) {
-  const { state, me } = props;
-  const m = state.game!.metsu!;
-  const r = state.game!.result!;
-  const correct = metsuCorrect(m, state.game!.participants);
-  return (
-    <>
-      {state.game!.participants.map((id) => (
-        <section key={id} className={`card metsu-guess ${r.losers.includes(id) ? "lost" : ""}`}>
-          <span className="sticker-title tilt">
-            {nameOf(state, id)}{id === me ? "（自分）" : ""}：{m.topic[id]}・{correct[id]}人正解
-          </span>
-          <div className="metsu-compare">
-            <Illust name={m.topic[id]} />
-            {m.images[id] ? <img src={m.images[id]} alt={`${nameOf(state, id)}の絵`} /> : <p className="hint">描けませんでした</p>}
-          </div>
-        </section>
-      ))}
     </>
   );
 }

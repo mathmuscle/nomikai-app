@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
-import { CHICKEN_END_MS, fitKuji, judgeChicken, judgePoker, judgeStealth, winningHands } from "./party4";
+import { rankOf } from "./cards";
+import { CHICKEN_END_MS, fitKuji, hiloCards, judgeChicken, judgePoker, judgeStealth, winningHands } from "./party4";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
 let now = 1000;
@@ -19,6 +20,14 @@ function started(names: string[], spec: GameSpec): RoomState {
 }
 
 describe("ハイ＆ロー", () => {
+  it("shows real cards: the drawn numbers, and never the same card twice", () => {
+    const turn = (from: number, to: number) => ({ playerId: "a", from, to, guess: null, out: false });
+    expect(hiloCards({ current: 7, history: [] }).map(rankOf)).toEqual([7]);
+    const cards = hiloCards({ current: 7, history: [turn(7, 12), turn(12, 7), turn(7, 12), turn(12, 7), turn(7, 12), turn(12, 7)] });
+    expect(cards.map(rankOf)).toEqual([7, 12, 7, 12, 7, 12, 7]);
+    expect(new Set(cards).size).toBe(7);
+  });
+
   it("takes turns guessing against the previous number; never the same number; wrong is out; last one wins", () => {
     let s = started(["a", "b", "c"], { game: "hilo", config: {} });
     const h = s.game!.hilo!;

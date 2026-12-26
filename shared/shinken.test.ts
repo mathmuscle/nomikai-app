@@ -249,6 +249,26 @@ describe("文字数しばりしりとり", () => {
   });
 });
 
+describe("文字数しばりしりとりの制限時間", () => {
+  it("falls back to 10 seconds when it is missing or not one of the choices", () => {
+    expect(skConfig("limit", { n: 4, mode: "solo" }).secs).toBe(10);
+    expect(skConfig("limit", { n: 4, mode: "solo", secs: 1 }).secs).toBe(10);
+  });
+
+  it("every turn lasts as long as chosen", () => {
+    for (const secs of [5, 10, 15, 20, 30]) {
+      const g = startSk("limit", skConfig("limit", { n: 4, mode: "solo", secs }), ["a", "b", "c"], null, 0, seeded(1)) as LimitState;
+      const start = g.endsAt;
+      tickSk(g, start, seeded(1));
+      expect(g).toMatchObject({ stage: "turn", endsAt: start + secs * 1000 });
+      tickSk(g, g.endsAt, seeded(1));
+      expect(g.stage).toBe("turn"); // still time to press 言えた
+      tickSk(g, skDue(g), seeded(1));
+      expect(g.event).toMatchObject({ kind: "out" });
+    }
+  });
+});
+
 describe("バラバラ文字ならべ", () => {
   it("makes solvable questions of three kinds and hides the answer", () => {
     for (let seed = 1; seed < 40; seed++) {

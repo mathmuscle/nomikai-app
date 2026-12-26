@@ -30,7 +30,7 @@ const KIND_OF: Record<string, Kind> = {
   chinchiro: "luck", kuji: "luck", hilo: "luck", bomb: "luck", janken: "luck", slot: "luck", roulette: "luck", bingo: "luck", sugo: "luck", umigame: "luck",
   baba: "cards", nana: "cards", daifugo: "cards", memory: "cards",
   timing: "speed", mash: "speed", quiz: "speed", stroop: "speed", numtouch: "speed", ato: "speed", daruma: "speed", tilt: "speed", stack: "speed", gocha: "speed", ghost: "speed",
-  ngword: "real", kokon: "real", yamanote: "real", banana: "real", gesture: "real", shiritori: "real", metsu: "real", warai: "real", nyokki: "real", yubi: "real", relay: "real", king: "real", moji2: "real", limit: "real",
+  ngword: "real", kokon: "real", yamanote: "real", banana: "real", gesture: "real", shiritori: "real", warai: "real", nyokki: "real", yubi: "real", relay: "real", king: "real", moji2: "real", limit: "real",
   approx: "together", maru: "together", pittari: "together", match: "together", defuse: "together", survey: "together", taku2: "together",
 };
 
@@ -41,7 +41,7 @@ const BEST: Record<string, [number, number]> = {
   janken: [3, 30], poker: [3, 8], chicken: [2, 10], pittari: [3, 8], warai: [3, 8], stealth: [4, 10], chinchiro: [3, 8], roulette: [3, 12],
   king: [4, 10], relay: [4, 10], nyokki: [4, 8], banana: [3, 8], tilt: [2, 8], stroop: [2, 8], numtouch: [2, 10], unubore: [5, 10],
   approx: [3, 10], stack: [2, 6], slot: [2, 8], daruma: [2, 10], ato: [2, 8], memory: [2, 5], bingo: [3, 12], maru: [3, 30],
-  metsu: [3, 8], sugo: [3, 6], defuse: [3, 6], hoi: [3, 10], baba: [3, 6], nana: [3, 6], doubt: [3, 6], daifugo: [4, 6], umigame: [3, 6], traitor: [5, 10], mahjong: [3, 5],
+  sugo: [3, 6], defuse: [3, 6], hoi: [3, 10], baba: [3, 6], nana: [3, 6], doubt: [3, 6], daifugo: [4, 6], umigame: [3, 6], traitor: [5, 10], mahjong: [3, 5],
   gocha: [2, 12], moji2: [3, 10], taku2: [3, 12], limit: [3, 10], ghost: [2, 12], kakehoi: [2, 8], kakejan: [2, 12],
 };
 
@@ -128,15 +128,14 @@ export const GAMES: GameInfo[] = [
   { id: "memory", name: "みんなで神経衰弱", description: "全員のスマホに同じトランプ52枚。順番にめくって同じ数字のペアを集める", minMinutes: 5, maxMinutes: 15, minPlayers: 2, team: false, moods: ["brain", "talk"], available: true },
   { id: "bingo", name: "5×5ビンゴ", description: "読み上げた数字を自分で空ける。最後までビンゴできなかった人の負け", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: false, moods: ["hype"], available: true },
   { id: "maru", name: "○×サバイバル", description: "○か×かに全員で答える。間違えたらその場で脱落、最後の1人の勝ち", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: false, moods: ["talk", "brain"], available: true },
-  { id: "metsu", name: "目つぶりお絵かき", description: "見本を見てから目を閉じて描く。何の絵か当ててもらえなかった人の負け", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: false, moods: ["hype", "talk"], available: true },
   { id: "sugo", name: "罰ゲームすごろく", description: "止まったマスの軽いお題をこなしながらゴールを目指す", minMinutes: 5, maxMinutes: 20, minPlayers: 2, team: false, moods: ["hype", "talk"], available: true },
   { id: "umigame", name: "ウミガメの島", description: "カメに乗って島を一周。一番上に乗ったカメだけがたまごをもらえる。短縮版と通常版", minMinutes: 5, maxMinutes: 20, minPlayers: 2, team: false, moods: ["hype", "brain"], available: true },
   { id: "defuse", name: "爆弾解除", description: "1人ずつ違うヒントを口で伝え合い、4けたの解除コードを当てる。全員で協力でもチーム戦でも", minMinutes: 3, maxMinutes: 5, minPlayers: 3, team: true, moods: ["talk", "brain"], available: true },
-  { id: "hoi", name: "一斉あっちむいてホイ", description: "指す人 対 全員の読み合い。指と同じ方向を向くとハートが減り、最初に0になった人の負け", minMinutes: 1, maxMinutes: 5, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },
+  { id: "hoi", name: "一斉あっちむいてホイ", description: "指す人 対 全員の読み合い。全員が同じ回数ずつ指して、指と同じ方向を一番多く向いた人の負け", minMinutes: 1, maxMinutes: 5, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },
   { id: "gocha", name: "バラバラ文字ならべ", description: "バラバラの文字を並べ替えて言葉を当てる。後半はいらない文字がまざる", minMinutes: 3, maxMinutes: 7, minPlayers: 2, team: true, moods: ["brain", "hype"], available: true },
   { id: "moji2", name: "頭2文字リレー", description: "前の人が言った2文字に続きをつけて、次の人に2文字を渡す。リズムに遅れたら脱落", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: true, moods: ["hype", "brain"], available: true },
   { id: "taku2", name: "勝ち残り2択", description: "「高いのはどっち？」に1人ずつ6秒で答える。勝ち残った方が次の問題にも出る", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: true, moods: ["brain", "talk"], available: true },
-  { id: "limit", name: "文字数しばりしりとり", description: "くじで決まった文字数でしりとり。10秒以内に言えなければ脱落", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: true, moods: ["brain", "hype"], available: true },
+  { id: "limit", name: "文字数しばりしりとり", description: "くじで決まった文字数でしりとり。時間内に言えなければ脱落", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: true, moods: ["brain", "hype"], available: true },
   { id: "ghost", name: "おばけの仲間はずれ", description: "せまってくるおばけから仲間はずれの2体を見つけてたたく", minMinutes: 3, maxMinutes: 5, minPlayers: 2, team: true, moods: ["hype", "brain"], available: true },
   { id: "kakehoi", name: "ドボンあっち向いてホイ", description: "向く方向で点が違う（右は100点）。指と同じ向きなら、ためた点がぜんぶ消えるドボン", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: true, moods: ["hype", "brain"], available: true },
   { id: "kakejan", name: "手札じゃんけん", description: "5枚のカードを1枚ずつ出し合う5回勝負。配られた手から相手の手札を読む", minMinutes: 3, maxMinutes: 5, minPlayers: 2, team: true, moods: ["brain", "hype"], available: true },

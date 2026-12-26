@@ -1,4 +1,4 @@
-import { GHOST_SECS, SK_CHOICES } from "../../shared/shinken";
+import { SK_CHOICES, skSecs } from "../../shared/shinken";
 import type { RoomProps } from "./RoomScreen";
 import { PlayerChip } from "./common";
 import { joinedPlayers } from "../../shared/room";
@@ -55,7 +55,6 @@ const TITLES: Record<GameSpec["game"], string> = {
   memory: "みんなで神経衰弱",
   bingo: "5×5ビンゴ",
   maru: "○×サバイバル",
-  metsu: "目つぶりお絵かき",
   sugo: "罰ゲームすごろく",
   defuse: "爆弾解除",
   hoi: "一斉あっちむいてホイ",
@@ -156,14 +155,12 @@ export function gameSummary(spec: GameSpec): string {
       return "1〜50・最下位が決まるまで";
     case "maru":
       return "最大15問";
-    case "metsu":
-      return "目を閉じて25秒";
     case "sugo":
       return "軽いお題だけ";
     case "defuse":
       return `${spec.config.mode === "team" ? "チーム戦" : "全員で協力"}・制限時間3分`;
     case "hoi":
-      return `ハート${spec.config.hearts}個`;
+      return `1人${spec.config.laps}回ずつ指す`;
     case "baba":
       return "ジョーカー1枚";
     case "nana":
@@ -202,7 +199,7 @@ export function gameSummary(spec: GameSpec): string {
     case "kakejan": {
       const { suffix } = SK_CHOICES[spec.game];
       const unit = { gocha: "", moji2: "1人", taku2: "最大", limit: "最大", ghost: "", kakehoi: "", kakejan: "" }[spec.game];
-      const each = spec.game === "ghost" ? `／1問${spec.config.secs ?? GHOST_SECS[0]}秒` : "";
+      const each = spec.game === "ghost" || spec.game === "limit" ? `／${spec.game === "ghost" ? "1問" : "1人"}${skSecs(spec.game, spec.config)}秒` : "";
       return `${unit}${spec.config.n}${suffix}${each}／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     }
     case "timing":

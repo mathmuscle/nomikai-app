@@ -14,9 +14,9 @@ import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "..
 import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QUIZ_QUESTION_CHOICES } from "../../shared/party2";
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
-import { GHOST_SECS, isSkType, SK_CHOICES, type SkType } from "../../shared/shinken";
+import { isSkType, SK_CHOICES, SK_SECS, type SkType } from "../../shared/shinken";
 import { TRAITOR_MISSION_CHOICES } from "../../shared/traitor";
-import { HOI_HEART_CHOICES, HOI_HEARTS } from "../../shared/hoi";
+import { HOI_LAP_CHOICES, hoiLapsFor } from "../../shared/hoi";
 import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
 import { HANDS_MAX, MAHJONG_LAP_CHOICES, mahjongConfig, shareHands } from "../../shared/mahjong";
 import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, jankenRules, kujiRules, MAHJONG_BASICS, MAHJONG_LAPS, MAHJONG_OPTIONS, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules } from "../rules";
@@ -682,12 +682,6 @@ function GameCard(props: {
           onStart={() => props.send({ type: "selectGame", game: "maru", config: {} })}
         />
       )}
-      {open && game.id === "metsu" && (
-        <SimpleSetup
-          hint={RULES.metsu}
-          onStart={() => props.send({ type: "selectGame", game: "metsu", config: {} })}
-        />
-      )}
       {open && game.id === "sugo" && (
         <SimpleSetup
           hint={RULES.sugo}
@@ -706,9 +700,9 @@ function GameCard(props: {
       {open && isSkType(game.id) && <SkSetup game={game.id} state={props.state} send={props.send} />}
       {open && game.id === "hoi" && (
         <ChoiceSetup
-          label="1人のハートの数" choices={HOI_HEART_CHOICES} initial={HOI_HEARTS} suffix="個"
+          label="1人が指す回数" choices={HOI_LAP_CHOICES} initial={hoiLapsFor(joinedPlayers(props.state).length)} suffix="回ずつ"
           hint={RULES.hoi}
-          onStart={(hearts) => props.send({ type: "selectGame", game: "hoi", config: { hearts } })}
+          onStart={(laps) => props.send({ type: "selectGame", game: "hoi", config: { laps } })}
         />
       )}
       {open && game.id === "baba" && (
@@ -1180,19 +1174,20 @@ function ChoiceSetup(props: {
 /** The 真剣遊戯 games. おばけ also lets people choose the time for one question. */
 function SkSetup(props: { game: SkType; state: RoomProps["state"]; send: RoomProps["send"] }) {
   const { game } = props;
-  const [secs, setSecs] = useState(GHOST_SECS[0]);
+  const time = SK_SECS[game];
+  const [secs, setSecs] = useState(time?.initial);
   return (
     <ModeChoiceSetup
       state={props.state} send={props.send}
       {...SK_CHOICES[game]}
       hint="" rule={(mode) => skRules(game, mode)}
-      onStart={(n, mode) => props.send({ type: "selectGame", game, config: game === "ghost" ? { n, mode, secs } : { n, mode } })}
+      onStart={(n, mode) => props.send({ type: "selectGame", game, config: time ? { n, mode, secs } : { n, mode } })}
     >
-      {game === "ghost" && (
+      {time && (
         <div className="field">
-          <span>1問の制限時間</span>
+          <span>{time.label}</span>
           <div className="row">
-            {GHOST_SECS.map((c) => (
+            {time.choices.map((c) => (
               <button key={c} className={`btn small ${secs === c ? "selected" : ""}`} onClick={() => setSecs(c)}>
                 {c}秒
               </button>

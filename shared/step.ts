@@ -55,7 +55,6 @@ export function stepOf(s: RoomState): string {
     g.number && [g.number.stage],
     g.tel && [g.tel.steps.length],
     g.shiritori && g.shiritori.chains.map((c) => c.turns.length),
-    g.metsu && [g.metsu.stage],
     g.chinchiro && [g.chinchiro.round, g.chinchiro.stage],
     g.baba && [g.baba.draws],
     g.nana && [g.nana.turn, g.nana.board.length, ...Object.values(g.nana.passes)],

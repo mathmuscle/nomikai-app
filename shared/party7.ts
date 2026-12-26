@@ -1,6 +1,6 @@
-// Logic for 5×5ビンゴ, ○×サバイバル, 目つぶりお絵かき, 罰ゲームすごろく and 爆弾解除.
+// Logic for 5×5ビンゴ, ○×サバイバル, 罰ゲームすごろく and 爆弾解除.
 
-import type { BingoState, DefuseBomb, DefuseState, MaruState, MetsuState, SugoState, Team } from "./types";
+import type { BingoState, DefuseBomb, DefuseState, MaruState, SugoState, Team } from "./types";
 
 type Rand = () => number;
 
@@ -324,49 +324,6 @@ export function judgeMaru(m: MaruState, players: string[]) {
   if (alive.length === players.length) return { winners: [], losers: [] };
   const first = Math.min(...Object.values(m.out));
   return { winners: alive, losers: players.filter((id) => m.out[id] === first) };
-}
-
-// ---------------- 目つぶりお絵かき ----------------
-
-export const METSU_MIN = 3;
-export const METSU_DRAW_MS = 25_000;
-/** Each needs a model drawing in Illust.tsx (type-checked there). */
-export const METSU_TOPICS = [
-  "家", "木", "魚", "傘", "太陽", "花", "車", "雪だるま", "ケーキ", "時計", "船", "ねこ",
-  "山", "月", "星", "りんご", "メガネ", "おにぎり", "きのこ", "ハート", "風船", "鍵", "ロケット", "カタツムリ",
-  "電車", "トラック", "自転車", "飛行機", "ヘリコプター", "信号機", "橋", "東京タワー", "お城", "テント", "ビル", "鳥居",
-  "階段", "いぬ", "うさぎ", "ぞう", "きりん", "ぶた", "ひよこ", "ペンギン", "かめ", "へび", "カニ", "タコ",
-  "クジラ", "ちょうちょ", "てんとう虫", "クモ", "くま", "アヒル", "クラゲ", "バナナ", "ぶどう", "さくらんぼ", "いちご", "すいか",
-  "にんじん", "パイナップル", "だんご", "アイスクリーム", "ハンバーガー", "ドーナツ", "キャンディ", "目玉焼き", "ピザ", "プリン", "食パン", "ラーメン",
-  "おでん", "ビール", "コーヒーカップ", "ワイングラス", "スマホ", "テレビ", "電球", "ろうそく", "はさみ", "えんぴつ", "本", "手紙",
-  "プレゼント", "帽子", "くつ", "Tシャツ", "くつ下", "ズボン", "王冠", "指輪", "かばん", "いす", "机", "ベッド",
-  "ドア", "はしご", "ハンマー", "フォーク", "スプーン", "フライパン", "旗", "太鼓", "ギター", "音符", "サッカーボール", "ダンベル",
-  "雲", "雨", "雷", "虹", "火", "サボテン", "葉っぱ", "チューリップ", "ヤシの木", "UFO", "おばけ", "ロボット",
-  "笑顔", "手", "磁石", "いかり", "虫めがね", "こいのぼり", "鏡もち", "クリスマスツリー", "温泉", "さいころ", "歯", "くちびる",
-  "目",
-] as const;
-export type MetsuTopic = (typeof METSU_TOPICS)[number];
-
-export function startMetsu(players: string[], now: number, rand: Rand): MetsuState {
-  const topics = shuffle(METSU_TOPICS, rand);
-  const topic = Object.fromEntries(players.map((id, i) => [id, topics[i % topics.length]]));
-  const choices = Object.fromEntries(
-    players.map((id) => {
-      const others = shuffle(
-        METSU_TOPICS.filter((t) => t !== topic[id]),
-        rand,
-      ).slice(0, 3);
-      return [id, shuffle([topic[id], ...others], rand)];
-    }),
-  );
-  return { stage: "draw", topic, choices, images: {}, guesses: {}, endsAt: now + METSU_DRAW_MS + 4_000 };
-}
-
-export function metsuCorrect(m: MetsuState, players: string[]): Record<string, number> {
-  const c = Object.fromEntries(players.map((id) => [id, 0]));
-  // Someone who drew nothing gets no points, whatever people guessed.
-  for (const g of Object.values(m.guesses)) for (const [artist, t] of Object.entries(g)) if (artist in c && m.images[artist] && m.topic[artist] === t) c[artist]++;
-  return c;
 }
 
 // ---------------- 罰ゲームすごろく ----------------
