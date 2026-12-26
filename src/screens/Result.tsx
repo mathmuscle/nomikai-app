@@ -24,6 +24,8 @@ import { DarumaResult, StackResult } from "./PartyPlay6";
 import { SlotResult } from "./SlotPlay";
 import { ApproxReview, NumTouchResult, RelayResult, TiltResult, UnuboreResult } from "./PartyPlay5";
 import { useReveal } from "./reveal";
+import { ApproxTeamReview, TeamOutcome, waraiTeamScore } from "./TeamPlay";
+import { relayTeamOf, NUMTOUCH_COUNT } from "../../shared/party5";
 
 import type { BreakReason } from "../../shared/types";
 
@@ -160,12 +162,18 @@ function GameResult(props: RoomProps) {
       ) : game.relay ? (
         <>
           <RelayResult {...props} />
-          <WinLose {...props} />
+          <WinLose {...props} teams={game.relay.teams && Object.fromEntries(game.participants.map((id) => [id, relayTeamOf(game.relay!, id)!]))} />
         </>
       ) : game.nyokki || game.banana ? (
         <WinLose {...props} />
       ) : game.unubore ? (
         <UnuboreResult {...props} />
+      ) : game.approx?.teams ? (
+        <>
+          <TeamOutcome state={props.state} teams={game.approx.teams} score={(t) => `${game.approx!.scores[t]}点`} />
+          <WinLose {...props} teams={game.approx.teams} />
+          <ApproxTeamReview {...props} />
+        </>
       ) : game.approx ? (
         <>
           <p className="summary">得点（ニアピン+1・一番遠い−1）</p>
@@ -234,6 +242,8 @@ function GameResult(props: RoomProps) {
           <p className="summary">取ったペアの数</p>
           <WinLose {...props} scores={memoryPairs(game.memory, game.participants)} unit="組" />
         </>
+      ) : game.numtouch?.teams ? (
+        <NumTouchTeamResult {...props} />
       ) : game.numtouch ? (
         <NumTouchResult {...props} />
       ) : (
@@ -839,8 +849,36 @@ function PittariResult(props: RoomProps) {
   );
 }
 
+function NumTouchTeamResult(props: RoomProps) {
+  const n = props.state.game!.numtouch!;
+  const sides = n.teams!;
+  const teams = Object.fromEntries(sides.flatMap((t) => t.members.map((id) => [id, t.team])));
+  return (
+    <>
+      <TeamOutcome
+        state={props.state}
+        teams={teams}
+        score={(team) => {
+          const t = sides.find((x) => x.team === team)!;
+          const miss = t.misses ? `・ミス${t.misses}回` : "";
+          return t.doneAt === null ? `${t.next - 1}/${NUMTOUCH_COUNT}まで${miss}` : `${((t.doneAt - n.startAt) / 1000).toFixed(2)}秒でゴール${miss}`;
+        }}
+      />
+      <WinLose {...props} teams={teams} />
+    </>
+  );
+}
+
 function WaraiResult(props: RoomProps) {
   const w = props.state.game!.warai!;
+  if (w.teams)
+    return (
+      <>
+        <p className="summary">笑った回数</p>
+        <TeamOutcome state={props.state} teams={w.teams} score={(t) => waraiTeamScore(props.state, t)} />
+        <WinLose {...props} teams={w.teams} note={(id) => `${w.laughs[id] ?? 0}回`} />
+      </>
+    );
   return (
     <>
       <p className="summary">笑った回数</p>

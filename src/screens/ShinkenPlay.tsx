@@ -513,7 +513,7 @@ function Points({ state, me, g }: { state: RoomProps["state"]; me: string; g: Go
   return <Scoreboard state={state} me={me} scores={g.scores} />;
 }
 
-function TeamTotals({ a, b }: { a: string; b: string }) {
+export function TeamTotals({ a, b }: { a: string; b: string }) {
   return (
     <div className="sk-teams">
       <span className="card team-A">

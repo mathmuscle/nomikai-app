@@ -429,8 +429,21 @@ export interface PittariState {
 }
 
 // ---- 笑ったら負け ----
+/** Settings of games whose only choice is 個人戦 or チーム戦. Missing means 個人戦. */
+export interface ModeConfig {
+  mode?: Mode;
+}
+
+/** One side of a チーム戦, in turn order. */
+export interface TeamMembers {
+  team: Team;
+  members: string[];
+}
+
 export interface WaraiState {
-  /** Reading order; everyone reads once. */
+  /** チーム戦: who is on which side. The teams take turns reading, and only the other team may laugh. */
+  teams?: Record<string, Team> | null;
+  /** Reading order; everyone reads once (in チーム戦 a smaller team goes round again). */
   order: string[];
   index: number;
   /** Lines in the order they come up. Phones see only the reader's current line (to the reader). */
@@ -487,6 +500,8 @@ export interface KingState {
 
 // ---- 時限爆弾リレー ----
 export interface RelayState {
+  /** チーム戦: the bomb goes back and forth between the teams. The team listed first starts. */
+  teams?: TeamMembers[] | null;
   order: string[];
   holder: string;
   topic: string;
@@ -509,6 +524,8 @@ export interface TiltPos {
   wind: number;
 }
 export interface TiltState {
+  /** チーム戦: who is on which side. */
+  teams?: Record<string, Team> | null;
   /** ready: everyone taps 準備OK (and allows the tilt sensor). play: countdown then balancing. */
   stage: "ready" | "play";
   ready: string[];
@@ -547,7 +564,19 @@ export interface StroopState {
 }
 
 // ---- 数字タッチ ----
+/** チーム戦: 1〜20 are dealt out among the team, and they touch them in order together. */
+export interface NumTouchTeam extends TeamMembers {
+  /** Everyone's numbers, in the order they show on that phone. */
+  hands: Record<string, number[]>;
+  next: number;
+  misses: number;
+  /** After a wrong number nobody in the team can touch until then. */
+  lockedUntil: number;
+  doneAt: number | null;
+}
+
 export interface NumTouchState {
+  teams?: NumTouchTeam[] | null;
   /** Same shuffled 1〜20 on every phone. */
   layout: number[];
   startAt: number;
@@ -1062,6 +1091,10 @@ export interface UnuboreState {
 // ---- だいたい当てクイズ ----
 export interface ApproxState {
   config: { questions: number };
+  /** チーム戦: who is on which side. answers, scores and history then go by team ("A", "B") instead of by person. */
+  teams?: Record<string, Team> | null;
+  /** チーム戦: who sent in each team's answer. */
+  by?: Record<string, string>;
   /** The current answer is hidden (−1) until revealed. */
   items: { q: string; unit: string; answer: number }[];
   index: number;
@@ -1231,18 +1264,18 @@ export type GameSpec =
   | { game: "poker"; config: Record<string, never> }
   | { game: "chicken"; config: Record<string, never> }
   | { game: "pittari"; config: PittariConfig }
-  | { game: "warai"; config: Record<string, never> }
+  | { game: "warai"; config: ModeConfig }
   | { game: "stealth"; config: Record<string, never> }
   | { game: "chinchiro"; config: Record<string, never> }
   | { game: "king"; config: Record<string, never> }
-  | { game: "relay"; config: Record<string, never> }
+  | { game: "relay"; config: ModeConfig }
   | { game: "nyokki"; config: Record<string, never> }
   | { game: "unubore"; config: Record<string, never> }
-  | { game: "approx"; config: { questions: number } }
-  | { game: "tilt"; config: Record<string, never> }
+  | { game: "approx"; config: { questions: number } & ModeConfig }
+  | { game: "tilt"; config: ModeConfig }
   | { game: "banana"; config: Record<string, never> }
   | { game: "stroop"; config: { questions: number } }
-  | { game: "numtouch"; config: Record<string, never> }
+  | { game: "numtouch"; config: ModeConfig }
   | { game: "stack"; config: StackConfig }
   | { game: "slot"; config: Record<string, never> }
   | { game: "daruma"; config: Record<string, never> }
@@ -1413,6 +1446,8 @@ export type ClientMessage =
   | { type: "bananaNext" }
   | { type: "stroopAnswer"; choice: string }
   | { type: "numtouchDone"; misses: number }
+  /** チーム戦: one touch. */
+  | { type: "numtouchTap"; value: number }
   | { type: "stackDrop"; x: number }
   | { type: "slotResult"; reels: string[] }
   | { type: "darumaProgress"; progress: number; resets: number }

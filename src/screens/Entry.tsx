@@ -129,7 +129,7 @@ export function gameSummary(spec: GameSpec): string {
     case "chicken":
       return "上限は秘密";
     case "warai":
-      return "全員1回ずつ読む";
+      return spec.config.mode === "team" ? "チーム戦・交互に読む" : "全員1回ずつ読む";
     case "chinchiro":
       return "全員が1回ずつ親";
     case "stealth":
@@ -139,7 +139,7 @@ export function gameSummary(spec: GameSpec): string {
     case "king":
       return "軽い命令だけ";
     case "relay":
-      return "爆発は20〜60秒のどこか";
+      return `${spec.config.mode === "team" ? "チーム戦・" : ""}爆発は20〜60秒のどこか`;
     case "nyokki":
       return "負けた人を入力";
     case "banana":
@@ -147,9 +147,9 @@ export function gameSummary(spec: GameSpec): string {
     case "unubore":
       return "上位を匿名で投票";
     case "approx":
-      return `${spec.config.questions}問`;
+      return `${spec.config.questions}問／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "tilt":
-      return "最初に落とした人が負け";
+      return spec.config.mode === "team" ? "チーム戦・1人でも残れば勝ち" : "最初に落とした人が負け";
     case "stroop":
       return `${spec.config.questions}問`;
     case "bingo":
@@ -188,7 +188,7 @@ export function gameSummary(spec: GameSpec): string {
     case "memory":
       return "ペアが一番少ない人が負け";
     case "numtouch":
-      return "1〜20を順番に";
+      return spec.config.mode === "team" ? "チーム戦・1〜20を分担" : "1〜20を順番に";
     case "quiz":
       return `${spec.config.questions}問／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "gocha":

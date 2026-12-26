@@ -7,8 +7,10 @@ import { CloseEarly, nameOf } from "./common";
 import { Watching, WatchProgress } from "./PartyPlay";
 import { Scoreboard, useMsLeft } from "./PartyPlay3";
 import { useTimeUp } from "./PartyPlay4";
-import { NUMTOUCH_COUNT, NUMTOUCH_MISS_MS, STROOP_COLORS, fillCommand, kingSlots, tiltRadius, tiltStanding, tiltWind, turnWind } from "../../shared/party5";
-import type { TiltPos } from "../../shared/types";
+import { NUMTOUCH_COUNT, NUMTOUCH_MISS_MS, STROOP_COLORS, fillCommand, kingSlots, nextRelay, relayTeamOf, tiltRadius, tiltStanding, tiltTeamStanding, tiltWind, turnWind } from "../../shared/party5";
+import type { TiltPos, TiltState } from "../../shared/types";
+import { TeamDot, TeamOutcome } from "./TeamPlay";
+import { TeamTotals } from "./ShinkenPlay";
 import { tiltLive } from "../tiltLive";
 import { playCymbal, playOut, playSuccess, playTap } from "../sound";
 
@@ -125,6 +127,8 @@ export function KingPlay({ state, me, send }: RoomProps) {
 export function RelayPlay({ state, me, send }: RoomProps) {
   const r = state.game!.relay!;
   const mine = r.holder === me;
+  const team = relayTeamOf(r, r.holder);
+  const next = nextRelay(r);
   // Ticks speed up as time passes. When it explodes is never sent to phones.
   useEffect(() => {
     let stop = false;
@@ -152,28 +156,43 @@ export function RelayPlay({ state, me, send }: RoomProps) {
         <span className="sticker-title tilt">お題</span>
         <strong className="secret-word">{r.topic}</strong>
       </div>
+      {team && (
+        <div className={`turn-banner relay-team team-${team}`}>
+          <TeamDot team={team} />
+          爆弾はチーム{team}に！
+        </div>
+      )}
       <div className={`card relay-bomb ${mine ? "mine" : ""}`}>
         <span className="relay-fuse">BOMB</span>
         <span className="mash-label">{mine ? "あなたが持っています！" : `${nameOf(state, r.holder)} さんが持っています`}</span>
       </div>
       {mine ? (
         <button className="btn primary big huge" onClick={() => send({ type: "relayPass" })}>
-          答えて次の人へパス
+          {team ? "答えて相手チームへパス" : "答えて次の人へパス"}
         </button>
       ) : (
-        <p className="hint">お題に合うものを1つ答えたら、次の人に爆弾が移ります。いつ爆発するかは誰にもわかりません。</p>
+        <p className="hint">{r.teams ? "お題に合うものを1つ答えたら、相手チームに爆弾が移ります。爆発したとき持っていたチームの負け。" : "お題に合うものを1つ答えたら、次の人に爆弾が移ります。いつ爆発するかは誰にもわかりません。"}</p>
       )}
-      <p className="hint">
-        パス{r.passes}回・順番：{r.order.map((id) => nameOf(state, id)).join(" → ")}
-      </p>
+      {r.teams ? (
+        <p className="summary">
+          次は <TeamDot team={relayTeamOf(r, next)} />
+          {next === me ? "あなた！" : `${nameOf(state, next)} さん`}
+        </p>
+      ) : (
+        <p className="hint">
+          パス{r.passes}回・順番：{r.order.map((id) => nameOf(state, id)).join(" → ")}
+        </p>
+      )}
     </main>
   );
 }
 
 export function RelayResult({ state }: RoomProps) {
   const r = state.game!.relay!;
+  const team = relayTeamOf(r, r.holder);
   return (
     <p className="summary">
+      {team && `チーム${team}の `}
       {nameOf(state, r.holder)} さんの手元で爆発！（パス{r.passes}回）
     </p>
   );
@@ -406,7 +425,7 @@ export function UnuboreResult(props: RoomProps) {
 // ---------------- だいたい当てクイズ ----------------
 
 /** Years are written without a comma (1958年, not 1,958年). */
-const fmt = (v: number, unit: string) => (unit === "年" ? String(v) : v.toLocaleString("ja-JP"));
+export const fmt = (v: number, unit: string) => (unit === "年" ? String(v) : v.toLocaleString("ja-JP"));
 
 export function ApproxPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
@@ -565,6 +584,9 @@ export function TiltPlay({ state, me, send }: RoomProps) {
   const left = Math.ceil(useMsLeft(t.endsAt) / 1000);
   const fell = t.falls.find((f) => f.id === me);
   const standing = tiltStanding(t, g.participants);
+  const teamOf = (id: string) => t.teams?.[id];
+  // Your own team first, to cheer them on.
+  const watched = [...standing].sort((a, b) => Number(teamOf(b) === teamOf(me)) - Number(teamOf(a) === teamOf(me)));
   useTimeUp(left, t.stage === "play" && toStart === 0, send);
 
   if (t.stage === "ready") {
@@ -572,7 +594,7 @@ export function TiltPlay({ state, me, send }: RoomProps) {
     return (
       <main className="page tilt-game">
         <h2 className="page-title">傾けバランス</h2>
-        <p className="hint">スマホを平らに持って、傾けてボールを円の中に保とう。風は矢印の方向から吹いてきて、数秒ごとに向きが変わります。風はだんだん強くなり、円もだんだん狭くなります。最初に落とした人の負け、最後まで残った人の勝ち。</p>
+        <p className="hint">スマホを平らに持って、傾けてボールを円の中に保とう。風は矢印の方向から吹いてきて、数秒ごとに向きが変わります。風はだんだん強くなり、円もだんだん狭くなります。{t.teams ? "相手チームが全員落とすまで、1人でも残っていたチームの勝ち。" : "最初に落とした人の負け、最後まで残った人の勝ち。"}</p>
         {playing ? (
           <button
             className={`btn big ${ready ? "selected" : "primary"}`}
@@ -603,6 +625,7 @@ export function TiltPlay({ state, me, send }: RoomProps) {
         <h2 className="page-title">傾けバランス</h2>
         <span className="timer">{toStart > 0 ? "--" : left}</span>
       </div>
+      {t.teams && <TeamTotals a={`残り${tiltTeamStanding(t, g.participants, "A")}人`} b={`残り${tiltTeamStanding(t, g.participants, "B")}人`} />}
       {playing && !fell ? (
         <TiltArena
           startAt={t.startAt}
@@ -621,7 +644,8 @@ export function TiltPlay({ state, me, send }: RoomProps) {
           ) : (
             <Watching />
           )}
-          <TiltWatch state={state} ids={standing} startAt={t.startAt} />
+          {t.teams && fell && <p className="summary">残った仲間を応援しよう！</p>}
+          <TiltWatch state={state} ids={watched} startAt={t.startAt} teams={t.teams} />
         </>
       )}
       <ul className="ranking">
@@ -629,7 +653,10 @@ export function TiltPlay({ state, me, send }: RoomProps) {
           const f = t.falls.find((x) => x.id === id);
           return (
             <li key={id} className={`${f ? "loser" : ""} ${id === me ? "me" : ""}`}>
-              <span className="who">{nameOf(state, id)}</span>
+              <span className="who">
+                <TeamDot team={teamOf(id)} />
+                {nameOf(state, id)}
+              </span>
               <span className={`mark ${f ? "lose" : "win"}`}>{f ? `${(f.ms / 1000).toFixed(1)}秒で落下` : "がんばり中"}</span>
             </li>
           );
@@ -681,7 +708,7 @@ function TiltDisc() {
 }
 
 /** Everyone still balancing, live, for those who have dropped the ball or sat out. */
-export function TiltWatch({ state, ids, startAt, headStart = 0 }: { state: RoomProps["state"]; ids: string[]; startAt: number; headStart?: number }) {
+export function TiltWatch({ state, ids, startAt, headStart = 0, teams }: { state: RoomProps["state"]; ids: string[]; startAt: number; headStart?: number; teams?: TiltState["teams"] }) {
   const els = useRef(new Map<string, HTMLDivElement>());
   useEffect(() => {
     tiltLive.clear(); // nothing left over from the last game
@@ -724,7 +751,10 @@ export function TiltWatch({ state, ids, startAt, headStart = 0 }: { state: RoomP
             >
               <TiltDisc />
             </div>
-            <span className="who">{nameOf(state, id)}</span>
+            <span className="who">
+              <TeamDot team={teams?.[id]} />
+              {nameOf(state, id)}
+            </span>
           </div>
         ))}
       </div>
@@ -862,20 +892,24 @@ export function TiltResult(props: RoomProps) {
   const ids = [...state.game!.participants].sort((a, b) => msOf(b) - msOf(a));
   if (t.falls.length === 0) return <p className="summary">誰も落とさなかった！引き分け</p>;
   return (
-    <ul className="ranking">
-      {ids.map((id) => {
-        const ms = msOf(id);
-        return (
-          <li key={id} className={`${r.winners.includes(id) ? "winner" : ""} ${r.losers.includes(id) ? "loser" : ""} ${id === me ? "me" : ""}`}>
-            <span className="who">
-              {nameOf(state, id)} <small className="note">{ms === Infinity ? "最後まで落とさず" : `${(ms / 1000).toFixed(1)}秒で落下`}</small>
-            </span>
-            {r.winners.includes(id) && <span className="mark win">勝ち</span>}
-            {r.losers.includes(id) && <span className="mark lose">負け</span>}
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      {t.teams && <TeamOutcome state={state} teams={t.teams} score={(team) => `残り${tiltTeamStanding(t, state.game!.participants, team)}人`} />}
+      <ul className="ranking">
+        {ids.map((id) => {
+          const ms = msOf(id);
+          return (
+            <li key={id} className={`${r.winners.includes(id) ? "winner" : ""} ${r.losers.includes(id) ? "loser" : ""} ${id === me ? "me" : ""}`}>
+              <span className="who">
+                <TeamDot team={t.teams?.[id]} />
+                {nameOf(state, id)} <small className="note">{ms === Infinity ? "最後まで落とさず" : `${(ms / 1000).toFixed(1)}秒で落下`}</small>
+              </span>
+              {r.winners.includes(id) && <span className="mark win">勝ち</span>}
+              {r.losers.includes(id) && <span className="mark lose">負け</span>}
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 

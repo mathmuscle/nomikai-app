@@ -6,9 +6,10 @@ import { sugoTurn } from "./party7";
 import { SLOT_SPINS } from "./party6";
 import { mahjongWaiting } from "./mahjong";
 import { traitorWaiting } from "./traitor";
+import { numberHolder } from "./teamplay";
 import type { RoomState } from "./types";
 
-/** Who the game is waiting for, in groups that wait separately (the two teams of ぴったり合計). */
+/** Who the game is waiting for, in groups that wait separately (the two teams of ぴったり合計 and 数字タッチ). */
 function waitingOn(s: RoomState): string[][] {
   const g = s.phase === "playing" ? s.game : null;
   if (!g) return [];
@@ -27,6 +28,8 @@ function waitingOn(s: RoomState): string[][] {
   if (g.poker) return missing((id) => g.poker!.ready.includes(id));
   if (g.stealth) return missing((id) => g.stealth!.picks[id] !== undefined);
   if (g.pittari) return g.pittari.groups.filter((gr) => !gr.done && !gr.revealed).map((gr) => gr.members.filter((id) => gr.picks[id] === undefined));
+  // Nobody else in the team can touch the number they have next.
+  if (g.numtouch?.teams) return g.numtouch.teams.map((t) => numberHolder(t)).filter((id) => id !== null).map((id) => [id]);
   if (g.chinchiro) {
     const c = g.chinchiro;
     if (c.stage === "settle") return [];
