@@ -152,6 +152,11 @@ export function playTap() {
   vibrate(15);
 }
 
+/** ポーン: one of the four panels in 光った順タッチ, each with its own pitch. */
+export function playPad(panel: number) {
+  note([523, 659, 784, 1047][panel] ?? 523, 0, 0.28, "triangle", 0.8);
+}
+
 /** ティロン♪: main actions such as starting or the next topic. */
 export function playConfirm() {
   note(523, 0, 0.12, "triangle", 0.7);

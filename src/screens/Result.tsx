@@ -12,6 +12,7 @@ import { UmigameResult } from "./UmigamePlay";
 import { HandIcon } from "./HandIcon";
 import { KUJI_LABEL, RankGroups } from "./PartyPlay4";
 import { chickenDiff, chickenValue, kujiCardOf } from "../../shared/party4";
+import { hikariLength } from "../../shared/kioku";
 import { katakanaScores } from "../../shared/katakana";
 import { gestureScores } from "../../shared/party2";
 import { memoryPairs } from "../../shared/party6";
@@ -208,6 +209,17 @@ function GameResult(props: RoomProps) {
           />
           <MaruResult {...props} />
         </>
+      ) : game.kieta ? (
+        <>
+          <p className="summary">得点（一番早い正解2点・ほかの正解1点）</p>
+          <WinLose {...props} scores={game.kieta.scores} />
+        </>
+      ) : game.hikari ? (
+        <WinLose
+          {...props}
+          scores={Object.fromEntries(game.participants.map((id) => [id, game.hikari!.out[id] ?? Infinity]))}
+          note={(id) => (game.hikari!.out[id] === undefined ? "生き残り" : `${hikariLength(game.hikari!.out[id])}個のときに脱落`)}
+        />
       ) : game.umigame ? (
         <UmigameResult {...props} />
       ) : game.traitor ? (

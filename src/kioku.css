@@ -1,0 +1,171 @@
+/* 消えたのはどれ？ and 光った順タッチ */
+.page.kieta,
+.page.hikari {
+  gap: 12px;
+}
+.kioku-prompt {
+  margin: 0;
+  min-height: 34px;
+  text-align: center;
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: min(22px, 5.8vw);
+  line-height: 34px;
+}
+.kioku-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The last row is centred, so the gap one picture leaves tells nothing. */
+.kieta-grid {
+  --cols: 4;
+  --gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-start;
+  gap: var(--gap);
+  width: 100%;
+  max-width: 340px;
+  margin: 0 auto;
+}
+.kieta-grid.three {
+  --cols: 3;
+  max-width: 290px;
+}
+.kieta-card {
+  width: calc((100% - var(--gap) * (var(--cols) - 1)) / var(--cols) - 0.1px);
+  aspect-ratio: 1;
+  padding: 8px;
+  background: #fffdf6;
+  border: var(--border);
+  border-radius: 8px;
+}
+.kieta-card.down {
+  background: var(--yellow) repeating-linear-gradient(45deg, transparent 0 8px, rgba(30, 30, 36, 0.14) 8px 12px);
+}
+.kieta-card.faded {
+  opacity: 0.35;
+}
+.kieta-card.missing {
+  background: var(--mint);
+  box-shadow: var(--shadow);
+  transform: rotate(-4deg) scale(1.08);
+}
+.kieta-choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.btn.kieta-choice {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 8px;
+}
+/* Not to be taken for more cards of the grid above. */
+.btn.kieta-choice:not(:disabled) {
+  background: var(--yellow);
+}
+/* The picture that was chosen must stay easy to see. */
+.btn.kieta-choice.selected:disabled {
+  opacity: 1;
+}
+.kieta-hatena {
+  font-family: var(--head);
+  font-size: 28px;
+}
+
+.hikari-pads {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: 100%;
+  max-width: 330px;
+  margin: 0 auto;
+}
+.hikari-pad {
+  aspect-ratio: 1.08;
+  padding: 0;
+  border: var(--border);
+  border-width: 4px;
+  border-radius: 14px;
+  color: var(--ink);
+  font-size: 46px;
+  line-height: 1;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+}
+.hikari-pads .hikari-pad.p0 { background: #a3463a; }
+.hikari-pads .hikari-pad.p1 { background: #35649b; }
+.hikari-pads .hikari-pad.p2 { background: #a88a38; }
+.hikari-pads .hikari-pad.p3 { background: #2b7f66; }
+.hikari-pads.ready .hikari-pad {
+  box-shadow: var(--shadow);
+}
+.hikari-pads .hikari-pad.lit {
+  color: #fff;
+  box-shadow: 0 0 0 5px #fffdf6, 0 0 0 9px var(--ink);
+  transform: scale(1.03);
+}
+.hikari-pads .hikari-pad.lit.p0,
+.hikari-dot.p0 { background: #ff5a3c; }
+.hikari-pads .hikari-pad.lit.p1,
+.hikari-dot.p1 { background: #45b0ff; }
+.hikari-pads .hikari-pad.lit.p2,
+.hikari-dot.p2 { background: #ffdc3d; }
+.hikari-pads .hikari-pad.lit.p3,
+.hikari-dot.p3 { background: #12e8ae; }
+.hikari-pads .hikari-pad.lit {
+  color: var(--ink);
+}
+.hikari-pads.missed {
+  animation: hikari-miss 0.35s ease-out;
+}
+@keyframes hikari-miss {
+  20% { transform: translateX(-10px); }
+  45% { transform: translateX(9px); }
+  70% { transform: translateX(-5px); }
+}
+.hikari-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hikari-answer > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hikari-answer > div > small {
+  flex: none;
+  width: 48px;
+}
+.hikari-order {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.hikari-dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  font-size: 15px;
+  line-height: 1;
+}
+.hikari-dot.wrong {
+  outline: 3px solid #e63946;
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hikari-pads.missed {
+    animation: none;
+  }
+}

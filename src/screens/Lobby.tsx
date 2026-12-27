@@ -13,6 +13,7 @@ import { BOMB_TILE_CHOICES, NG_MINUTE_CHOICES, SURVEY_QUESTION_CHOICES, WOLF_MIN
 import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "../../shared/party3";
 import { KATAKANA_SECOND_CHOICES, KATAKANA_SECONDS } from "../../shared/katakana";
 import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QUIZ_QUESTION_CHOICES } from "../../shared/party2";
+import { KIETA_QUESTION_CHOICES } from "../../shared/kioku";
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
 import { isSkType, SK_CHOICES, SK_SECS, type SkType } from "../../shared/shinken";
@@ -703,6 +704,19 @@ function GameCard(props: {
         <SimpleSetup
           hint={RULES.bingo}
           onStart={() => props.send({ type: "selectGame", game: "bingo", config: {} })}
+        />
+      )}
+      {open && game.id === "kieta" && (
+        <ChoiceSetup
+          label="問題の数" choices={KIETA_QUESTION_CHOICES} initial={5} suffix="問"
+          hint={RULES.kieta}
+          onStart={(questions) => props.send({ type: "selectGame", game: "kieta", config: { questions } })}
+        />
+      )}
+      {open && game.id === "hikari" && (
+        <SimpleSetup
+          hint={RULES.hikari}
+          onStart={() => props.send({ type: "selectGame", game: "hikari", config: {} })}
         />
       )}
       {open && game.id === "maru" && (

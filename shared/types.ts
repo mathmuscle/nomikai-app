@@ -22,7 +22,7 @@ export interface PlayerStats {
   games?: Partial<Record<GameType, number>>;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "katakana" | "hitokoto" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | SkType;
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "katakana" | "hitokoto" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | "kieta" | "hikari" | SkType;
 
 export type Mode = "solo" | "team";
 
@@ -750,6 +750,52 @@ export interface MaruState {
   history: Record<string, boolean>[];
 }
 
+// ---- 消えたのはどれ？ ----
+export interface KietaQuestion {
+  /** Names of the pictures, in the order they lie on the screen. */
+  before: string[];
+  /** The same without one, in a new order. */
+  after: string[];
+  /** The answer. "" on phones until it is shown. */
+  missing: string;
+  choices: string[];
+}
+export interface KietaState {
+  config: { questions: number };
+  index: number;
+  q: KietaQuestion;
+  /** The pictures show from lookAt to hideAt; the question starts at askAt. */
+  lookAt: number;
+  hideAt: number;
+  askAt: number;
+  endsAt: number;
+  nextAt: number;
+  /** ms = time from askAt. Others' choices are hidden until revealed. */
+  answers: Record<string, { choice: string; ms: number }>;
+  revealed: boolean;
+  scores: Record<string, number>;
+}
+
+// ---- 光った順タッチ ----
+export interface HikariState {
+  /** Round, from 0. */
+  index: number;
+  /** Panels (0〜3) in the order they light up. New every round. */
+  order: number[];
+  showAt: number;
+  /** All have lit up: people tap from here to endsAt. */
+  tapAt: number;
+  /** End of the tapping time, or of the answer being shown. */
+  endsAt: number;
+  /** What each person has tapped in this round, up to their first mistake. */
+  taps: Record<string, number[]>;
+  revealed: boolean;
+  /** Nobody got the whole order in the round on show, so whoever got furthest stayed. */
+  close: boolean;
+  /** Player → index of the round that knocked them out. */
+  out: Record<string, number>;
+}
+
 // ---- 罰ゲームすごろく ----
 export interface SugoState {
   /** This game's board, スタート to ゴール！. Missing in rooms made before boards were random. */
@@ -1295,6 +1341,8 @@ export interface Game {
   memory?: MemoryState | null;
   bingo?: BingoState | null;
   maru?: MaruState | null;
+  kieta?: KietaState | null;
+  hikari?: HikariState | null;
   sugo?: SugoState | null;
   defuse?: DefuseState | null;
   hoi?: HoiState | null;
@@ -1371,6 +1419,8 @@ export type GameSpec =
   | { game: "memory"; config: Record<string, never> }
   | { game: "bingo"; config: Record<string, never> }
   | { game: "maru"; config: Record<string, never> }
+  | { game: "kieta"; config: { questions: number } }
+  | { game: "hikari"; config: Record<string, never> }
   | { game: "sugo"; config: Record<string, never> }
   | { game: "defuse"; config: DefuseConfig }
   | { game: "hoi"; config: { laps: number } }
@@ -1545,6 +1595,9 @@ export type ClientMessage =
   | ({ type: "tiltPos" } & TiltPos)
   | { type: "bananaNext" }
   | { type: "stroopAnswer"; choice: string }
+  | { type: "kietaAnswer"; choice: string }
+  /** Everything tapped in this round so far. */
+  | { type: "hikariTap"; index: number; taps: number[] }
   | { type: "numtouchDone"; misses: number }
   /** チーム戦: one touch. */
   | { type: "numtouchTap"; value: number }
