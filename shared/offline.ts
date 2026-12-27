@@ -6,6 +6,7 @@ import { hitokotoActor, hitokotoWaiting } from "./hitokoto";
 import { sugoTurn } from "./party7";
 import { SLOT_SPINS } from "./party6";
 import { mahjongWaiting } from "./mahjong";
+import { echoLeader } from "./rhythm";
 import { traitorWaiting } from "./traitor";
 import { numberHolder } from "./teamplay";
 import type { RoomState } from "./types";
@@ -30,6 +31,7 @@ function waitingOn(s: RoomState): string[][] {
     return acted ? [hitokotoWaiting(g.hitokoto)] : [[hitokotoActor(g.hitokoto)], hitokotoWaiting(g.hitokoto)];
   }
   if (g.unubore) return g.unubore.stage === "topic" ? [[g.unubore.chooser]] : [];
+  if (g.echo) return g.echo.stage === "make" ? [[echoLeader(g.echo)]] : [];
   if (g.kuji) return missing((id) => g.kuji!.picks[id] !== undefined);
   if (g.slot) return missing((id) => (g.slot!.spins[id]?.length ?? 0) >= SLOT_SPINS);
   if (g.poker) return missing((id) => g.poker!.ready.includes(id));

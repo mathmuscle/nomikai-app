@@ -5,7 +5,7 @@ import { relayTilt } from "../shared/party5";
 import { stalledBy } from "../shared/offline";
 import { handleKeep } from "../shared/keep";
 import { cleanSaved, CODE_LETTERS, readSaveCode, type Saved } from "../shared/saved";
-import type { SentMessage, RoomState, ServerMessage } from "../shared/types";
+import type { ClockPing, SentMessage, RoomState, ServerMessage } from "../shared/types";
 
 interface Env {
   ROOM: DurableObjectNamespace<Room>;
@@ -168,10 +168,14 @@ export class Room extends DurableObject<Env> {
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     if (!this.state) return;
     const { playerId } = ws.deserializeAttachment() as Attachment;
-    let msg: SentMessage;
+    let msg: SentMessage | ClockPing;
     try {
       msg = JSON.parse(typeof raw === "string" ? raw : new TextDecoder().decode(raw));
     } catch {
+      return;
+    }
+    if (msg.type === "clock") {
+      ws.send(JSON.stringify({ type: "clock", t: msg.t, now: Date.now() } satisfies ServerMessage));
       return;
     }
     // Sent many times a second: pass it on without saving or resending the whole room.

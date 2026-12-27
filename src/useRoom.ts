@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isGuarded, STEP_SETTLE_MS, stepOf } from "../shared/step";
-import type { ClientMessage, RoomState, SentMessage, ServerMessage } from "../shared/types";
+import type { ClientMessage, ClockPing, RoomState, SentMessage, ServerMessage } from "../shared/types";
 import { apiUrl, wsUrl } from "./api";
+import { askClock, clockAnswer } from "./clock";
 import { tiltLive } from "./tiltLive";
 
 const PID_KEY = "nomikai:playerId";
@@ -90,6 +91,7 @@ export function useRoom(code: string, name: string) {
       ws.onopen = () => {
         retry = 0;
         setStatus("open");
+        setClock(true);
         if (nameRef.current) ws.send(JSON.stringify({ type: "join", playerId, name: nameRef.current } satisfies ClientMessage));
       };
       ws.onmessage = (ev) => {
@@ -97,9 +99,15 @@ export function useRoom(code: string, name: string) {
         const msg = JSON.parse(ev.data) as ServerMessage;
         if (msg.type === "state") {
           const at = stepOf(msg.state);
-          if (at !== step.current.at) step.current = { at, since: Date.now() };
+          if (at !== step.current.at) {
+            const phase = at.split("/")[0];
+            // Before each game, while the network has a quiet moment.
+            if (step.current.at.split("/")[0] !== phase && (phase === "ready" || phase === "playing")) setClock();
+            step.current = { at, since: Date.now() };
+          }
           setState(msg.state);
         }
+        else if (msg.type === "clock") clockAnswer(msg.t, msg.now);
         else if (msg.type === "tiltPos") tiltLive.set(msg.id, { x: msg.x, y: msg.y, wind: msg.wind });
         else if (msg.type === "error") {
           if (msg.full) setFull(true);
@@ -117,6 +125,12 @@ export function useRoom(code: string, name: string) {
       };
     };
 
+    const setClock = (fresh = false) =>
+      askClock((t) => {
+        const ws = wsRef.current;
+        if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "clock", t } satisfies ClockPing));
+      }, fresh);
+
     setStatus("connecting");
     connect();
 
@@ -126,7 +140,7 @@ export function useRoom(code: string, name: string) {
         window.clearTimeout(timer);
         retry = 0;
         connect();
-      }
+      } else if (document.visibilityState === "visible") setClock(true);
     };
     document.addEventListener("visibilitychange", onVisible);
 

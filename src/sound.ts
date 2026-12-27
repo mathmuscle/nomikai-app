@@ -164,10 +164,22 @@ export function playConfirm() {
  * Phone speakers hardly play anything below about 500 Hz, so the low thump alone is silent there.
  * The higher knock and the noise are what people hear on a phone.
  */
-export function playStomp() {
-  note(130, 0, 0.16, "sine", 0.6, 55);
-  note(900, 0, 0.12, "triangle", 1, 260);
-  hiss(0, 0.06, 1.2, 900);
+export function playStomp(start = 0) {
+  note(130, start, 0.16, "sine", 0.6, 55);
+  note(900, start, 0.12, "triangle", 1, 260);
+  hiss(start, 0.06, 1.2, 900);
+}
+
+/** ドン＋ピコッ: the beat where 手拍子リレー turns round. */
+export function playTurn(start = 0) {
+  playStomp(start);
+  note(1320, start, 0.09, "triangle", 0.6);
+  note(1760, start + 0.09, 0.14, "triangle", 0.6);
+}
+
+/** False while sound can't come out yet, when a beat planned ahead would play late. */
+export function audioRunning(): boolean {
+  return ctx?.state === "running";
 }
 
 /** パッ: a clap. */

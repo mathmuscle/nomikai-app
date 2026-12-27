@@ -50,6 +50,8 @@ const TITLES: Record<GameSpec["game"], string> = {
   tilt: "傾けバランス",
   banana: "マジカルバナナ",
   stroop: "色だまし",
+  clap: "手拍子リレー",
+  echo: "まねっこリズム",
   numtouch: "数字タッチ",
   stack: "スマホ積み木",
   slot: "スロット勝負",
@@ -157,6 +159,10 @@ export function gameSummary(spec: GameSpec): string {
       return spec.config.mode === "team" ? "チーム戦・1人でも残れば勝ち" : "最初に落とした人が負け";
     case "stroop":
       return `${spec.config.questions}問`;
+    case "clap":
+      return "ズレたら脱落";
+    case "echo":
+      return `リズム${spec.config.rounds}つ`;
     case "bingo":
       return "1〜50・最下位が決まるまで";
     case "maru":

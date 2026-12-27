@@ -57,6 +57,24 @@ import {
   startKatakana,
 } from "./katakana";
 import {
+  CLAP_MIN,
+  clapPractice,
+  clapTap,
+  ECHO_MIN,
+  ECHO_TAPS_MIN,
+  echoCopy,
+  echoLeader,
+  echoPreset,
+  echoRhythm,
+  judgeClap,
+  judgeEcho,
+  nextEcho,
+  settleClap,
+  startClap,
+  startEcho,
+  tickEcho,
+} from "./rhythm";
+import {
   alternateTeams,
   GESTURE_MIN,
   GESTURE_SECOND_CHOICES,
@@ -1149,6 +1167,8 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       }
       if (g.defuse && ctx.now >= g.defuse.endsAt) finishRound(s, ctx);
       if (g.mahjong) tickMahjong(g.mahjong, ctx.now);
+      if (g.clap && settleClap(g.clap, s.players, ctx.now)) finishRound(s, ctx);
+      if (g.echo) tickEcho(g.echo, g.participants, s.players, ctx.now);
       if (g.traitor) tickTraitor(g.traitor, ctx.now, ctx.rand);
       if (g.hoi) {
         const h = g.hoi;
@@ -1193,6 +1213,54 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
           else nextStroop(st, ctx.now, ctx.rand);
         }
       }
+      return s;
+    }
+
+    case "clapPractice": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "clap");
+      requireParticipant(g, playerId);
+      const taps = Array.isArray(msg.taps) ? msg.taps.slice(0, 60).map(Number).filter(Number.isFinite) : [];
+      clapPractice(g.clap!, playerId, taps, ctx.now);
+      return s;
+    }
+
+    case "clapTap": {
+      if (s.phase !== "playing") return s; // a late tap after the round ended
+      const g = playing(s, "clap");
+      requireParticipant(g, playerId);
+      clapTap(g.clap!, playerId, msg.run, msg.ms);
+      if (g.clap!.stage === "run" && settleClap(g.clap!, s.players, ctx.now)) finishRound(s, ctx);
+      return s;
+    }
+
+    case "echoRhythm": {
+      const e = playing(s, "echo").echo!;
+      if (e.stage !== "make") return s;
+      if (echoLeader(e) !== playerId) throw new RoomError("今はあなたの番ではありません");
+      if (!echoRhythm(e, msg.taps, ctx.now)) throw new RoomError(`${ECHO_TAPS_MIN}回以上たたいてください`);
+      return s;
+    }
+
+    case "echoCopy": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "echo");
+      requireParticipant(g, playerId);
+      if (msg.round === g.echo!.index) echoCopy(g.echo!, playerId, msg.taps, g.participants);
+      return s;
+    }
+
+    case "echoSkip": {
+      const g = playing(s, "echo");
+      requireParticipant(g, playerId);
+      if (g.echo!.stage === "make") echoPreset(g.echo!, ctx.now, ctx.rand);
+      return s;
+    }
+
+    case "echoNext": {
+      const g = playing(s, "echo");
+      requireParticipant(g, playerId);
+      if (g.echo!.stage === "reveal" && !nextEcho(g.echo!)) finishRound(s, ctx);
       return s;
     }
 
@@ -2265,6 +2333,7 @@ function playForOffline(s: RoomState, ids: string[], ctx: Context) {
     }
     return;
   }
+  if (g.echo) return echoPreset(g.echo, ctx.now, ctx.rand);
   if (g.kuji) {
     const k = g.kuji;
     for (const p of ids) k.picks[p] = k.deck.findIndex((_, i) => !Object.values(k.picks).includes(i));
@@ -2410,6 +2479,8 @@ export function specOf(g: Game): GameSpec {
   if (g.tilt) return { game: "tilt", config: { mode: g.config.mode } };
   if (g.banana) return { game: "banana", config: {} };
   if (g.stroop) return { game: "stroop", config: g.stroop.config };
+  if (g.clap) return { game: "clap", config: {} };
+  if (g.echo) return { game: "echo", config: g.echo.config };
   if (g.numtouch) return { game: "numtouch", config: { mode: g.config.mode } };
   if (g.stack) return { game: "stack", config: { mode: g.config.mode } };
   if (g.stackRace) return { game: "stack", config: { mode: "team", race: true } };
@@ -2486,6 +2557,8 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   tilt: TILT_MIN,
   banana: BANANA_MIN,
   stroop: STROOP_MIN,
+  clap: CLAP_MIN,
+  echo: ECHO_MIN,
   numtouch: NUMTOUCH_MIN,
   stack: STACK_MIN,
   slot: SLOT_MIN,
@@ -2590,6 +2663,8 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "ato") return { ...solo, type: "ato", ato: startAto(choose(spec.config.questions, ATO_QUESTION_CHOICES, 5), [], 0, () => 0) };
   if (spec.game === "memory") return { ...solo, type: "memory", memory: startMemory([], 0, () => 0) };
   if (spec.game === "stroop") return { ...solo, type: "stroop", stroop: startStroop(choose(spec.config.questions, STROOP_QUESTION_CHOICES, 5), [], 0, () => 0) };
+  if (spec.game === "clap") return { ...solo, type: "clap", clap: startClap([], 0, () => 0) };
+  if (spec.game === "echo") return { ...solo, type: "echo", echo: startEcho(spec.config, []) };
   if (spec.game === "numtouch") return { ...withMode, type: "numtouch", numtouch: startNumTouch(0, () => 0) };
   if (spec.game === "tilt") return { ...withMode, type: "tilt", tilt: { stage: "ready", ready: [], startAt: 0, endsAt: 0, falls: [] } };
   if (spec.game === "banana") return { ...solo, type: "banana", banana: { word: "バナナ", round: 1, losers: [] } };
@@ -2758,6 +2833,8 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.memory) g.memory = startMemory(order, ctx.now, ctx.rand);
   if (g.tilt) g.tilt.teams = teams;
   if (g.stroop) g.stroop = startStroop(g.stroop.config.questions, joined, ctx.now, ctx.rand);
+  if (g.clap) g.clap = startClap(order, ctx.now, ctx.rand);
+  if (g.echo) g.echo = startEcho(g.echo.config, order);
   if (g.numtouch) g.numtouch = startNumTouch(ctx.now, ctx.rand, order, teams);
   if (g.banana) g.banana = { word: pickBananaWord("", ctx.rand), round: 1, losers: [] };
   if (g.unubore) g.unubore = startUnubore(joined, ctx.rand);
@@ -2866,6 +2943,10 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], ...judgeScores(memoryPairs(g.memory, g.participants), g.participants) }
                     : g.stroop
                     ? { rows: [], ...judgeScores(g.stroop.scores, g.participants) }
+                    : g.clap
+                    ? { rows: [], ...judgeClap(g.clap) }
+                    : g.echo
+                    ? { rows: [], ...judgeEcho(g.echo) }
                     : g.numtouch
                     ? { rows: [], ...judgeNumTouch(g.numtouch, g.participants) }
                     : g.tilt

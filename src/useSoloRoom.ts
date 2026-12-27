@@ -5,6 +5,7 @@ import { RoomError } from "../shared/room";
 import { SoloRoom } from "../shared/solo";
 import { isGuarded, STEP_SETTLE_MS, stepOf } from "../shared/step";
 import type { ClientMessage, RoomState } from "../shared/types";
+import { resetClock } from "./clock";
 import { tiltLive } from "./tiltLive";
 import type { useRoom } from "./useRoom";
 
@@ -25,6 +26,8 @@ export function useSoloRoom(name: string, people: number) {
     setState(view);
     setPlayerId(solo.viewer);
   }, [solo]);
+
+  useEffect(resetClock, []);
 
   useEffect(() => {
     const t = window.setInterval(() => {

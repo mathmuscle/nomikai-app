@@ -19,7 +19,7 @@ const OPEN_MS = 300;
  */
 const ONE_BY_ONE = new Set<GameType>([
   "timing", "number", "gesture", "katakana", "hitokoto", "quiz", "match", "mash", "kuji", "poker", "chicken", "warai", "stealth", "chinchiro", "approx", "stroop", "numtouch",
-  "slot", "daruma", "ato", "memory", "hoi", "umigame", "mahjong", "gocha", "ghost", "kakehoi",
+  "slot", "daruma", "ato", "memory", "hoi", "umigame", "mahjong", "gocha", "ghost", "kakehoi", "echo",
 ]);
 
 export function opensOneByOne(state: RoomState): boolean {

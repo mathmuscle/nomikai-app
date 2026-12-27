@@ -29,7 +29,7 @@ const KIND_OF: Record<string, Kind> = {
   mahjong: "mind", poker: "mind", chicken: "mind", wordwolf: "mind", number: "mind", stealth: "mind", doubt: "mind", unubore: "mind", hoi: "mind", kakehoi: "mind", kakejan: "mind", traitor: "mind",
   chinchiro: "luck", kuji: "luck", hilo: "luck", bomb: "luck", janken: "luck", slot: "luck", roulette: "luck", bingo: "luck", sugo: "luck", umigame: "luck",
   baba: "cards", nana: "cards", daifugo: "cards", memory: "cards",
-  timing: "speed", mash: "speed", quiz: "speed", stroop: "speed", numtouch: "speed", ato: "speed", daruma: "speed", tilt: "speed", stack: "speed", gocha: "speed", ghost: "speed",
+  timing: "speed", mash: "speed", quiz: "speed", stroop: "speed", numtouch: "speed", ato: "speed", daruma: "speed", tilt: "speed", stack: "speed", gocha: "speed", ghost: "speed", clap: "speed", echo: "speed",
   ngword: "real", kokon: "real", yamanote: "real", banana: "real", gesture: "real", katakana: "real", hitokoto: "real", shiritori: "real", warai: "real", nyokki: "real", yubi: "real", relay: "real", king: "real", moji2: "real", limit: "real",
   approx: "together", maru: "together", pittari: "together", match: "together", defuse: "together", survey: "together", taku2: "together",
 };
@@ -43,6 +43,7 @@ const BEST: Record<string, [number, number]> = {
   approx: [3, 10], stack: [2, 6], slot: [2, 8], daruma: [2, 10], ato: [2, 8], memory: [2, 5], bingo: [3, 12], maru: [3, 30],
   sugo: [3, 6], defuse: [3, 6], hoi: [3, 10], baba: [3, 6], nana: [3, 6], doubt: [3, 6], daifugo: [4, 6], umigame: [3, 6], traitor: [5, 10], mahjong: [3, 5],
   gocha: [2, 12], moji2: [3, 10], taku2: [3, 12], limit: [3, 10], ghost: [2, 12], kakehoi: [2, 8], kakejan: [2, 12],
+  clap: [3, 8], echo: [3, 10],
 };
 
 export function kindOf(id: string): Kind {
@@ -123,6 +124,8 @@ export const GAMES: GameInfo[] = [
   { id: "tilt", name: "傾けバランス", description: "スマホを傾けてボールを円の中に。最初に落とした人の負け。個人戦でもチーム戦でも", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: true, moods: ["hype", "body"], available: true },
   { id: "stroop", name: "色だまし", description: "文字と色が食い違う問題で、文字の「色」を早押し。酔うほど間違える", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype", "brain"], available: true },
   { id: "numtouch", name: "数字タッチ", description: "バラバラの1〜20を順番にタッチ。全員同時に30秒ほどでタイム勝負。チーム戦は声をかけ合う", minMinutes: 1, maxMinutes: 1, minPlayers: 2, team: true, moods: ["hype", "body"], available: true },
+  { id: "clap", name: "手拍子リレー", description: "光が席順に回る。自分の番の拍で画面をたたこう。速くなったり逆回りになったり、ズレたら脱落", minMinutes: 1, maxMinutes: 5, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },
+  { id: "echo", name: "まねっこリズム", description: "1人が「タン・タタ・タン」とリズムを作り、全員が一斉にまねする。一番ズレた人の負け", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype"], available: true },
   { id: "stack", name: "スマホ積み木", description: "順番に動くブロックを落として積む。ずれた分は削れて、崩したら負け。個人戦でもチーム戦でも", minMinutes: 1, maxMinutes: 5, minPlayers: 2, team: true, moods: ["hype"], available: true },
   { id: "slot", name: "スロット勝負", description: "自分のスマホでスロットを3回。目押しと運で合計点を競う", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["hype"], available: true },
   { id: "daruma", name: "だるまさんストップ", description: "緑の間だけ長押しで進み、赤で離す。触っていたらスタートに戻される", minMinutes: 1, maxMinutes: 1, minPlayers: 2, team: false, moods: ["hype", "body"], available: true },

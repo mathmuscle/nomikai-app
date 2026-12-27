@@ -18,6 +18,7 @@ import { GesturePlay, KokonPlay, NumberPlay, QuizPlay } from "./PartyPlay2";
 import { ChinchiroPlay } from "./ChinchiroPlay";
 import { UmigamePlay } from "./UmigamePlay";
 import { ChickenPlay, HiloPlay, JankenPlay, KujiPlay, PittariPlay, PokerPlay, StealthPlay, WaraiPlay } from "./PartyPlay4";
+import { ClapPlay, EchoPlay } from "./RhythmPlay";
 import { ApproxPlay, BananaPlay, KingPlay, NumTouchPlay, NyokkiPlay, RelayPlay, StroopPlay, TiltPlay, UnuborePlay } from "./PartyPlay5";
 import { BingoPlay, DefusePlay, MaruPlay, SugoPlay } from "./PartyPlay7";
 import { ShinkenPlay } from "./ShinkenPlay";
@@ -298,6 +299,12 @@ export function RoomBody({ code, name, joined, inRoom, room, onName }: {
             break;
           case "stroop":
             body = <StroopPlay {...props} />;
+            break;
+          case "clap":
+            body = <ClapPlay key={state.game.startedAt ?? 0} {...props} />;
+            break;
+          case "echo":
+            body = <EchoPlay key={`${state.game.startedAt}/${state.game.echo!.index}`} {...props} />;
             break;
           case "numtouch":
             body = state.game.numtouch?.teams ? <NumTouchTeamPlay key={state.game.startedAt ?? 0} {...props} /> : <NumTouchPlay key={state.game.startedAt ?? 0} {...props} />;

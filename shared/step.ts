@@ -26,6 +26,8 @@ const GUARDED: ReadonlySet<ClientMessage["type"]> = new Set<ClientMessage["type"
   "traitorNext",
   "traitorSwap",
   "mahjongNext",
+  "echoSkip",
+  "echoNext",
 ]);
 
 export function isGuarded(msg: ClientMessage): boolean {
@@ -68,6 +70,8 @@ export function stepOf(s: RoomState): string {
     g.mahjong && [g.mahjong.seq],
     g.traitor && [g.traitor.stage, g.traitor.step],
     g.sugo && [g.sugo.turn, g.sugo.stage],
+    g.clap && [g.clap.run, g.clap.stage],
+    g.echo && [g.echo.index, g.echo.stage],
   ].find(Boolean);
   return `${s.phase}/${s.gamesPlayed}/${g.type}/${g.startedAt}/${(at || []).join(",")}`;
 }
