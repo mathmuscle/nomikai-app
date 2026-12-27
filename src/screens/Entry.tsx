@@ -4,7 +4,7 @@ import { PlayerChip } from "./common";
 import { joinedPlayers } from "../../shared/room";
 import { MIN_PLAYERS_BY_GAME } from "../../shared/room";
 import type { GameSpec, TimingConfig } from "../../shared/types";
-import { DAIFUGO_RULES, daifugoRulesOn, MAHJONG_LAPS, UMIGAME_LENGTHS } from "../rules";
+import { NG_MODE_NAMES, DAIFUGO_RULES, daifugoRulesOn, MAHJONG_LAPS, UMIGAME_LENGTHS } from "../rules";
 
 export function timingSummary(config: TimingConfig): string {
   const target = config.target ? `目標${config.target}秒` : "目標タイムはランダム";
@@ -102,7 +102,7 @@ export function gameSummary(spec: GameSpec): string {
     case "wordwolf":
       return `話し合い${spec.config.talkMinutes}分`;
     case "ngword":
-      return `制限時間${spec.config.minutes}分`;
+      return `制限時間${spec.config.minutes}分／${NG_MODE_NAMES[spec.config.mode ?? "solo"]}`;
     case "survey":
       return `質問${spec.config.questions}問`;
     case "number":

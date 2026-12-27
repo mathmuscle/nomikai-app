@@ -1598,6 +1598,12 @@ body:has(.shiritori-turn) #root {
 .ng-row.out {
   background: var(--pink);
 }
+.ngword .ng-row:has(.confirm-ask) {
+  flex-wrap: wrap;
+}
+.ngword .ng-row .confirm-ask {
+  width: 100%;
+}
 .ng-info {
   flex: 1;
   display: flex;

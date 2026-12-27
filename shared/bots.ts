@@ -14,7 +14,7 @@ import { HOI_DIRS } from "./hoi";
 import { HIKARI_COLORS, hikariDone } from "./kioku";
 import { katakanaCanJudge, katakanaSpeaker } from "./katakana";
 import { canDrawWin, canRiichi, handOf, waitsOf } from "./mahjong";
-import { bombTurn, ngAlive } from "./party";
+import { bombTurn, ngAlive, ngCanCall } from "./party";
 import { kokonTurn } from "./party2";
 import { HANDS, jankenPickers, pittariGroupOf, PITTARI_MAX_PICK, POKER_SWAPS, STEALTH_MAX_PICK, waraiListeners } from "./party4";
 import { kingSlots } from "./party5";
@@ -131,7 +131,7 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
   }
   if (g.ngword) {
     const n = g.participants.length;
-    const targets = ngAlive(g.ngword, g.participants).filter((p) => p !== id);
+    const targets = ngAlive(g.ngword, g.participants).filter((p) => p !== id && ngCanCall(g.ngword!, id, p));
     return plan(g.ngword.out.length, [8_000 * n, 25_000 * n], () => (targets.length ? { type: "ngOut", target: one(targets) } : null));
   }
   if (g.survey) {

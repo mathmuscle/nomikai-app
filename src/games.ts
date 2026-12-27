@@ -93,7 +93,7 @@ export const GAMES: GameInfo[] = [
   },
   { id: "traitor", name: "裏切り者は誰だ！", description: "協力ミッションの中に、わざと失敗させる裏切り者が1人。最後に投票で見つけ出そう", minMinutes: 10, maxMinutes: 20, minPlayers: 4, team: false, moods: ["talk", "hype"], available: true },
   { id: "wordwolf", name: "ワードウルフ", description: "1人だけ違うお題の人（ウルフ）を会話で探す", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: false, moods: ["talk", "brain"], available: true },
-  { id: "ngword", name: "NGワードゲーム", description: "自分だけ知らないNGワード。言ったらアウト！", minMinutes: 5, maxMinutes: 30, minPlayers: 3, team: false, moods: ["talk", "hype"], available: true },
+  { id: "ngword", name: "NGワードゲーム", description: "自分だけ知らないNGワード。言ったらアウト！チーム戦は、チームを秘密にもできる", minMinutes: 5, maxMinutes: 30, minPlayers: 3, team: true, moods: ["talk", "hype"], available: true },
   { id: "number", name: "価値観ナンバー", description: "秘密の数字をお題に沿った言葉で表して、みんなで大きい順に並ぶ", minMinutes: 5, maxMinutes: 10, minPlayers: 3, team: false, moods: ["talk", "brain"], available: true },
   { id: "survey", name: "匿名アンケート", description: "「この中で一番〇〇なのは？」に匿名で投票。勝ち負けなし", minMinutes: 3, maxMinutes: 10, minPlayers: 3, team: false, moods: ["talk", "hype"], available: true },
   { id: "quiz", name: "早押しクイズ", description: "4択クイズを早押しで。正解で1点、一番早い正解は2点", minMinutes: 3, maxMinutes: 10, minPlayers: 2, team: true, moods: ["brain", "hype"], available: true },
