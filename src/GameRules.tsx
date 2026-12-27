@@ -15,7 +15,7 @@ export default function GameRules({ state }: { state: RoomState }) {
       <section className="card">
         <h3 className="sticker-title tilt">ルール</h3>
         <ul className="ready-rules">
-          {rulesFor(spec, state.game.participants.length).map((line) => (
+          {rulesFor(spec, state.game.participants.length, state.game.oneLoss).map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>

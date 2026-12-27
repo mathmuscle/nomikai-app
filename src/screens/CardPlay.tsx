@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import type { BabaState, DoubtLog, DoubtState } from "../../shared/types";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
+import { WinLose } from "./WinLose";
 import { clockwiseFrom, Felt, NameTag } from "./Table";
 import { Watching } from "./PartyPlay";
 import { useDue } from "./PartyPlay6";
@@ -511,13 +512,15 @@ export function NanaPlay({ state, me, send }: RoomProps) {
         <Watching />
       )}
       <Others state={state} hands={n.hands} turn={n.turn} note={(id) => `・パス${n.passes[id] ?? 0}`} />
-      <p className="hint">場のカードのとなりの数字だけ出せます。パスは3回まで。最後まで手札が残った人（パスし切れずアウトの人）の負け。</p>
+      <p className="hint">{g.oneLoss ? "場のカードのとなりの数字だけ出せます。パスは3回まで。4回目はアウトで、そこで終わりです。" : "場のカードのとなりの数字だけ出せます。パスは3回まで。最後まで手札が残った人（パスし切れずアウトの人）の負け。"}</p>
     </main>
   );
 }
 
 export function NanaResult(props: RoomProps) {
   const n = props.state.game!.nana!;
+  // Ended by one person going bust: everyone else won, so there are no places to show.
+  if (props.state.game!.oneLoss && n.busted.length > 0) return <WinLose {...props} note={(id) => (n.busted.includes(id) ? "パスできずアウト" : `残り${n.hands[id].length}枚`)} />;
   const order = nanaRanking(n);
   return <Ranking state={props.state} me={props.me} order={order} label={(i) => (n.busted.includes(order[i]) ? "アウト" : i < n.finished.length ? "あがり" : i === 0 ? "最後まで残った" : "手札が残った")} />;
 }

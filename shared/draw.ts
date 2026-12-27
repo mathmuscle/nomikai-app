@@ -16,7 +16,7 @@ export const SPIN_NEXT_MS = 2500;
 export const JANKEN_ALL_MAX = 5;
 
 /** False for games where at most one person can lose, so there is nothing to choose. */
-export function manyCanLose(spec: GameSpec): boolean {
+export function manyCanLose(spec: GameSpec, oneLoss = false): boolean {
   switch (spec.game) {
     case "survey":
     case "tel":
@@ -29,6 +29,11 @@ export function manyCanLose(spec: GameSpec): boolean {
     case "daifugo":
     case "clap":
       return false;
+    case "ngword":
+    case "moji2":
+    case "limit":
+    case "taku2":
+      return !oneLoss;
     case "tilt":
     case "relay":
     case "stack":

@@ -193,7 +193,7 @@ export function ClapPlay(props: RoomProps) {
         <span className="mash-label">{last.id === me ? "あなた" : `${nameOf(state, last.id)} さん`}</span>
         <span className="rhythm-word">脱落！</span>
         <span className="mash-label">{outReason(last)}</span>
-        <span className="rhythm-small">{clapWon(c) ? `${c.alive.map((id) => `${nameOf(state, id)} さん`).join("、")}の勝ち！` : `残り${c.alive.length}人。次は少し速くなります`}</span>
+        <span className="rhythm-small">{clapWon(c, state.game!.oneLoss) ? state.game!.oneLoss ? "ここで終わり！ほかの全員の勝ち" : `${c.alive.map((id) => `${nameOf(state, id)} さん`).join("、")}の勝ち！` : `残り${c.alive.length}人。次は少し速くなります`}</span>
       </>
     );
   } else if (c.stage === "practice") {
@@ -257,7 +257,7 @@ export function ClapResult(props: RoomProps) {
   const place = Object.fromEntries(c.outs.map((o, i) => [o.id, i]));
   return (
     <>
-      <p className="summary">最後まで残った人の勝ち</p>
+      <p className="summary">{props.state.game!.oneLoss ? "1人脱落したら終わり" : "最後まで残った人の勝ち"}</p>
       <WinLose
         {...props}
         scores={Object.fromEntries(c.order.map((id) => [id, place[id] ?? c.outs.length]))}

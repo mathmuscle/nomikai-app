@@ -81,9 +81,10 @@ function alternate(order: string[], teams: TeamMap | null): string[] {
   return out;
 }
 
-/** One person, or one team, is left. */
-function survivalOver(g: Survival): boolean {
+/** One person, or one team, is left. With `oneLoss`, somebody is out. */
+function survivalOver(g: Survival, oneLoss: boolean): boolean {
   const alive = aliveOf(g);
+  if (oneLoss && alive.length < g.order.length) return true;
   return alive.length <= 1 || (g.teams !== null && new Set(alive.map((id) => g.teams![id])).size === 1);
 }
 
@@ -194,9 +195,9 @@ function moji2Restart(g: Moji2State, first: string, now: number) {
 }
 
 /** True when the game is over. */
-function moji2Tick(g: Moji2State, now: number, rand: Rand): boolean {
+function moji2Tick(g: Moji2State, now: number, rand: Rand, oneLoss: boolean): boolean {
   if (g.stage !== "out" || now < g.nextAt) return false;
-  if (survivalOver(g)) return true;
+  if (survivalOver(g, oneLoss)) return true;
   if (g.deck.length === 0) g.deck = shuffled(MOJI2_TOPICS, rand);
   g.topic = g.deck.shift()!;
   moji2Restart(g, g.lastOut!, now); // ringFrom skips them, so the next person opens
@@ -316,11 +317,12 @@ function taku2Show(g: Taku2State, now: number) {
   g.seq++;
 }
 
-function taku2Tick(g: Taku2State, now: number, rand: Rand): boolean {
+function taku2Tick(g: Taku2State, now: number, rand: Rand, oneLoss: boolean): boolean {
   if (now < g.endsAt) return false;
   if (g.stage === "lead") taku2Ask(g, now, rand);
   else if (g.stage === "ask") taku2Show(g, now);
   else if (g.stage === "show") {
+    if (oneLoss && survivalOver(g, true)) return true;
     g.pos++;
     if (g.pos < g.lapOrder.length) taku2Ask(g, now, rand);
     else {
@@ -330,7 +332,7 @@ function taku2Tick(g: Taku2State, now: number, rand: Rand): boolean {
       g.seq++;
     }
   } else {
-    if (survivalOver(g) || g.lap + 1 >= g.config.n) return true;
+    if (survivalOver(g, oneLoss) || g.lap + 1 >= g.config.n) return true;
     taku2Lap(g, now, rand);
   }
   return false;
@@ -440,16 +442,18 @@ function limitAnswer(g: LimitState, ok: boolean, now: number, rand: Rand) {
   g.seq++;
 }
 
-function limitTick(g: LimitState, now: number, rand: Rand): boolean {
+function limitTick(g: LimitState, now: number, rand: Rand, oneLoss: boolean): boolean {
   if (g.stage === "turn") {
     if (now >= g.endsAt + LIMIT_GRACE_MS) limitAnswer(g, false, now, rand);
     return false;
   }
   if (now < g.endsAt) return false;
   if (g.stage === "draw") limitTurn(g, now);
-  else if (g.stage === "show") limitNext(g, now);
-  else {
-    if (survivalOver(g) || g.lap + 1 >= g.config.n) return true;
+  else if (g.stage === "show") {
+    if (oneLoss && survivalOver(g, true)) return true;
+    limitNext(g, now);
+  } else {
+    if (survivalOver(g, oneLoss) || g.lap + 1 >= g.config.n) return true;
     limitLap(g, now, rand);
   }
   return false;
@@ -945,18 +949,18 @@ export function actSk(g: SkState, playerId: string, players: string[], seq: numb
 }
 
 /** Moves on when a timer has run out. True when the game is over. */
-export function tickSk(g: SkState, now: number, rand: Rand): boolean {
+export function tickSk(g: SkState, now: number, rand: Rand, oneLoss = false): boolean {
   switch (g.kind) {
     case "gocha":
       return raceTick(g, g.qs.length, (i) => GOCHA_MS[g.qs[i].level], now);
     case "ghost":
       return raceTick(g, g.qs.length, () => ghostMs(g.config), now);
     case "moji2":
-      return moji2Tick(g, now, rand);
+      return moji2Tick(g, now, rand, oneLoss);
     case "taku2":
-      return taku2Tick(g, now, rand);
+      return taku2Tick(g, now, rand, oneLoss);
     case "limit":
-      return limitTick(g, now, rand);
+      return limitTick(g, now, rand, oneLoss);
     case "kakehoi":
       return kakehoiTick(g, now, rand);
     case "kakejan":

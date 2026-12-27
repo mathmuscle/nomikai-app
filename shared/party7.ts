@@ -304,13 +304,14 @@ export function closeMaruQuestion(m: MaruState, players: string[], now: number) 
   m.endsAt = now + MARU_REVEAL_MS;
 }
 
-export function maruOver(m: MaruState, players: string[]): boolean {
-  return m.index + 1 >= m.items.length || maruAlive(m, players).length <= 1;
+export function maruOver(m: MaruState, players: string[], oneLoss = false): boolean {
+  const left = maruAlive(m, players).length;
+  return m.index + 1 >= m.items.length || left <= 1 || (oneLoss && left < players.length);
 }
 
 /** Moves on from a shown answer. Returns false when the game is over. */
-export function nextMaru(m: MaruState, players: string[], now: number): boolean {
-  if (maruOver(m, players)) return false;
+export function nextMaru(m: MaruState, players: string[], now: number, oneLoss = false): boolean {
+  if (maruOver(m, players, oneLoss)) return false;
   m.index++;
   m.answers = {};
   m.revealed = false;

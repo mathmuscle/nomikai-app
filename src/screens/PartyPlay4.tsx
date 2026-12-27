@@ -8,7 +8,8 @@ import { Card } from "./CardPlay";
 import { HandIcon } from "./HandIcon";
 import { useSecondsLeft, Watching, WatchProgress } from "./PartyPlay";
 import { LaughList } from "./TeamPlay";
-import { CHICKEN_END_MS, chickenValue, HANDS, hiloCards, PITTARI_MAX_PICK, POKER_SWAPS, STEALTH_MAX_PICK } from "../../shared/party4";
+import { ENDINGS } from "../rules";
+import { CHICKEN_END_MS, chickenValue, HANDS, hiloCards, jankenDone, PITTARI_MAX_PICK, POKER_SWAPS, STEALTH_MAX_PICK } from "../../shared/party4";
 import { rankOf } from "../../shared/cards";
 import type { HiloState, KujiCard } from "../../shared/types";
 import { playCymbal, playFlip, playOut, playSuccess, playTap } from "../sound";
@@ -210,7 +211,7 @@ function OyaReveal({ state, me }: { state: RoomProps["state"]; me: string }) {
       <div className="card oya-card">
         <strong>親・{nameOf(state, j.oya!)}</strong>
         <HandIcon hand={last.hands[j.oya!]} />
-        {others.includes(me) && last.out.length > 0 && <span className={`mark ${stayed(me) === (j.config.rule === "win") ? "win" : "lose"}`}>{stayed(me) ? "あなたは残り" : "あなたは抜け"}</span>}
+        {others.includes(me) && last.out.length > 0 && <span className={`mark ${stayed(me) === (j.config.rule === "win") ? "win" : "lose"}`}>{state.game!.oneLoss ? (stayed(me) ? "あなたの勝ち" : "あなたの負け") : stayed(me) ? "あなたは残り" : "あなたは抜け"}</span>}
       </div>
       {groups.map(({ hand, ids }) => (
         <div key={hand} className={`card oya-group ${last.out.length > 0 && stayed(ids[0]) ? "stayed" : ""}`}>
@@ -240,7 +241,8 @@ export function JankenPlay({ state, me, send }: RoomProps) {
   const mine = j.hands[me];
   const last = j.history[j.history.length - 1];
   const rank = j.config.rule === "rank";
-  const ruleLabel = j.config.rule === "win" ? "勝ち残り" : j.config.rule === "lose" ? "負け残り" : "順位決め";
+  const over = jankenDone(j, g.oneLoss);
+  const ruleLabel = g.oneLoss ? ENDINGS.oneLoss : j.config.rule === "win" ? "勝ち残り" : j.config.rule === "lose" ? "負け残り" : "順位決め";
   useTimeUp(left, j.stage === "pick", send);
 
   useEffect(() => {
@@ -251,7 +253,7 @@ export function JankenPlay({ state, me, send }: RoomProps) {
   return (
     <main className="page janken">
       <p className="label">
-        {ruleLabel}・第{j.round}回戦・{rank ? `${j.alive.length}人で勝負` : `残り${j.alive.length}人`}
+        {ruleLabel}・第{j.round}回戦・{rank ? `${j.alive.length}人で勝負` : g.oneLoss ? `${g.participants.length}人で勝負` : `残り${j.alive.length}人`}
       </p>
       {rank && j.stage === "pick" && j.round > 1 && (
         <p className="summary">
@@ -335,6 +337,8 @@ export function JankenPlay({ state, me, send }: RoomProps) {
               {j.oya
                 ? last.out.length === 0
                   ? `誰も親に${j.config.rule === "win" ? "勝てず" : "負けず"}、もう一回！`
+                  : g.oneLoss
+                    ? `${last.out.length}人の負け！`
                   : j.alive.length === 1
                     ? `${nameOf(state, j.alive[0])}さんが最後の1人！`
                     : `${last.out.length}人が抜けて、残り${j.alive.length}人`
@@ -342,12 +346,12 @@ export function JankenPlay({ state, me, send }: RoomProps) {
                 ? "あいこ！もう一回"
                 : rank
                   ? "順位が動きました"
-                  : `${last.out.map((id) => nameOf(state, id)).join("、")} が${j.config.rule === "win" ? "負けて抜けます" : "勝ち抜け"}`}
+                  : `${last.out.map((id) => nameOf(state, id)).join("、")} が${j.config.rule !== "win" ? "勝ち抜け" : g.oneLoss ? "負け！" : "負けて抜けます"}`}
             </p>
             {rank && <RankGroups state={state} me={me} groups={j.groups ?? []} />}
             {g.participants.includes(me) && (
               <button className="btn primary big stay" onClick={() => send({ type: "jankenNext" })}>
-                {(rank ? !(j.groups ?? []).some((gr) => gr.length > 1) : j.alive.length <= 1) ? "結果を見る" : "次の勝負へ"}
+                {over ? "結果を見る" : "次の勝負へ"}
               </button>
             )}
           </>

@@ -46,7 +46,9 @@ const SPEED_UP_EVERY = 8;
 export const CLAP_BIG = 7;
 export const CLAP_BIG_WINNERS = 3;
 
-export function clapWon(c: Pick<ClapState, "order" | "alive">): boolean {
+/** `oneLoss`: the first one out ends it. Losing the connection is not a loss, so then it goes on. */
+export function clapWon(c: Pick<ClapState, "order" | "alive" | "outs">, oneLoss = false): boolean {
+  if (oneLoss && c.outs.some((o) => o.why !== "away")) return true;
   return c.alive.length <= (c.order.length >= CLAP_BIG ? CLAP_BIG_WINNERS : 1);
 }
 
@@ -180,14 +182,14 @@ export function clapDue(c: ClapState, beats: ClapBeat[]): number {
 }
 
 /** Judges every beat that can be judged by now, in order. True when the game is over. */
-export function settleClap(c: ClapState, players: Player[], now: number): boolean {
+export function settleClap(c: ClapState, players: Player[], now: number, oneLoss = false): boolean {
   if (c.stage === "practice") {
     if (now >= clapDue(c, [])) startRun(c, now);
     return false;
   }
   if (c.stage === "out") {
     if (now < c.until) return false;
-    if (clapWon(c)) return true;
+    if (clapWon(c, oneLoss)) return true;
     startRun(c, now);
     return false;
   }

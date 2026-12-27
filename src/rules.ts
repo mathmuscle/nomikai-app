@@ -2,6 +2,7 @@
 import type { DaifugoRules, DefuseConfig, GameSpec, JankenConfig, MahjongConfig, Mode, NgMode, StackConfig, UmigameConfig } from "../shared/types";
 import { isSkType, skSecs, type SkType } from "../shared/shinken";
 import { DAIFUGO_RULE_KEYS } from "../shared/daifugo";
+import { canChooseOneLoss, ONE_LOSS_DEFAULT } from "../shared/oneloss";
 import { MISSION_KINDS, MISSIONS, missionsNeeded } from "../shared/traitor";
 import { STICK_POINTS, BASE_POINTS, bonusesFor, DEALER_RATE, HANDS_MAX, SHARED_TURN_MS, TURN_MS } from "../shared/mahjong";
 import { eggCards, turtlesEach } from "../shared/umigame";
@@ -346,8 +347,51 @@ export function skRules(game: SkType, mode: Mode): string {
 }
 
 /** The rules of the chosen game with its settings, one sentence per line. */
-export function rulesFor(spec: GameSpec, players: number): string[] {
-  return sentences(rulesText(spec, players));
+export function rulesFor(spec: GameSpec, players: number, oneLoss = false): string[] {
+  const text = rulesText(spec, players);
+  return sentences(oneLoss && canChooseOneLoss(spec) ? oneLossText(spec, text) : text);
+}
+
+/** 終わり方, as the choice before a game and the game list call it. */
+export const ENDINGS = { oneLoss: "1人負けたら終わり", toEnd: "最後まで続ける" };
+
+const ONE_OUT = "だれかが脱落したら終わりで、その人の負け、ほかの全員の勝ち。";
+const NANA_END = "最初にあがった人の勝ち、最後まで手札が残った人の負け。";
+
+/** What changes in the rules with 1人負けたら終わり: [sentence, what it becomes]. Every one must be in the text (see oneloss.test.ts). */
+function oneLossChanges(spec: GameSpec): [string, string][] {
+  switch (spec.game) {
+    case "ngword":
+      return [["最後まで残った人の勝ち。", "1人アウトになったら終わりで、その人の負け、ほかの全員の勝ち。"]];
+    case "nana":
+      return [[NANA_END, `4回目のパスはアウトで、そこで終わり。アウトの人の負け、ほかの全員の勝ち。アウトが出なければ、${NANA_END}`]];
+    case "clap":
+      return [
+        ["（残り2人のときは、同じ人がもう1回）", ""],
+        ["最後まで残った人の勝ち、最初に脱落した人の負け。7人以上なら、残り3人になったところで終わりで、3人とも勝ちです。", ONE_OUT],
+      ];
+    case "hikari":
+      return [["最後の1人の勝ち、最初に脱落した人の負け。", ONE_OUT]];
+    case "maru":
+      return [["最後の1人が勝ち、最初に脱落した人の負け。", ONE_OUT]];
+    case "tilt":
+      return [["最初に落とした人の負け。", "1人落としたら終わりで、その人の負け、ほかの全員の勝ち。"]];
+    case "moji2":
+      return [["脱落するたびにお題が変わります。", ""], [SURVIVAL_SOLO, ONE_OUT]];
+    case "taku2":
+    case "limit":
+      return [[LAP_RULE, ""], [SURVIVAL_SOLO, ONE_OUT]];
+    case "janken":
+      return spec.config.oya
+        ? [["親に勝った人だけ残り、あいこと負けは抜けます。最後の1人が勝ち、最初に抜けた人が負け。", "親に勝った人の勝ち、あいこと負けの人の負けで、1回で終わりです。"]]
+        : [["勝った人だけ残り、最後の1人が勝ち。最初に抜けた人が負け。", "勝ち負けがついたら、そこで終わりです。"]];
+    default:
+      return [];
+  }
+}
+
+function oneLossText(spec: GameSpec, text: string): string {
+  return oneLossChanges(spec).reduce((t, [from, to]) => t.replace(from, to), text);
 }
 
 function rulesText(spec: GameSpec, players: number): string {
@@ -407,7 +451,25 @@ const LAST_ONE = (mode: Mode) => (mode === "team" ? "残った人数が多いチ
  * The three things to know before a game with long rules: what you do, what to watch out for, how it is won.
  * null for games whose rules are short enough to show whole (5 lines or more need an entry; see rules.test.ts).
  */
-export function pointsFor(spec: GameSpec): string[] | null {
+export function pointsFor(spec: GameSpec, oneLoss = false): string[] | null {
+  const points = usualPoints(spec);
+  if (!points || !oneLoss || !canChooseOneLoss(spec)) return points;
+  const changed: Partial<Record<GameSpec["game"], [string, string]>> = {
+    clap: ["だんだん速くなり、逆回りにもなる", ONE_LOSS_POINT],
+    hikari: ["1回ごとに1つ長くなる", ONE_LOSS_POINT],
+    maru: ["時間内なら選び直せる。みんなの選択も見える", ONE_LOSS_POINT],
+    tilt: [points[1], "1人落としたら終わり。その人の負けで、ほかの全員の勝ち"],
+    moji2: [points[1], `遅れたり間違えたりしたら脱落。${ONE_LOSS_POINT}`],
+    taku2: [points[1], `間違いと時間切れは脱落。${ONE_LOSS_POINT}`],
+    limit: [points[1], `言えなければ脱落。${ONE_LOSS_POINT}`],
+    janken: ["親に勝った人の勝ち。あいこと負けの人は負け", "1回で終わり（誰も親に勝てなかったらやり直し）"],
+  };
+  return [points[0], ...changed[spec.game]!];
+}
+
+const ONE_LOSS_POINT = "だれかが脱落したら終わり。その人の負けで、ほかの全員の勝ち";
+
+function usualPoints(spec: GameSpec): string[] | null {
   switch (spec.game) {
     case "traitor":
       return [
@@ -533,6 +595,23 @@ export interface RuleSection {
 
 /** Rules for the game list, where no settings or players are chosen yet. Empty when a game has no text here. */
 export function listRules(id: string): RuleSection[] {
+  const first = (ONE_LOSS_DEFAULT as Record<string, boolean | undefined>)[id];
+  const rules = gameRules(id);
+  if (first === undefined) return rules;
+  const where = id === "janken" ? "勝ち残りのとき" : rules.length > 1 ? "個人戦のとき" : "";
+  return [
+    ...rules,
+    {
+      label: `選べる終わり方${where && `（${where}）`}`,
+      lines: [
+        `${ENDINGS.oneLoss}：最初に負けた人が出たところで終わり。その人の負けで、ほかの全員の勝ち。${first ? "（最初の設定）" : ""}`,
+        `${ENDINGS.toEnd}：上のルールのとおりに続ける。${first ? "" : "（最初の設定）"}`,
+      ],
+    },
+  ];
+}
+
+function gameRules(id: string): RuleSection[] {
   const section = (label: string | null, text: string): RuleSection => ({ label, lines: sentences(text) });
   switch (id) {
     case "timing": {

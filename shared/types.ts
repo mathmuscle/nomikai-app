@@ -127,6 +127,8 @@ export interface NgState {
   /** Secret teams: whose team everyone has seen. It stays shown when an アウト is taken back. */
   shown?: string[];
   endsAt: number;
+  /** 1人負けたら終わり: someone is out, and the game ends then unless it is taken back. */
+  closeAt?: number | null;
 }
 
 // ---- 匿名アンケート ----
@@ -1414,6 +1416,8 @@ export type EntryChoice = "join" | "watch";
 
 export interface Game {
   type: GameType;
+  /** Ends as soon as somebody has lost (see oneloss.ts). */
+  oneLoss?: boolean;
   /** 時間ぴったりゲーム settings (also holds the mode for every game). */
   config: TimingConfig;
   shiritori: ShiritoriState | null;
@@ -1567,6 +1571,8 @@ export interface RoomSettings {
   penaltyCount?: number;
   /** The same, chosen for one game. Comes before penaltyCount. */
   penaltyCounts?: Partial<Record<GameType, number>>;
+  /** 終わり方, chosen for one game: true ends it with the first loss (see oneloss.ts). */
+  oneLoss?: Partial<Record<GameType, boolean>>;
 }
 
 /** Chairs on [top, right, bottom, left] of the table, seen from above. */
@@ -1806,6 +1812,8 @@ export type ClientMessage =
   | { type: "reroll" }
   /** How many get a 罰ゲーム in the game about to start. */
   | { type: "penaltyCount"; count: number }
+  /** 終わり方 of the game about to start. */
+  | { type: "oneLoss"; on: boolean }
   | { type: "drawMethod"; method: DrawMethod }
   | { type: "drawTicket"; card: number }
   | { type: "drawHand"; hand: Hand; round: number }

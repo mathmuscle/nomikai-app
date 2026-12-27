@@ -7,6 +7,7 @@ import { CloseEarly, ConfirmButton, nameOf, SkipButton } from "./common";
 import { bombTurn, ngAlive, ngTeamCount } from "../../shared/party";
 import type { Team } from "../../shared/types";
 import { playCymbal, playOut } from "../sound";
+import { useDue } from "./PartyPlay6";
 import { TeamTotals } from "./ShinkenPlay";
 
 /** Seconds left until `endsAt`, updated every half second. */
@@ -209,6 +210,8 @@ export function NgPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const n = g.ngword!;
   const left = useSecondsLeft(n.endsAt);
+  const closing = useSecondsLeft(n.closeAt ?? 0);
+  useDue(n.closeAt ?? 0, send);
   const playing = g.participants.includes(me);
   const alive = ngAlive(n, g.participants).length;
   const isOut = (id: string) => n.out.some((o) => o.playerId === id);
@@ -246,6 +249,12 @@ export function NgPlay({ state, me, send }: RoomProps) {
             ? "自分のNGワードだけ見えません。アウトになった人は、チームが公開されます。"
             : "自分のNGワードだけ見えません。言った人がいたら「アウト」を押そう。"}
       </p>
+      {n.closeAt && (
+        <div className="card sk-out" role="status">
+          <strong>{nameOf(state, n.out[0].playerId)} さん アウト！</strong>
+          <p className="hint">あと{closing}秒で終わります。まちがいなら「取り消す」を押してください。</p>
+        </div>
+      )}
       <div className="ng-list">
         {rows.map((id) => {
           const out = isOut(id);
@@ -261,7 +270,7 @@ export function NgPlay({ state, me, send }: RoomProps) {
                 </span>
                 <strong className="ng-word">{n.words[id] ?? "？？？"}</strong>
               </div>
-              {!canCall ? null : out ? (
+              {!canCall || (n.closeAt && !out) ? null : out ? (
                 <button className="btn small" onClick={() => send({ type: "ngUndo", target: id })}>
                   取り消す
                 </button>

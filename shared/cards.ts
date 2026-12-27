@@ -176,6 +176,18 @@ export function passNana(n: NanaState, id: string) {
   n.turn = nextActive(n.order, id, nanaOut(n));
 }
 
+/** `oneLoss`: the first to go bust ends it. */
+export function nanaOver(n: NanaState, oneLoss = false): boolean {
+  return nanaActive(n).length <= 1 || (oneLoss && n.busted.length > 0);
+}
+
+/** Ended by going bust, everyone else wins. Otherwise the first to finish wins and the last place loses. */
+export function judgeNana(n: NanaState, oneLoss = false): { winners: string[]; losers: string[] } {
+  if (oneLoss && n.busted.length > 0) return { winners: n.order.filter((id) => !n.busted.includes(id)), losers: [...n.busted] };
+  const ranking = nanaRanking(n);
+  return { winners: ranking.slice(0, 1), losers: ranking.slice(-1) };
+}
+
 /** Best first: finished in order, then whoever is still holding cards, then the busted (earliest busted last). */
 export function nanaRanking(n: NanaState): string[] {
   return [...n.finished, ...nanaActive(n), ...[...n.busted].reverse()];

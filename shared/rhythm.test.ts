@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom } from "./room";
 import { CLAP_BEAT_MS, CLAP_PRACTICE_BEATS, clapBeats, clapDue, clapLag, clapPracticeEnd, echoAverages, echoLeader, echoScore } from "./rhythm";
-import { allReady } from "./testing";
+import { allReadyToEnd } from "./testing";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
 const seq = (seed = 0.31) => () => (seed = (seed * 9301 + 0.49297) % 1);
@@ -15,7 +15,7 @@ class Room {
     this.send(names[0], { type: "openEntry", sameGame: false });
     this.send(names[0], { type: "toSelect" });
     this.send(names[0], { type: "selectGame", ...spec });
-    this.s = allReady(this.s, { now: this.now, rand: this.rand });
+    this.s = allReadyToEnd(this.s, { now: this.now, rand: this.rand });
   }
   send(id: string, msg: ClientMessage) {
     this.s = applyMessage(this.s, id, msg, { now: this.now, rand: this.rand });
