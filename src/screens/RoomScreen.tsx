@@ -1,5 +1,5 @@
 import { ApproxTeamPlay, NumTouchTeamPlay, WaraiTeamPlay } from "./TeamPlay";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { navigate } from "../App";
 import { forgetLastRoom, getSavedName, saveLastRoom, saveName, useRoom } from "../useRoom";
 import { AWAY_MS, MAX_PLAYERS } from "../../shared/types";
@@ -43,8 +43,17 @@ export interface RoomProps {
 export default function RoomScreen({ code }: { code: string }) {
   const [name, setName] = useState(getSavedName);
   const [joined, setJoined] = useState(false);
-  const room = useRoom(code, joined ? name : "");
-  const { state, status, send, playerId } = room;
+  const connection = useRoom(code, joined ? name : "");
+  const { state, status, playerId } = connection;
+  const leaving = useRef(false);
+  const send = useCallback(
+    (msg: ClientMessage) => {
+      if (msg.type === "leaveRoom") leaving.current = true;
+      connection.send(msg);
+    },
+    [connection.send],
+  );
+  const room = { ...connection, send };
 
   const inRoom = state?.players.some((p) => p.id === playerId) ?? false;
   useWakeLock(inRoom);
@@ -54,6 +63,15 @@ export default function RoomScreen({ code }: { code: string }) {
   useEffect(() => {
     if (status === "missing" || status === "expired") forgetLastRoom();
   }, [status]);
+
+  // Go to the top page only once the room has really taken the name off. Before painting, so the name form never shows.
+  useLayoutEffect(() => {
+    if (!leaving.current || !state || inRoom) return;
+    leaving.current = false;
+    forgetLastRoom();
+    navigate("/");
+    window.scrollTo(0, 0);
+  }, [state, inRoom]);
 
   const enter = (n: string) => {
     saveName(n);

@@ -28,7 +28,7 @@ import { GameSearch, GameTags } from "../GameSearch";
 import { searchGames } from "../tags";
 import { PenaltyCount } from "./Penalties";
 import Stats from "./Stats";
-import { PlayedCount, playedCount, PlayerChip } from "./common";
+import { ConfirmButton, PlayedCount, playedCount, PlayerChip } from "./common";
 
 type LobbyTab = "members" | "stats";
 
@@ -74,6 +74,17 @@ export default function Lobby({ state, me, send }: RoomProps) {
             <p className="hint">負けた人は、出た罰ゲームの代わりに「お酒を飲む」を選べます。オフにすると選べません。</p>
             <PenaltyCount state={state} send={send} />
           </section>
+          {state.code !== SOLO_CODE && (
+            <ConfirmButton
+              className="btn ghost small"
+              ask="この部屋を出ますか？（あなたの名前がメンバーから消えて、トップに戻ります）"
+              yes="部屋を出る"
+              no="残る"
+              onConfirm={() => send({ type: "leaveRoom" })}
+            >
+              部屋を出る
+            </ConfirmButton>
+          )}
         </>
       )}
 

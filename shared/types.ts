@@ -1407,6 +1407,8 @@ export interface RoomState {
 
 export type ClientMessage =
   | { type: "join"; playerId: string; name: string }
+  /** Takes your own name off the room. Nobody can do this to someone else. */
+  | { type: "leaveRoom" }
   | { type: "setName"; name: string }
   /** Sets your own team, or someone else's when playerId is given (from the game setup screen). */
   | { type: "setTeam"; team: Team | null; playerId?: string }
