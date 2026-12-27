@@ -366,23 +366,29 @@ export function markOnline(s: RoomState, online: Set<string>, now: number) {
   }
 }
 
+/** Whether the current game or its result still needs this person. */
+function isNeeded(s: RoomState, id: string): boolean {
+  if (s.phase === "ready") return !!s.ready?.participants.includes(id);
+  return (s.phase === "playing" || s.phase === "result") && !!s.game?.participants.includes(id);
+}
+
+/** Takes someone off the member list. Their stats stay, so they pick up where they left off if they come back. */
+function removePlayer(s: RoomState, id: string) {
+  s.players = s.players.filter((p) => p.id !== id);
+  delete s.entries[id];
+  if (s.seats) {
+    unseatPerson(s.seats, id);
+    s.seats.away = s.seats.away.filter((x) => x !== id);
+  }
+}
+
 /** Frees the place of whoever has been away longest. Nobody the current game or its result still needs. */
 function freePlace(s: RoomState, now: number): boolean {
-  const needed = (id: string) => {
-    if (s.phase === "ready") return !!s.ready?.participants.includes(id);
-    return (s.phase === "playing" || s.phase === "result") && !!s.game?.participants.includes(id);
-  };
   const gone = s.players
-    .filter((p) => !p.connected && p.awaySince !== undefined && now - p.awaySince >= AWAY_MS && !needed(p.id))
+    .filter((p) => !p.connected && p.awaySince !== undefined && now - p.awaySince >= AWAY_MS && !isNeeded(s, p.id))
     .sort((a, b) => a.awaySince! - b.awaySince!)[0];
   if (!gone) return false;
-  s.players = s.players.filter((p) => p !== gone);
-  // Their stats stay, so they pick up where they left off if they come back.
-  delete s.entries[gone.id];
-  if (s.seats) {
-    unseatPerson(s.seats, gone.id);
-    s.seats.away = s.seats.away.filter((id) => id !== gone.id);
-  }
+  removePlayer(s, gone.id);
   return true;
 }
 
@@ -448,6 +454,13 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       s.entries[playerId] ??= "join";
       s.stats[playerId] ??= { played: 0, wins: 0, losses: 0 };
       if (s.seats) seatPerson(s.seats, playerId);
+      return s;
+    }
+
+    case "leaveRoom": {
+      findPlayer(s, playerId);
+      if (isNeeded(s, playerId)) throw new RoomError("ゲームに参加中です。終わってから待合室で部屋を出てください");
+      removePlayer(s, playerId);
       return s;
     }
 

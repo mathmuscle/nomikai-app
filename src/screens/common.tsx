@@ -42,7 +42,7 @@ export function formatSec(ms: number): string {
 }
 
 /** A button that moves everyone on and can't be undone: it asks first, in its own place, so one stray tap does nothing. */
-export function ConfirmButton(props: { className: string; ask: string; yes: string; onConfirm: () => void; children: ReactNode }) {
+export function ConfirmButton(props: { className: string; ask: string; yes: string; no?: string; onConfirm: () => void; children: ReactNode }) {
   const [asking, setAsking] = useState(false);
   if (!asking) {
     return (
@@ -59,7 +59,7 @@ export function ConfirmButton(props: { className: string; ask: string; yes: stri
           {props.yes}
         </button>
         <button className="btn" onClick={() => setAsking(false)}>
-          続ける
+          {props.no ?? "続ける"}
         </button>
       </div>
     </div>
