@@ -11,7 +11,7 @@ function currentRoomCode(): string | null {
 
 const isSolo = () => location.pathname.replace(/\/$/, "") === SOLO_PATH;
 
-export function navigate(path: string, state: { rejoin: true } | null = null) {
+export function navigate(path: string, state: { rejoin: string } | null = null) {
   history.pushState(state, "", path);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
