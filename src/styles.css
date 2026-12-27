@@ -85,11 +85,6 @@ h3 {
   color: var(--muted);
 }
 
-.tilt {
-  display: inline-block;
-  transform: rotate(-2deg);
-}
-
 /* ---------- 席替えチェンジ！ ---------- */
 .seat-link {
   display: flex;
@@ -200,7 +195,6 @@ h3 {
 }
 .seat.held {
   background: var(--coral);
-  transform: rotate(-3deg);
 }
 .seat-round {
   position: relative;
@@ -263,9 +257,6 @@ h3 {
   padding: 2px 12px;
   margin: -30px 0 12px -4px;
   box-shadow: 3px 3px 0 var(--ink);
-}
-.sticker-title.tilt {
-  transform: rotate(-2deg);
 }
 .card:has(> .sticker-title) {
   margin-top: 14px;
@@ -384,6 +375,7 @@ input:focus {
   margin-bottom: 6px;
 }
 .logo-sub {
+  display: inline-block;
   font-family: var(--body);
   font-weight: 800;
   font-size: 15px;
@@ -399,7 +391,6 @@ input:focus {
   margin-left: -4px;
   border: var(--border);
   box-shadow: var(--shadow);
-  transform: rotate(-2deg);
   margin-block: 6px;
 }
 .lead {
@@ -428,7 +419,6 @@ input:focus {
   border: var(--border);
   box-shadow: var(--shadow);
   background: #fffdf6;
-  transform: rotate(-2deg);
 }
 .room-tag span {
   background: var(--ink);
@@ -797,7 +787,6 @@ input:focus {
   border: var(--border);
   padding: 4px 12px;
   margin: -6px 0 0;
-  transform: rotate(-1.5deg);
 }
 .entry-buttons {
   display: grid;
@@ -836,7 +825,6 @@ input:focus {
   border: var(--border);
   box-shadow: var(--shadow-lg);
   padding: 14px 28px 18px;
-  transform: rotate(-2deg);
   font-size: 20px;
 }
 .tap-target strong {
@@ -879,13 +867,12 @@ input:focus {
 }
 
 /* ---------- Result ---------- */
-.tilt-banner {
+.result-banner {
   align-self: flex-start;
   background: var(--coral);
   border: var(--border);
   box-shadow: var(--shadow);
   padding: 4px 16px;
-  transform: rotate(-2deg);
 }
 .result .summary {
   background: var(--yellow);
@@ -947,7 +934,6 @@ input:focus {
   font-weight: 800;
   border: 2px solid var(--ink);
   padding: 0 8px;
-  transform: rotate(6deg);
   box-shadow: 2px 2px 0 var(--ink);
 }
 .mark.win {
@@ -968,7 +954,6 @@ input:focus {
 }
 .team-result.won {
   background: var(--team);
-  transform: rotate(-1.5deg);
 }
 .team-label {
   font-family: var(--head);
@@ -1041,12 +1026,6 @@ input:focus {
   padding: 6px 10px;
   background: var(--paper);
 }
-.titles li:nth-child(1) {
-  transform: rotate(-1deg);
-}
-.titles li:nth-child(2) {
-  transform: rotate(0.8deg);
-}
 .my-games {
   margin-top: 18px;
 }
@@ -1089,7 +1068,7 @@ input:focus {
   position: fixed;
   left: 50%;
   bottom: calc(90px + env(safe-area-inset-bottom));
-  transform: translateX(-50%) rotate(-1deg);
+  transform: translateX(-50%);
   background: var(--ink);
   color: var(--paper);
   border: var(--border);
@@ -1267,7 +1246,6 @@ body:has(.shiritori-turn) #root {
 }
 .timer.hurry {
   background: var(--coral);
-  transform: rotate(-4deg);
 }
 .prompt {
   margin: 0;
@@ -1366,7 +1344,6 @@ body:has(.shiritori-turn) #root {
   background: var(--yellow);
   border: var(--border);
   padding: 4px 12px;
-  transform: rotate(-1.5deg);
 }
 .chain-turn {
   position: relative;
@@ -1445,7 +1422,6 @@ body:has(.shiritori-turn) #root {
 }
 .turn-banner.mine {
   background: var(--coral);
-  transform: rotate(-1.5deg);
 }
 .bomb-grid {
   display: grid;
@@ -1498,7 +1474,6 @@ body:has(.shiritori-turn) #root {
   background: var(--ink);
   color: var(--coral);
   font-size: 15px;
-  transform: rotate(-6deg);
 }
 
 /* ---------- ワードウルフ / NGワード / アンケート ---------- */
@@ -1578,7 +1553,6 @@ body:has(.shiritori-turn) #root {
 }
 .word-reveal .wolf-word {
   background: var(--coral);
-  transform: rotate(1.5deg);
 }
 .ng-list {
   display: flex;
@@ -1625,7 +1599,6 @@ body:has(.shiritori-turn) #root {
   font-size: 22px;
   line-height: 1.4;
   background: var(--yellow);
-  transform: rotate(-1deg);
 }
 .question-small {
   font-size: 16px;
@@ -1759,7 +1732,6 @@ body:has(.shiritori-turn) #root {
 .btn.choice.right:disabled {
   background: var(--mint);
   opacity: 1;
-  transform: rotate(-2deg);
 }
 .btn.choice.wrong,
 .btn.choice.wrong:disabled {
@@ -1884,7 +1856,6 @@ body:has(.shiritori-turn) #root {
   box-shadow: var(--shadow);
   padding: 6px 10px;
   font-size: 13px;
-  transform: rotate(-2deg);
 }
 /* Keep page content clear of the button. */
 .page {
@@ -2315,7 +2286,6 @@ body:has(.page.mash) #root {
 }
 .roulette-stage.picked {
   background: var(--mint);
-  transform: rotate(-1deg);
 }
 .roulette-name {
   font-family: var(--head);
@@ -2339,7 +2309,6 @@ body:has(.page.mash) #root {
   align-items: center;
   gap: 6px;
   background: var(--yellow);
-  transform: rotate(-1deg);
 }
 .hilo-num {
   font-family: var(--head);
@@ -2498,10 +2467,9 @@ body:has(.page.mash) #root {
 }
 .kuji-card.closed {
   background: var(--coral);
-  transform: rotate(-2deg);
 }
 .kuji-card.closed:active {
-  transform: rotate(-2deg) translate(4px, 4px);
+  transform: translate(4px, 4px);
   box-shadow: none;
 }
 .kuji-card.open.hit {
@@ -2583,9 +2551,6 @@ body:has(.page.mash) #root {
   font: inherit;
   cursor: pointer;
   padding: 4px 1px;
-}
-.kuji-ticket:nth-child(odd) {
-  transform: rotate(-2deg);
 }
 .kuji-ticket:active:not(:disabled) {
   transform: translate(4px, 4px);
@@ -2751,9 +2716,6 @@ body:has(.page.chinchiro) #root {
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
-.chinchiro .turn-banner.mine {
-  transform: none;
-}
 .cc-table {
   flex: 1;
   display: flex;
@@ -2847,7 +2809,6 @@ body:has(.page.chinchiro) #root {
   border: 2px solid var(--ink);
   background: var(--coral);
   color: var(--ink);
-  transform: rotate(-8deg);
 }
 /* Room for the tag, so it never covers the first letter of a long name. */
 .cc-side .parent .seat-name strong {
@@ -2861,7 +2822,6 @@ body:has(.page.chinchiro) #root {
   font-family: var(--head);
   font-weight: 400;
   font-size: 18px;
-  transform: rotate(4deg);
   animation: cc-pop 0.3s ease-out;
 }
 @keyframes cc-pop {
@@ -3292,8 +3252,8 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
   box-shadow: var(--shadow);
 }
 @keyframes relay-shake {
-  from { transform: rotate(-1.5deg); }
-  to { transform: rotate(1.5deg); }
+  from { transform: translateX(-3px); }
+  to { transform: translateX(3px); }
 }
 
 /* ---------- ニョッキ / バナナ ---------- */
@@ -3304,7 +3264,7 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
   transition: transform 0.08s;
 }
 .banana-word.pulse {
-  transform: scale(1.04) rotate(-1deg);
+  transform: scale(1.04);
 }
 
 /* ---------- 傾けバランス ---------- */
@@ -3503,9 +3463,6 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
   box-shadow: 3px 3px 0 var(--ink);
   color: var(--ink);
   padding: 0;
-}
-.numtouch-cell:nth-child(3n) {
-  transform: rotate(-2deg);
 }
 .numtouch-cell:active {
   transform: translate(3px, 3px);
@@ -3935,7 +3892,6 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
   font-size: 28px;
   border: var(--border);
   padding: 2px 14px;
-  transform: rotate(-2deg);
   background: var(--yellow);
 }
 .ato-card.order-win .ato-order {
@@ -4019,7 +3975,6 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
   flex-direction: column;
   align-items: center;
   background: var(--yellow);
-  transform: rotate(-1deg);
 }
 .bingo-card {
   display: grid;
@@ -4107,7 +4062,7 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
 }
 @keyframes maru-land {
   0% { transform: scale(0.5); }
-  60% { transform: scale(1.2) rotate(-4deg); }
+  60% { transform: scale(1.2); }
   100% { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -4347,9 +4302,11 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
 .card-suit {
   font-size: 18px;
 }
+/* Most cards are too narrow for the word in one row: the letters stand upright, one under the other. */
 .card-joker {
-  font-size: 9px;
+  font-size: 8px;
   writing-mode: vertical-rl;
+  text-orientation: upright;
 }
 button.pcard {
   cursor: pointer;
@@ -4531,7 +4488,6 @@ button.pcard {
   font-family: var(--head);
   font-size: 14px;
   text-align: center;
-  transform: rotate(-2deg);
 }
 .doubt-mine .baba-mine-head {
   align-items: center;
@@ -4611,7 +4567,7 @@ button.pcard {
     transform: translate(calc(var(--way-x) * 130px), calc(var(--way-y) * 120px)) scale(0.4);
   }
   25% {
-    transform: translate(calc(var(--way-x) * 120px), calc(var(--way-y) * 105px)) rotate(-8deg) scale(0.6);
+    transform: translate(calc(var(--way-x) * 120px), calc(var(--way-y) * 105px)) scale(0.6);
   }
 }
 @keyframes baba-open {
@@ -4646,6 +4602,9 @@ button.pcard {
   .baba-table .pcard {
     width: 42px;
     height: 58px;
+  }
+  .baba-table .card-joker {
+    font-size: 10px;
   }
   .baba-out {
     font-size: 11px;
@@ -4738,9 +4697,6 @@ body:has(.page.doubt) #root {
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
-.doubt .turn-banner.mine {
-  transform: none;
-}
 .page.doubt > .doubt-table {
   flex: 1;
   min-height: 0;
@@ -4830,7 +4786,7 @@ body:has(.page.doubt) #root {
   z-index: 3;
   bottom: -2px;
   left: 50%;
-  transform: translateX(-50%) rotate(-4deg);
+  transform: translateX(-50%);
   padding: 0 5px;
   border: 2px solid var(--ink);
   background: #fffdf6;
@@ -4845,7 +4801,7 @@ body:has(.page.doubt) #root {
 }
 @keyframes doubt-shout {
   from {
-    transform: translateX(-50%) rotate(-4deg) scale(2);
+    transform: translateX(-50%) scale(2);
     opacity: 0;
   }
 }
@@ -4925,7 +4881,7 @@ body:has(.page.doubt) #root {
 }
 @keyframes doubt-throw {
   from {
-    transform: translate(calc(var(--way-x) * 110px), calc(var(--way-y) * 90px)) scale(0.5) rotate(20deg);
+    transform: translate(calc(var(--way-x) * 110px), calc(var(--way-y) * 90px)) scale(0.5);
   }
 }
 .doubt-cards {
@@ -4971,7 +4927,6 @@ body:has(.page.doubt) #root {
   font-size: 13px;
   line-height: 1.3;
   overflow-wrap: anywhere;
-  transform: rotate(-1.5deg);
 }
 .doubt-verdict strong {
   font-family: var(--head);
@@ -5191,9 +5146,9 @@ body:has(.page.doubt) .abort-ask {
   background: rgba(255, 248, 231, 0.6);
 }
 @keyframes bingo-pop {
-  0% { transform: scale(0.3) rotate(-8deg); opacity: 0; }
-  15% { transform: scale(1.1) rotate(-4deg); opacity: 1; }
-  25% { transform: scale(1) rotate(-4deg); }
+  0% { transform: scale(0.3); opacity: 0; }
+  15% { transform: scale(1.1); opacity: 1; }
+  25% { transform: scale(1); }
   85% { opacity: 1; }
   100% { opacity: 0; }
 }
@@ -5457,7 +5412,7 @@ button.ng-row.pick {
   position: absolute;
   left: 50%;
   top: 40%;
-  transform: translate(-50%, -50%) rotate(-2deg);
+  transform: translate(-50%, -50%);
   display: grid;
   justify-items: center;
   min-width: 128px;
@@ -5528,7 +5483,7 @@ button.ng-row.pick {
   background: var(--mint);
   border: var(--border);
   box-shadow: var(--shadow-lg);
-  transform: translate(-50%, -50%) rotate(-3deg);
+  transform: translate(-50%, -50%);
   animation: umi-pop 0.25s ease-out;
 }
 .umi-pop.bust {
@@ -5536,7 +5491,7 @@ button.ng-row.pick {
 }
 @keyframes umi-pop {
   from {
-    transform: translate(-50%, -50%) rotate(-3deg) scale(0.4);
+    transform: translate(-50%, -50%) scale(0.4);
   }
 }
 .umi-dice {
@@ -6104,7 +6059,6 @@ button.ng-row.pick {
   padding: 10px 22px;
   border: var(--border);
   box-shadow: var(--shadow-lg);
-  transform: rotate(-3deg);
 }
 .traitor-rows {
   list-style: none;
@@ -6505,11 +6459,10 @@ button.ng-row.pick {
   right: 0;
   top: 42%;
   z-index: 40;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  writing-mode: vertical-rl;
-  padding: 10px 3px;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 6px 4px;
   border: var(--border);
   border-right: none;
   border-radius: 12px 0 0 12px;
@@ -6526,6 +6479,12 @@ button.ng-row.pick {
 }
 .solo-tab small {
   font-size: 11px;
+}
+.solo-tab span {
+  max-width: 4em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .solo-sheet {
   position: fixed;

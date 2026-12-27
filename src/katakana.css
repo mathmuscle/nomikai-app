@@ -37,10 +37,10 @@
 }
 @keyframes kata-out {
   0% {
-    transform: scale(1.12) rotate(-3deg);
+    transform: scale(1.12);
   }
   60% {
-    transform: scale(0.98) rotate(1deg);
+    transform: scale(0.98);
   }
 }
 @media (prefers-reduced-motion: reduce) {

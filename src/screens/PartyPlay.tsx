@@ -90,7 +90,7 @@ export function WolfPlay({ state, me, send }: RoomProps) {
 
   const wordCard = playing && (
     <button className="card word-card" onClick={() => setHidden(!hidden)}>
-      <span className="sticker-title tilt">あなたのお題</span>
+      <span className="sticker-title">あなたのお題</span>
       <strong className="secret-word">{hidden ? "＊＊＊" : myWord}</strong>
       <small>タップで{hidden ? "表示" : "かくす"}</small>
     </button>
@@ -159,7 +159,7 @@ export function WolfPlay({ state, me, send }: RoomProps) {
   const amWolf = w.wolves.includes(me);
   return (
     <main className="page wolf">
-      <h2 className="page-title tilt-banner">ウルフ発見！</h2>
+      <h2 className="page-title result-banner">ウルフ発見！</h2>
       <p className="summary">{w.votedOut ? nameOf(state, w.votedOut) : ""} さんはウルフでした</p>
       {amWolf ? (
         <form
@@ -198,7 +198,7 @@ function SecretTeam({ team, known }: { team: Team; known: boolean }) {
     );
   return (
     <button className="card word-card" onClick={() => setOpen(!open)}>
-      <span className="sticker-title tilt">あなたのチーム</span>
+      <span className="sticker-title">あなたのチーム</span>
       <strong className="secret-word">{open ? `チーム${team}` : "＊＊＊"}</strong>
       <small>{open ? "タップでかくす" : "まわりに見られないように、タップで表示"}</small>
     </button>

@@ -62,7 +62,7 @@ export function HitokotoPlay({ state, me, send }: RoomProps) {
                   : "あなたは不正解…"}
       </div>
       <div className="card topic-card acting">
-        <span className="sticker-title tilt">この一言だけ</span>
+        <span className="sticker-title">この一言だけ</span>
         <strong className="hitokoto-phrase">「{phrase}」</strong>
       </div>
     </>

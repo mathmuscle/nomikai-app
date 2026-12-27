@@ -150,7 +150,7 @@ function Moji2({ state, me, send, g, act, inGame }: SkProps<Moji2State>) {
     <main className="page sk">
       <Head label={`残り${aliveOf(g).length}人`} ms={g.stage === "play" && turn < 0 ? lead : null} />
       <div className="card topic-card">
-        <span className="sticker-title tilt">お題</span>
+        <span className="sticker-title">お題</span>
         <strong>{g.topic}</strong>
       </div>
       {g.stage === "out" ? (
@@ -238,7 +238,7 @@ function Taku2({ state, me, send, g, act, inGame }: SkProps<Taku2State>) {
     <main className="page sk">
       <Head label={`${g.lap + 1}周目・残り${aliveOf(g).length}人`} ms={g.stage === "ask" ? left : null} />
       <div className="card topic-card">
-        <span className="sticker-title tilt">テーマ</span>
+        <span className="sticker-title">テーマ</span>
         <strong>{theme.q}</strong>
       </div>
       {g.stage === "lap" ? (
@@ -357,7 +357,7 @@ function Limit({ state, me, send, g, act, inGame }: SkProps<LimitState>) {
         </div>
       ) : (
         <div className="card topic-card">
-          <span className="sticker-title tilt">くじ引き</span>
+          <span className="sticker-title">くじ引き</span>
           <strong>{g.cards[me] ? cardText(g.cards[me]) : "見学中"}</strong>
           <p>
             {nameOf(state, who!)} さんから、「{g.kana}」でスタート！
@@ -450,14 +450,14 @@ function Gocha({ state, me, g, act, inGame }: SkProps<GochaState>) {
       <Head label={`${g.index + 1} / ${g.config.n}問目・${LEVELS[q.level]}`} ms={shown || toStart > 0 ? null : left} hurry={5} />
       {toStart > 0 ? (
         <div className="card topic-card sk-lead">
-          <span className="sticker-title tilt">第{g.index + 1}問</span>
+          <span className="sticker-title">第{g.index + 1}問</span>
           <strong>{LEVELS[q.level]}</strong>
           <p>ヒント：{q.hint}</p>
         </div>
       ) : (
         <>
           <div className="card topic-card">
-            <span className="sticker-title tilt">ヒント</span>
+            <span className="sticker-title">ヒント</span>
             <strong>{q.hint}</strong>
             {q.from && (
               <p>
@@ -481,7 +481,7 @@ function Gocha({ state, me, g, act, inGame }: SkProps<GochaState>) {
             <>
               <div className="sk-tiles">
                 {q.tiles.map((k, i) => (
-                  <button key={i} className="btn sk-tile" style={{ rotate: `${((i * 47) % 17) - 8}deg` }} disabled={!canTap || picks.includes(i)} onClick={() => setPicks([...picks, i])}>
+                  <button key={i} className="btn sk-tile" disabled={!canTap || picks.includes(i)} onClick={() => setPicks([...picks, i])}>
                     {k}
                   </button>
                 ))}
@@ -557,7 +557,7 @@ function Ghost({ state, me, g, act, inGame }: SkProps<GhostState>) {
     <main className="page sk">
       <Head label={`${g.index + 1} / ${g.config.n}問目`} ms={shown || toStart > 0 ? null : left} hurry={4} />
       <div className="card topic-card">
-        <span className="sticker-title tilt">{q.type === "law" ? "仲間はずれはどれ？" : `ヒント：${q.hint}`}</span>
+        <span className="sticker-title">{q.type === "law" ? "仲間はずれはどれ？" : `ヒント：${q.hint}`}</span>
         {shown ? (
           <strong>
             {q.type === "law" ? "決まり：" : "答え："}

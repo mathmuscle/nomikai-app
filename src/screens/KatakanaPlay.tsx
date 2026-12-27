@@ -96,7 +96,7 @@ export function KatakanaPlay({ state, me, send }: RoomProps) {
         <>
           {news}
           <div className="card topic-card acting">
-            <span className="sticker-title tilt">お題</span>
+            <span className="sticker-title">お題</span>
             <strong className="secret-word">{k.topic}</strong>
           </div>
           <div className="gesture-btns">

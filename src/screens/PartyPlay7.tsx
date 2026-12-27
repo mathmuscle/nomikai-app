@@ -214,7 +214,7 @@ export function MaruPlay({ state, me, send }: RoomProps) {
         <span className={`timer ${!m.revealed && left <= 3 ? "hurry" : ""}`}>{m.revealed ? "-" : left}</span>
       </div>
       <div className="card topic-card">
-        <span className="sticker-title tilt">○か×か？</span>
+        <span className="sticker-title">○か×か？</span>
         <strong className="secret-word">{item.q}</strong>
       </div>
       <div className="maru-sides">
@@ -335,7 +335,7 @@ export function SugoPlay({ state, me, send }: RoomProps) {
       {/* The task takes the banner's place, so it is on the screen together with the board. */}
       {su.stage === "task" && su.last ? (
         <div className="card topic-card acting">
-          <span className="sticker-title tilt">
+          <span className="sticker-title">
             {nameOf(state, su.last.id)} さん　サイコロ {rolling ? face : su.last.die}
           </span>
           {!rolling && (
@@ -398,7 +398,7 @@ export function DefusePlay({ state, me, send }: RoomProps) {
       </div>
       {own ? (
         <div className="card topic-card">
-          <span className="sticker-title tilt">あなたのヒント（声に出して伝えよう）</span>
+          <span className="sticker-title">あなたのヒント（声に出して伝えよう）</span>
           {(own.hints[me] ?? []).map((h) => (
             <strong key={h} className="secret-word">
               {h}

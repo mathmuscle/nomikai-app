@@ -431,7 +431,7 @@ function TelGuess({ image, endsAt, onSubmit }: { image: string | null; endsAt: n
         <span className={`timer wide ${left <= 10 ? "hurry" : ""}`}>{clock(left)}</span>
       </div>
       <div className="prev card">
-        <span className="sticker-title tilt">前の人の絵</span>
+        <span className="sticker-title">前の人の絵</span>
         {image ? <img src={image} alt="前の人の絵" /> : <p className="hint">前の人は描けませんでした</p>}
       </div>
       <form
@@ -484,7 +484,7 @@ export function YamanotePlay({ state, send }: RoomProps) {
     <main className="page yamanote">
       <p className="label">{y.count}つ目のお題</p>
       <div className="card topic-card acting">
-        <span className="sticker-title tilt">山手線ゲーム</span>
+        <span className="sticker-title">山手線ゲーム</span>
         <strong className="secret-word">{y.topic}</strong>
       </div>
       <p className="hint">手拍子に合わせて、お題に合うものを順番に答えよう。詰まったり同じ答えを言ったりした人が負け。</p>
@@ -512,7 +512,7 @@ export function YubiPlay({ state, send }: RoomProps) {
     <main className="page yubi">
       <h2 className="page-title">指スマ</h2>
       <section className="card">
-        <span className="sticker-title tilt">遊び方</span>
+        <span className="sticker-title">遊び方</span>
         <ol className="ready-rules">
           {YUBI_STEPS.map((step) => (
             <li key={step}>{step}</li>

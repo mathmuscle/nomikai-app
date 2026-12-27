@@ -42,7 +42,7 @@ export default function Home() {
       <TopBar room={null} ref={list} />
       <main className="page home">
         <h1 className="logo">
-          <span className="logo-sub tilt">みんなで遊ぶ</span>
+          <span className="logo-sub">みんなで遊ぶ</span>
           <span className="logo-accent">モリアゲ！</span>
         </h1>
         <p className="lead">全員のスマホで参加。飲み会でも、家でも、みんなで楽しめるゲーム集。</p>

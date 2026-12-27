@@ -20,13 +20,13 @@ export function NumberPlay({ state, me, send }: RoomProps) {
 
   const topicCard = (
     <div className="card topic-card">
-      <span className="sticker-title tilt">お題</span>
+      <span className="sticker-title">お題</span>
       <strong>{n.topic}</strong>
     </div>
   );
   const numberCard = playing && (
     <button className="card word-card" onClick={() => setHidden(!hidden)}>
-      <span className="sticker-title tilt">あなたの数字</span>
+      <span className="sticker-title">あなたの数字</span>
       <strong className="secret-number">{hidden ? "＊＊" : n.numbers[me]}</strong>
       <small>タップで{hidden ? "表示" : "かくす"}</small>
     </button>
@@ -131,7 +131,7 @@ export function KokonPlay({ state, me, send }: RoomProps) {
   return (
     <main className="page kokon">
       <div className="card topic-card">
-        <span className="sticker-title tilt">古今東西</span>
+        <span className="sticker-title">古今東西</span>
         <strong>{k.topic}</strong>
       </div>
       <div className={`turn-banner big-turn ${turn === me ? "mine" : ""}`}>
@@ -222,7 +222,7 @@ export function GesturePlay({ state, me, send }: RoomProps) {
       {mine ? (
         <>
           <div className="card topic-card acting">
-            <span className="sticker-title tilt">お題</span>
+            <span className="sticker-title">お題</span>
             <strong className="secret-word">{ge.topic}</strong>
           </div>
           <div className="gesture-btns">

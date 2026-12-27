@@ -133,7 +133,7 @@ function Invite({ code }: { code: string }) {
   };
   return (
     <section className="card invite">
-      <h3 className="sticker-title tilt">友だちを呼ぶ</h3>
+      <h3 className="sticker-title">友だちを呼ぶ</h3>
       {qr && <img src={qr} alt="部屋のQRコード" />}
       <p className="hint">カメラでQRコードを読み取ると参加できます</p>
       <button className="btn small" onClick={copy}>
@@ -458,7 +458,7 @@ function SpinningNames({ names }: { names: string[] }) {
     return () => window.clearInterval(t);
   }, [names.length]);
   return (
-    <div className="card omakase-card tilt" role="status" aria-label="おまかせで選んでいます">
+    <div className="card omakase-card" role="status" aria-label="おまかせで選んでいます">
       <span className="sticker-title">次のゲームは…</span>
       <strong aria-hidden="true">{names[at % names.length]}</strong>
     </div>

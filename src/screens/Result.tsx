@@ -56,7 +56,7 @@ function ResultScreen(props: RoomProps) {
   if (stage === "roll")
     return (
       <main className="page result">
-        <h2 className="page-title tilt-banner">結果発表</h2>
+        <h2 className="page-title result-banner">結果発表</h2>
         <div className="card reveal-roll" role="status">
           <span>結果は…</span>
         </div>
@@ -64,7 +64,7 @@ function ResultScreen(props: RoomProps) {
     );
   return (
     <main className="page result">
-      <h2 className="page-title tilt-banner">結果発表</h2>
+      <h2 className="page-title result-banner">結果発表</h2>
       <div ref={body} className={`result-body ${stage === "rows" ? "opening" : ""}`} style={{ "--row-ms": `${rowMs}ms` } as CSSProperties}>
         <GameResult {...props} />
       </div>
@@ -78,7 +78,7 @@ function ResultScreen(props: RoomProps) {
           <div ref={penaltyEnd} />
           <StatsToggle state={state} me={me} />
           <section className="card next-step">
-            <h3 className="sticker-title tilt">ほかの進め方</h3>
+            <h3 className="sticker-title">ほかの進め方</h3>
             <button className="btn ghost" onClick={() => send({ type: "openEntry", sameGame: true })}>
               参加する人を変えて同じゲーム
             </button>
@@ -514,7 +514,7 @@ function WolfResult(props: RoomProps) {
   else if (w.votedOut) why = w.wolfGuess ? `ウルフの答え「${w.wolfGuess}」はハズレ` : "ウルフを見つけた！";
   return (
     <>
-      <h3 className={`outcome-banner tilt ${wolfWon ? "wolf" : "citizen"}`}>{wolfWon ? "ウルフの勝ち" : "市民の勝ち"}</h3>
+      <h3 className={`outcome-banner ${wolfWon ? "wolf" : "citizen"}`}>{wolfWon ? "ウルフの勝ち" : "市民の勝ち"}</h3>
       <p className="summary">{why}</p>
       <WinLose {...props} />
       <div className="word-reveal">
@@ -608,7 +608,7 @@ function NumberResult(props: RoomProps) {
     <>
       <p className="summary spoiler">{r.losers.length === 0 ? "全員ぴったり！全員の勝ち" : "答え合わせ（大きい順）"}</p>
       <div className="card topic-card">
-        <span className="sticker-title tilt">お題</span>
+        <span className="sticker-title">お題</span>
         <strong>{n.topic}</strong>
       </div>
       <ol className="order-list">

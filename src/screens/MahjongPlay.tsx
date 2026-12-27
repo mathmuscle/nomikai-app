@@ -378,11 +378,11 @@ function RoundEnd({ state, me, send }: RoomProps) {
   const last = m.round + 1 >= roundsOf(m);
   return (
     <main className="page mahjong">
-      <h2 className="page-title tilt-banner">{wins.length === 0 ? "引き分け" : from === null ? "ツモ！" : "ロン！"}</h2>
+      <h2 className="page-title result-banner">{wins.length === 0 ? "引き分け" : from === null ? "ツモ！" : "ロン！"}</h2>
       {wins.length === 0 && <p className="summary">牌がなくなりました{m.sticks > 0 && (last ? "。リーチ棒は誰ももらえません" : `。リーチ棒${m.sticks}本は次の回へ`)}</p>}
       {wins.map((w) => (
         <section key={w.hand} className="card mj-won">
-          <span className="sticker-title tilt">{handName(state, m.hands[w.hand])}</span>
+          <span className="sticker-title">{handName(state, m.hands[w.hand])}</span>
           <div className="mj-sets">
             {w.sets.map((set, i) => (
               <div key={i}>

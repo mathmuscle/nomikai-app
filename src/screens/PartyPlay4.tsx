@@ -682,7 +682,7 @@ export function WaraiPlay({ state, me, send }: RoomProps) {
       <div className={`turn-banner ${isReader ? "mine" : ""}`}>{isReader ? "あなたが読む番！" : `${nameOf(state, reader)} さんが読みます`}</div>
       {isReader ? (
         <div className="card topic-card acting">
-          <span className="sticker-title tilt">真顔で読み上げて！</span>
+          <span className="sticker-title">真顔で読み上げて！</span>
           <strong className="warai-line">{line}</strong>
         </div>
       ) : (

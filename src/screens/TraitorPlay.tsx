@@ -433,7 +433,7 @@ function PoseMission(props: MissionProps<"pose">) {
       <p className="summary">ポーズ役：{m.posers.map((id) => nameOf(state, id)).join("、")}</p>
       {poser ? (
         <div className="card topic-card acting">
-          <span className="sticker-title tilt">お題（声を出さずに）</span>
+          <span className="sticker-title">お題（声を出さずに）</span>
           <strong className="secret-word">{m.choices[m.answer]}</strong>
         </div>
       ) : !playing ? (
@@ -471,7 +471,7 @@ function DefuseMission(props: MissionProps<"defuse">) {
     <Frame {...props} kind="defuse" endsAt={m.endsAt} className="defuse">
       {playing ? (
         <div className="card topic-card">
-          <span className="sticker-title tilt">あなたのヒント（声で伝えよう）</span>
+          <span className="sticker-title">あなたのヒント（声で伝えよう）</span>
           {(b.hints[me] ?? []).map((h) => (
             <strong key={h} className="secret-word">
               {h}
@@ -581,7 +581,7 @@ function MatchMission(props: MissionProps<"match">) {
         <p className="summary">{m.best.map((n, i) => `${i + 1}問目 ${n}人${n >= need ? "○" : "×"}`).join("、")}</p>
       )}
       <div className="card topic-card">
-        <span className="sticker-title tilt">{m.index + 1}問目・相談なし</span>
+        <span className="sticker-title">{m.index + 1}問目・相談なし</span>
         <strong className="secret-word">{q.q}</strong>
       </div>
       {playing ? <Choices items={q.choices} mine={m.picks[me]} act={act} /> : <Watching />}
@@ -716,12 +716,12 @@ function NumberMission(props: MissionProps<"number">) {
   return (
     <Frame {...props} kind="number" endsAt={m.endsAt}>
       <div className="card topic-card">
-        <span className="sticker-title tilt">お題</span>
+        <span className="sticker-title">お題</span>
         <strong>{m.topic}</strong>
       </div>
       {playing ? (
         <button className="card word-card" onClick={() => setHidden(!hidden)}>
-          <span className="sticker-title tilt">あなたの数字</span>
+          <span className="sticker-title">あなたの数字</span>
           <strong className="secret-number">{hidden ? "＊＊" : m.numbers[me]}</strong>
           <small>数字は言わずに例えで伝えよう。タップで{hidden ? "表示" : "かくす"}</small>
         </button>
@@ -800,7 +800,7 @@ function AverageMission(props: MissionProps<"average">) {
   return (
     <Frame {...props} kind="average" endsAt={m.endsAt}>
       <div className="card topic-card">
-        <span className="sticker-title tilt">勘でOK・相談なし</span>
+        <span className="sticker-title">勘でOK・相談なし</span>
         <strong className="secret-word">{m.q}</strong>
       </div>
       {!playing ? (
@@ -950,7 +950,7 @@ export function TraitorResult({ state, me }: RoomProps) {
   return (
     <>
       <div className="card traitor-reveal">
-        <span className="sticker-title tilt">裏切り者は</span>
+        <span className="sticker-title">裏切り者は</span>
         <strong>{names(t.traitors)}</strong>
       </div>
       <div className={`card traitor-end ${friendsWin ? "" : "bad"}`}>

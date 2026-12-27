@@ -320,7 +320,7 @@
   fill: var(--coral);
 }
 .sk-ghost.odd {
-  transform: rotate(14deg) translateY(8px);
+  transform: translateY(8px);
 }
 .sk-ghost.odd path {
   fill: var(--pink);

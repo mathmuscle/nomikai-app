@@ -72,7 +72,6 @@
   border: 2px solid var(--ink);
   background: var(--yellow);
   font-size: 13px;
-  transform: rotate(-4deg);
 }
 .hitokoto-feelings li small {
   overflow-wrap: anywhere;

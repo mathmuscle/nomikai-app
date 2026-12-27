@@ -100,7 +100,7 @@ export function WaraiTeamPlay({ state, me, send }: RoomProps) {
       </div>
       {isReader ? (
         <div className="card topic-card acting">
-          <span className="sticker-title tilt">チーム{holding}を笑わせよう！</span>
+          <span className="sticker-title">チーム{holding}を笑わせよう！</span>
           <strong className="warai-line">{w.lines[w.index]}</strong>
         </div>
       ) : (
@@ -245,7 +245,7 @@ export function ApproxTeamPlay({ state, me, send }: RoomProps) {
         {a.index + 1} / {a.items.length} 問目
       </p>
       <div className="card topic-card">
-        <span className="sticker-title tilt">チームで相談しよう</span>
+        <span className="sticker-title">チームで相談しよう</span>
         <strong className="secret-word">{item.q}</strong>
         <ApproxUnit unit={item.unit} />
       </div>
