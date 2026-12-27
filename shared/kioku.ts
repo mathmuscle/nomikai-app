@@ -177,13 +177,14 @@ export function closeHikari(h: HikariState, players: string[], now: number) {
 }
 
 /** Closes the round or moves on when its time is up. Returns true when the game is over. */
-export function tickHikari(h: HikariState, players: string[], now: number, rand: Rand): boolean {
+export function tickHikari(h: HikariState, players: string[], now: number, rand: Rand, oneLoss = false): boolean {
   if (now < h.endsAt) return false;
   if (!h.revealed) {
     closeHikari(h, players, now);
     return false;
   }
-  if (hikariAlive(h, players).length <= 1 || h.order.length >= HIKARI_MAX) return true;
+  const left = hikariAlive(h, players).length;
+  if (left <= 1 || (oneLoss && left < players.length) || h.order.length >= HIKARI_MAX) return true;
   h.index++;
   lightHikari(h, now, rand);
   return false;

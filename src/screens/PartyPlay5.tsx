@@ -613,7 +613,7 @@ export function TiltPlay({ state, me, send }: RoomProps) {
     return (
       <main className="page tilt-game">
         <h2 className="page-title">傾けバランス</h2>
-        <p className="hint">スマホを平らに持って、傾けてボールを円の中に保とう。風は矢印の方向から吹いてきて、数秒ごとに向きが変わります。風はだんだん強くなり、円もだんだん狭くなります。{t.teams ? "相手チームが全員落とすまで、1人でも残っていたチームの勝ち。" : "最初に落とした人の負け、最後まで残った人の勝ち。"}</p>
+        <p className="hint">スマホを平らに持って、傾けてボールを円の中に保とう。風は矢印の方向から吹いてきて、数秒ごとに向きが変わります。風はだんだん強くなり、円もだんだん狭くなります。{t.teams ? "相手チームが全員落とすまで、1人でも残っていたチームの勝ち。" : g.oneLoss ? "1人落としたら終わりで、その人の負け。" : "最初に落とした人の負け、最後まで残った人の勝ち。"}</p>
         {playing ? (
           <button
             className={`btn big ${ready ? "selected" : "primary"}`}

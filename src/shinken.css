@@ -23,6 +23,10 @@
 .sk-good strong {
   font-weight: 400;
 }
+.sk-out .hint {
+  font-family: var(--body, inherit);
+  color: var(--ink);
+}
 .sk-good {
   background: var(--mint);
 }

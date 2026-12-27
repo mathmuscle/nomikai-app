@@ -218,7 +218,9 @@ function unsettled(j: JankenState): string[] {
   return (j.groups ?? []).filter((gr) => gr.length > 1).flat();
 }
 
-export function jankenDone(j: JankenState): boolean {
+/** `oneLoss` (勝ち残り only): the first ones out end it. */
+export function jankenDone(j: JankenState, oneLoss = false): boolean {
+  if (oneLoss && Object.keys(j.outRound).length > 0) return true;
   return j.config.rule === "rank" ? unsettled(j).length === 0 : j.alive.length <= 1;
 }
 

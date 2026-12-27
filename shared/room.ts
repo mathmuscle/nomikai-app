@@ -33,6 +33,7 @@ import {
   NG_SECRET_MIN,
   ngCanCall,
   ngConfig,
+  NG_UNDO_MS,
   ngOver,
   viewNg,
   startBomb,
@@ -232,9 +233,9 @@ import {
   doubtTurn,
   drawBaba,
   NANA_MIN,
-  nanaActive,
+  judgeNana,
+  nanaOver,
   nanaPlayable,
-  nanaRanking,
   passDoubtWindow,
   passNana,
   playDoubt,
@@ -384,6 +385,7 @@ import {
 } from "./mahjong";
 import { HOI_DIRS, HOI_LAP_CHOICES, HOI_LAPS, HOI_MIN, nextHoi, revealHoi, startHoi } from "./hoi";
 import { numberHolder, passNumbersOn, touchNumber } from "./teamplay";
+import { canChooseOneLoss, endsAtOneLoss } from "./oneloss";
 import { actSk, isSkType, judgeSk, SK_MIN, skConfig, startSk, tickSk, viewSk, type SkState, type TeamMap } from "./shinken";
 import { addChair, applyPreset, CHAIRS_MAX, moveSeat, newSeats, removeChair, seatPerson, shuffleSeats, SEAT_SHUFFLE_MS, turnOrder, unseatPerson } from "./seats";
 import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Penalty, PenaltyDraw, Player, RoomState, RouletteSpin, Seats, Team } from "./types";
@@ -777,12 +779,14 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (!ngCanCall(n, playerId, msg.target)) throw new RoomError("押せるのは相手チームの人だけです");
       if (msg.type === "ngUndo") {
         n.out = n.out.filter((o) => o.playerId !== msg.target);
+        n.closeAt = null;
         return s;
       }
-      if (already) return s;
+      if (already || n.closeAt) return s; // the first one out has lost
       n.out.push({ playerId: msg.target, by: playerId, at: ctx.now });
       if (n.config.mode === "secret") n.shown = [...new Set([...(n.shown ?? []), msg.target])];
-      if (ngOver(n, g.participants)) finishRound(s, ctx);
+      if (g.oneLoss) n.closeAt = ctx.now + NG_UNDO_MS;
+      else if (ngOver(n, g.participants)) finishRound(s, ctx);
       return s;
     }
 
@@ -1254,7 +1258,8 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     case "roundTimeUp": {
       const g = s.game;
       if (s.phase !== "playing" || !g) return s;
-      if (g.sk && tickSk(g.sk, ctx.now, ctx.rand)) finishRound(s, ctx);
+      if (g.sk && tickSk(g.sk, ctx.now, ctx.rand, g.oneLoss)) finishRound(s, ctx);
+      if (g.ngword?.closeAt && ctx.now >= g.ngword.closeAt) finishRound(s, ctx);
       if (g.hilo && g.hilo.stage === "guess" && ctx.now >= g.hilo.endsAt) resolveHilo(g.hilo, null, ctx.rand);
       if (g.janken && g.janken.stage === "pick" && ctx.now >= g.janken.endsAt) resolveJanken(g.janken, ctx.rand);
       if (g.chicken && ctx.now >= g.chicken.startsAt + CHICKEN_END_MS) finishRound(s, ctx);
@@ -1264,13 +1269,13 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (g.daruma && ctx.now >= g.daruma.endsAt) finishRound(s, ctx);
       if (g.maru && ctx.now >= g.maru.endsAt) {
         if (!g.maru.revealed) closeMaruQuestion(g.maru, g.participants, ctx.now);
-        else if (!nextMaru(g.maru, g.participants, ctx.now)) finishRound(s, ctx);
+        else if (!nextMaru(g.maru, g.participants, ctx.now, g.oneLoss)) finishRound(s, ctx);
       }
       if (g.kieta && tickKieta(g.kieta, ctx.now, ctx.rand)) finishRound(s, ctx);
-      if (g.hikari && tickHikari(g.hikari, g.participants, ctx.now, ctx.rand)) finishRound(s, ctx);
+      if (g.hikari && tickHikari(g.hikari, g.participants, ctx.now, ctx.rand, g.oneLoss)) finishRound(s, ctx);
       if (g.defuse && ctx.now >= g.defuse.endsAt) finishRound(s, ctx);
       if (g.mahjong) tickMahjong(g.mahjong, ctx.now);
-      if (g.clap && settleClap(g.clap, s.players, ctx.now)) finishRound(s, ctx);
+      if (g.clap && settleClap(g.clap, s.players, ctx.now, g.oneLoss)) finishRound(s, ctx);
       if (g.echo) tickEcho(g.echo, g.participants, s.players, ctx.now);
       if (g.traitor) tickTraitor(g.traitor, ctx.now, ctx.rand);
       if (g.hoi) {
@@ -1411,7 +1416,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       requireParticipant(g, playerId);
       const j = g.janken!;
       if (j.stage !== "reveal") return s;
-      if (jankenDone(j)) finishRound(s, ctx);
+      if (jankenDone(j, g.oneLoss)) finishRound(s, ctx);
       else nextJankenRound(j, ctx.now);
       return s;
     }
@@ -1684,7 +1689,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (t.stage !== "play" || ctx.now < t.startAt) return s;
       if (t.falls.some((f) => f.id === playerId)) return s;
       t.falls.push({ id: playerId, ms: Math.min(ctx.now, t.endsAt) - t.startAt });
-      if (ctx.now >= t.endsAt || tiltOver(t, g.participants)) finishRound(s, ctx);
+      if (ctx.now >= t.endsAt || tiltOver(t, g.participants, g.oneLoss)) finishRound(s, ctx);
       return s;
     }
 
@@ -2039,7 +2044,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         if (!n.hands[playerId].includes(msg.card) || !nanaPlayable(n.board, msg.card)) throw new RoomError("そのカードは出せません");
         playNana(n, playerId, msg.card);
       } else passNana(n, playerId);
-      if (nanaActive(n).length <= 1) finishRound(s, ctx);
+      if (nanaOver(n, g.oneLoss)) finishRound(s, ctx);
       return s;
     }
 
@@ -2363,6 +2368,13 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "oneLoss": {
+      findPlayer(s, playerId);
+      if (s.phase !== "ready" || !s.pendingGame) return s; // a late tap after the game started
+      if (typeof msg.on === "boolean" && canChooseOneLoss(s.pendingGame)) s.settings.oneLoss = { ...s.settings.oneLoss, [s.pendingGame.game]: msg.on };
+      return s;
+    }
+
     case "drawMethod": {
       const draw = openDraw(s, playerId);
       if (draw.method || !DRAW_METHODS.includes(msg.method)) return s; // someone else chose first
@@ -2469,7 +2481,7 @@ function playForOffline(s: RoomState, ids: string[], ctx: Context) {
   }
   if (g.nana) {
     passNana(g.nana, id);
-    if (nanaActive(g.nana).length <= 1) finishRound(s, ctx);
+    if (nanaOver(g.nana, g.oneLoss)) finishRound(s, ctx);
     return;
   }
   if (g.doubt) {
@@ -3061,6 +3073,7 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.unubore) g.unubore = startUnubore(joined, ctx.rand);
   if (g.approx) g.approx = startApprox(g.approx.config.questions, joined, ctx.rand, teams);
   if (g.pittari) g.pittari = startPittari(g.pittari.config, joined, (id) => findPlayer(s, id).team, ctx.rand);
+  g.oneLoss = endsAtOneLoss(s.settings, specOf(g));
   g.startedAt = ctx.now;
   s.game = g;
   s.pendingGame = null;
@@ -3166,7 +3179,7 @@ function finishRound(s: RoomState, ctx: Context) {
                     : g.baba
                     ? { rows: [], winners: g.baba.finished.slice(0, 1), losers: babaActive(g.baba) }
                     : g.nana
-                    ? { rows: [], winners: nanaRanking(g.nana).slice(0, 1), losers: nanaRanking(g.nana).slice(-1) }
+                    ? { rows: [], ...judgeNana(g.nana, g.oneLoss) }
                     : g.doubt
                     ? { rows: [], ...doubtJudge(g.doubt, g.participants) }
                     : g.daifugo

@@ -171,6 +171,8 @@ export const NG_MINUTE_CHOICES = [5, 10, 15];
 export const NG_MODES: NgMode[] = ["solo", "team", "secret"];
 /** With fewer, one アウト would give both teams away. */
 export const NG_SECRET_MIN = 4;
+/** 1人負けたら終わり: how long an アウト can be taken back before the game ends. */
+export const NG_UNDO_MS = 6_000;
 
 /** Everyday words that come up naturally in conversation. */
 export const NG_WORDS = [

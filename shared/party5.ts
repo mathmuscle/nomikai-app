@@ -527,10 +527,10 @@ export function tiltTeamStanding(t: TiltState, players: string[], team: Team): n
   return tiltStanding(t, players).filter((id) => t.teams![id] === team).length;
 }
 
-/** One person is left, or in チーム戦 one team has nobody left. */
-export function tiltOver(t: TiltState, players: string[]): boolean {
+/** One person is left (with `oneLoss`, one has dropped it), or in チーム戦 one team has nobody left. */
+export function tiltOver(t: TiltState, players: string[], oneLoss = false): boolean {
   if (t.teams) return TEAMS.some((team) => tiltTeamStanding(t, players, team) === 0);
-  return t.falls.length >= players.length - 1;
+  return t.falls.length >= (oneLoss ? 1 : players.length - 1);
 }
 
 /** チーム戦: the team with more people still balancing wins. 個人戦: first to drop the ball loses; whoever is still holding on wins. Nobody fell: no result. */

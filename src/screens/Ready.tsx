@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { PlayerChip } from "./common";
 import { gameSummary, gameTitle } from "./Entry";
-import { pointsFor, rulesFor } from "../rules";
+import { ENDINGS, pointsFor, rulesFor } from "../rules";
 import { PenaltyCount } from "./Penalties";
 import { manyCanLose } from "../../shared/draw";
+import { canChooseOneLoss, endsAtOneLoss } from "../../shared/oneloss";
 import { SeatOrder } from "./Seating";
 import { ChinchiroHands } from "./ChinchiroHands";
 
@@ -23,7 +24,8 @@ export default function Ready({ state, me, send }: RoomProps) {
   const waiting = players.filter((p) => !ready.ok.includes(p.id));
   const plays = ready.participants.includes(me);
   const done = ready.ok.includes(me);
-  const points = pointsFor(spec);
+  const oneLoss = endsAtOneLoss(state.settings, spec);
+  const points = pointsFor(spec, oneLoss);
   // Only people whose phones are offline are left: offer to go ahead without them.
   const canSkip = waiting.length > 0 && ready.ok.length > 0 && waiting.every((p) => !p.connected);
 
@@ -35,7 +37,7 @@ export default function Ready({ state, me, send }: RoomProps) {
       <section className="card">
         <h3 className="sticker-title">ルール</h3>
         <ul className="ready-rules">
-          {(points && !details ? points : rulesFor(spec, ready.participants.length)).map((line) => (
+          {(points && !details ? points : rulesFor(spec, ready.participants.length, oneLoss)).map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>
@@ -52,7 +54,23 @@ export default function Ready({ state, me, send }: RoomProps) {
         </section>
       )}
 
-      {manyCanLose(spec) && (
+      {canChooseOneLoss(spec) && (
+        <section className="card">
+          <div className="field">
+            <span>終わり方</span>
+            <div className="segmented endings">
+              {[true, false].map((on) => (
+                <button key={String(on)} className={oneLoss === on ? "active" : ""} aria-pressed={oneLoss === on} onClick={() => send({ type: "oneLoss", on })}>
+                  {on ? ENDINGS.oneLoss : ENDINGS.toEnd}
+                </button>
+              ))}
+            </div>
+            <p className="hint">{oneLoss ? "最初に負けた人が出たところで終わります。" : "負けた人が出ても、残った人で続けます。"}次に遊ぶときも、この設定のままです。</p>
+          </div>
+        </section>
+      )}
+
+      {manyCanLose(spec, oneLoss) && (
         <section className="card">
           <PenaltyCount state={state} send={send} />
         </section>

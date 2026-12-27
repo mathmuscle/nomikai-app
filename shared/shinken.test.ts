@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
-import { allReady } from "./testing";
+import { allReadyToEnd } from "./testing";
 import {
   aliveOf, ghostRight, ghostWords, gochaRight, janSideOf, kakehoiPickers, kakehoiRounds, limitWho, moji2Turn, moji2Who, SK_CHOICES, SK_TYPES, skConfig, skDue, startSk, tickSk, taku2Right, taku2Who,
   type GhostState, type GochaState, type KakehoiState, type KakejanState, type LimitState, type Moji2State, type SkAct, type SkState, type SkType, type Taku2State,
@@ -31,7 +31,7 @@ function started(game: SkType, players: number, mode: Mode = "solo", n = SK_CHOI
   s = applyMessage(s, "a", { type: "openEntry", sameGame: false }, ctx);
   s = applyMessage(s, "a", { type: "toSelect" }, ctx);
   s = applyMessage(s, "a", { type: "selectGame", game, config: { mode, n } }, ctx);
-  return allReady(s, ctx);
+  return allReadyToEnd(s, ctx);
 }
 const sk = <T extends SkState>(s: RoomState) => s.game!.sk as T;
 const act = (s: RoomState, id: string, a: SkAct, seq = s.game!.sk!.seq) => applyMessage(s, id, { type: "sk", seq, act: a }, ctx);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
-import { allReady } from "./testing";
+import { allReadyToEnd } from "./testing";
 import { APPROX_QUESTIONS, APPROX_UNITS, KING_COMMANDS, fillCommand, kingSlots, makeStroopQuestion, relayTilt, TILT_LIMIT_MS, TILT_MIN_RADIUS, tiltRadius, turnWind } from "./party5";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
@@ -15,7 +15,7 @@ function started(names: string[], spec: GameSpec): RoomState {
   for (const n of names) s = send(s, n, { type: "join", playerId: n, name: n });
   s = send(s, names[0], { type: "openEntry", sameGame: false });
   s = send(s, names[0], { type: "toSelect" });
-  return allReady(send(s, names[0], { type: "selectGame", ...spec }), ctx);
+  return allReadyToEnd(send(s, names[0], { type: "selectGame", ...spec }), ctx);
 }
 
 const four = ["a", "b", "c", "d"];
