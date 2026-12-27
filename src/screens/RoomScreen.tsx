@@ -42,7 +42,12 @@ export interface RoomProps {
 
 export default function RoomScreen({ code }: { code: string }) {
   const [name, setName] = useState(getSavedName);
-  const [joined, setJoined] = useState(false);
+  // 「さっきの部屋に戻る」 goes straight in under the saved name, even after 部屋を出る took it off the room.
+  const [joined, setJoined] = useState(() => history.state?.rejoin === true && !!fitName(name) && !nameProblem(name));
+  useEffect(() => {
+    // Once only: the back button or a reload must not put someone who left back in.
+    if (history.state?.rejoin) history.replaceState(null, "");
+  }, []);
   const connection = useRoom(code, joined ? name : "");
   const { state, status, playerId } = connection;
   const leaving = useRef(false);
@@ -68,7 +73,6 @@ export default function RoomScreen({ code }: { code: string }) {
   useLayoutEffect(() => {
     if (!leaving.current || !state || inRoom) return;
     leaving.current = false;
-    forgetLastRoom();
     navigate("/");
     window.scrollTo(0, 0);
   }, [state, inRoom]);

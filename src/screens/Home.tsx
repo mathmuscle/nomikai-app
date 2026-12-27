@@ -48,7 +48,7 @@ export default function Home() {
         <p className="lead">全員のスマホで参加。飲み会でも、家でも、みんなで楽しめるゲーム集。</p>
 
         {lastRoom && (
-          <button className="btn big back-room" onClick={() => navigate(`/r/${lastRoom}`)}>
+          <button className="btn big back-room" onClick={() => navigate(`/r/${lastRoom}`, { rejoin: true })}>
             さっきの部屋（{lastRoom}）に戻る
           </button>
         )}
