@@ -9,6 +9,7 @@ import { BET_MAX, childrenOf, parentOf, settled } from "./chinchiro";
 import { canPlayDaifugo, daifugoFoul, strength } from "./daifugo";
 import { hitokotoActor, hitokotoAnswer, hitokotoRound } from "./hitokoto";
 import { HOI_DIRS } from "./hoi";
+import { HIKARI_COLORS, hikariDone } from "./kioku";
 import { katakanaCanJudge, katakanaSpeaker } from "./katakana";
 import { canDrawWin, canRiichi, handOf, waitsOf } from "./mahjong";
 import { bombTurn, ngAlive } from "./party";
@@ -309,6 +310,23 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
     const m = g.maru;
     if (m.revealed || m.out[id] !== undefined || m.answers[id] !== undefined) return null;
     return plan(m.index, [1_000, 6_000], () => ({ type: "maruAnswer", value: chance(0.75) === m.items[m.index].a }));
+  }
+  if (g.kieta) {
+    const k = g.kieta;
+    if (k.revealed || k.answers[id]) return null;
+    return plan(k.index, [1_200, 5_000], () => ({ type: "kietaAnswer", choice: chance(0.65) ? k.q.missing : one(k.q.choices) }), k.askAt);
+  }
+  if (g.hikari) {
+    const h = g.hikari;
+    if (h.revealed || h.out[id] !== undefined || hikariDone(h, id)) return null;
+    const length = h.order.length;
+    return plan(h.index, [length * 350, length * 800], () => {
+      const taps = [...h.order];
+      const at = Math.floor(rand() * length);
+      // The longer the order, the more of them slip.
+      if (!chance(Math.max(0.2, 1.3 - length * 0.12))) taps[at] = (taps[at] + 1) % HIKARI_COLORS;
+      return { type: "hikariTap", index: h.index, taps };
+    }, h.tapAt);
   }
   if (g.sugo) {
     const su = g.sugo;

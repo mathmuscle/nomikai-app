@@ -20,6 +20,7 @@ import { UmigamePlay } from "./UmigamePlay";
 import { ChickenPlay, HiloPlay, JankenPlay, KujiPlay, PittariPlay, PokerPlay, StealthPlay, WaraiPlay } from "./PartyPlay4";
 import { ApproxPlay, BananaPlay, KingPlay, NumTouchPlay, NyokkiPlay, RelayPlay, StroopPlay, TiltPlay, UnuborePlay } from "./PartyPlay5";
 import { BingoPlay, DefusePlay, MaruPlay, SugoPlay } from "./PartyPlay7";
+import { HikariPlay, KietaPlay } from "./KiokuPlay";
 import { ShinkenPlay } from "./ShinkenPlay";
 import { TraitorPlay } from "./TraitorPlay";
 import { HitokotoPlay } from "./HitokotoPlay";
@@ -319,6 +320,12 @@ export function RoomBody({ code, name, joined, inRoom, room, onName }: {
             break;
           case "bingo":
             body = <BingoPlay {...props} />;
+            break;
+          case "kieta":
+            body = <KietaPlay {...props} />;
+            break;
+          case "hikari":
+            body = <HikariPlay {...props} />;
             break;
           case "maru":
             body = <MaruPlay {...props} />;

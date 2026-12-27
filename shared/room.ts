@@ -255,6 +255,22 @@ import {
   startStack,
 } from "./party6";
 import {
+  closeHikari,
+  HIKARI_MIN,
+  hikariAlive,
+  hikariDone,
+  judgeHikari,
+  KIETA_MIN,
+  KIETA_QUESTION_CHOICES,
+  revealKieta,
+  startHikari,
+  startKieta,
+  tapHikari,
+  tickHikari,
+  tickKieta,
+  viewKieta,
+} from "./kioku";
+import {
   BANANA_MIN,
   judgeNumTouch,
   nextStroop,
@@ -1147,6 +1163,8 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         if (!g.maru.revealed) closeMaruQuestion(g.maru, g.participants, ctx.now);
         else if (!nextMaru(g.maru, g.participants, ctx.now)) finishRound(s, ctx);
       }
+      if (g.kieta && tickKieta(g.kieta, ctx.now, ctx.rand)) finishRound(s, ctx);
+      if (g.hikari && tickHikari(g.hikari, g.participants, ctx.now, ctx.rand)) finishRound(s, ctx);
       if (g.defuse && ctx.now >= g.defuse.endsAt) finishRound(s, ctx);
       if (g.mahjong) tickMahjong(g.mahjong, ctx.now);
       if (g.traitor) tickTraitor(g.traitor, ctx.now, ctx.rand);
@@ -1526,6 +1544,29 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (!st.q.choices.includes(msg.choice)) throw new RoomError("選び直してください");
       st.answers[playerId] = { choice: msg.choice, ms: ctx.now - st.showAt };
       if (g.participants.every((id) => st.answers[id])) revealStroop(st, ctx.now);
+      return s;
+    }
+
+    case "kietaAnswer": {
+      if (s.phase !== "playing") return s; // a late tap after the round ended
+      const g = playing(s, "kieta");
+      requireParticipant(g, playerId);
+      const k = g.kieta!;
+      if (k.revealed || ctx.now < k.askAt || k.answers[playerId]) return s;
+      if (!k.q.choices.includes(msg.choice)) throw new RoomError("選び直してください");
+      k.answers[playerId] = { choice: msg.choice, ms: ctx.now - k.askAt };
+      if (g.participants.every((id) => k.answers[id])) revealKieta(k, ctx.now);
+      return s;
+    }
+
+    case "hikariTap": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "hikari");
+      requireParticipant(g, playerId);
+      const h = g.hikari!;
+      if (msg.index !== h.index || h.revealed) return s; // meant for the round before
+      tapHikari(h, playerId, msg.taps);
+      if (hikariAlive(h, g.participants).every((id) => hikariDone(h, id))) closeHikari(h, g.participants, ctx.now);
       return s;
     }
 
@@ -2109,7 +2150,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         revealApprox(g.approx, g.participants);
         return s;
       }
-      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth || g.king || g.relay || g.nyokki || g.unubore || g.approx || g.tilt || g.banana || g.stroop || g.numtouch || g.stack || g.stackRace || g.slot || g.daruma || g.ato || g.memory || g.bingo || g.maru || g.sugo || g.defuse || g.hoi || g.baba || g.nana || g.doubt || g.daifugo || g.sk || g.mahjong) {
+      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth || g.king || g.relay || g.nyokki || g.unubore || g.approx || g.tilt || g.banana || g.stroop || g.numtouch || g.stack || g.stackRace || g.slot || g.daruma || g.ato || g.memory || g.bingo || g.maru || g.kieta || g.hikari || g.sugo || g.defuse || g.hoi || g.baba || g.nana || g.doubt || g.daifugo || g.sk || g.mahjong) {
         finishRound(s, ctx);
         return s;
       }
@@ -2419,6 +2460,8 @@ export function specOf(g: Game): GameSpec {
   if (g.memory) return { game: "memory", config: {} };
   if (g.bingo) return { game: "bingo", config: {} };
   if (g.maru) return { game: "maru", config: {} };
+  if (g.kieta) return { game: "kieta", config: g.kieta.config };
+  if (g.hikari) return { game: "hikari", config: {} };
   if (g.sugo) return { game: "sugo", config: {} };
   if (g.defuse) return { game: "defuse", config: { mode: g.config.mode } };
   if (g.hoi) return { game: "hoi", config: g.hoi.config };
@@ -2494,6 +2537,8 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   memory: MEMORY_MIN,
   bingo: BINGO_MIN,
   maru: MARU_MIN,
+  kieta: KIETA_MIN,
+  hikari: HIKARI_MIN,
   sugo: SUGO_MIN,
   defuse: DEFUSE_MIN,
   hoi: HOI_MIN,
@@ -2574,6 +2619,8 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "janken") return { ...solo, type: "janken", janken: startJanken(spec.config, [], 0, () => 0) };
   if (spec.game === "bingo") return { ...solo, type: "bingo", bingo: startBingo([], 0, () => 0) };
   if (spec.game === "maru") return { ...solo, type: "maru", maru: startMaru(0, () => 0) };
+  if (spec.game === "kieta") return { ...solo, type: "kieta", kieta: startKieta(choose(spec.config.questions, KIETA_QUESTION_CHOICES, 5), [], 0, () => 0) };
+  if (spec.game === "hikari") return { ...solo, type: "hikari", hikari: startHikari(0, () => 0) };
   if (spec.game === "sugo") return { ...solo, type: "sugo", sugo: startSugo([], () => 0) };
   if (spec.game === "hoi") return { ...solo, type: "hoi", hoi: startHoi(choose(spec.config.laps, HOI_LAP_CHOICES, HOI_LAPS), [], 0) };
   if (spec.game === "baba") return { ...solo, type: "baba", baba: { order: [], hands: {}, turn: "", finished: [], aim: null, draws: 0, showUntil: 0, last: null } };
@@ -2733,6 +2780,8 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.relay) g.relay = startRelay(order, ctx.now, ctx.rand, teams);
   if (g.bingo) g.bingo = startBingo(joined, ctx.now, ctx.rand);
   if (g.maru) g.maru = startMaru(ctx.now, ctx.rand);
+  if (g.kieta) g.kieta = startKieta(g.kieta.config.questions, joined, ctx.now, ctx.rand);
+  if (g.hikari) g.hikari = startHikari(ctx.now, ctx.rand);
   if (g.sugo) g.sugo = startSugo(order, ctx.rand);
   if (g.defuse) g.defuse = startDefuse(joined, ctx.now, ctx.rand, g.config.mode === "team" ? (id) => findPlayer(s, id).team : undefined);
   if (g.hoi) g.hoi = startHoi(g.hoi.config.laps, order, ctx.now);
@@ -2830,6 +2879,10 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], ...judgeBingo(g.bingo, g.participants) }
                     : g.maru
                     ? { rows: [], ...judgeMaru(g.maru, g.participants) }
+                    : g.kieta
+                    ? { rows: [], ...judgeScores(g.kieta.scores, g.participants) }
+                    : g.hikari
+                    ? { rows: [], ...judgeHikari(g.hikari, g.participants) }
                     : g.sugo
                     ? { rows: [], ...judgeSugo(g.sugo) }
                     : g.defuse
@@ -3141,6 +3194,7 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     for (const [id, a] of Object.entries(st.answers)) answers[id] = st.revealed || id === viewerId ? a : { choice: "", ms: 0 };
     game = { ...game, stroop: { ...st, answers } };
   }
+  if (playingNow && g.kieta) game = { ...game, kieta: viewKieta(g.kieta, viewerId) };
   if (playingNow && g.relay) game = { ...game, relay: { ...g.relay, explodesAt: 0 } };
   if (g.unubore) {
     const u = g.unubore;
