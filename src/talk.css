@@ -1,0 +1,108 @@
+/* あの人はどっち？ and これ誰の話？: the question, the choices and the button at the bottom fit on one phone screen. */
+.page.talk {
+  gap: 14px;
+}
+.talk .question {
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.talk-choices,
+.talk-names {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.talk-choices > * {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 104px;
+  padding: 12px 8px;
+  border: var(--border);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.talk-choices > li {
+  background: #fffdf6;
+}
+.talk-choices > .right {
+  background: var(--mint);
+}
+.talk-choices small {
+  font-size: 13px;
+  font-weight: 400;
+}
+.talk-mark {
+  position: absolute;
+  top: -12px;
+  left: -4px;
+  max-width: 100%;
+  padding: 0 8px;
+  border: 2px solid var(--ink);
+  background: var(--yellow);
+  font-size: 13px;
+  transform: rotate(-3deg);
+}
+.talk-names .btn {
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px;
+  overflow-wrap: anywhere;
+}
+.talk-prompt {
+  margin: 0;
+  padding: 8px 12px;
+  border: 2px dashed var(--ink);
+  font-weight: 700;
+  text-align: center;
+  text-wrap: balance;
+}
+.talk-quote strong {
+  font-size: 26px !important;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.talk-author {
+  padding: 10px;
+  border: var(--border);
+  box-shadow: var(--shadow);
+  background: var(--mint);
+  text-align: center;
+}
+.talk-author strong {
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 24px;
+}
+.talk-secret {
+  margin: 0;
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  background: var(--yellow);
+  font-weight: 700;
+  text-align: center;
+  text-wrap: balance;
+}
+.talk-long {
+  font-weight: 700;
+}
+.talk-review {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.talk-review p {
+  margin: 0;
+}

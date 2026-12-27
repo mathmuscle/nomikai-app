@@ -9,6 +9,7 @@ import "./katakana.css";
 import "./hitokoto.css";
 import "./kioku.css";
 import "./rhythm.css";
+import "./talk.css";
 import { installButtonSounds } from "./sound";
 
 installButtonSounds();
