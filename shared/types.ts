@@ -22,7 +22,7 @@ export interface PlayerStats {
   games?: Partial<Record<GameType, number>>;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "katakana" | "hitokoto" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | SkType;
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "katakana" | "hitokoto" | "dotchi" | "dareno" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | SkType;
 
 export type Mode = "solo" | "team";
 
@@ -249,6 +249,65 @@ export interface HitokotoState {
   scores: Record<string, number>;
   /** Turns that were played (not the skipped ones). */
   history: { actor: string; phrase: string; feeling: string; right: string[] }[];
+}
+
+// ---- あの人はどっち？ ----
+export interface DotchiConfig {
+  /** How many times everyone is the one being guessed. */
+  rounds: number;
+}
+export interface DotchiState {
+  config: DotchiConfig;
+  order: string[];
+  questions: { q: string; choices: [string, string] }[];
+  /** The question showing now. Moves on with every turn and every swap. */
+  at: number;
+  /** Counts on through all rounds. */
+  turn: number;
+  /** The person being guessed has already had another question this turn. */
+  swapped: boolean;
+  /** 0 or 1: their own answer for the person being guessed, a guess for the others. Until the reveal, -1 for everyone else's. */
+  picks: Record<string, number>;
+  revealed: boolean;
+  scores: Record<string, number>;
+  /** Turns that were played (not the skipped ones). */
+  history: { star: string; q: string; answer: string; right: string[] }[];
+}
+
+// ---- これ誰の話？ ----
+export interface DarenoConfig {
+  /** How many topics. */
+  rounds: number;
+}
+export interface DarenoItem {
+  text: string;
+  /** More than one when people wrote the same. Before the reveal, phones get only their own person here. */
+  authors: string[];
+}
+export interface DarenoState {
+  config: DarenoConfig;
+  topics: string[];
+  /** The topic showing now. Moves on with every round and every swap. */
+  at: number;
+  round: number;
+  /** This round has already had another topic. */
+  swapped: boolean;
+  stage: "write" | "guess";
+  /** Others' answers are "" on the phones. */
+  answers: Record<string, string>;
+  /** People rewriting their answer: the writing doesn't close on them. */
+  editing: string[];
+  /** The answers of this round, in the order they come up. */
+  items: DarenoItem[];
+  index: number;
+  /** Whose answers haven't come up yet, this one included: the names to choose from. */
+  left: string[];
+  /** Who each person thinks it was. The writer's is only for show. Until the reveal, "" for everyone else's. */
+  picks: Record<string, string>;
+  revealed: boolean;
+  scores: Record<string, number>;
+  /** right: null when it was the last one left and nobody had to guess. */
+  history: { topic: string; text: string; authors: string[]; right: string[] | null }[];
 }
 
 // ---- 早押しクイズ ----
@@ -1235,6 +1294,8 @@ export interface Game {
   gesture?: GestureState | null;
   katakana?: KatakanaState | null;
   hitokoto?: HitokotoState | null;
+  dotchi?: DotchiState | null;
+  dareno?: DarenoState | null;
   quiz?: QuizState | null;
   match?: MatchState | null;
   mash?: MashState | null;
@@ -1312,6 +1373,8 @@ export type GameSpec =
   | { game: "gesture"; config: GestureConfig }
   | { game: "katakana"; config: KatakanaConfig }
   | { game: "hitokoto"; config: HitokotoConfig }
+  | { game: "dotchi"; config: DotchiConfig }
+  | { game: "dareno"; config: DarenoConfig }
   | { game: "quiz"; config: QuizConfig }
   | { game: "match"; config: MatchConfig }
   | { game: "mash"; config: MashConfig }
@@ -1467,6 +1530,14 @@ export type ClientMessage =
   /** `turn`: the turn the phone was showing. A choice can be changed until everyone has chosen. */
   | { type: "hitokotoVote"; turn: number; choice: number }
   | { type: "hitokotoNext" }
+  | { type: "dotchiPick"; no: number; choice: number }
+  | { type: "dotchiSwap"; no: number }
+  | { type: "dotchiNext" }
+  | { type: "darenoAnswer"; no: number; text: string }
+  | { type: "darenoEdit"; on: boolean }
+  | { type: "darenoSwap"; no: number }
+  | { type: "darenoPick"; no: number; index: number; who: string }
+  | { type: "darenoNext" }
   | { type: "quizAnswer"; choice: number }
   | { type: "quizNext" }
   | { type: "matchAnswer"; text: string }

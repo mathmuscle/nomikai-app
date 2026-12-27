@@ -25,6 +25,8 @@ const TITLES: Record<GameSpec["game"], string> = {
   gesture: "ジェスチャー当て",
   katakana: "カタカナ禁止説明",
   hitokoto: "ひとこと演技当て",
+  dotchi: "あの人はどっち？",
+  dareno: "これ誰の話？",
   quiz: "早押しクイズ",
   match: "以心伝心",
   mash: "連打バトル",
@@ -109,6 +111,10 @@ export function gameSummary(spec: GameSpec): string {
       return `1人${spec.config.seconds}秒／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "hitokoto":
       return `お題${spec.config.rounds}つ・1人${spec.config.rounds}回ずつ／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
+    case "dotchi":
+      return `1人${spec.config.rounds}回ずつ主役`;
+    case "dareno":
+      return `お題${spec.config.rounds}つ`;
     case "match":
       return `${spec.config.rounds}問／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "mash":

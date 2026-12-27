@@ -349,6 +349,8 @@ import { numberHolder, passNumbersOn, touchNumber } from "./teamplay";
 import { actSk, isSkType, judgeSk, SK_MIN, skConfig, startSk, tickSk, viewSk, type SkState, type TeamMap } from "./shinken";
 import { addChair, applyPreset, CHAIRS_MAX, moveSeat, newSeats, removeChair, seatPerson, shuffleSeats, SEAT_SHUFFLE_MS, turnOrder, unseatPerson } from "./seats";
 import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Penalty, Player, RoomState, RouletteSpin, Seats, Team } from "./types";
+import { cleanDareno, DARENO_MIN, DARENO_ROUND_CHOICES, darenoWaiting, nextDareno, openDareno, pickDareno, revealDareno, startDareno, swapDareno, viewDareno } from "./dareno";
+import { DOTCHI_MIN, DOTCHI_ROUND_CHOICES, dotchiStar, nextDotchi, pickDotchi, revealDotchi, startDotchi, swapDotchi, viewDotchi } from "./dotchi";
 import { AWAY_MS, MAX_PLAYERS, USUAL_MAX_PLAYERS } from "./types";
 import { fitName, NAME_MAX, nameLength } from "./name";
 
@@ -915,6 +917,83 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       requireParticipant(g, playerId);
       if (!g.hitokoto!.revealed) return s;
       if (!nextHitokoto(g.hitokoto!)) finishRound(s, ctx);
+      return s;
+    }
+
+    case "dotchiPick": {
+      const g = playing(s, "dotchi");
+      const d = g.dotchi!;
+      requireParticipant(g, playerId);
+      if (msg.no !== d.at || d.revealed) return s; // crossed with the reveal or another question
+      if (msg.choice !== 0 && msg.choice !== 1) throw new RoomError("選び直してください");
+      pickDotchi(d, playerId, msg.choice);
+      return s;
+    }
+
+    case "dotchiSwap": {
+      const d = playing(s, "dotchi").dotchi!;
+      if (msg.no !== d.at || d.revealed) return s;
+      if (dotchiStar(d) !== playerId) throw new RoomError("質問を変えられるのは主役だけです");
+      swapDotchi(d);
+      return s;
+    }
+
+    case "dotchiNext": {
+      const g = playing(s, "dotchi");
+      requireParticipant(g, playerId);
+      if (!g.dotchi!.revealed) return s;
+      if (!nextDotchi(g.dotchi!)) finishRound(s, ctx);
+      return s;
+    }
+
+    case "darenoAnswer": {
+      const g = playing(s, "dareno");
+      const d = g.dareno!;
+      requireParticipant(g, playerId);
+      if (msg.no !== d.at || d.stage !== "write") throw new RoomError("このお題は締め切りました");
+      const text = cleanDareno(msg.text);
+      if (!text) throw new RoomError("答えを入力してください");
+      d.answers[playerId] = text;
+      d.editing = d.editing.filter((id) => id !== playerId);
+      if (darenoWaiting(d).length === 0) closeDareno(s, ctx);
+      return s;
+    }
+
+    case "darenoEdit": {
+      const g = playing(s, "dareno");
+      const d = g.dareno!;
+      requireParticipant(g, playerId);
+      if (d.stage !== "write") throw new RoomError("このお題は締め切りました");
+      if (!d.answers[playerId]) return s;
+      d.editing = d.editing.filter((id) => id !== playerId);
+      if (msg.on) d.editing.push(playerId);
+      else if (darenoWaiting(d).length === 0) closeDareno(s, ctx); // kept the old answer
+      return s;
+    }
+
+    case "darenoSwap": {
+      const g = playing(s, "dareno");
+      const d = g.dareno!;
+      requireParticipant(g, playerId);
+      if (msg.no === d.at && d.stage === "write") swapDareno(d);
+      return s;
+    }
+
+    case "darenoPick": {
+      const g = playing(s, "dareno");
+      const d = g.dareno!;
+      requireParticipant(g, playerId);
+      if (msg.no !== d.at || d.stage !== "guess" || msg.index !== d.index || d.revealed) return s; // crossed with the reveal
+      if (msg.who === playerId || !d.left.includes(msg.who)) throw new RoomError("選び直してください");
+      pickDareno(d, playerId, msg.who);
+      return s;
+    }
+
+    case "darenoNext": {
+      const g = playing(s, "dareno");
+      requireParticipant(g, playerId);
+      if (!g.dareno!.revealed) return s;
+      if (!nextDareno(g.dareno!)) finishRound(s, ctx);
       return s;
     }
 
@@ -2042,6 +2121,22 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         else if (!nextHitokoto(h)) finishRound(s, ctx);
         return s;
       }
+      if (g.dotchi) {
+        const d = g.dotchi;
+        if (d.revealed) return s;
+        // Without the star's answer there is nothing to reveal: the turn is passed over.
+        if (d.picks[dotchiStar(d)] !== undefined) revealDotchi(d);
+        else if (!nextDotchi(d)) finishRound(s, ctx);
+        return s;
+      }
+      if (g.dareno) {
+        const d = g.dareno;
+        if (d.revealed) return s;
+        if (d.stage === "guess") revealDareno(d);
+        else if (d.editing.some((id) => findPlayer(s, id).connected)) throw new RoomError("答えを書き直している人がいます");
+        else closeDareno(s, ctx);
+        return s;
+      }
       if (g.kokon) g.kokon.loser = kokonTurn(g.kokon);
       if (g.liar && g.liar.stage !== "reveal") {
         if (g.liar.stage === "write") startLiarVote(s, ctx);
@@ -2243,6 +2338,16 @@ function playForOffline(s: RoomState, ids: string[], ctx: Context) {
     else if (!nextHitokoto(g.hitokoto)) finishRound(s, ctx);
     return;
   }
+  if (g.dotchi) {
+    if (g.dotchi.picks[dotchiStar(g.dotchi)] !== undefined) revealDotchi(g.dotchi);
+    else if (!nextDotchi(g.dotchi)) finishRound(s, ctx);
+    return;
+  }
+  if (g.dareno) {
+    if (g.dareno.stage === "write") closeDareno(s, ctx);
+    else revealDareno(g.dareno);
+    return;
+  }
   if (g.traitor) {
     skipTraitor(g.traitor, ids);
     if (g.traitor.stage === "done") finishRound(s, ctx);
@@ -2303,6 +2408,12 @@ function closeWolfVote(s: RoomState, ctx: Context) {
   }
   w.stage = "done";
   finishRound(s, ctx);
+}
+
+/** The answers so far come up. When nobody has answered, the topic is passed over. */
+function closeDareno(s: RoomState, ctx: Context) {
+  const d = s.game!.dareno!;
+  if (!openDareno(d, ctx.rand) && !nextDareno(d)) finishRound(s, ctx);
 }
 
 /** Who is rewriting right now. A phone that went offline mid-edit does not hold up the round. */
@@ -2385,6 +2496,8 @@ export function specOf(g: Game): GameSpec {
   if (g.gesture) return { game: "gesture", config: g.gesture.config };
   if (g.katakana) return { game: "katakana", config: g.katakana.config };
   if (g.hitokoto) return { game: "hitokoto", config: g.hitokoto.config };
+  if (g.dotchi) return { game: "dotchi", config: g.dotchi.config };
+  if (g.dareno) return { game: "dareno", config: g.dareno.config };
   if (g.quiz) return { game: "quiz", config: g.quiz.config };
   if (g.match) return { game: "match", config: g.match.config };
   if (g.mash) return { game: "mash", config: g.mash.config };
@@ -2461,6 +2574,8 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   gesture: GESTURE_MIN,
   katakana: KATAKANA_MIN,
   hitokoto: HITOKOTO_MIN,
+  dotchi: DOTCHI_MIN,
+  dareno: DARENO_MIN,
   quiz: QUIZ_MIN,
   match: MATCH_MIN,
   mash: MASH_MIN,
@@ -2617,6 +2732,10 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "stack") return { ...withMode, type: "stack", stack: startStack([], 0, () => 0) };
   if (spec.game === "defuse") return { ...withMode, type: "defuse", defuse: { bombs: [], endsAt: 0 } };
   if (spec.game === "pittari") return { ...withMode, type: "pittari", pittari: { config: { mode }, groups: [], talkers: [] } };
+  if (spec.game === "dotchi")
+    return { ...solo, type: "dotchi", dotchi: startDotchi({ rounds: choose(spec.config.rounds, DOTCHI_ROUND_CHOICES, 1) }, [], () => 0) };
+  if (spec.game === "dareno")
+    return { ...solo, type: "dareno", dareno: startDareno({ rounds: choose(spec.config.rounds, DARENO_ROUND_CHOICES, 1) }, [], () => 0) };
   if (spec.game === "hitokoto")
     return { ...withMode, type: "hitokoto", hitokoto: startHitokoto({ mode, rounds: choose(spec.config.rounds, HITOKOTO_ROUND_CHOICES, 1) }, [], () => 0) };
   if (spec.game === "gesture")
@@ -2716,6 +2835,8 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.gesture) g.gesture = startGesture(g.gesture.config, order, s.players, ctx.rand);
   if (g.katakana) g.katakana = startKatakana(g.katakana.config, order, s.players, ctx.rand);
   if (g.hitokoto) g.hitokoto = startHitokoto(g.hitokoto.config, g.config.mode === "team" ? alternateTeams(order, s.players) : order, ctx.rand);
+  if (g.dotchi) g.dotchi = startDotchi(g.dotchi.config, order, ctx.rand);
+  if (g.dareno) g.dareno = startDareno(g.dareno.config, joined, ctx.rand);
   if (g.quiz) g.quiz = startQuiz(g.quiz.config, joined, ctx.now, ctx.rand);
   if (g.match) g.match = startMatch(g.match.config, joined, ctx.rand);
   if (g.mash) g.mash = startMash(g.mash.config, ctx.now);
@@ -2777,7 +2898,7 @@ function judgeByScores(g: Game, s: RoomState) {
       ? katakanaScores(g.katakana)
       : g.mash
       ? g.mash.counts
-      : (g.hitokoto ?? g.quiz ?? g.match ?? g.liar)!.scores;
+      : (g.hitokoto ?? g.dotchi ?? g.dareno ?? g.quiz ?? g.match ?? g.liar)!.scores;
   return g.config.mode === "team" ? judgeTeamScores(scores, g.participants, s.players) : judgeScores(scores, g.participants);
 }
 
@@ -2812,7 +2933,7 @@ function finishRound(s: RoomState, ctx: Context) {
               ? { rows: [], ...judgeNumber(g.number, g.participants) }
               : g.kokon
                 ? { rows: [], ...judgeKokon(g.kokon, g.participants) }
-                : g.gesture || g.katakana || g.hitokoto || g.quiz || g.match || g.mash || g.liar
+                : g.gesture || g.katakana || g.hitokoto || g.dotchi || g.dareno || g.quiz || g.match || g.mash || g.liar
                   ? { rows: [], ...judgeByScores(g, s) }
                   : g.hilo
                     ? { rows: [], ...judgeHilo(g.hilo) }
@@ -2948,6 +3069,8 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     game = { ...g, umigame: { ...u, eggs, deck: u.deck.map((v, i) => (i === 0 ? v : i === u.deck.length - 1 ? LAST_NEST : 0)) } };
   }
   if (playingNow && g.hitokoto) game = { ...g, hitokoto: viewHitokoto(g.hitokoto, viewerId) };
+  if (playingNow && g.dotchi) game = { ...g, dotchi: viewDotchi(g.dotchi, viewerId) };
+  if (playingNow && g.dareno) game = { ...g, dareno: viewDareno(g.dareno, viewerId) };
   if (playingNow && g.mahjong) game = { ...g, mahjong: viewMahjong(g.mahjong, viewerId) };
   if (playingNow && g.traitor) game = { ...g, traitor: traitorView(g.traitor, viewerId) };
   if (playingNow && g.bomb) game = { ...g, bomb: { ...g.bomb, bomb: null } };

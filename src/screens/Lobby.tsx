@@ -17,6 +17,8 @@ import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/p
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
 import { isSkType, SK_CHOICES, SK_SECS, type SkType } from "../../shared/shinken";
 import { TRAITOR_MISSION_CHOICES } from "../../shared/traitor";
+import { DARENO_ROUND_CHOICES, darenoRoundsFor } from "../../shared/dareno";
+import { DOTCHI_ROUND_CHOICES, dotchiRoundsFor } from "../../shared/dotchi";
 import { HITOKOTO_ROUND_CHOICES, hitokotoRoundsFor } from "../../shared/hitokoto";
 import { HOI_LAP_CHOICES, hoiLapsFor } from "../../shared/hoi";
 import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
@@ -558,6 +560,20 @@ function GameCard(props: {
         rule={hitokotoScoreRule}
         onStart={(rounds, mode) => props.send({ type: "selectGame", game: "hitokoto", config: { rounds, mode } })}
       />}
+      {open && game.id === "dotchi" && (
+        <ChoiceSetup
+          label="1人が主役になる回数" choices={DOTCHI_ROUND_CHOICES} initial={dotchiRoundsFor(joinedPlayers(props.state).length)} suffix="回"
+          hint={RULES.dotchi}
+          onStart={(rounds) => props.send({ type: "selectGame", game: "dotchi", config: { rounds } })}
+        />
+      )}
+      {open && game.id === "dareno" && (
+        <ChoiceSetup
+          label="お題の数" choices={DARENO_ROUND_CHOICES} initial={darenoRoundsFor(joinedPlayers(props.state).length)} suffix="つ"
+          hint={RULES.dareno}
+          onStart={(rounds) => props.send({ type: "selectGame", game: "dareno", config: { rounds } })}
+        />
+      )}
       {open && game.id === "quiz" && <ModeChoiceSetup state={props.state} send={props.send}
         label="問題数" choices={QUIZ_QUESTION_CHOICES} initial={5} suffix="問"
         hint={RULES.quiz}

@@ -7,6 +7,7 @@
 import { DOUBT_WINDOW_MS, babaActive, babaTarget, doubtTurn, nanaPlayable, rankOf } from "./cards";
 import { BET_MAX, childrenOf, parentOf, settled } from "./chinchiro";
 import { canPlayDaifugo, daifugoFoul, strength } from "./daifugo";
+import { dotchiStar } from "./dotchi";
 import { hitokotoActor, hitokotoAnswer, hitokotoRound } from "./hitokoto";
 import { HOI_DIRS } from "./hoi";
 import { katakanaCanJudge, katakanaSpeaker } from "./katakana";
@@ -47,6 +48,8 @@ export interface BotContext {
 /** Bots join in on a shared bomb this long before it goes off, in case the person testing is stuck. */
 const DEFUSE_HELP_MS = 60_000;
 
+/** Answers that could pass for almost any topic of これ誰の話？. */
+const DARENO_WORDS = ["カレー", "カメラ", "ねこ", "北海道", "自転車", "寝坊", "ギター", "お笑い", "キャンプ", "プリン", "めがね", "温泉", "すべり台", "料理", "鼻歌", "サウナ"];
 const WORDS = ["りんご", "いちご", "カレー", "ラーメン", "ねこ", "いぬ", "うみ", "おすし"];
 
 /** A steady "random" number for the same people and step, 0 to 1. */
@@ -146,6 +149,21 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
     const h = g.hitokoto;
     if (h.revealed || hitokotoActor(h) === id || h.votes[id] !== undefined) return null;
     return plan(h.turn, [4_000, 9_000], () => ({ type: "hitokotoVote", turn: h.turn, choice: chance(0.45) ? hitokotoAnswer(h) : Math.floor(rand() * hitokotoRound(h).feelings.length) }));
+  }
+  if (g.dotchi) {
+    const d = g.dotchi;
+    if (d.revealed || d.picks[id] !== undefined) return null;
+    return plan(d.at, dotchiStar(d) === id ? [2_000, 5_000] : [2_500, 7_000], () => ({ type: "dotchiPick", no: d.at, choice: chance(0.5) ? 0 : 1 }));
+  }
+  if (g.dareno) {
+    const d = g.dareno;
+    if (d.stage === "write") {
+      if (d.answers[id]) return null;
+      return plan(d.at, [3_000, 9_000], () => ({ type: "darenoAnswer", no: d.at, text: one(DARENO_WORDS) }));
+    }
+    const names = d.left.filter((p) => p !== id);
+    if (d.revealed || d.picks[id] !== undefined || names.length === 0) return null;
+    return plan(`${d.at}/${d.index}`, [2_500, 7_000], () => ({ type: "darenoPick", no: d.at, index: d.index, who: one(names) }));
   }
   if (g.quiz) {
     const q = g.quiz;
@@ -625,6 +643,8 @@ function moveOn(g: Game, now: number, rand: Rand): { msg: ClientMessage; key?: s
     if (g.number.stage === "talk") return { msg: { type: "numberArrange" }, wait: talk };
     return g.number.stage === "arrange" ? { msg: { type: "numberSubmit" }, wait: talk } : null;
   }
+  if (g.dotchi) return g.dotchi.revealed ? { msg: { type: "dotchiNext" }, wait: talk } : null;
+  if (g.dareno) return g.dareno.revealed ? { msg: { type: "darenoNext" }, wait: talk } : null;
   if (g.quiz) return g.quiz.revealed ? { msg: { type: "quizNext" } } : null;
   if (g.hitokoto) return g.hitokoto.revealed ? { msg: { type: "hitokotoNext" } } : null;
   if (g.match) return g.match.revealed ? { msg: { type: "matchNext" } } : null;

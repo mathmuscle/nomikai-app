@@ -19,6 +19,7 @@ import { ShinkenResult } from "./ShinkenPlay";
 import { TraitorResult } from "./TraitorPlay";
 import { BingoResult, DefuseResult, MaruResult } from "./PartyPlay7";
 import { HitokotoResult } from "./HitokotoPlay";
+import { DarenoResult, DotchiResult } from "./TalkPlay";
 import { BabaResult, DoubtResult, NanaResult } from "./CardPlay";
 import { DaifugoResult } from "./DaifugoPlay";
 import { MahjongResult } from "./MahjongPlay";
@@ -119,6 +120,10 @@ function GameResult(props: RoomProps) {
           <TeamScores {...props} />
           <HitokotoResult {...props} />
         </>
+      ) : game.dotchi ? (
+        <DotchiResult {...props} />
+      ) : game.dareno ? (
+        <DarenoResult {...props} />
       ) : game.quiz ? (
         <QuizResult {...props} />
       ) : game.match ? (
