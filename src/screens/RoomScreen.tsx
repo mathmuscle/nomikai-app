@@ -1,7 +1,7 @@
 import { ApproxTeamPlay, NumTouchTeamPlay, WaraiTeamPlay } from "./TeamPlay";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { navigate } from "../App";
-import { forgetLastRoom, getSavedName, saveLastRoom, saveName, useRoom } from "../useRoom";
+import { forgetRecentRoom, getSavedName, saveName, saveRecentRoom, useRoom } from "../useRoom";
 import { AWAY_MS, MAX_PLAYERS } from "../../shared/types";
 import { fitName, NAME_MAX, nameProblem } from "../../shared/name";
 import type { ClientMessage, RoomState } from "../../shared/types";
@@ -41,9 +41,13 @@ export interface RoomProps {
 }
 
 export default function RoomScreen({ code }: { code: string }) {
-  const [name, setName] = useState(getSavedName);
-  // 「さっきの部屋に戻る」 goes straight in under the saved name, even after 部屋を出る took it off the room.
-  const [joined, setJoined] = useState(() => history.state?.rejoin === true && !!fitName(name) && !nameProblem(name));
+  // 最近入った部屋 goes straight in under the name used in that room, even after 部屋を出る took it off the room.
+  const [rejoin] = useState(() => {
+    const n: unknown = history.state?.rejoin;
+    return typeof n === "string" && fitName(n) && !nameProblem(n) ? n : null;
+  });
+  const [name, setName] = useState(() => rejoin ?? getSavedName());
+  const [joined, setJoined] = useState(rejoin !== null);
   useEffect(() => {
     // Once only: the back button or a reload must not put someone who left back in.
     if (history.state?.rejoin) history.replaceState(null, "");
@@ -60,14 +64,16 @@ export default function RoomScreen({ code }: { code: string }) {
   );
   const room = { ...connection, send };
 
-  const inRoom = state?.players.some((p) => p.id === playerId) ?? false;
+  const myName = state?.players.find((p) => p.id === playerId)?.name;
+  const inRoom = myName !== undefined;
+  const expiresAt = state?.expiresAt;
   useWakeLock(inRoom);
   useEffect(() => {
-    if (inRoom) saveLastRoom(code);
-  }, [inRoom, code]);
+    if (myName !== undefined && expiresAt !== undefined) saveRecentRoom({ code, name: myName, expiresAt });
+  }, [myName, expiresAt, code]);
   useEffect(() => {
-    if (status === "missing" || status === "expired") forgetLastRoom();
-  }, [status]);
+    if (status === "missing" || status === "expired") forgetRecentRoom(code);
+  }, [status, code]);
 
   // Go to the top page only once the room has really taken the name off. Before painting, so the name form never shows.
   useLayoutEffect(() => {
