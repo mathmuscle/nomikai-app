@@ -1,6 +1,7 @@
 // Play screens for 以心伝心, 連打バトル, ウソつき自己紹介, お絵かき伝言ゲーム,
 // 山手線ゲーム, 指スマ and ルーレット指名.
 
+import { serverNow } from "../clock";
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { CloseEarly, nameOf, SkipButton } from "./common";
@@ -14,9 +15,9 @@ import { playCymbal, playDrumroll, playSuccess, playTap } from "../sound";
 
 /** Milliseconds left until `at`, updated often (for short countdowns). */
 export function useMsLeft(at: number): number {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(serverNow);
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 50);
+    const t = setInterval(() => setNow(serverNow()), 50);
     return () => clearInterval(t);
   }, []);
   return Math.max(0, at - now);
@@ -554,8 +555,8 @@ export function RoulettePlay({ state, me, send }: RoomProps) {
   // Drum roll during the countdown, ジャン! when the name appears.
   const spins = r.spins.length;
   useEffect(() => {
-    if (!last || Date.now() >= last.revealAt) return;
-    const wait = last.revealAt - Date.now();
+    if (!last || serverNow() >= last.revealAt) return;
+    const wait = last.revealAt - serverNow();
     playDrumroll(wait);
     const t = window.setTimeout(playCymbal, wait);
     return () => window.clearTimeout(t);

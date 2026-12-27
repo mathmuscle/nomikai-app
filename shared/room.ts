@@ -499,7 +499,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
 
     case "leaveRoom": {
       findPlayer(s, playerId);
-      if (isNeeded(s, playerId)) throw new RoomError("ゲームに参加中です。終わってから待合室で部屋を出てください");
+      if (isNeeded(s, playerId)) throw new RoomError("ゲームに参加中です。終わってから、参加確認か待合室で部屋を出てください");
       removePlayer(s, playerId);
       return s;
     }

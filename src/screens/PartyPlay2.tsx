@@ -1,5 +1,6 @@
 // Play screens for 価値観ナンバー, 古今東西, ジェスチャー当て and 早押しクイズ.
 
+import { serverNow } from "../clock";
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { CloseEarly, nameOf, SkipButton } from "./common";
@@ -294,12 +295,12 @@ function GestureScores({ state }: { state: RoomState }) {
 function useQuizCountdown(q: QuizState): number {
   const [timer, setTimer] = useState(() => ({
     index: q.index,
-    until: Math.min(q.askedAt, Date.now() + QUIZ_COUNTDOWN_MS),
+    until: Math.min(q.askedAt, serverNow() + QUIZ_COUNTDOWN_MS),
   }));
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(serverNow);
   let current = timer;
   if (timer.index !== q.index) {
-    const t = Date.now();
+    const t = serverNow();
     current = { index: q.index, until: t + QUIZ_COUNTDOWN_MS };
     setTimer(current);
     setNow(t);
@@ -310,7 +311,7 @@ function useQuizCountdown(q: QuizState): number {
   const left = started ? 0 : Math.max(0, Math.ceil((current.until - now) / 1000));
   useEffect(() => {
     if (left === 0) return;
-    const t = setInterval(() => setNow(Date.now()), 50);
+    const t = setInterval(() => setNow(serverNow()), 50);
     return () => clearInterval(t);
   }, [left === 0]);
   useEffect(() => {

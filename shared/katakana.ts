@@ -7,8 +7,12 @@ import type { KatakanaConfig, KatakanaState, Player } from "./types";
 type Rand = () => number;
 
 export const KATAKANA_MIN = 3;
-export const KATAKANA_SECOND_CHOICES = [30, 45, 60];
+export const KATAKANA_SECOND_CHOICES = [20, 30, 45, 60];
 export const KATAKANA_SECONDS = 45;
+/** Everyone speaks once, so a big group starts with shorter turns. */
+export function katakanaSecondsFor(players: number): number {
+  return players >= 10 ? 20 : players >= 7 ? 30 : KATAKANA_SECONDS;
+}
 /** Nobody can break the rule this soon after a new word came up: a tap then was meant for the word before. */
 export const KATAKANA_SETTLE_MS = 1000;
 

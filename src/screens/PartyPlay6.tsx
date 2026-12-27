@@ -1,5 +1,6 @@
 // Play and result screens for スマホ積み木, だるまさんストップ, 後出しジャンケン and みんなで神経衰弱.
 
+import { serverNow } from "../clock";
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
@@ -26,9 +27,9 @@ import { playConfirm, playOut, playSuccess, playTap } from "../sound";
 export function useDue(due: number, send: RoomProps["send"]) {
   useEffect(() => {
     if (!due) return;
-    const first = window.setTimeout(() => send({ type: "roundTimeUp" }), Math.max(0, due - Date.now()) + 300);
+    const first = window.setTimeout(() => send({ type: "roundTimeUp" }), Math.max(0, due - serverNow()) + 300);
     const again = window.setInterval(() => {
-      if (Date.now() > due) send({ type: "roundTimeUp" });
+      if (serverNow() > due) send({ type: "roundTimeUp" });
     }, 2000);
     return () => {
       window.clearTimeout(first);
@@ -52,7 +53,7 @@ export function StackArena(props: { state: RoomProps["state"]; tower: StackState
     let raf = 0;
     const step = () => {
       const el = movingRef.current;
-      if (el) el.style.left = `${stackX(Date.now() - st.turnStartAt, top.w, st.periodMs)}%`;
+      if (el) el.style.left = `${stackX(serverNow() - st.turnStartAt, top.w, st.periodMs)}%`;
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
@@ -60,9 +61,9 @@ export function StackArena(props: { state: RoomProps["state"]; tower: StackState
   }, [st.turnStartAt, top.w, st.periodMs]);
 
   const drop = () => {
-    if (!onDrop || sentTurn === st.turn || Date.now() < st.turnStartAt) return;
+    if (!onDrop || sentTurn === st.turn || serverNow() < st.turnStartAt) return;
     setSentTurn(st.turn);
-    onDrop(stackX(Date.now() - st.turnStartAt, top.w, st.periodMs));
+    onDrop(stackX(serverNow() - st.turnStartAt, top.w, st.periodMs));
   };
 
   const shown = st.blocks.slice(-STACK_SHOWN);
@@ -237,7 +238,7 @@ export function DarumaPlay({ state, me, send }: RoomProps) {
     const step = (ts: number) => {
       const dt = Math.min(0.05, (ts - last) / 1000);
       last = ts;
-      const ms = Date.now() - d.startAt;
+      const ms = serverNow() - d.startAt;
       const green = darumaGreen(d.switches, ms);
       const L = local.current;
       if (ms >= 0 && !L.done && playing) {
@@ -246,24 +247,24 @@ export function DarumaPlay({ state, me, send }: RoomProps) {
         if (!green && holding.current && ms - darumaSince(d.switches, ms) > DARUMA_GRACE_MS && L.p > 0) {
           L.p = 0;
           L.resets++;
-          caughtUntil = Date.now() + 900;
+          caughtUntil = serverNow() + 900;
           playOut();
         }
         if (L.p >= DARUMA_GOAL) {
           L.done = true;
           playSuccess();
           send({ type: "darumaDone" });
-        } else if (L.p !== L.sent && Date.now() - L.sentAt > 600) {
+        } else if (L.p !== L.sent && serverNow() - L.sentAt > 600) {
           L.sent = L.p;
-          L.sentAt = Date.now();
+          L.sentAt = serverNow();
           send({ type: "darumaProgress", progress: L.p, resets: L.resets });
         }
       }
       wasGreen = green;
       setView((v) =>
-        v.p === L.p && v.green === green && v.resets === L.resets && v.caught === Date.now() < caughtUntil
+        v.p === L.p && v.green === green && v.resets === L.resets && v.caught === serverNow() < caughtUntil
           ? v
-          : { p: L.p, green, resets: L.resets, caught: Date.now() < caughtUntil },
+          : { p: L.p, green, resets: L.resets, caught: serverNow() < caughtUntil },
       );
       raf = requestAnimationFrame(step);
     };

@@ -42,6 +42,13 @@ const MIN_BEAT_MS = 330;
 export const CLAP_BEATS_MAX = 160;
 /** Beats at the same speed before it gets faster. */
 const SPEED_UP_EVERY = 8;
+/** With this many people, waiting for a single survivor takes too long: the last three win together. */
+export const CLAP_BIG = 7;
+export const CLAP_BIG_WINNERS = 3;
+
+export function clapWon(c: Pick<ClapState, "order" | "alive">): boolean {
+  return c.alive.length <= (c.order.length >= CLAP_BIG ? CLAP_BIG_WINNERS : 1);
+}
 
 export interface ClapBeat {
   who: string;
@@ -73,12 +80,14 @@ export function clapRunBeatMs(run: number): number {
 }
 
 /** The whole run, worked out alike by the server and every phone, so the light needs no messages to move. */
-export function clapBeats(c: Pick<ClapState, "alive" | "startAt" | "run" | "seed">): ClapBeat[] {
+export function clapBeats(c: Pick<ClapState, "alive" | "startAt" | "run" | "seed"> & { order?: string[] }): ClapBeat[] {
   const { alive } = c;
   const n = alive.length;
   if (n < 2) return [];
   const rand = seeded(c.seed);
   const beats: ClapBeat[] = [];
+  // In a big group every run also starts stricter than the one before.
+  const strict = (c.order?.length ?? 0) >= CLAP_BIG ? c.run * 2 : 0;
   let ms = clapRunBeatMs(c.run);
   let at = c.startAt;
   let who = 0;
@@ -91,7 +100,7 @@ export function clapBeats(c: Pick<ClapState, "alive" | "startAt" | "run" | "seed
     sinceFlip = flip ? 0 : sinceFlip + 1;
     if (flip && n > 2) dir = dir === 1 ? -1 : 1;
     // Wide enough for a beginner at first. It keeps closing in, so a run ends sooner or later.
-    const step = Math.floor(i / SPEED_UP_EVERY);
+    const step = Math.floor(i / SPEED_UP_EVERY) + strict;
     const win = Math.round(Math.max(60, Math.min(170, ms * 0.28) * 0.97 ** step));
     beats.push({ who: alive[who], at: Math.round(at), ms, win, dir, flip });
     at += ms;
@@ -178,7 +187,7 @@ export function settleClap(c: ClapState, players: Player[], now: number): boolea
   }
   if (c.stage === "out") {
     if (now < c.until) return false;
-    if (c.alive.length < 2) return true;
+    if (clapWon(c)) return true;
     startRun(c, now);
     return false;
   }

@@ -216,3 +216,24 @@ describe("まねっこリズム：進み方", () => {
     expect(r.echo.pattern.length).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe("手拍子リレー：大人数", () => {
+  const playOut = (names: string[]) => {
+    const r = practised(names);
+    while (r.s.phase === "playing") {
+      hit(r, 0, 250);
+      r.now = r.clap.until;
+      r.send(names[0], { type: "roundTimeUp" });
+    }
+    return r;
+  };
+  it("7人以上は残り3人で終わり、3人とも勝ち。負けは最初の1人だけ", () => {
+    const r = playOut(["a", "b", "c", "d", "e", "f", "g"]);
+    expect(r.clap.outs).toHaveLength(4);
+    expect(r.s.game!.result).toMatchObject({ winners: r.clap.alive, losers: [r.clap.outs[0].id] });
+    expect(r.clap.alive).toHaveLength(3);
+  });
+  it("6人までは最後の1人まで", () => {
+    expect(playOut(["a", "b", "c", "d", "e", "f"]).clap.alive).toHaveLength(1);
+  });
+});

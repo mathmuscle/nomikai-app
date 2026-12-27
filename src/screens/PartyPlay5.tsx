@@ -1,6 +1,7 @@
 // Play and result screens for 王様ゲーム, 時限爆弾リレー, たけのこニョッキ, ジャッジ投票,
 // 傾けバランス, マジカルバナナ, 色だまし and 数字タッチ.
 
+import { serverNow } from "../clock";
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { CloseEarly, nameOf } from "./common";
@@ -136,7 +137,7 @@ export function RelayPlay({ state, me, send }: RoomProps) {
     const tick = () => {
       if (stop) return;
       playTap();
-      const elapsed = Date.now() - r.startedAt;
+      const elapsed = serverNow() - r.startedAt;
       t = window.setTimeout(tick, Math.max(250, 900 - elapsed / 60));
     };
     tick();
@@ -745,8 +746,8 @@ export function TiltWatch({ state, ids, startAt, headStart = 0, teams }: { state
           p.y += (live.y - p.y) * k;
           p.wind += (live.wind - p.wind) * k;
           shown.set(id, p);
-          paintTilt(el, p, Date.now() - startAt + headStart);
-        } else paintTilt(el, { x: 0, y: 0, wind: 0 }, Date.now() - startAt + headStart);
+          paintTilt(el, p, serverNow() - startAt + headStart);
+        } else paintTilt(el, { x: 0, y: 0, wind: 0 }, serverNow() - startAt + headStart);
       }
       raf = requestAnimationFrame(step);
     };
@@ -836,7 +837,7 @@ export function TiltArena({
     const step = (ts: number) => {
       const dt = Math.min(0.05, (ts - last) / 1000);
       last = ts;
-      const now = Date.now();
+      const now = serverNow();
       if (now >= startAt && !done) {
         if (base.current === null && tilt.current) base.current = { ...tilt.current };
         const elapsed = now - startAt + headStart;
@@ -945,10 +946,10 @@ export function StroopPlay({ state, me, send }: RoomProps) {
   // Ask the server to move on when the answer time or the reveal pause is over.
   useEffect(() => {
     const due = st.revealed ? st.nextAt : st.endsAt;
-    const wait = Math.max(0, due - Date.now()) + 300;
+    const wait = Math.max(0, due - serverNow()) + 300;
     const first = window.setTimeout(() => send({ type: "roundTimeUp" }), wait);
     const again = window.setInterval(() => {
-      if (Date.now() > due) send({ type: "roundTimeUp" });
+      if (serverNow() > due) send({ type: "roundTimeUp" });
     }, 2000);
     return () => {
       window.clearTimeout(first);

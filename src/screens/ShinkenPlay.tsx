@@ -1,5 +1,6 @@
 // Play and result screens for the seven 真剣遊戯 games (shared/shinken.ts).
 
+import { serverNow } from "../clock";
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { CloseEarly, nameOf } from "./common";
@@ -109,7 +110,7 @@ const names = (state: RoomProps["state"], ids: string[]) => ids.map((id) => `${n
 // ---------------- 頭2文字リレー ----------------
 
 function Moji2({ state, me, send, g, act, inGame }: SkProps<Moji2State>) {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(serverNow);
   // One phone keeps the beat, so that they don't all play slightly apart.
   const keeper = state.game!.participants[0];
   const [sound, setSound] = useState(keeper === me);
@@ -118,7 +119,7 @@ function Moji2({ state, me, send, g, act, inGame }: SkProps<Moji2State>) {
   const beatRef = useRef(-1);
   const beatMs = (g.config.n * 1000) / 8;
   useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 50);
+    const t = window.setInterval(() => setNow(serverNow()), 50);
     return () => window.clearInterval(t);
   }, []);
   const beat = g.stage === "play" ? Math.floor((now - g.startAt) / beatMs) : -99;

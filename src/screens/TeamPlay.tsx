@@ -48,6 +48,38 @@ export function waraiTeamScore(state: RoomProps["state"], team: Team): string {
   return size("A") === size("B") ? `${total}回` : `${total}回（1人${Math.round(each * 10) / 10}回）`;
 }
 
+/** Everyone who may laugh, two or three to a row so that a big group fits on one screen. A tap on the name counts one laugh. */
+export function LaughList({ state, send, ids, canTap, reader }: { state: RoomProps["state"]; send: RoomProps["send"]; ids: string[]; canTap: boolean; reader: string }) {
+  const { laughs, teams } = state.game!.warai!;
+  return (
+    <div className={`laugh-list ${ids.length > 8 ? "many" : ""}`}>
+      {ids.map((id) => {
+        const n = laughs[id] ?? 0;
+        return (
+          <div key={id} className={`card laugh-row ${n > 0 ? "out" : ""}`}>
+            <button className="laugh-tap" disabled={!canTap} data-sound="out" onClick={() => send({ type: "waraiLaugh", target: id, delta: 1 })}>
+              <span className="who">
+                <TeamDot team={teams?.[id]} />
+                {nameOf(state, id)}
+              </span>
+              <small>
+                {ids.length <= 8 && "笑った "}
+                <strong>{n}回</strong>
+                {id === reader && "・読む人"}
+              </small>
+            </button>
+            {n > 0 && canTap && (
+              <button className="laugh-undo" aria-label={`${nameOf(state, id)} さんを1回減らす`} onClick={() => send({ type: "waraiLaugh", target: id, delta: -1 })}>
+                −
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function WaraiTeamPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const w = g.warai!;
@@ -77,24 +109,8 @@ export function WaraiTeamPlay({ state, me, send }: RoomProps) {
           <span className="mash-label">{mine === holding ? "真顔でこらえよう" : mine ? "あなたのチームは笑ってもOK" : `${nameOf(state, reader)} さんのセリフにこらえられるか`}</span>
         </div>
       )}
-      <p className="label">チーム{holding}で笑った人をタップ（間違えたら −）</p>
-      <div className="ng-list">
-        {waraiListeners(w, g.participants).map((id) => (
-          <div key={id} className={`card ng-row ${(w.laughs[id] ?? 0) > 0 ? "out" : ""}`}>
-            <span className="who">
-              <TeamDot team={teams[id]} />
-              {nameOf(state, id)}
-            </span>
-            <strong>{w.laughs[id] ?? 0}回</strong>
-            <button className="btn small" disabled={!mine || (w.laughs[id] ?? 0) === 0} onClick={() => send({ type: "waraiLaugh", target: id, delta: -1 })}>
-              −
-            </button>
-            <button className="btn small danger" disabled={!mine} data-sound="out" onClick={() => send({ type: "waraiLaugh", target: id, delta: 1 })}>
-              笑った
-            </button>
-          </div>
-        ))}
-      </div>
+      <p className="label">チーム{holding}で笑った人の名前をタップ（間違えたら −）</p>
+      <LaughList state={state} send={send} ids={waraiListeners(w, g.participants)} canTap={!!mine} reader={reader} />
       <TeamTotals a={waraiTeamScore(state, "A")} b={waraiTeamScore(state, "B")} />
       {mine ? (
         <button className="btn primary big stay" onClick={() => send({ type: "waraiNext" })}>

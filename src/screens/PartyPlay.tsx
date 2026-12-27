@@ -1,5 +1,6 @@
 // Play screens for ドキドキ爆弾, ワードウルフ, NGワードゲーム and 匿名アンケート.
 
+import { serverNow } from "../clock";
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { CloseEarly, ConfirmButton, nameOf, SkipButton } from "./common";
@@ -10,9 +11,9 @@ import { TeamTotals } from "./ShinkenPlay";
 
 /** Seconds left until `endsAt`, updated every half second. */
 export function useSecondsLeft(endsAt: number): number {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(serverNow);
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 500);
+    const t = setInterval(() => setNow(serverNow()), 500);
     return () => clearInterval(t);
   }, []);
   return Math.max(0, Math.ceil((endsAt - now) / 1000));
