@@ -7,6 +7,7 @@
 import { DOUBT_WINDOW_MS, babaActive, babaTarget, doubtTurn, nanaPlayable, rankOf } from "./cards";
 import { BET_MAX, childrenOf, parentOf, settled } from "./chinchiro";
 import { canPlayDaifugo, daifugoFoul, strength } from "./daifugo";
+import { drawWaiting } from "./draw";
 import { hitokotoActor, hitokotoAnswer, hitokotoRound } from "./hitokoto";
 import { HOI_DIRS } from "./hoi";
 import { katakanaCanJudge, katakanaSpeaker } from "./katakana";
@@ -72,10 +73,24 @@ export function botPlan(s: RoomState, id: string, ctx: BotContext): BotPlan | nu
     if (!s.ready?.participants.includes(id) || s.ready.ok.includes(id)) return null;
     return { key: "ready", wait: [300, 1_500], msg: () => ({ type: "readyOk" }) };
   }
+  if (s.phase === "result") return drawPlan(s, id, ctx.rand);
   const g = s.phase === "playing" ? s.game : null;
   if (!g || !g.participants.includes(id)) return null;
   const plan = playPlan(s, g, id, ctx);
   return plan && { ...plan, key: `${g.startedAt}/${plan.key}` };
+}
+
+/** 罰ゲームをする人を決める: takes a lot or shows a hand. How to decide is left to the person testing. */
+function drawPlan(s: RoomState, id: string, rand: Rand): BotPlan | null {
+  const d = s.game?.result?.draw;
+  if (!d || !drawWaiting(d).includes(id)) return null;
+  const { tickets, janken } = d;
+  if (tickets) {
+    const free = d.from.map((_, i) => i).filter((i) => !Object.values(tickets.picks).includes(i));
+    return { key: `ticket/${s.gamesPlayed}`, wait: [1_000, 5_000], msg: () => ({ type: "drawTicket", card: free[Math.floor(rand() * free.length)] }) };
+  }
+  const round = janken!.round;
+  return { key: `hand/${s.gamesPlayed}/${round}`, wait: [1_500, 4_500], msg: () => ({ type: "drawHand", hand: HANDS[Math.floor(rand() * 3)], round }) };
 }
 
 function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan | null {

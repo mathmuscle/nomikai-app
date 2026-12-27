@@ -65,7 +65,7 @@ describe("大人数の部屋", () => {
     expect(s.seats!.away).toHaveLength(14);
   });
 
-  it("負けた人が多くても、罰ゲームは抽選で3人まで。12人以下なら全員", () => {
+  it("負けた人が多くても、罰ゲームは3人まで。12人以下なら全員", () => {
     for (const [n, count] of [[30, BIG_GROUP_PENALTIES], [12, 10]] as const) {
       let s = start(n, { game: "maru", config: {} });
       const right = s.game!.maru!.items[0].a;
@@ -74,6 +74,7 @@ describe("大人数の部屋", () => {
       s.game!.maru!.endsAt = 0;
       s = send(s, "p0", { type: "roundTimeUp" });
       s = send(s, "p0", { type: "closeRound" });
+      if (n > 12) s = send(s, "p0", { type: "drawMethod", method: "roulette" });
       const r = s.game!.result!;
       expect(r.losers).toHaveLength(n - 2);
       expect(r.penalties).toHaveLength(count);
@@ -91,6 +92,7 @@ describe("罰ゲームをする人数", () => {
     s.game!.maru!.endsAt = 0;
     s = send(s, "p0", { type: "roundTimeUp" });
     s = send(s, "p0", { type: "closeRound" });
+    if (penaltyCount) s = send(s, "p0", { type: "drawMethod", method: "roulette" });
     const r = s.game!.result!;
     expect(r.losers).toHaveLength(4);
     expect(r.penalties).toHaveLength(count);

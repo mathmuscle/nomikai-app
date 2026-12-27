@@ -2,6 +2,7 @@ import { InviteToggle } from "./Lobby";
 import type { RoomProps } from "./RoomScreen";
 import { formatSec, nameOf } from "./common";
 import Penalties from "./Penalties";
+import { useDrawOver } from "./PenaltyDraw";
 import Stats from "./Stats";
 import { WinLose } from "./WinLose";
 import { SurveyBars } from "./PartyPlay";
@@ -268,11 +269,20 @@ function GameResult(props: RoomProps) {
  */
 function NextBar({ state, send, penaltyEnd }: RoomProps & { penaltyEnd: React.RefObject<HTMLDivElement | null> }) {
   const [seen, setSeen] = useState(false);
-  const [done, setDone] = useState(state.game!.result!.penalties.length === 0);
+  /** The draw is on the screen, so there is nowhere to send people. */
+  const [atDraw, setAtDraw] = useState(false);
+  const result = state.game!.result!;
+  const drawn = useDrawOver(result.draw);
+  const [done, setDone] = useState(result.penalties.length === 0 && !result.draw);
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (done || seen) return;
     const check = () => {
+      if (!drawn) {
+        const { top, bottom } = penaltyEnd.current!.previousElementSibling!.getBoundingClientRect();
+        setAtDraw(bottom > 80 && top < bar.current!.getBoundingClientRect().top - 120);
+        return;
+      }
       // Seen once the end of the list has come up above this bar.
       if (penaltyEnd.current!.getBoundingClientRect().top <= bar.current!.getBoundingClientRect().top + 20) setSeen(true);
     };
@@ -283,12 +293,12 @@ function NextBar({ state, send, penaltyEnd }: RoomProps & { penaltyEnd: React.Re
       window.removeEventListener("scroll", check);
       window.removeEventListener("resize", check);
     };
-  }, [done, seen, penaltyEnd]);
+  }, [done, seen, drawn, penaltyEnd]);
 
   /** To the first 罰ゲーム; when the list is longer than the screen, the next press goes further down. */
   const showPenalties = () => {
     const top = penaltyEnd.current!.previousElementSibling!.getBoundingClientRect().top - 72;
-    window.scrollBy({ top: top > 8 ? top : window.innerHeight * 0.6, behavior: "smooth" });
+    window.scrollBy({ top: top > 8 || !drawn ? top : window.innerHeight * 0.6, behavior: "smooth" });
   };
 
   return (
@@ -305,6 +315,12 @@ function NextBar({ state, send, penaltyEnd }: RoomProps & { penaltyEnd: React.Re
       ) : seen ? (
         <button className="btn big wide" onClick={() => setDone(true)}>
           罰ゲームが終わったら次へ
+        </button>
+      ) : !drawn && atDraw ? (
+        <p className="ready-wait draw-wait">決まったら次へ進めます</p>
+      ) : !drawn ? (
+        <button className="btn primary big wide" onClick={showPenalties}>
+          罰ゲームをする人を決める
         </button>
       ) : (
         <button className="btn primary big wide" onClick={showPenalties}>

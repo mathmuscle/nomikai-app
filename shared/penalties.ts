@@ -31,7 +31,7 @@ export const PENALTIES = [
 export const DRINK_PENALTY = "お酒を飲む";
 
 /** 罰ゲームをする人数 to choose from. 0 = everyone who lost. */
-export const PENALTY_COUNT_CHOICES = [0, 1, 2, 3];
+export const PENALTY_COUNT_CHOICES = [0, 1, 2, 3, 4, 5];
 
 export const CUSTOM_MAX = 40;
 

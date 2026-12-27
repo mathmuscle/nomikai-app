@@ -6583,3 +6583,63 @@ button.ng-row.pick {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* ---------- 罰ゲームをする人を決める ---------- */
+.segmented.penalty-count {
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+}
+.segmented.penalty-count button {
+  padding: 8px 0;
+}
+.penalty-draw {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.penalty-draw > .sticker-title {
+  align-self: flex-start;
+  margin-bottom: 0;
+}
+.penalty-draw p {
+  margin: 0;
+}
+.draw-methods {
+  display: grid;
+  gap: 12px;
+}
+.penalty-draw .roulette-stage {
+  background: var(--paper);
+}
+.draw-shown {
+  font-weight: 800;
+}
+.penalties .kuji-grid {
+  margin: 4px 0 8px;
+}
+.penalties .kuji-ticket.mine {
+  background: var(--mint);
+}
+.penalties .kuji-ticket.bad {
+  background: var(--coral);
+}
+.penalties .kuji-ticket.bad .kuji-no,
+.penalties .kuji-ticket:disabled .kuji-no {
+  font-size: clamp(14px, 4.4vw, 18px);
+}
+.draw-last .chips {
+  margin-top: 6px;
+}
+.draw-last .chip.draw-lost {
+  background: var(--pink);
+}
+.draw-last .chip.draw-app {
+  background: var(--mint);
+}
+.draw-safe {
+  align-self: flex-start;
+}
+.draw-wait {
+  grid-column: 1 / -1;
+  margin: 0;
+}

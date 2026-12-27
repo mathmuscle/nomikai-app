@@ -4,6 +4,7 @@
 import { stalledBy } from "./offline";
 import { isGuarded, stepOf } from "./step";
 import { judgeTiming, maxLosers, resolveTarget, TARGET_MAX } from "./timing";
+import { DRAW_METHODS, drawForRest, drawWaiting, newDraw, showHand, startDraw, takeTicket, viewDraw } from "./draw";
 import { CUSTOM_MAX, DRINK_PENALTY, PENALTY_COUNT_CHOICES, penaltyText, PER_LOSER_PUSHUPS, pickPenalty } from "./penalties";
 import {
   currentDrawer,
@@ -348,7 +349,7 @@ import { HOI_DIRS, HOI_LAP_CHOICES, HOI_LAPS, HOI_MIN, nextHoi, revealHoi, start
 import { numberHolder, passNumbersOn, touchNumber } from "./teamplay";
 import { actSk, isSkType, judgeSk, SK_MIN, skConfig, startSk, tickSk, viewSk, type SkState, type TeamMap } from "./shinken";
 import { addChair, applyPreset, CHAIRS_MAX, moveSeat, newSeats, removeChair, seatPerson, shuffleSeats, SEAT_SHUFFLE_MS, turnOrder, unseatPerson } from "./seats";
-import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Penalty, Player, RoomState, RouletteSpin, Seats, Team } from "./types";
+import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Penalty, PenaltyDraw, Player, RoomState, RouletteSpin, Seats, Team } from "./types";
 import { AWAY_MS, MAX_PLAYERS, USUAL_MAX_PLAYERS } from "./types";
 import { fitName, NAME_MAX, nameLength } from "./name";
 
@@ -2146,6 +2147,50 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       return s;
     }
 
+    case "penaltyCount": {
+      findPlayer(s, playerId);
+      if (s.phase !== "ready" || !s.pendingGame) return s; // a late tap after the game started
+      if (PENALTY_COUNT_CHOICES.includes(msg.count)) s.settings.penaltyCounts = { ...s.settings.penaltyCounts, [s.pendingGame.game]: msg.count };
+      return s;
+    }
+
+    case "drawMethod": {
+      const draw = openDraw(s, playerId);
+      if (draw.method || !DRAW_METHODS.includes(msg.method)) return s; // someone else chose first
+      startDraw(draw, msg.method, ctx.now, ctx.rand);
+      settleDraw(s, ctx);
+      return s;
+    }
+
+    case "drawTicket": {
+      const draw = openDraw(s, playerId);
+      if (!draw.tickets || !drawWaiting(draw).includes(playerId)) return s;
+      const card = Math.round(Number(msg.card));
+      if (!(card >= 0 && card < draw.from.length)) throw new RoomError("引き直してください");
+      if (Object.values(draw.tickets.picks).includes(card)) throw new RoomError("そのくじは先に引かれました");
+      takeTicket(draw, playerId, card, ctx.now);
+      settleDraw(s, ctx);
+      return s;
+    }
+
+    case "drawHand": {
+      const draw = openDraw(s, playerId);
+      // A second tap may arrive when the next round has already begun.
+      if (!draw.janken || msg.round !== draw.janken.round || !drawWaiting(draw).includes(playerId)) return s;
+      if (!HANDS.includes(msg.hand)) throw new RoomError("手を選んでください");
+      showHand(draw, playerId, msg.hand, ctx.now, ctx.rand);
+      settleDraw(s, ctx);
+      return s;
+    }
+
+    case "drawRest": {
+      const draw = openDraw(s, playerId);
+      if (drawWaiting(draw).length === 0) return s;
+      drawForRest(draw, ctx.now, ctx.rand);
+      settleDraw(s, ctx);
+      return s;
+    }
+
     case "penaltyDrink": {
       const pen = myPenalty(s, playerId, ctx.now);
       if (!s.settings.drinkMode) throw new RoomError("この部屋は「飲みなし」です");
@@ -2795,6 +2840,29 @@ function myPenalty(s: RoomState, playerId: string, now: number): Penalty {
   return pen;
 }
 
+function givePenalties(ids: string[], rand: () => number): Penalty[] {
+  const used: string[] = [];
+  return ids.map((id) => {
+    const raw = pickPenalty(used, rand);
+    used.push(raw);
+    return { playerId: id, text: penaltyText(raw, ids.length), kind: "random", rerolled: false };
+  });
+}
+
+/** The 罰ゲーム draw on the result screen, for the people who played. */
+function openDraw(s: RoomState, playerId: string): PenaltyDraw {
+  const draw = s.phase === "result" ? s.game?.result?.draw : undefined;
+  if (!draw) throw new RoomError("罰ゲームをする人を決めるところではありません");
+  requireParticipant(s.game!, playerId);
+  return draw;
+}
+
+/** Hands out the 罰ゲーム once the draw has decided. */
+function settleDraw(s: RoomState, ctx: Context) {
+  const r = s.game!.result!;
+  if (r.draw!.doneAt !== null) r.penalties = givePenalties(r.draw!.picked, ctx.rand);
+}
+
 /** Judges the round, assigns penalties and updates today's stats. */
 function finishRound(s: RoomState, ctx: Context) {
   const g = s.game!;
@@ -2895,18 +2963,13 @@ function finishRound(s: RoomState, ctx: Context) {
                     : g.tel || g.yamanote || g.roulette
                       ? { rows: [], winners: [], losers: [] }
                   : judgeTiming(g.config, g.participants, g.records, g.targetSec ?? 0, s.players);
-  const used: string[] = [];
-  // The room can choose how many losers get a 罰ゲーム, drawn by lot. In a big group a dozen people can lose at once, so it is always a few.
-  const punished = [...judged.losers];
-  const most = Math.min(s.settings.penaltyCount || Infinity, g.participants.length > USUAL_MAX_PLAYERS ? BIG_GROUP_PENALTIES : Infinity);
-  while (punished.length > most) punished.splice(Math.floor(ctx.rand() * punished.length), 1);
-  const penalties = punished.map((id) => {
-    const raw = pickPenalty(used, ctx.rand);
-    used.push(raw);
-    const text = penaltyText(raw, punished.length);
-    return { playerId: id, text, kind: "random" as const, rerolled: false };
-  });
-  g.result = { ...judged, penalties };
+  // The room can choose how many losers get a 罰ゲーム, for all games or for this one. In a big group a dozen people can lose at once, so 全員 means a few there.
+  const chosen = s.settings.penaltyCounts?.[g.type] ?? s.settings.penaltyCount;
+  const most = chosen || (g.participants.length > USUAL_MAX_PLAYERS ? BIG_GROUP_PENALTIES : Infinity);
+  g.result =
+    judged.losers.length > most
+      ? { ...judged, penalties: [], draw: newDraw(judged.losers, most) }
+      : { ...judged, penalties: givePenalties(judged.losers, ctx.rand) };
   for (const id of g.participants) {
     const st = (s.stats[id] ??= { played: 0, wins: 0, losses: 0 });
     st.played++;
@@ -3179,6 +3242,7 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     const own = viewerId ? g.chicken.stops[viewerId] : undefined;
     game = { ...game, chicken: { ...g.chicken, bustAt: 0, stops: own === undefined ? {} : { [viewerId!]: own } } };
   }
+  if (state.phase === "result" && g.result?.draw) game = { ...game, result: { ...g.result, draw: viewDraw(g.result.draw, viewerId) } };
   return game === g ? state : { ...state, game };
 }
 

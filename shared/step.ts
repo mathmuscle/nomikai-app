@@ -26,6 +26,7 @@ const GUARDED: ReadonlySet<ClientMessage["type"]> = new Set<ClientMessage["type"
   "traitorNext",
   "traitorSwap",
   "mahjongNext",
+  "drawRest",
 ]);
 
 export function isGuarded(msg: ClientMessage): boolean {
@@ -38,7 +39,11 @@ export const STEP_SETTLE_MS = 600;
 /** Names the step the room is at. Uses only what every phone can see, so phone and server agree. */
 export function stepOf(s: RoomState): string {
   const g = s.phase === "playing" ? s.game : null;
-  if (!g) return `${s.phase}/${s.gamesPlayed}`;
+  if (!g) {
+    const draw = s.phase === "result" ? s.game?.result?.draw : undefined;
+    // While the draw is on, so that two people pressing at once go on for the others only once.
+    return `${s.phase}/${s.gamesPlayed}${draw?.method && draw.doneAt === null ? `/${draw.method}${draw.janken?.round ?? ""}` : ""}`;
+  }
   const at = [
     g.survey && [g.survey.index, g.survey.revealed],
     g.match && [g.match.index, g.match.revealed],

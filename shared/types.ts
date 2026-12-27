@@ -1205,6 +1205,30 @@ export interface Penalty {
   rerolled: boolean;
 }
 
+export type DrawMethod = "roulette" | "kuji" | "janken";
+
+/** How the people with a 罰ゲーム are chosen from the losers (see draw.ts). */
+export interface PenaltyDraw {
+  /** How many get a 罰ゲーム. */
+  count: number;
+  from: string[];
+  /** null: nobody has chosen how to decide yet. */
+  method: DrawMethod | null;
+  picked: string[];
+  /** When everyone picked is known. */
+  doneAt: number | null;
+  /** くじ引き: one lot each. Phones get no `hits` until all are taken. */
+  tickets?: { hits: number[]; picks: Record<string, number> };
+  janken?: {
+    round: number;
+    alive: string[];
+    /** Phones get null for what someone else has already shown. */
+    hands: Record<string, Hand | null>;
+    /** The round before. `app`: the hand everyone played against. No losers: あいこ. */
+    last: { alive: string[]; hands: Record<string, Hand>; app: Hand | null; losers: string[] } | null;
+  };
+}
+
 export interface GameResult {
   rows: TimingResultRow[];
   teams?: TeamResultRow[];
@@ -1216,7 +1240,9 @@ export interface GameResult {
   teamScores?: { team: Team; score: number }[];
   winners: string[];
   losers: string[];
+  /** Empty until `draw`, if there is one, has decided who gets them. */
   penalties: Penalty[];
+  draw?: PenaltyDraw;
 }
 
 export type EntryChoice = "join" | "watch";
@@ -1362,6 +1388,8 @@ export interface RoomSettings {
   drinkMode: boolean;
   /** How many of the losers get a 罰ゲーム, drawn by lot. 0 or missing: all of them. */
   penaltyCount?: number;
+  /** The same, chosen for one game. Comes before penaltyCount. */
+  penaltyCounts?: Partial<Record<GameType, number>>;
 }
 
 /** Chairs on [top, right, bottom, left] of the table, seen from above. */
@@ -1578,6 +1606,13 @@ export type ClientMessage =
   | { type: "numberTopic"; index: number }
   | { type: "chickenStop" }
   | { type: "reroll" }
+  /** How many get a 罰ゲーム in the game about to start. */
+  | { type: "penaltyCount"; count: number }
+  | { type: "drawMethod"; method: DrawMethod }
+  | { type: "drawTicket"; card: number }
+  | { type: "drawHand"; hand: Hand; round: number }
+  /** Goes on without waiting for those who haven't drawn yet. */
+  | { type: "drawRest" }
   | { type: "penaltyDrink" }
   | { type: "penaltyCustom"; text: string }
   /** Moves on without the people whose offline phones are holding up the game. */
