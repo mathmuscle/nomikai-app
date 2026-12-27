@@ -49,6 +49,8 @@ const TITLES: Record<GameSpec["game"], string> = {
   tilt: "傾けバランス",
   banana: "マジカルバナナ",
   stroop: "色だまし",
+  clap: "手拍子リレー",
+  echo: "まねっこリズム",
   numtouch: "数字タッチ",
   stack: "スマホ積み木",
   slot: "スロット勝負",
@@ -161,6 +163,10 @@ export function gameSummary(spec: GameSpec): string {
     case "kieta":
     case "stroop":
       return `${spec.config.questions}問`;
+    case "clap":
+      return "ズレたら脱落";
+    case "echo":
+      return `リズム${spec.config.rounds}つ`;
     case "bingo":
       return "1〜50・最下位が決まるまで";
     case "maru":

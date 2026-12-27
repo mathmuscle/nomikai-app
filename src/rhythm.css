@@ -1,0 +1,135 @@
+/* 手拍子リレー and まねっこリズム. The page is pinned like 連打バトル (.page.mash), so quick taps can't scroll it. */
+.page.rhythm {
+  gap: 12px;
+}
+.page.rhythm .page-title small,
+.rhythm-reveal .page-title small {
+  font-size: 0.65em;
+}
+.rhythm-ring {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rhythm-ring .chip {
+  padding: 3px 10px;
+}
+.rhythm-ring .chip.soon {
+  background: var(--mint);
+}
+.rhythm-ring .chip.lit {
+  background: var(--coral);
+  transform: scale(1.12);
+}
+.rhythm-ring .chip.gone {
+  text-decoration: line-through;
+  opacity: 0.45;
+}
+.rhythm-zone {
+  position: relative;
+  overflow: hidden;
+  padding: 16px;
+  text-align: center;
+  touch-action: none;
+}
+.rhythm-zone > * {
+  position: relative;
+}
+.rhythm-zone.next {
+  background: var(--mint);
+}
+.rhythm-zone.turn {
+  background: var(--coral);
+}
+.rhythm-zone.hit {
+  background: #fffdf6;
+}
+.rhythm-zone.out {
+  background: var(--pink);
+}
+.rhythm-word {
+  font-family: var(--head);
+  font-size: min(64px, 14vw);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.rhythm-small {
+  font-size: 15px;
+  font-weight: 700;
+}
+.rhythm-zone > .rhythm-flash {
+  position: absolute;
+  inset: 0;
+  border: 14px solid var(--ink);
+  opacity: 0;
+  pointer-events: none;
+  animation: rhythm-flash 0.22s ease-out;
+}
+@keyframes rhythm-flash {
+  from {
+    opacity: 0.9;
+  }
+}
+.rhythm-zone > .rhythm-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 22px;
+  background: var(--coral);
+  border-top: var(--border);
+  transform-origin: left;
+}
+.rhythm-sound {
+  flex: none;
+  align-self: center;
+  max-width: 100%;
+  padding-inline: 10px;
+  font-size: 14px;
+}
+/* Taps on a line. The dots sit inside the line's ends. */
+.rhythm-line {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 26px;
+  background: linear-gradient(var(--ink), var(--ink)) center / 100% 3px no-repeat;
+}
+.rhythm-line i {
+  position: absolute;
+  top: 4px;
+  left: calc(14px + (100% - 28px) * var(--x));
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  background: #fffdf6;
+  border: var(--border);
+  border-radius: 50%;
+}
+.rhythm-line i.on,
+.rhythm-model .rhythm-line i {
+  background: var(--coral);
+}
+.rhythm-zone .rhythm-line {
+  max-width: 320px;
+}
+.rhythm-model {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-weight: 700;
+}
+/* The same width as the pattern above, so the dots can be compared. */
+.rhythm-rows li {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.rhythm-rows .rhythm-line {
+  flex: 0 0 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rhythm-zone > .rhythm-flash {
+    animation: none;
+  }
+}

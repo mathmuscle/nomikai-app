@@ -22,7 +22,7 @@ export interface PlayerStats {
   games?: Partial<Record<GameType, number>>;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "katakana" | "hitokoto" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | "kieta" | "hikari" | SkType;
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "katakana" | "hitokoto" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | "kieta" | "hikari" | "clap" | "echo" | SkType;
 
 export type Mode = "solo" | "team";
 
@@ -619,6 +619,59 @@ export interface StroopState {
   answers: Record<string, { choice: string; ms: number }>;
   revealed: boolean;
   scores: Record<string, number>;
+}
+
+// ---- 手拍子リレー ----
+/** away: the phone had lost its connection, which is nobody's mistake. */
+export interface ClapOut {
+  id: string;
+  why: "early" | "late" | "miss" | "foul" | "away";
+  /** early and late: by how much. */
+  ms?: number;
+}
+export interface ClapState {
+  /** practice: everyone claps on every beat, which shows how late each phone and person is. */
+  stage: "practice" | "run" | "out";
+  /** Server time of the first beat of this stage. */
+  startAt: number;
+  order: string[];
+  /** Still in, in turn order from whoever starts this run. */
+  alive: string[];
+  /** ms to take away from each person's taps. null: practised too little to tell. */
+  lags: Record<string, number | null>;
+  run: number;
+  /** Decides where the light turns round (see clapBeats). */
+  seed: number;
+  /** Beat number → how far off the tap was. */
+  hits: Record<number, number>;
+  /** Taps on someone else's turn. */
+  fouls: { id: string; beat: number }[];
+  /** Beats before this one are settled. */
+  judged: number;
+  outs: ClapOut[];
+  /** The out is shown until then. */
+  until: number;
+}
+
+// ---- まねっこリズム ----
+export interface EchoConfig {
+  rounds: number;
+}
+export interface EchoState {
+  config: EchoConfig;
+  /** Who makes the rhythm, in turn. */
+  order: string[];
+  index: number;
+  /** copy: the rhythm is played at listenAt, then everyone copies it from copyAt. */
+  stage: "make" | "copy" | "reveal";
+  /** ms from the first tap. */
+  pattern: number[];
+  listenAt: number;
+  copyAt: number;
+  endsAt: number;
+  /** lined: their taps moved to where they fit the pattern best. ms: how far off per tap. */
+  copies: Record<string, { ms: number; lined: number[] }>;
+  history: { leader: string; scores: Record<string, number> }[];
 }
 
 // ---- 数字タッチ ----
@@ -1333,6 +1386,8 @@ export interface Game {
   banana?: BananaState | null;
   stroop?: StroopState | null;
   numtouch?: NumTouchState | null;
+  clap?: ClapState | null;
+  echo?: EchoState | null;
   stack?: StackState | null;
   stackRace?: StackRaceState | null;
   slot?: SlotState | null;
@@ -1411,6 +1466,8 @@ export type GameSpec =
   | { game: "tilt"; config: ModeConfig }
   | { game: "banana"; config: Record<string, never> }
   | { game: "stroop"; config: { questions: number } }
+  | { game: "clap"; config: Record<string, never> }
+  | { game: "echo"; config: EchoConfig }
   | { game: "numtouch"; config: ModeConfig }
   | { game: "stack"; config: StackConfig }
   | { game: "slot"; config: Record<string, never> }
@@ -1658,6 +1715,16 @@ export type ClientMessage =
   | { type: "pittariTalk"; target: string }
   | { type: "numberTopic"; index: number }
   | { type: "chickenStop" }
+  /** Server times of the taps on the practice beat. */
+  | { type: "clapPractice"; taps: number[] }
+  /** `ms`: server time of the tap, by the phone's own clock. */
+  | { type: "clapTap"; run: number; ms: number }
+  /** Taps in ms, counted from anywhere: only the gaps matter. */
+  | { type: "echoRhythm"; taps: number[] }
+  | { type: "echoCopy"; round: number; taps: number[] }
+  /** Uses a ready-made rhythm, when the person who should make one doesn't. */
+  | { type: "echoSkip" }
+  | { type: "echoNext" }
   | { type: "reroll" }
   /** How many get a 罰ゲーム in the game about to start. */
   | { type: "penaltyCount"; count: number }
@@ -1675,7 +1742,11 @@ export type ClientMessage =
 /** `at`: the step the phone was showing, for the buttons that anyone can press (see step.ts). */
 export type SentMessage = ClientMessage & { at?: string };
 
+/** Sets a phone's clock by the server's. `t` comes back untouched, so the phone can tell how long the trip took. */
+export type ClockPing = { type: "clock"; t: number };
+
 export type ServerMessage =
+  | (ClockPing & { now: number })
   | { type: "state"; state: RoomState }
   | ({ type: "tiltPos"; id: string } & TiltPos)
   /** `full`: they could not join because the room has no place left. */

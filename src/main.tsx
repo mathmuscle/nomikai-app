@@ -8,6 +8,7 @@ import "./mahjong.css";
 import "./katakana.css";
 import "./hitokoto.css";
 import "./kioku.css";
+import "./rhythm.css";
 import { installButtonSounds } from "./sound";
 
 installButtonSounds();

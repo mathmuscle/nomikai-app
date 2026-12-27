@@ -11,6 +11,7 @@ import { SOLO_CODE } from "../../shared/solo";
 import { MINUTES_MAX, MINUTES_MIN } from "../../shared/shiritori";
 import { BOMB_TILE_CHOICES, NG_MINUTE_CHOICES, SURVEY_QUESTION_CHOICES, WOLF_MINUTE_CHOICES } from "../../shared/party";
 import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "../../shared/party3";
+import { ECHO_ROUND_CHOICES, ECHO_ROUNDS } from "../../shared/rhythm";
 import { KATAKANA_SECOND_CHOICES, KATAKANA_SECONDS } from "../../shared/katakana";
 import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QUIZ_QUESTION_CHOICES } from "../../shared/party2";
 import { KIETA_QUESTION_CHOICES } from "../../shared/kioku";
@@ -769,6 +770,16 @@ function GameCard(props: {
       {open && game.id === "daifugo" && <DaifugoSetup state={props.state} send={props.send} />}
       {open && game.id === "mahjong" && <MahjongSetup state={props.state} send={props.send} />}
       {open && game.id === "stack" && <StackSetup state={props.state} send={props.send} />}
+      {open && game.id === "clap" && (
+        <SimpleSetup hint={RULES.clap} onStart={() => props.send({ type: "selectGame", game: "clap", config: {} })} />
+      )}
+      {open && game.id === "echo" && (
+        <ChoiceSetup
+          label="リズムの数" choices={ECHO_ROUND_CHOICES} initial={ECHO_ROUNDS} suffix="つ"
+          hint={RULES.echo}
+          onStart={(rounds) => props.send({ type: "selectGame", game: "echo", config: { rounds } })}
+        />
+      )}
       {open && game.id === "slot" && (
         <SimpleSetup
           hint={RULES.slot}

@@ -21,6 +21,7 @@ import { DARUMA_GOAL, darumaGreen, memoryTurn, SLOT_SPINS, SLOT_SYMBOLS, stackHo
 import { bingoCurrent, bingoWaiting, defuseBombOf, shuffle, sugoTurn } from "./party7";
 import { ghostMs, janSideOf, kakehoiPickers, limitWho, moji2Turn, moji2Who, taku2Right, taku2Who, type SkAct, type SkState } from "./shinken";
 import { connects, currentDrawer, lastDrawing, lastSound, START_WORDS } from "./shiritori";
+import { clapBeats, CLAP_BEAT_MS, CLAP_PRACTICE_BEATS, clapPracticeEnd, echoLeader } from "./rhythm";
 import { stepOf } from "./step";
 import { numberHolder } from "./teamplay";
 import { missionPlayer, SUM_MAX } from "./traitor";
@@ -273,6 +274,32 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
     const st = g.stroop;
     if (st.revealed || st.answers[id]) return null;
     return plan(st.index, [700, 2_400], () => ({ type: "stroopAnswer", choice: chance(0.8) ? st.q.ink : one(st.q.choices) }), st.showAt);
+  }
+  if (g.clap) {
+    const c = g.clap;
+    // The room looks at the time inside the message, so bots may send it a little after the beat.
+    if (c.stage === "practice") {
+      if (c.lags[id] !== undefined) return null;
+      const taps = () => range(CLAP_PRACTICE_BEATS).map((i) => c.startAt + i * CLAP_BEAT_MS + spread(60));
+      return plan("practice", [0, 300], () => ({ type: "clapPractice", taps: taps() }), clapPracticeEnd(c));
+    }
+    if (c.stage !== "run") return null;
+    const beats = clapBeats(c);
+    const k = beats.findIndex((b, i) => i >= c.judged && b.who === id && c.hits[i] === undefined);
+    if (k < 0) return null;
+    return plan(`${c.run}/${k}`, [0, 0], () => ({ type: "clapTap", run: c.run, ms: beats[k].at + (c.lags[id] ?? 0) + spread(chance(0.94) ? 90 : 280) }), beats[k].at + 100);
+  }
+  if (g.echo) {
+    const e = g.echo;
+    if (e.stage === "make") {
+      if (echoLeader(e) !== id) return null;
+      const steps = range(3 + Math.floor(rand() * 4)).map(() => one([250, 250, 500, 500, 750]));
+      return plan(`make${e.index}`, [3_000, 5_000], () => ({ type: "echoRhythm", taps: steps.reduce((t, ms) => [...t, t[t.length - 1] + ms], [0]) }));
+    }
+    if (e.stage !== "copy" || e.copies[id]) return null;
+    const length = e.pattern[e.pattern.length - 1];
+    const taps = () => e.pattern.filter(() => chance(0.95)).map((t) => t + spread(130));
+    return plan(`copy${e.index}`, [length + 300, length + 2_000], () => ({ type: "echoCopy", round: e.index, taps: taps() }), e.copyAt);
   }
   if (g.numtouch?.teams) {
     const t = g.numtouch.teams.find((x) => x.members.includes(id));
@@ -675,6 +702,7 @@ function moveOn(g: Game, now: number, rand: Rand): { msg: ClientMessage; key?: s
   if (g.umigame) return umigameOver(g.umigame) ? { msg: { type: "umigameFinish" } } : null;
   if (g.traitor) return ["brief", "report", "talk"].includes(g.traitor.stage) ? { msg: { type: "traitorNext" }, wait: g.traitor.stage === "talk" ? talk : [5_000, 7_000] } : null;
   if (g.mahjong) return g.mahjong.stage === "end" ? { msg: { type: "mahjongNext" }, wait: talk } : null;
+  if (g.echo) return g.echo.stage === "reveal" ? { msg: { type: "echoNext" } } : null;
   if (g.yamanote) return { msg: { type: "yamanoteResult", losers }, wait: talk };
   if (g.yubi) return { msg: { type: "yubiResult", winners: [], losers }, wait: talk };
   if (g.nyokki) return { msg: { type: "nyokkiResult", losers }, wait: talk };
