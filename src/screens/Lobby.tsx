@@ -3,25 +3,29 @@ import QRCode from "qrcode";
 import type { RoomProps } from "./RoomScreen";
 import { bestOf, DURATIONS, fitsBest, GAMES, KINDS, kindOf, maxPlayersOf, recommend, suggest, type Duration, type GameInfo, type Kind } from "../games";
 import { maxLosers, TARGET_MAX, TARGET_MIN } from "../../shared/timing";
-import type { DaifugoRules, GameType, MahjongConfig, Mode, Team, UmigameConfig } from "../../shared/types";
+import type { DaifugoRules, GameType, MahjongConfig, Mode, NgMode, Team, UmigameConfig } from "../../shared/types";
 import { USUAL_MAX_PLAYERS } from "../../shared/types";
 import { fitName, nameProblem } from "../../shared/name";
 import { joinedPlayers, OMAKASE_MS } from "../../shared/room";
 import { SOLO_CODE } from "../../shared/solo";
 import { MINUTES_MAX, MINUTES_MIN } from "../../shared/shiritori";
-import { BOMB_TILE_CHOICES, NG_MINUTE_CHOICES, SURVEY_QUESTION_CHOICES, WOLF_MINUTE_CHOICES } from "../../shared/party";
+import { BOMB_TILE_CHOICES, NG_MINUTE_CHOICES, NG_MODES, NG_SECRET_MIN, SURVEY_QUESTION_CHOICES, WOLF_MINUTE_CHOICES } from "../../shared/party";
 import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "../../shared/party3";
+import { ECHO_ROUND_CHOICES, ECHO_ROUNDS } from "../../shared/rhythm";
 import { KATAKANA_SECOND_CHOICES, KATAKANA_SECONDS } from "../../shared/katakana";
 import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QUIZ_QUESTION_CHOICES } from "../../shared/party2";
+import { KIETA_QUESTION_CHOICES } from "../../shared/kioku";
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
 import { isSkType, SK_CHOICES, SK_SECS, type SkType } from "../../shared/shinken";
 import { TRAITOR_MISSION_CHOICES } from "../../shared/traitor";
+import { DARENO_ROUND_CHOICES, darenoRoundsFor } from "../../shared/dareno";
+import { DOTCHI_ROUND_CHOICES, dotchiRoundsFor } from "../../shared/dotchi";
 import { HITOKOTO_ROUND_CHOICES, hitokotoRoundsFor } from "../../shared/hitokoto";
 import { HOI_LAP_CHOICES, hoiLapsFor } from "../../shared/hoi";
 import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
 import { HANDS_MAX, MAHJONG_LAP_CHOICES, mahjongConfig, shareHands } from "../../shared/mahjong";
-import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, gestureScoreRule, katakanaScoreRule, hitokotoScoreRule, jankenRules, kujiRules, MAHJONG_BASICS, MAHJONG_LAPS, MAHJONG_OPTIONS, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules, teamGameRules } from "../rules";
+import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, gestureScoreRule, katakanaScoreRule, hitokotoScoreRule, jankenRules, kujiRules, MAHJONG_BASICS, MAHJONG_LAPS, MAHJONG_OPTIONS, NG_MODE_NAMES, ngRules, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules, teamGameRules } from "../rules";
 import { SeatLink, useShuffling } from "./Seating";
 import { useSavedIds } from "../SavedGames";
 import { GameSearch, GameTags } from "../GameSearch";
@@ -520,11 +524,7 @@ function GameCard(props: {
         />
       )}
       {open && game.id === "ngword" && (
-        <ChoiceSetup
-          label="制限時間" choices={NG_MINUTE_CHOICES} initial={10} suffix="分"
-          hint={RULES.ngword}
-          onStart={(minutes) => props.send({ type: "selectGame", game: "ngword", config: { minutes } })}
-        />
+        <NgSetup state={props.state} send={props.send} />
       )}
       {open && game.id === "number" && (
         <ChoiceSetup
@@ -558,6 +558,20 @@ function GameCard(props: {
         rule={hitokotoScoreRule}
         onStart={(rounds, mode) => props.send({ type: "selectGame", game: "hitokoto", config: { rounds, mode } })}
       />}
+      {open && game.id === "dotchi" && (
+        <ChoiceSetup
+          label="1人が主役になる回数" choices={DOTCHI_ROUND_CHOICES} initial={dotchiRoundsFor(joinedPlayers(props.state).length)} suffix="回"
+          hint={RULES.dotchi}
+          onStart={(rounds) => props.send({ type: "selectGame", game: "dotchi", config: { rounds } })}
+        />
+      )}
+      {open && game.id === "dareno" && (
+        <ChoiceSetup
+          label="お題の数" choices={DARENO_ROUND_CHOICES} initial={darenoRoundsFor(joinedPlayers(props.state).length)} suffix="つ"
+          hint={RULES.dareno}
+          onStart={(rounds) => props.send({ type: "selectGame", game: "dareno", config: { rounds } })}
+        />
+      )}
       {open && game.id === "quiz" && <ModeChoiceSetup state={props.state} send={props.send}
         label="問題数" choices={QUIZ_QUESTION_CHOICES} initial={5} suffix="問"
         hint={RULES.quiz}
@@ -705,6 +719,19 @@ function GameCard(props: {
           onStart={() => props.send({ type: "selectGame", game: "bingo", config: {} })}
         />
       )}
+      {open && game.id === "kieta" && (
+        <ChoiceSetup
+          label="問題の数" choices={KIETA_QUESTION_CHOICES} initial={5} suffix="問"
+          hint={RULES.kieta}
+          onStart={(questions) => props.send({ type: "selectGame", game: "kieta", config: { questions } })}
+        />
+      )}
+      {open && game.id === "hikari" && (
+        <SimpleSetup
+          hint={RULES.hikari}
+          onStart={() => props.send({ type: "selectGame", game: "hikari", config: {} })}
+        />
+      )}
       {open && game.id === "maru" && (
         <SimpleSetup
           hint={RULES.maru}
@@ -755,6 +782,16 @@ function GameCard(props: {
       {open && game.id === "daifugo" && <DaifugoSetup state={props.state} send={props.send} />}
       {open && game.id === "mahjong" && <MahjongSetup state={props.state} send={props.send} />}
       {open && game.id === "stack" && <StackSetup state={props.state} send={props.send} />}
+      {open && game.id === "clap" && (
+        <SimpleSetup hint={RULES.clap} onStart={() => props.send({ type: "selectGame", game: "clap", config: {} })} />
+      )}
+      {open && game.id === "echo" && (
+        <ChoiceSetup
+          label="リズムの数" choices={ECHO_ROUND_CHOICES} initial={ECHO_ROUNDS} suffix="つ"
+          hint={RULES.echo}
+          onStart={(rounds) => props.send({ type: "selectGame", game: "echo", config: { rounds } })}
+        />
+      )}
       {open && game.id === "slot" && (
         <SimpleSetup
           hint={RULES.slot}
@@ -1225,6 +1262,43 @@ function SkSetup(props: { game: SkType; state: RoomProps["state"]; send: RoomPro
         </div>
       )}
     </ModeChoiceSetup>
+  );
+}
+
+function NgSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps["send"] }) {
+  const [minutes, setMinutes] = useState(10);
+  const [mode, setMode] = useState<NgMode>("solo");
+  const problem =
+    mode === "team" ? teamProblem(state, 2) : mode === "secret" && joinedPlayers(state).length < NG_SECRET_MIN ? `${NG_SECRET_MIN}人以上で遊べます` : null;
+  return (
+    <div className="setup">
+      <div className="field">
+        <span>制限時間</span>
+        <div className="row">
+          {NG_MINUTE_CHOICES.map((c) => (
+            <button key={c} className={`btn small ${minutes === c ? "selected" : ""}`} onClick={() => setMinutes(c)}>
+              {c}分
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="field">
+        <span>対戦方法</span>
+        <div className="row">
+          {NG_MODES.map((m) => (
+            <button key={m} className={`btn small ${mode === m ? "selected" : ""}`} onClick={() => setMode(m)}>
+              {NG_MODE_NAMES[m]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="hint">
+        {ngRules(mode)}
+        {mode === "secret" && "6人以上がおすすめです。"}
+      </p>
+      {mode === "team" && <TeamAssign state={state} send={send} />}
+      <StartButton problem={problem} onClick={() => send({ type: "selectGame", game: "ngword", config: { minutes, mode } })} />
+    </div>
   );
 }
 

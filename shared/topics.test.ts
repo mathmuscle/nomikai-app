@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HITOKOTO_FEELINGS, HITOKOTO_PHRASES } from "./hitokotoTopics";
+import { DARENO_TOPICS, DOTCHI_QUESTIONS } from "./talkTopics";
 import { NG_WORDS, SURVEY_QUESTIONS } from "./party";
 import { GESTURE_TOPICS, KOKON_TOPICS } from "./party2";
 import { KATAKANA_TOPICS } from "./katakana";
@@ -17,6 +18,8 @@ describe("お題", () => {
     ["カタカナ禁止説明", KATAKANA_TOPICS, 200],
     ["ひとこと演技当て（一言）", HITOKOTO_PHRASES, 101],
     ["ひとこと演技当て（気持ち）", HITOKOTO_FEELINGS.flat(), 101],
+    ["あの人はどっち？", DOTCHI_QUESTIONS.map((q) => q.join("/")), 101],
+    ["これ誰の話？", DARENO_TOPICS, 101],
     ["笑ったら負け", WARAI_LINES, 101],
     ["マジカルバナナ", BANANA_WORDS, 130],
     ["王様ゲーム", KING_COMMANDS, 101],

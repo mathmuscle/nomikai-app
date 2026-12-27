@@ -4,14 +4,14 @@ import { apiUrl } from "../api";
 import { GAMES } from "../games";
 import { useSavedCount } from "../SavedGames";
 import TopBar, { type TopBarHandle } from "../TopBar";
-import { getLastRoom } from "../useRoom";
+import { getRecentRooms } from "../useRoom";
 import { SOLO_PATH } from "./SoloScreen";
 
 export default function Home() {
   const [busy, setBusy] = useState(false);
   const [joinCode, setJoinCode] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [lastRoom] = useState(getLastRoom);
+  const [recent] = useState(getRecentRooms);
   const list = useRef<TopBarHandle>(null);
   const savedCount = useSavedCount();
 
@@ -47,10 +47,17 @@ export default function Home() {
         </h1>
         <p className="lead">全員のスマホで参加。飲み会でも、家でも、みんなで楽しめるゲーム集。</p>
 
-        {lastRoom && (
-          <button className="btn big back-room" onClick={() => navigate(`/r/${lastRoom}`, { rejoin: true })}>
-            さっきの部屋（{lastRoom}）に戻る
-          </button>
+        {recent.length > 0 && (
+          <section className="recent-rooms" aria-label="最近入った部屋">
+            <h2>最近入った部屋</h2>
+            {recent.map((r) => (
+              <button key={r.code} className="btn" onClick={() => navigate(`/r/${r.code}`, { rejoin: r.name })}>
+                <strong>{r.code}</strong>
+                <span className="recent-name">{r.name}</span>
+                <span className="recent-go">戻る</span>
+              </button>
+            ))}
+          </section>
         )}
 
         <button className="btn primary big" onClick={create} disabled={busy}>

@@ -4,6 +4,7 @@
 import { stalledBy } from "./offline";
 import { isGuarded, stepOf } from "./step";
 import { judgeTiming, maxLosers, resolveTarget, TARGET_MAX } from "./timing";
+import { DRAW_METHODS, drawForRest, drawWaiting, newDraw, showHand, startDraw, takeTicket, viewDraw } from "./draw";
 import { CUSTOM_MAX, DRINK_PENALTY, PENALTY_COUNT_CHOICES, penaltyText, PER_LOSER_PUSHUPS, pickPenalty } from "./penalties";
 import {
   currentDrawer,
@@ -28,9 +29,12 @@ import {
   judgeBomb,
   judgeNg,
   judgeWolf,
-  ngAlive,
   NG_MIN,
-  NG_MINUTE_CHOICES,
+  NG_SECRET_MIN,
+  ngCanCall,
+  ngConfig,
+  ngOver,
+  viewNg,
   startBomb,
   startNg,
   startSurvey,
@@ -56,6 +60,24 @@ import {
   katakanaUndo,
   startKatakana,
 } from "./katakana";
+import {
+  CLAP_MIN,
+  clapPractice,
+  clapTap,
+  ECHO_MIN,
+  ECHO_TAPS_MIN,
+  echoCopy,
+  echoLeader,
+  echoPreset,
+  echoRhythm,
+  judgeClap,
+  judgeEcho,
+  nextEcho,
+  settleClap,
+  startClap,
+  startEcho,
+  tickEcho,
+} from "./rhythm";
 import {
   alternateTeams,
   GESTURE_MIN,
@@ -255,6 +277,22 @@ import {
   startStack,
 } from "./party6";
 import {
+  closeHikari,
+  HIKARI_MIN,
+  hikariAlive,
+  hikariDone,
+  judgeHikari,
+  KIETA_MIN,
+  KIETA_QUESTION_CHOICES,
+  revealKieta,
+  startHikari,
+  startKieta,
+  tapHikari,
+  tickHikari,
+  tickKieta,
+  viewKieta,
+} from "./kioku";
+import {
   BANANA_MIN,
   judgeNumTouch,
   nextStroop,
@@ -348,7 +386,9 @@ import { HOI_DIRS, HOI_LAP_CHOICES, HOI_LAPS, HOI_MIN, nextHoi, revealHoi, start
 import { numberHolder, passNumbersOn, touchNumber } from "./teamplay";
 import { actSk, isSkType, judgeSk, SK_MIN, skConfig, startSk, tickSk, viewSk, type SkState, type TeamMap } from "./shinken";
 import { addChair, applyPreset, CHAIRS_MAX, moveSeat, newSeats, removeChair, seatPerson, shuffleSeats, SEAT_SHUFFLE_MS, turnOrder, unseatPerson } from "./seats";
-import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Penalty, Player, RoomState, RouletteSpin, Seats, Team } from "./types";
+import type { AtoState, HoiState, ClientMessage, Game, GameSpec, LiarEntry, Penalty, PenaltyDraw, Player, RoomState, RouletteSpin, Seats, Team } from "./types";
+import { cleanDareno, DARENO_MIN, DARENO_ROUND_CHOICES, darenoWaiting, nextDareno, openDareno, pickDareno, revealDareno, startDareno, swapDareno, viewDareno } from "./dareno";
+import { DOTCHI_MIN, DOTCHI_ROUND_CHOICES, dotchiStar, nextDotchi, pickDotchi, revealDotchi, startDotchi, swapDotchi, viewDotchi } from "./dotchi";
 import { AWAY_MS, MAX_PLAYERS, USUAL_MAX_PLAYERS } from "./types";
 import { fitName, NAME_MAX, nameLength } from "./name";
 
@@ -734,13 +774,15 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       requireParticipant(g, playerId);
       if (!g.participants.includes(msg.target)) throw new RoomError("その人はゲームに参加していません");
       const already = n.out.some((o) => o.playerId === msg.target);
+      if (!ngCanCall(n, playerId, msg.target)) throw new RoomError("押せるのは相手チームの人だけです");
       if (msg.type === "ngUndo") {
         n.out = n.out.filter((o) => o.playerId !== msg.target);
         return s;
       }
       if (already) return s;
       n.out.push({ playerId: msg.target, by: playerId, at: ctx.now });
-      if (ngAlive(n, g.participants).length <= 1) finishRound(s, ctx);
+      if (n.config.mode === "secret") n.shown = [...new Set([...(n.shown ?? []), msg.target])];
+      if (ngOver(n, g.participants)) finishRound(s, ctx);
       return s;
     }
 
@@ -915,6 +957,83 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       requireParticipant(g, playerId);
       if (!g.hitokoto!.revealed) return s;
       if (!nextHitokoto(g.hitokoto!)) finishRound(s, ctx);
+      return s;
+    }
+
+    case "dotchiPick": {
+      const g = playing(s, "dotchi");
+      const d = g.dotchi!;
+      requireParticipant(g, playerId);
+      if (msg.no !== d.at || d.revealed) return s; // crossed with the reveal or another question
+      if (msg.choice !== 0 && msg.choice !== 1) throw new RoomError("選び直してください");
+      pickDotchi(d, playerId, msg.choice);
+      return s;
+    }
+
+    case "dotchiSwap": {
+      const d = playing(s, "dotchi").dotchi!;
+      if (msg.no !== d.at || d.revealed) return s;
+      if (dotchiStar(d) !== playerId) throw new RoomError("質問を変えられるのは主役だけです");
+      swapDotchi(d);
+      return s;
+    }
+
+    case "dotchiNext": {
+      const g = playing(s, "dotchi");
+      requireParticipant(g, playerId);
+      if (!g.dotchi!.revealed) return s;
+      if (!nextDotchi(g.dotchi!)) finishRound(s, ctx);
+      return s;
+    }
+
+    case "darenoAnswer": {
+      const g = playing(s, "dareno");
+      const d = g.dareno!;
+      requireParticipant(g, playerId);
+      if (msg.no !== d.at || d.stage !== "write") throw new RoomError("このお題は締め切りました");
+      const text = cleanDareno(msg.text);
+      if (!text) throw new RoomError("答えを入力してください");
+      d.answers[playerId] = text;
+      d.editing = d.editing.filter((id) => id !== playerId);
+      if (darenoWaiting(d).length === 0) closeDareno(s, ctx);
+      return s;
+    }
+
+    case "darenoEdit": {
+      const g = playing(s, "dareno");
+      const d = g.dareno!;
+      requireParticipant(g, playerId);
+      if (d.stage !== "write") throw new RoomError("このお題は締め切りました");
+      if (!d.answers[playerId]) return s;
+      d.editing = d.editing.filter((id) => id !== playerId);
+      if (msg.on) d.editing.push(playerId);
+      else if (darenoWaiting(d).length === 0) closeDareno(s, ctx); // kept the old answer
+      return s;
+    }
+
+    case "darenoSwap": {
+      const g = playing(s, "dareno");
+      const d = g.dareno!;
+      requireParticipant(g, playerId);
+      if (msg.no === d.at && d.stage === "write") swapDareno(d);
+      return s;
+    }
+
+    case "darenoPick": {
+      const g = playing(s, "dareno");
+      const d = g.dareno!;
+      requireParticipant(g, playerId);
+      if (msg.no !== d.at || d.stage !== "guess" || msg.index !== d.index || d.revealed) return s; // crossed with the reveal
+      if (msg.who === playerId || !d.left.includes(msg.who)) throw new RoomError("選び直してください");
+      pickDareno(d, playerId, msg.who);
+      return s;
+    }
+
+    case "darenoNext": {
+      const g = playing(s, "dareno");
+      requireParticipant(g, playerId);
+      if (!g.dareno!.revealed) return s;
+      if (!nextDareno(g.dareno!)) finishRound(s, ctx);
       return s;
     }
 
@@ -1147,8 +1266,12 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         if (!g.maru.revealed) closeMaruQuestion(g.maru, g.participants, ctx.now);
         else if (!nextMaru(g.maru, g.participants, ctx.now)) finishRound(s, ctx);
       }
+      if (g.kieta && tickKieta(g.kieta, ctx.now, ctx.rand)) finishRound(s, ctx);
+      if (g.hikari && tickHikari(g.hikari, g.participants, ctx.now, ctx.rand)) finishRound(s, ctx);
       if (g.defuse && ctx.now >= g.defuse.endsAt) finishRound(s, ctx);
       if (g.mahjong) tickMahjong(g.mahjong, ctx.now);
+      if (g.clap && settleClap(g.clap, s.players, ctx.now)) finishRound(s, ctx);
+      if (g.echo) tickEcho(g.echo, g.participants, s.players, ctx.now);
       if (g.traitor) tickTraitor(g.traitor, ctx.now, ctx.rand);
       if (g.hoi) {
         const h = g.hoi;
@@ -1193,6 +1316,54 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
           else nextStroop(st, ctx.now, ctx.rand);
         }
       }
+      return s;
+    }
+
+    case "clapPractice": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "clap");
+      requireParticipant(g, playerId);
+      const taps = Array.isArray(msg.taps) ? msg.taps.slice(0, 60).map(Number).filter(Number.isFinite) : [];
+      clapPractice(g.clap!, playerId, taps, ctx.now);
+      return s;
+    }
+
+    case "clapTap": {
+      if (s.phase !== "playing") return s; // a late tap after the round ended
+      const g = playing(s, "clap");
+      requireParticipant(g, playerId);
+      clapTap(g.clap!, playerId, msg.run, msg.ms);
+      if (g.clap!.stage === "run" && settleClap(g.clap!, s.players, ctx.now)) finishRound(s, ctx);
+      return s;
+    }
+
+    case "echoRhythm": {
+      const e = playing(s, "echo").echo!;
+      if (e.stage !== "make") return s;
+      if (echoLeader(e) !== playerId) throw new RoomError("今はあなたの番ではありません");
+      if (!echoRhythm(e, msg.taps, ctx.now)) throw new RoomError(`${ECHO_TAPS_MIN}回以上たたいてください`);
+      return s;
+    }
+
+    case "echoCopy": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "echo");
+      requireParticipant(g, playerId);
+      if (msg.round === g.echo!.index) echoCopy(g.echo!, playerId, msg.taps, g.participants);
+      return s;
+    }
+
+    case "echoSkip": {
+      const g = playing(s, "echo");
+      requireParticipant(g, playerId);
+      if (g.echo!.stage === "make") echoPreset(g.echo!, ctx.now, ctx.rand);
+      return s;
+    }
+
+    case "echoNext": {
+      const g = playing(s, "echo");
+      requireParticipant(g, playerId);
+      if (g.echo!.stage === "reveal" && !nextEcho(g.echo!)) finishRound(s, ctx);
       return s;
     }
 
@@ -1526,6 +1697,29 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (!st.q.choices.includes(msg.choice)) throw new RoomError("選び直してください");
       st.answers[playerId] = { choice: msg.choice, ms: ctx.now - st.showAt };
       if (g.participants.every((id) => st.answers[id])) revealStroop(st, ctx.now);
+      return s;
+    }
+
+    case "kietaAnswer": {
+      if (s.phase !== "playing") return s; // a late tap after the round ended
+      const g = playing(s, "kieta");
+      requireParticipant(g, playerId);
+      const k = g.kieta!;
+      if (k.revealed || ctx.now < k.askAt || k.answers[playerId]) return s;
+      if (!k.q.choices.includes(msg.choice)) throw new RoomError("選び直してください");
+      k.answers[playerId] = { choice: msg.choice, ms: ctx.now - k.askAt };
+      if (g.participants.every((id) => k.answers[id])) revealKieta(k, ctx.now);
+      return s;
+    }
+
+    case "hikariTap": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "hikari");
+      requireParticipant(g, playerId);
+      const h = g.hikari!;
+      if (msg.index !== h.index || h.revealed) return s; // meant for the round before
+      tapHikari(h, playerId, msg.taps);
+      if (hikariAlive(h, g.participants).every((id) => hikariDone(h, id))) closeHikari(h, g.participants, ctx.now);
       return s;
     }
 
@@ -2042,6 +2236,22 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         else if (!nextHitokoto(h)) finishRound(s, ctx);
         return s;
       }
+      if (g.dotchi) {
+        const d = g.dotchi;
+        if (d.revealed) return s;
+        // Without the star's answer there is nothing to reveal: the turn is passed over.
+        if (d.picks[dotchiStar(d)] !== undefined) revealDotchi(d);
+        else if (!nextDotchi(d)) finishRound(s, ctx);
+        return s;
+      }
+      if (g.dareno) {
+        const d = g.dareno;
+        if (d.revealed) return s;
+        if (d.stage === "guess") revealDareno(d);
+        else if (d.editing.some((id) => findPlayer(s, id).connected)) throw new RoomError("答えを書き直している人がいます");
+        else closeDareno(s, ctx);
+        return s;
+      }
       if (g.kokon) g.kokon.loser = kokonTurn(g.kokon);
       if (g.liar && g.liar.stage !== "reveal") {
         if (g.liar.stage === "write") startLiarVote(s, ctx);
@@ -2109,7 +2319,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         revealApprox(g.approx, g.participants);
         return s;
       }
-      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth || g.king || g.relay || g.nyokki || g.unubore || g.approx || g.tilt || g.banana || g.stroop || g.numtouch || g.stack || g.stackRace || g.slot || g.daruma || g.ato || g.memory || g.bingo || g.maru || g.sugo || g.defuse || g.hoi || g.baba || g.nana || g.doubt || g.daifugo || g.sk || g.mahjong) {
+      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth || g.king || g.relay || g.nyokki || g.unubore || g.approx || g.tilt || g.banana || g.stroop || g.numtouch || g.stack || g.stackRace || g.slot || g.daruma || g.ato || g.memory || g.bingo || g.maru || g.kieta || g.hikari || g.sugo || g.defuse || g.hoi || g.baba || g.nana || g.doubt || g.daifugo || g.sk || g.mahjong) {
         finishRound(s, ctx);
         return s;
       }
@@ -2143,6 +2353,50 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       // A roulette picks one person, so the one counted by losers makes no sense there.
       pen.text = losers ? penaltyText(pickPenalty([pen.text], ctx.rand), losers) : pickPenalty([PER_LOSER_PUSHUPS, pen.text], ctx.rand);
       pen.rerolled = true;
+      return s;
+    }
+
+    case "penaltyCount": {
+      findPlayer(s, playerId);
+      if (s.phase !== "ready" || !s.pendingGame) return s; // a late tap after the game started
+      if (PENALTY_COUNT_CHOICES.includes(msg.count)) s.settings.penaltyCounts = { ...s.settings.penaltyCounts, [s.pendingGame.game]: msg.count };
+      return s;
+    }
+
+    case "drawMethod": {
+      const draw = openDraw(s, playerId);
+      if (draw.method || !DRAW_METHODS.includes(msg.method)) return s; // someone else chose first
+      startDraw(draw, msg.method, ctx.now, ctx.rand);
+      settleDraw(s, ctx);
+      return s;
+    }
+
+    case "drawTicket": {
+      const draw = openDraw(s, playerId);
+      if (!draw.tickets || !drawWaiting(draw).includes(playerId)) return s;
+      const card = Math.round(Number(msg.card));
+      if (!(card >= 0 && card < draw.from.length)) throw new RoomError("引き直してください");
+      if (Object.values(draw.tickets.picks).includes(card)) throw new RoomError("そのくじは先に引かれました");
+      takeTicket(draw, playerId, card, ctx.now);
+      settleDraw(s, ctx);
+      return s;
+    }
+
+    case "drawHand": {
+      const draw = openDraw(s, playerId);
+      // A second tap may arrive when the next round has already begun.
+      if (!draw.janken || msg.round !== draw.janken.round || !drawWaiting(draw).includes(playerId)) return s;
+      if (!HANDS.includes(msg.hand)) throw new RoomError("手を選んでください");
+      showHand(draw, playerId, msg.hand, ctx.now, ctx.rand);
+      settleDraw(s, ctx);
+      return s;
+    }
+
+    case "drawRest": {
+      const draw = openDraw(s, playerId);
+      if (drawWaiting(draw).length === 0) return s;
+      drawForRest(draw, ctx.now, ctx.rand);
+      settleDraw(s, ctx);
       return s;
     }
 
@@ -2243,6 +2497,16 @@ function playForOffline(s: RoomState, ids: string[], ctx: Context) {
     else if (!nextHitokoto(g.hitokoto)) finishRound(s, ctx);
     return;
   }
+  if (g.dotchi) {
+    if (g.dotchi.picks[dotchiStar(g.dotchi)] !== undefined) revealDotchi(g.dotchi);
+    else if (!nextDotchi(g.dotchi)) finishRound(s, ctx);
+    return;
+  }
+  if (g.dareno) {
+    if (g.dareno.stage === "write") closeDareno(s, ctx);
+    else revealDareno(g.dareno);
+    return;
+  }
   if (g.traitor) {
     skipTraitor(g.traitor, ids);
     if (g.traitor.stage === "done") finishRound(s, ctx);
@@ -2265,6 +2529,7 @@ function playForOffline(s: RoomState, ids: string[], ctx: Context) {
     }
     return;
   }
+  if (g.echo) return echoPreset(g.echo, ctx.now, ctx.rand);
   if (g.kuji) {
     const k = g.kuji;
     for (const p of ids) k.picks[p] = k.deck.findIndex((_, i) => !Object.values(k.picks).includes(i));
@@ -2303,6 +2568,12 @@ function closeWolfVote(s: RoomState, ctx: Context) {
   }
   w.stage = "done";
   finishRound(s, ctx);
+}
+
+/** The answers so far come up. When nobody has answered, the topic is passed over. */
+function closeDareno(s: RoomState, ctx: Context) {
+  const d = s.game!.dareno!;
+  if (!openDareno(d, ctx.rand) && !nextDareno(d)) finishRound(s, ctx);
 }
 
 /** Who is rewriting right now. A phone that went offline mid-edit does not hold up the round. */
@@ -2385,6 +2656,8 @@ export function specOf(g: Game): GameSpec {
   if (g.gesture) return { game: "gesture", config: g.gesture.config };
   if (g.katakana) return { game: "katakana", config: g.katakana.config };
   if (g.hitokoto) return { game: "hitokoto", config: g.hitokoto.config };
+  if (g.dotchi) return { game: "dotchi", config: g.dotchi.config };
+  if (g.dareno) return { game: "dareno", config: g.dareno.config };
   if (g.quiz) return { game: "quiz", config: g.quiz.config };
   if (g.match) return { game: "match", config: g.match.config };
   if (g.mash) return { game: "mash", config: g.mash.config };
@@ -2410,6 +2683,8 @@ export function specOf(g: Game): GameSpec {
   if (g.tilt) return { game: "tilt", config: { mode: g.config.mode } };
   if (g.banana) return { game: "banana", config: {} };
   if (g.stroop) return { game: "stroop", config: g.stroop.config };
+  if (g.clap) return { game: "clap", config: {} };
+  if (g.echo) return { game: "echo", config: g.echo.config };
   if (g.numtouch) return { game: "numtouch", config: { mode: g.config.mode } };
   if (g.stack) return { game: "stack", config: { mode: g.config.mode } };
   if (g.stackRace) return { game: "stack", config: { mode: "team", race: true } };
@@ -2419,6 +2694,8 @@ export function specOf(g: Game): GameSpec {
   if (g.memory) return { game: "memory", config: {} };
   if (g.bingo) return { game: "bingo", config: {} };
   if (g.maru) return { game: "maru", config: {} };
+  if (g.kieta) return { game: "kieta", config: g.kieta.config };
+  if (g.hikari) return { game: "hikari", config: {} };
   if (g.sugo) return { game: "sugo", config: {} };
   if (g.defuse) return { game: "defuse", config: { mode: g.config.mode } };
   if (g.hoi) return { game: "hoi", config: g.hoi.config };
@@ -2461,6 +2738,8 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   gesture: GESTURE_MIN,
   katakana: KATAKANA_MIN,
   hitokoto: HITOKOTO_MIN,
+  dotchi: DOTCHI_MIN,
+  dareno: DARENO_MIN,
   quiz: QUIZ_MIN,
   match: MATCH_MIN,
   mash: MASH_MIN,
@@ -2486,6 +2765,8 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   tilt: TILT_MIN,
   banana: BANANA_MIN,
   stroop: STROOP_MIN,
+  clap: CLAP_MIN,
+  echo: ECHO_MIN,
   numtouch: NUMTOUCH_MIN,
   stack: STACK_MIN,
   slot: SLOT_MIN,
@@ -2494,6 +2775,8 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   memory: MEMORY_MIN,
   bingo: BINGO_MIN,
   maru: MARU_MIN,
+  kieta: KIETA_MIN,
+  hikari: HIKARI_MIN,
   sugo: SUGO_MIN,
   defuse: DEFUSE_MIN,
   hoi: HOI_MIN,
@@ -2555,7 +2838,7 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "wordwolf")
     return { ...solo, type: "wordwolf", wordwolf: { ...startWolf({ talkMinutes: choose(spec.config.talkMinutes, WOLF_MINUTE_CHOICES, 3) }, [], 0, () => 0) } };
   if (spec.game === "ngword")
-    return { ...solo, type: "ngword", ngword: { config: { minutes: choose(spec.config.minutes, NG_MINUTE_CHOICES, 10) }, words: {}, out: [], endsAt: 0 } };
+    return { ...withMode, type: "ngword", ngword: { config: ngConfig(spec.config), words: {}, out: [], endsAt: 0 } };
   if (spec.game === "survey")
     return {
       ...solo,
@@ -2574,6 +2857,8 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "janken") return { ...solo, type: "janken", janken: startJanken(spec.config, [], 0, () => 0) };
   if (spec.game === "bingo") return { ...solo, type: "bingo", bingo: startBingo([], 0, () => 0) };
   if (spec.game === "maru") return { ...solo, type: "maru", maru: startMaru(0, () => 0) };
+  if (spec.game === "kieta") return { ...solo, type: "kieta", kieta: startKieta(choose(spec.config.questions, KIETA_QUESTION_CHOICES, 5), [], 0, () => 0) };
+  if (spec.game === "hikari") return { ...solo, type: "hikari", hikari: startHikari(0, () => 0) };
   if (spec.game === "sugo") return { ...solo, type: "sugo", sugo: startSugo([], () => 0) };
   if (spec.game === "hoi") return { ...solo, type: "hoi", hoi: startHoi(choose(spec.config.laps, HOI_LAP_CHOICES, HOI_LAPS), [], 0) };
   if (spec.game === "baba") return { ...solo, type: "baba", baba: { order: [], hands: {}, turn: "", finished: [], aim: null, draws: 0, showUntil: 0, last: null } };
@@ -2590,6 +2875,8 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "ato") return { ...solo, type: "ato", ato: startAto(choose(spec.config.questions, ATO_QUESTION_CHOICES, 5), [], 0, () => 0) };
   if (spec.game === "memory") return { ...solo, type: "memory", memory: startMemory([], 0, () => 0) };
   if (spec.game === "stroop") return { ...solo, type: "stroop", stroop: startStroop(choose(spec.config.questions, STROOP_QUESTION_CHOICES, 5), [], 0, () => 0) };
+  if (spec.game === "clap") return { ...solo, type: "clap", clap: startClap([], 0, () => 0) };
+  if (spec.game === "echo") return { ...solo, type: "echo", echo: startEcho(spec.config, []) };
   if (spec.game === "numtouch") return { ...withMode, type: "numtouch", numtouch: startNumTouch(0, () => 0) };
   if (spec.game === "tilt") return { ...withMode, type: "tilt", tilt: { stage: "ready", ready: [], startAt: 0, endsAt: 0, falls: [] } };
   if (spec.game === "banana") return { ...solo, type: "banana", banana: { word: "バナナ", round: 1, losers: [] } };
@@ -2617,6 +2904,10 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "stack") return { ...withMode, type: "stack", stack: startStack([], 0, () => 0) };
   if (spec.game === "defuse") return { ...withMode, type: "defuse", defuse: { bombs: [], endsAt: 0 } };
   if (spec.game === "pittari") return { ...withMode, type: "pittari", pittari: { config: { mode }, groups: [], talkers: [] } };
+  if (spec.game === "dotchi")
+    return { ...solo, type: "dotchi", dotchi: startDotchi({ rounds: choose(spec.config.rounds, DOTCHI_ROUND_CHOICES, 1) }, [], () => 0) };
+  if (spec.game === "dareno")
+    return { ...solo, type: "dareno", dareno: startDareno({ rounds: choose(spec.config.rounds, DARENO_ROUND_CHOICES, 1) }, [], () => 0) };
   if (spec.game === "hitokoto")
     return { ...withMode, type: "hitokoto", hitokoto: startHitokoto({ mode, rounds: choose(spec.config.rounds, HITOKOTO_ROUND_CHOICES, 1) }, [], () => 0) };
   if (spec.game === "gesture")
@@ -2676,12 +2967,13 @@ function checkPlayers(s: RoomState, g: Game, joined: string[]) {
   // With this many hands all three kinds nearly always come out, so it would be あいこ forever.
   if (g.janken && !g.janken.config.oya && joined.length > USUAL_MAX_PLAYERS)
     throw new RoomError(`${USUAL_MAX_PLAYERS + 1}人以上のジャンケン大会は「親 対 全員」で遊べます`);
+  if (g.ngword?.config.mode === "secret" && joined.length < NG_SECRET_MIN) throw new RoomError(`「チームは秘密」は参加者が${NG_SECRET_MIN}人以上必要です`);
   if (g.config.mode === "team") {
     const teamOf = (id: string): Team | null => findPlayer(s, id).team;
     if (joined.some((id) => teamOf(id) === null)) throw new RoomError("チーム戦では、参加者全員がチームAかBに入ってください");
     if (!joined.some((id) => teamOf(id) === "A") || !joined.some((id) => teamOf(id) === "B"))
       throw new RoomError("チームAとチームBに1人以上ずつ必要です");
-    if ((g.type === "shiritori" || g.type === "pittari" || g.type === "defuse" || g.type === "numtouch") && ["A", "B"].some((t) => joined.filter((id) => teamOf(id) === t).length < 2))
+    if ((g.type === "shiritori" || g.type === "pittari" || g.type === "defuse" || g.type === "numtouch" || g.type === "ngword") && ["A", "B"].some((t) => joined.filter((id) => teamOf(id) === t).length < 2))
       throw new RoomError("このゲームのチーム戦は、各チーム2人以上必要です");
   }
 }
@@ -2709,13 +3001,15 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   }
   if (g.bomb) g.bomb = startBomb(g.bomb.config, order, ctx.rand);
   if (g.wordwolf) g.wordwolf = startWolf(g.wordwolf.config, joined, ctx.now, ctx.rand);
-  if (g.ngword) g.ngword = startNg(g.ngword.config, joined, ctx.now, ctx.rand);
+  if (g.ngword) g.ngword = startNg(g.ngword.config, joined, ctx.now, ctx.rand, teams);
   if (g.survey) g.survey = startSurvey(g.survey.config, ctx.rand);
   if (g.number) g.number = startNumber(g.number.config, joined, ctx.now, ctx.rand);
   if (g.kokon) g.kokon = startKokon(g.kokon.config, order, ctx.now, ctx.rand);
   if (g.gesture) g.gesture = startGesture(g.gesture.config, order, s.players, ctx.rand);
   if (g.katakana) g.katakana = startKatakana(g.katakana.config, order, s.players, ctx.rand);
   if (g.hitokoto) g.hitokoto = startHitokoto(g.hitokoto.config, g.config.mode === "team" ? alternateTeams(order, s.players) : order, ctx.rand);
+  if (g.dotchi) g.dotchi = startDotchi(g.dotchi.config, order, ctx.rand);
+  if (g.dareno) g.dareno = startDareno(g.dareno.config, joined, ctx.rand);
   if (g.quiz) g.quiz = startQuiz(g.quiz.config, joined, ctx.now, ctx.rand);
   if (g.match) g.match = startMatch(g.match.config, joined, ctx.rand);
   if (g.mash) g.mash = startMash(g.mash.config, ctx.now);
@@ -2733,6 +3027,8 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.relay) g.relay = startRelay(order, ctx.now, ctx.rand, teams);
   if (g.bingo) g.bingo = startBingo(joined, ctx.now, ctx.rand);
   if (g.maru) g.maru = startMaru(ctx.now, ctx.rand);
+  if (g.kieta) g.kieta = startKieta(g.kieta.config.questions, joined, ctx.now, ctx.rand);
+  if (g.hikari) g.hikari = startHikari(ctx.now, ctx.rand);
   if (g.sugo) g.sugo = startSugo(order, ctx.rand);
   if (g.defuse) g.defuse = startDefuse(joined, ctx.now, ctx.rand, g.config.mode === "team" ? (id) => findPlayer(s, id).team : undefined);
   if (g.hoi) g.hoi = startHoi(g.hoi.config.laps, order, ctx.now);
@@ -2758,6 +3054,8 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.memory) g.memory = startMemory(order, ctx.now, ctx.rand);
   if (g.tilt) g.tilt.teams = teams;
   if (g.stroop) g.stroop = startStroop(g.stroop.config.questions, joined, ctx.now, ctx.rand);
+  if (g.clap) g.clap = startClap(order, ctx.now, ctx.rand);
+  if (g.echo) g.echo = startEcho(g.echo.config, order);
   if (g.numtouch) g.numtouch = startNumTouch(ctx.now, ctx.rand, order, teams);
   if (g.banana) g.banana = { word: pickBananaWord("", ctx.rand), round: 1, losers: [] };
   if (g.unubore) g.unubore = startUnubore(joined, ctx.rand);
@@ -2777,7 +3075,7 @@ function judgeByScores(g: Game, s: RoomState) {
       ? katakanaScores(g.katakana)
       : g.mash
       ? g.mash.counts
-      : (g.hitokoto ?? g.quiz ?? g.match ?? g.liar)!.scores;
+      : (g.hitokoto ?? g.dotchi ?? g.dareno ?? g.quiz ?? g.match ?? g.liar)!.scores;
   return g.config.mode === "team" ? judgeTeamScores(scores, g.participants, s.players) : judgeScores(scores, g.participants);
 }
 
@@ -2793,6 +3091,29 @@ function myPenalty(s: RoomState, playerId: string, now: number): Penalty {
   const pen = r.penalties.find((p) => p.playerId === playerId);
   if (!pen) throw new RoomError("あなたの罰ゲームはありません");
   return pen;
+}
+
+function givePenalties(ids: string[], rand: () => number): Penalty[] {
+  const used: string[] = [];
+  return ids.map((id) => {
+    const raw = pickPenalty(used, rand);
+    used.push(raw);
+    return { playerId: id, text: penaltyText(raw, ids.length), kind: "random", rerolled: false };
+  });
+}
+
+/** The 罰ゲーム draw on the result screen, for the people who played. */
+function openDraw(s: RoomState, playerId: string): PenaltyDraw {
+  const draw = s.phase === "result" ? s.game?.result?.draw : undefined;
+  if (!draw) throw new RoomError("罰ゲームをする人を決めるところではありません");
+  requireParticipant(s.game!, playerId);
+  return draw;
+}
+
+/** Hands out the 罰ゲーム once the draw has decided. */
+function settleDraw(s: RoomState, ctx: Context) {
+  const r = s.game!.result!;
+  if (r.draw!.doneAt !== null) r.penalties = givePenalties(r.draw!.picked, ctx.rand);
 }
 
 /** Judges the round, assigns penalties and updates today's stats. */
@@ -2812,7 +3133,7 @@ function finishRound(s: RoomState, ctx: Context) {
               ? { rows: [], ...judgeNumber(g.number, g.participants) }
               : g.kokon
                 ? { rows: [], ...judgeKokon(g.kokon, g.participants) }
-                : g.gesture || g.katakana || g.hitokoto || g.quiz || g.match || g.mash || g.liar
+                : g.gesture || g.katakana || g.hitokoto || g.dotchi || g.dareno || g.quiz || g.match || g.mash || g.liar
                   ? { rows: [], ...judgeByScores(g, s) }
                   : g.hilo
                     ? { rows: [], ...judgeHilo(g.hilo) }
@@ -2830,6 +3151,10 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], ...judgeBingo(g.bingo, g.participants) }
                     : g.maru
                     ? { rows: [], ...judgeMaru(g.maru, g.participants) }
+                    : g.kieta
+                    ? { rows: [], ...judgeScores(g.kieta.scores, g.participants) }
+                    : g.hikari
+                    ? { rows: [], ...judgeHikari(g.hikari, g.participants) }
                     : g.sugo
                     ? { rows: [], ...judgeSugo(g.sugo) }
                     : g.defuse
@@ -2866,6 +3191,10 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], ...judgeScores(memoryPairs(g.memory, g.participants), g.participants) }
                     : g.stroop
                     ? { rows: [], ...judgeScores(g.stroop.scores, g.participants) }
+                    : g.clap
+                    ? { rows: [], ...judgeClap(g.clap) }
+                    : g.echo
+                    ? { rows: [], ...judgeEcho(g.echo) }
                     : g.numtouch
                     ? { rows: [], ...judgeNumTouch(g.numtouch, g.participants) }
                     : g.tilt
@@ -2895,18 +3224,13 @@ function finishRound(s: RoomState, ctx: Context) {
                     : g.tel || g.yamanote || g.roulette
                       ? { rows: [], winners: [], losers: [] }
                   : judgeTiming(g.config, g.participants, g.records, g.targetSec ?? 0, s.players);
-  const used: string[] = [];
-  // The room can choose how many losers get a 罰ゲーム, drawn by lot. In a big group a dozen people can lose at once, so it is always a few.
-  const punished = [...judged.losers];
-  const most = Math.min(s.settings.penaltyCount || Infinity, g.participants.length > USUAL_MAX_PLAYERS ? BIG_GROUP_PENALTIES : Infinity);
-  while (punished.length > most) punished.splice(Math.floor(ctx.rand() * punished.length), 1);
-  const penalties = punished.map((id) => {
-    const raw = pickPenalty(used, ctx.rand);
-    used.push(raw);
-    const text = penaltyText(raw, punished.length);
-    return { playerId: id, text, kind: "random" as const, rerolled: false };
-  });
-  g.result = { ...judged, penalties };
+  // The room can choose how many losers get a 罰ゲーム, for all games or for this one. In a big group a dozen people can lose at once, so 全員 means a few there.
+  const chosen = s.settings.penaltyCounts?.[g.type] ?? s.settings.penaltyCount;
+  const most = chosen || (g.participants.length > USUAL_MAX_PLAYERS ? BIG_GROUP_PENALTIES : Infinity);
+  g.result =
+    judged.losers.length > most
+      ? { ...judged, penalties: [], draw: newDraw(judged.losers, most) }
+      : { ...judged, penalties: givePenalties(judged.losers, ctx.rand) };
   for (const id of g.participants) {
     const st = (s.stats[id] ??= { played: 0, wins: 0, losses: 0 });
     st.played++;
@@ -2922,7 +3246,7 @@ function finishRound(s: RoomState, ctx: Context) {
 /**
  * What one phone may see. Secrets stay hidden until the result:
  * 絵しりとり answers and older drawings, the bomb's tile, other players' ワードウルフ words
- * and who the wolf is, your own NGワード, and who voted for whom in 匿名アンケート (never shown).
+ * and who the wolf is, your own NGワード (and secret teams), and who voted for whom in 匿名アンケート (never shown).
  */
 export function publicView(state: RoomState, viewerId: string | null = null): RoomState {
   const g = state.game;
@@ -2948,6 +3272,8 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     game = { ...g, umigame: { ...u, eggs, deck: u.deck.map((v, i) => (i === 0 ? v : i === u.deck.length - 1 ? LAST_NEST : 0)) } };
   }
   if (playingNow && g.hitokoto) game = { ...g, hitokoto: viewHitokoto(g.hitokoto, viewerId) };
+  if (playingNow && g.dotchi) game = { ...g, dotchi: viewDotchi(g.dotchi, viewerId) };
+  if (playingNow && g.dareno) game = { ...g, dareno: viewDareno(g.dareno, viewerId) };
   if (playingNow && g.mahjong) game = { ...g, mahjong: viewMahjong(g.mahjong, viewerId) };
   if (playingNow && g.traitor) game = { ...g, traitor: traitorView(g.traitor, viewerId) };
   if (playingNow && g.bomb) game = { ...g, bomb: { ...g.bomb, bomb: null } };
@@ -2968,11 +3294,7 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
       },
     };
   }
-  if (playingNow && g.ngword) {
-    const words: Record<string, string | null> = { ...g.ngword.words };
-    if (viewerId && viewerId in words) words[viewerId] = null;
-    game = { ...g, ngword: { ...g.ngword, words } };
-  }
+  if (playingNow && g.ngword) game = { ...g, ngword: viewNg(g.ngword, viewerId) };
   if (g.survey) game = { ...g, survey: { ...g.survey, votes: maskVotes(g.survey.votes, viewerId) } };
   if (playingNow && g.number) {
     const numbers: Record<string, number | null> = {};
@@ -3141,6 +3463,7 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     for (const [id, a] of Object.entries(st.answers)) answers[id] = st.revealed || id === viewerId ? a : { choice: "", ms: 0 };
     game = { ...game, stroop: { ...st, answers } };
   }
+  if (playingNow && g.kieta) game = { ...game, kieta: viewKieta(g.kieta, viewerId) };
   if (playingNow && g.relay) game = { ...game, relay: { ...g.relay, explodesAt: 0 } };
   if (g.unubore) {
     const u = g.unubore;
@@ -3179,6 +3502,7 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
     const own = viewerId ? g.chicken.stops[viewerId] : undefined;
     game = { ...game, chicken: { ...g.chicken, bustAt: 0, stops: own === undefined ? {} : { [viewerId!]: own } } };
   }
+  if (state.phase === "result" && g.result?.draw) game = { ...game, result: { ...g.result, draw: viewDraw(g.result.draw, viewerId) } };
   return game === g ? state : { ...state, game };
 }
 

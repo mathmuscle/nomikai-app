@@ -1,5 +1,5 @@
 // Rules text, shown both in a game's settings and on the 準備OK screen before it starts.
-import type { DaifugoRules, DefuseConfig, GameSpec, JankenConfig, MahjongConfig, Mode, StackConfig, UmigameConfig } from "../shared/types";
+import type { DaifugoRules, DefuseConfig, GameSpec, JankenConfig, MahjongConfig, Mode, NgMode, StackConfig, UmigameConfig } from "../shared/types";
 import { isSkType, skSecs, type SkType } from "../shared/shinken";
 import { DAIFUGO_RULE_KEYS } from "../shared/daifugo";
 import { MISSION_KINDS, MISSIONS, missionsNeeded } from "../shared/traitor";
@@ -51,6 +51,8 @@ export const RULES: Record<FixedRules, string> = {
   gesture: "演じる人のスマホにだけお題が出ます。声を出さずに体で表現して、ほかの人が声に出して当てます。全員1回ずつ演じます。",
   katakana: "説明する人のスマホにだけお題が出ます。カタカナの言葉を使わずに、口だけで説明します。「パン」「テレビ」のように、ふだんカタカナで書く言葉はぜんぶ禁止。ほかの人は声に出して当てます。答える人はカタカナを使ってOK。説明する人がうっかり言ったら、気づいた人が「アウト！」をタップ。1点減って次のお題に変わります。全員1回ずつ説明します。",
   hitokoto: "全員が同じ一言を、1人ずつ順番に言います。どんな気持ちで言うかは、演じる人のスマホにだけ出ます。使えるのは声の調子と顔だけで、身ぶりとほかの言葉は禁止。ほかの人は、6つの中からどの気持ちかをこっそり選びます。同じ気持ちが2回出ることもあります。当てた人に1点、演じた人には当てた人数と同じ点。",
+  dotchi: "1人ずつ順番に主役になります。主役は2択の質問にこっそり答えます。ほかの人は、主役がどっちを選んだか予想します。当たったら1点。主役は、答えにくい質問を1回だけ変えられます。答えが出たら「なんで？」と聞いてみよう。一番点が高い人の勝ち、一番低い人の負け。",
+  dareno: "お題に全員が一言で答えます。答えは名前を隠して1つずつ出るので、誰の話か当てます。当たったら1点、誰にも当てられなければ書いた人に1点。自分の話が出たら、バレないように選ぶふりをします。最後に残った1つは、当てずにそのまま発表。一番点が高い人の勝ち、一番低い人の負け。",
   quiz: "全員のスマホに同じ4択が出ます。正解で1点、一番早く正解した人はさらに1点。1問ごとに全員の正解・不正解が出て、最後に全問を振り返れます。",
   match: "お題に全員がこっそり答えます。答えは必ずひらがなで書きます。同じ答えの人が1人いるごとに1点。",
   mash: "3秒のカウントダウンのあと、画面をひたすら連打。",
@@ -74,8 +76,12 @@ export const RULES: Record<FixedRules, string> = {
   tilt: "スマホを傾けて、画面のボールを円の中に保つ。風は矢印の方向から吹いてきて、数秒ごとに向きが変わります。風はだんだん強くなり、円もだんだん狭くなります。最初に落とした人の負け。iPhoneは最初に傾きの許可が出ます。",
   stroop: "「あお」が赤い字で出るなど、文字と色が食い違います。文字の「色」を早押しで答えよう。一番早い正解は2点、ほかの正解は1点。",
   numtouch: "バラバラに並んだ1〜20を順番にタッチ。全員同時にスタート。間違えた数字を押すたびにタイムに+1秒。一番速い人の勝ち、一番遅い人の負け。",
+  clap: "光が席順に回ります。自分に光が来る拍に合わせて、画面を1回たたきます。だんだん速くなり、途中で逆回りにもなります（残り2人のときは、同じ人がもう1回）。拍からズレた人、たたき忘れた人、ほかの人の番でたたいた人は脱落。最後まで残った人の勝ち、最初に脱落した人の負け。始まる前に、全員で8回たたいて練習します。このときにスマホごとの反応の遅れを測って差し引くので、機種や通信で不利になりません。",
+  echo: "1人がスマホを3〜8回たたいて、「タン・タタ・タン」のような短いリズムを作ります。お手本がもう1回流れたら、作った人も入れて全員が一斉にまねします。比べるのはたたく間隔だけなので、たたき始めが早くても遅くても点は変わりません。リズムを作る人は順番に交代。ズレの平均が一番小さい人の勝ち、一番大きい人の負け。",
   bingo: "全員に5×5のカード（真ん中はフリー、数字は1〜50）。数字は自動で読み上げます。自分のカードにあったらタップして空け、空けるべき人が全員空けたら次の数字へ。最下位が決まるまで続けて、最初にビンゴした人の勝ち、最後までビンゴできなかった人の負け。途中で終わることもできます。",
   maru: "○か×かの問題に全員で答えます。1問10秒で、誰がどちらを選んでいるかは全員に見え、時間内なら何度でも選び直せます。間違えた人と答えなかった人はその場で脱落。最後の1人が勝ち、最初に脱落した人の負け。残っている全員が間違えた問題では誰も脱落しません（最大15問）。",
+  kieta: "絵が9個、3秒だけ出ます。そのあと1つ消えて、並びも変わります。消えた絵を4つの中から早押しで選びます。答えられるのは1回だけ。一番早い正解は2点、ほかの正解は1点。絵は12個、16個と増えていきます。一番点が高い人の勝ち、一番低い人の負け。",
+  hikari: "4色のパネルが光った順番を覚えて、全員同時に同じ順番で押します。最初は3つで、1回ごとに1つ長くなります。順番は毎回新しくなります。間違えた人と時間切れの人は脱落。残っている全員が間違えたときは、一番先まで押せた人だけが残ります。最後の1人の勝ち、最初に脱落した人の負け。12個まで押せたら、残っている人全員の勝ち。",
   sugo: "順番にサイコロを振って進み、止まったマスの軽いお題（ハイタッチ・変顔など）をやります。最初にゴールした人の勝ち、最後まで残った人の負け。7人以上のときは3人がゴールしたら終わりで、一番後ろの人の負け。",
   hoi: "1人が指す人、ほかの全員が向く人です。それぞれ方向をこっそり選び、「ホイ！」で一斉に公開。指と同じ方向を向いた人はアウト1回。アウトになっても抜けずに続けます。指す人は1回ごとに交代し、全員が同じ回数ずつ指したら終わり。アウトの回数が一番多い人の負け、一番少ない人の勝ち。全員が同じ回数なら引き分けです。",
   baba: "手札は自分のスマホにだけ表示。順番に前の人の手札から1枚引き、引いたあとは次の人に引かれます。引く人が狙っているカードは相手にも見え、手札はカードを狙われている間以外なら並べ替えOK。同じ数字の2枚は自動で捨てます。あがった人は全員の手札を見られます。最初にあがった人の勝ち、最後にジョーカーを持っていた人の負け。（3〜8人）",
@@ -324,6 +330,17 @@ export function teamGameRules(game: TeamGame, mode: Mode | undefined): string {
   return mode === "team" ? TEAM_RULES[game] : RULES[game];
 }
 
+export const NG_MODE_NAMES: Record<NgMode, string> = { solo: "個人戦", team: "チーム戦（公開）", secret: "チーム戦（秘密）" };
+const NG_RULES: Record<NgMode, string> = {
+  solo: RULES.ngword + "最後まで残った人の勝ち。",
+  team: "2チームに分かれて、相手チームにNGワードを言わせます。見えるのは相手チームの言葉だけで、自分と仲間の言葉はわかりません。相手が言ったら「アウト」を押します。先に全員アウトになったチームの負け。時間切れなら、残っている人の割合が多いチームの勝ち。各チーム2人以上必要です。",
+  secret: "チームは始まるときにランダムで決まり、自分がどちらかだけわかります。自分以外の全員のNGワードが見えるので、普通に話して言わせよう。言った人を見つけたら、誰でも「アウト」を押せます。アウトになった人は、その場でチームが公開されます。「何チーム？」と聞くのも、ウソをつくのもOK。先に全員アウトになったチームの負け。時間切れなら、残っている人の割合が多いチームの勝ち。",
+};
+
+export function ngRules(mode: NgMode | undefined): string {
+  return NG_RULES[mode ?? "solo"];
+}
+
 export function skRules(game: SkType, mode: Mode): string {
   return SK_RULES[game].how + SK_RULES[game][mode];
 }
@@ -366,6 +383,8 @@ function rulesText(spec: GameSpec, players: number): string {
     case "tilt":
     case "numtouch":
       return teamGameRules(spec.game, spec.config.mode);
+    case "ngword":
+      return ngRules(spec.config.mode);
     case "gesture":
       return RULES.gesture + gestureScoreRule(spec.config.mode);
     case "katakana":
@@ -396,6 +415,12 @@ export function pointsFor(spec: GameSpec): string[] | null {
         "ミスのふりをして失敗させる「裏切り者」がまざっている。役は自分のスマホで確認",
         `先に${missionsNeeded(spec.config.missions)}つ失敗したら投票。裏切り者を当てれば仲間の逆転勝ち、外せば裏切り者の勝ち`,
       ];
+    case "ngword":
+      if (spec.config.mode === "team")
+        return ["相手チームの言葉だけ見える。自分と仲間の言葉はわからない", "普通に話して、相手が言ったら「アウト」を押す", "先に全員アウトになったチームの負け"];
+      if (spec.config.mode === "secret")
+        return ["誰がどのチームかは秘密。わかるのは自分のチームだけ", "NGワードを言った人に「アウト」を押すと、その人のチームが公開される", "先に全員アウトになったチームの負け。チームのウソはOK"];
+      return null;
     case "gesture":
       return [
         "お題を、声を出さずに体だけで表現する",
@@ -410,6 +435,10 @@ export function pointsFor(spec: GameSpec): string[] | null {
       ];
     case "hitokoto":
       return ["全員同じ一言を、自分のスマホにだけ出た気持ちで言う。声の調子と顔だけで演じる", "ほかの人は、6つの中からどの気持ちかを選ぶ", `当てた人に1点、演じた人に当てた人数と同じ点。${HIGH_SCORE(spec.config.mode)}`];
+    case "dotchi":
+      return ["1人ずつ主役になって、2択の質問にこっそり答える", "ほかの人は、主役がどっちを選んだか予想する", "当たったら1点。一番点が高い人の勝ち、低い人の負け"];
+    case "dareno":
+      return ["お題に全員が一言で答える。答えは名前を隠して1つずつ出る", "誰の話か当てる。自分の話が出たら、バレないように選ぶふりをする", "当たったら1点、誰にも当てられなければ書いた人に1点。一番点が高い人の勝ち、低い人の負け"];
     case "number":
       return ["1〜100の数字が配られる。数字は言わずに、大きさに合うものをお題の中から言う", "例：お題が「人気の食べ物」で、90なら「お寿司」、10なら「ゴーヤ」", "みんなで大きい順に並ぶ。間違った位置の人が負け"];
     case "yubi":
@@ -428,8 +457,16 @@ export function pointsFor(spec: GameSpec): string[] | null {
       return spec.config.mode === "team" ? ["1〜20の数字が、チーム全員のスマホにバラバラに配られる", "声をかけ合って、1から順番に押す。間違えるとチーム全員が1秒押せない", "先に20まで押したチームの勝ち"] : null;
     case "tilt":
       return ["スマホを傾けて、ボールを円の中に保つ", "風の向きが変わり、円もだんだん狭くなる", spec.config.mode === "team" ? "先に全員が落としたチームの負け" : "最初に落とした人の負け"];
+    case "clap":
+      return ["光が自分に来る拍で、画面を1回たたく", "だんだん速くなり、逆回りにもなる。ズレたら脱落", "最後まで残った人の勝ち、最初に脱落した人の負け"];
+    case "echo":
+      return ["1人が3〜8回たたいて、リズムを作る", "お手本のあと、全員が一斉にまねする。たたき始めは早くても遅くてもOK", "ズレが一番小さい人の勝ち、一番大きい人の負け"];
     case "bingo":
       return ["出た数字が自分のカードにあったら、タップして空ける", "空ける人が全員空けたら、次の数字へ進む", "最初にビンゴした人の勝ち、最後までできなかった人の負け"];
+    case "kieta":
+      return ["3秒だけ出る絵を覚える", "1つ消えて、並びも変わる。消えた絵を早押しで選ぶ（1回だけ）", `一番早い正解は2点、ほかの正解は1点。${HIGH_SCORE("solo")}`];
+    case "hikari":
+      return ["パネルが光った順番を覚えて、同じ順番で押す", "1回ごとに1つ長くなる。間違えたら脱落", LAST_ONE("solo")];
     case "maru":
       return ["問題に、10秒以内に○か×で答える", "時間内なら選び直せる。みんなの選択も見える", "間違えたら脱落。最後の1人の勝ち、最初に脱落した人の負け"];
     case "janken":
@@ -549,6 +586,8 @@ export function listRules(id: string): RuleSection[] {
     case "tilt":
     case "numtouch":
       return [section("個人戦", teamGameRules(id, "solo")), section("チーム戦", teamGameRules(id, "team"))];
+    case "ngword":
+      return [section("個人戦", ngRules("solo")), section("チーム戦（チームを公開）", ngRules("team")), section("チーム戦（チームは秘密）", ngRules("secret"))];
     case "gesture":
       return [section(null, RULES.gesture), section("個人戦", gestureScoreRule("solo")), section("チーム戦", gestureScoreRule("team"))];
     case "katakana":

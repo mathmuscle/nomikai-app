@@ -2,6 +2,7 @@ import { InviteToggle } from "./Lobby";
 import type { RoomProps } from "./RoomScreen";
 import { formatSec, nameOf } from "./common";
 import Penalties from "./Penalties";
+import { useDrawOver } from "./PenaltyDraw";
 import Stats from "./Stats";
 import { WinLose } from "./WinLose";
 import { SurveyBars } from "./PartyPlay";
@@ -11,6 +12,8 @@ import { UmigameResult } from "./UmigamePlay";
 import { HandIcon } from "./HandIcon";
 import { KUJI_LABEL, RankGroups } from "./PartyPlay4";
 import { chickenDiff, chickenValue, kujiCardOf } from "../../shared/party4";
+import { hikariLength } from "../../shared/kioku";
+import { ClapResult, EchoResult } from "./RhythmPlay";
 import { katakanaScores } from "../../shared/katakana";
 import { gestureScores } from "../../shared/party2";
 import { memoryPairs } from "../../shared/party6";
@@ -19,6 +22,7 @@ import { ShinkenResult } from "./ShinkenPlay";
 import { TraitorResult } from "./TraitorPlay";
 import { BingoResult, DefuseResult, MaruResult } from "./PartyPlay7";
 import { HitokotoResult } from "./HitokotoPlay";
+import { DarenoResult, DotchiResult } from "./TalkPlay";
 import { BabaResult, DoubtResult, NanaResult } from "./CardPlay";
 import { DaifugoResult } from "./DaifugoPlay";
 import { MahjongResult } from "./MahjongPlay";
@@ -26,10 +30,12 @@ import { DarumaResult, StackResult } from "./PartyPlay6";
 import { SlotResult } from "./SlotPlay";
 import { ApproxReview, NumTouchResult, RelayResult, TiltResult, UnuboreResult } from "./PartyPlay5";
 import { useReveal } from "./reveal";
-import { ApproxTeamReview, TeamOutcome, waraiTeamScore } from "./TeamPlay";
+import { ApproxTeamReview, TeamDot, TeamOutcome, waraiTeamScore } from "./TeamPlay";
 import { relayTeamOf, NUMTOUCH_COUNT } from "../../shared/party5";
 
-import type { BreakReason } from "../../shared/types";
+import { ngTeamCount } from "../../shared/party";
+import { TEAMS } from "../../shared/teamplay";
+import type { BreakReason, Team } from "../../shared/types";
 
 const BREAK_LABEL: Record<BreakReason, string> = {
   mismatch: "つながらない！",
@@ -119,6 +125,10 @@ function GameResult(props: RoomProps) {
           <TeamScores {...props} />
           <HitokotoResult {...props} />
         </>
+      ) : game.dotchi ? (
+        <DotchiResult {...props} />
+      ) : game.dareno ? (
+        <DarenoResult {...props} />
       ) : game.quiz ? (
         <QuizResult {...props} />
       ) : game.match ? (
@@ -196,6 +206,10 @@ function GameResult(props: RoomProps) {
           <p className="summary">得点（一番早い正解2点・ほかの正解1点）</p>
           <WinLose {...props} scores={game.stroop.scores} />
         </>
+      ) : game.clap ? (
+        <ClapResult {...props} />
+      ) : game.echo ? (
+        <EchoResult {...props} />
       ) : game.bingo ? (
         <BingoResult {...props} />
       ) : game.maru ? (
@@ -207,6 +221,17 @@ function GameResult(props: RoomProps) {
           />
           <MaruResult {...props} />
         </>
+      ) : game.kieta ? (
+        <>
+          <p className="summary">得点（一番早い正解2点・ほかの正解1点）</p>
+          <WinLose {...props} scores={game.kieta.scores} />
+        </>
+      ) : game.hikari ? (
+        <WinLose
+          {...props}
+          scores={Object.fromEntries(game.participants.map((id) => [id, game.hikari!.out[id] ?? Infinity]))}
+          note={(id) => (game.hikari!.out[id] === undefined ? "生き残り" : `${hikariLength(game.hikari!.out[id])}個のときに脱落`)}
+        />
       ) : game.umigame ? (
         <UmigameResult {...props} />
       ) : game.traitor ? (
@@ -268,11 +293,20 @@ function GameResult(props: RoomProps) {
  */
 function NextBar({ state, send, penaltyEnd }: RoomProps & { penaltyEnd: React.RefObject<HTMLDivElement | null> }) {
   const [seen, setSeen] = useState(false);
-  const [done, setDone] = useState(state.game!.result!.penalties.length === 0);
+  /** The draw is on the screen, so there is nowhere to send people. */
+  const [atDraw, setAtDraw] = useState(false);
+  const result = state.game!.result!;
+  const drawn = useDrawOver(result.draw);
+  const [done, setDone] = useState(result.penalties.length === 0 && !result.draw);
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (done || seen) return;
     const check = () => {
+      if (!drawn) {
+        const { top, bottom } = penaltyEnd.current!.previousElementSibling!.getBoundingClientRect();
+        setAtDraw(bottom > 80 && top < bar.current!.getBoundingClientRect().top - 120);
+        return;
+      }
       // Seen once the end of the list has come up above this bar.
       if (penaltyEnd.current!.getBoundingClientRect().top <= bar.current!.getBoundingClientRect().top + 20) setSeen(true);
     };
@@ -283,12 +317,12 @@ function NextBar({ state, send, penaltyEnd }: RoomProps & { penaltyEnd: React.Re
       window.removeEventListener("scroll", check);
       window.removeEventListener("resize", check);
     };
-  }, [done, seen, penaltyEnd]);
+  }, [done, seen, drawn, penaltyEnd]);
 
   /** To the first 罰ゲーム; when the list is longer than the screen, the next press goes further down. */
   const showPenalties = () => {
     const top = penaltyEnd.current!.previousElementSibling!.getBoundingClientRect().top - 72;
-    window.scrollBy({ top: top > 8 ? top : window.innerHeight * 0.6, behavior: "smooth" });
+    window.scrollBy({ top: top > 8 || !drawn ? top : window.innerHeight * 0.6, behavior: "smooth" });
   };
 
   return (
@@ -305,6 +339,12 @@ function NextBar({ state, send, penaltyEnd }: RoomProps & { penaltyEnd: React.Re
       ) : seen ? (
         <button className="btn big wide" onClick={() => setDone(true)}>
           罰ゲームが終わったら次へ
+        </button>
+      ) : !drawn && atDraw ? (
+        <p className="ready-wait draw-wait">決まったら次へ進めます</p>
+      ) : !drawn ? (
+        <button className="btn primary big wide" onClick={showPenalties}>
+          罰ゲームをする人を決める
         </button>
       ) : (
         <button className="btn primary big wide" onClick={showPenalties}>
@@ -495,16 +535,25 @@ function WolfResult(props: RoomProps) {
 function NgResult(props: RoomProps) {
   const { state } = props;
   const n = state.game!.ngword!;
+  const players = state.game!.participants;
+  const count = (t: Team) => {
+    const { left, size } = ngTeamCount(n, players, t);
+    return `残り${left}／${size}人`;
+  };
   return (
     <>
-      <p className="summary">{n.out.length === 0 ? "誰も言わなかった！全員の勝ち" : "生き残った人の勝ち"}</p>
+      {n.teams && <TeamOutcome state={state} teams={n.teams} score={count} />}
+      <p className="summary">{n.teams ? "残っている人の割合が多いチームの勝ち" : n.out.length === 0 ? "誰も言わなかった！全員の勝ち" : "生き残った人の勝ち"}</p>
       <div className="ng-list">
-        {state.game!.participants.map((id) => {
+        {(n.teams ? TEAMS.flatMap((t) => players.filter((id) => n.teams![id] === t)) : players).map((id) => {
           const out = n.out.find((o) => o.playerId === id);
           return (
             <div key={id} className={`card ng-row ${out ? "out" : ""}`}>
               <div className="ng-info">
-                <span className="ng-name">{nameOf(state, id)}</span>
+                <span className="ng-name">
+                  <TeamDot team={n.teams?.[id]} />
+                  {nameOf(state, id)}
+                </span>
                 <strong className="ng-word">{n.words[id]}</strong>
               </div>
               <span className={`mark ${out ? "lose" : "win"}`}>{out ? "アウト" : "セーフ"}</span>

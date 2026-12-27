@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { addRecent, dropRecent, readRecent, type RecentRoom } from "../shared/recent";
+import { ROOM_TTL_MS } from "../shared/room";
 import { isGuarded, STEP_SETTLE_MS, stepOf } from "../shared/step";
-import type { ClientMessage, RoomState, SentMessage, ServerMessage } from "../shared/types";
+import type { ClientMessage, ClockPing, RoomState, SentMessage, ServerMessage } from "../shared/types";
 import { apiUrl, wsUrl } from "./api";
+import { askClock, clockAnswer } from "./clock";
 import { tiltLive } from "./tiltLive";
 
 const PID_KEY = "nomikai:playerId";
@@ -16,29 +19,35 @@ export function getPlayerId(): string {
   return id;
 }
 
+const RECENT_KEY = "nomikai:recentRooms";
+/** Before 最近入った部屋 there was only one: { code, at }. */
 const LAST_ROOM_KEY = "nomikai:lastRoom";
-const LAST_ROOM_MS = 24 * 60 * 60 * 1000;
 
-/** Remembers the room this phone is in, so the top page can offer 「さっきの部屋に戻る」. */
-export function saveLastRoom(code: string) {
+export function getRecentRooms(): RecentRoom[] {
   try {
-    localStorage.setItem(LAST_ROOM_KEY, JSON.stringify({ code, at: Date.now() }));
-  } catch {}
-}
-
-export function getLastRoom(): string | null {
-  try {
-    const v = JSON.parse(localStorage.getItem(LAST_ROOM_KEY) ?? "null") as { code: string; at: number } | null;
-    return v && Date.now() - v.at < LAST_ROOM_MS ? v.code : null;
+    const stored = localStorage.getItem(RECENT_KEY);
+    if (stored) return readRecent(JSON.parse(stored), Date.now());
+    const last = JSON.parse(localStorage.getItem(LAST_ROOM_KEY) ?? "null") as { code: string; at: number } | null;
+    return last ? readRecent([{ code: last.code, name: getSavedName(), expiresAt: last.at + ROOM_TTL_MS }], Date.now()) : [];
   } catch {
-    return null;
+    return [];
   }
 }
 
-export function forgetLastRoom() {
+function setRecentRooms(list: RecentRoom[]) {
   try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
     localStorage.removeItem(LAST_ROOM_KEY);
   } catch {}
+}
+
+/** Remembers a room this phone is in, so the top page can offer a way back. */
+export function saveRecentRoom(room: RecentRoom) {
+  setRecentRooms(addRecent(getRecentRooms(), room));
+}
+
+export function forgetRecentRoom(code: string) {
+  setRecentRooms(dropRecent(getRecentRooms(), code));
 }
 
 export function getSavedName(): string {
@@ -90,6 +99,7 @@ export function useRoom(code: string, name: string) {
       ws.onopen = () => {
         retry = 0;
         setStatus("open");
+        setClock(true);
         if (nameRef.current) ws.send(JSON.stringify({ type: "join", playerId, name: nameRef.current } satisfies ClientMessage));
       };
       ws.onmessage = (ev) => {
@@ -97,9 +107,15 @@ export function useRoom(code: string, name: string) {
         const msg = JSON.parse(ev.data) as ServerMessage;
         if (msg.type === "state") {
           const at = stepOf(msg.state);
-          if (at !== step.current.at) step.current = { at, since: Date.now() };
+          if (at !== step.current.at) {
+            const phase = at.split("/")[0];
+            // Before each game, while the network has a quiet moment.
+            if (step.current.at.split("/")[0] !== phase && (phase === "ready" || phase === "playing")) setClock();
+            step.current = { at, since: Date.now() };
+          }
           setState(msg.state);
         }
+        else if (msg.type === "clock") clockAnswer(msg.t, msg.now);
         else if (msg.type === "tiltPos") tiltLive.set(msg.id, { x: msg.x, y: msg.y, wind: msg.wind });
         else if (msg.type === "error") {
           if (msg.full) setFull(true);
@@ -117,6 +133,12 @@ export function useRoom(code: string, name: string) {
       };
     };
 
+    const setClock = (fresh = false) =>
+      askClock((t) => {
+        const ws = wsRef.current;
+        if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "clock", t } satisfies ClockPing));
+      }, fresh);
+
     setStatus("connecting");
     connect();
 
@@ -126,7 +148,7 @@ export function useRoom(code: string, name: string) {
         window.clearTimeout(timer);
         retry = 0;
         connect();
-      }
+      } else if (document.visibilityState === "visible") setClock(true);
     };
     document.addEventListener("visibilitychange", onVisible);
 

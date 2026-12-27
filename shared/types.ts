@@ -22,7 +22,7 @@ export interface PlayerStats {
   games?: Partial<Record<GameType, number>>;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "katakana" | "hitokoto" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | SkType;
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "katakana" | "hitokoto" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | "kieta" | "hikari" | "clap" | "echo" | "dotchi" | "dareno" | SkType;
 
 export type Mode = "solo" | "team";
 
@@ -111,14 +111,21 @@ export interface WolfState {
 }
 
 // ---- NGワード ----
+/** team: everyone knows the teams. secret: teams are drawn at the start and each phone knows only its own. */
+export type NgMode = "solo" | "team" | "secret";
 export interface NgConfig {
   minutes: number;
+  mode?: NgMode;
 }
 export interface NgState {
   config: NgConfig;
-  /** Each player's NG word. A phone never sees its own until the end. */
+  /** Each player's NG word. A phone never sees its own until the end, nor its team's when the teams are open. */
   words: Record<string, string | null>;
   out: { playerId: string; by: string; at: number }[];
+  /** null: 個人戦. With secret teams a phone gets only its own team and the ones already shown. */
+  teams?: Record<string, Team> | null;
+  /** Secret teams: whose team everyone has seen. It stays shown when an アウト is taken back. */
+  shown?: string[];
   endsAt: number;
 }
 
@@ -249,6 +256,65 @@ export interface HitokotoState {
   scores: Record<string, number>;
   /** Turns that were played (not the skipped ones). */
   history: { actor: string; phrase: string; feeling: string; right: string[] }[];
+}
+
+// ---- あの人はどっち？ ----
+export interface DotchiConfig {
+  /** How many times everyone is the one being guessed. */
+  rounds: number;
+}
+export interface DotchiState {
+  config: DotchiConfig;
+  order: string[];
+  questions: { q: string; choices: [string, string] }[];
+  /** The question showing now. Moves on with every turn and every swap. */
+  at: number;
+  /** Counts on through all rounds. */
+  turn: number;
+  /** The person being guessed has already had another question this turn. */
+  swapped: boolean;
+  /** 0 or 1: their own answer for the person being guessed, a guess for the others. Until the reveal, -1 for everyone else's. */
+  picks: Record<string, number>;
+  revealed: boolean;
+  scores: Record<string, number>;
+  /** Turns that were played (not the skipped ones). */
+  history: { star: string; q: string; answer: string; right: string[] }[];
+}
+
+// ---- これ誰の話？ ----
+export interface DarenoConfig {
+  /** How many topics. */
+  rounds: number;
+}
+export interface DarenoItem {
+  text: string;
+  /** More than one when people wrote the same. Before the reveal, phones get only their own person here. */
+  authors: string[];
+}
+export interface DarenoState {
+  config: DarenoConfig;
+  topics: string[];
+  /** The topic showing now. Moves on with every round and every swap. */
+  at: number;
+  round: number;
+  /** This round has already had another topic. */
+  swapped: boolean;
+  stage: "write" | "guess";
+  /** Others' answers are "" on the phones. */
+  answers: Record<string, string>;
+  /** People rewriting their answer: the writing doesn't close on them. */
+  editing: string[];
+  /** The answers of this round, in the order they come up. */
+  items: DarenoItem[];
+  index: number;
+  /** Whose answers haven't come up yet, this one included: the names to choose from. */
+  left: string[];
+  /** Who each person thinks it was. The writer's is only for show. Until the reveal, "" for everyone else's. */
+  picks: Record<string, string>;
+  revealed: boolean;
+  scores: Record<string, number>;
+  /** right: null when it was the last one left and nobody had to guess. */
+  history: { topic: string; text: string; authors: string[]; right: string[] | null }[];
 }
 
 // ---- 早押しクイズ ----
@@ -621,6 +687,59 @@ export interface StroopState {
   scores: Record<string, number>;
 }
 
+// ---- 手拍子リレー ----
+/** away: the phone had lost its connection, which is nobody's mistake. */
+export interface ClapOut {
+  id: string;
+  why: "early" | "late" | "miss" | "foul" | "away";
+  /** early and late: by how much. */
+  ms?: number;
+}
+export interface ClapState {
+  /** practice: everyone claps on every beat, which shows how late each phone and person is. */
+  stage: "practice" | "run" | "out";
+  /** Server time of the first beat of this stage. */
+  startAt: number;
+  order: string[];
+  /** Still in, in turn order from whoever starts this run. */
+  alive: string[];
+  /** ms to take away from each person's taps. null: practised too little to tell. */
+  lags: Record<string, number | null>;
+  run: number;
+  /** Decides where the light turns round (see clapBeats). */
+  seed: number;
+  /** Beat number → how far off the tap was. */
+  hits: Record<number, number>;
+  /** Taps on someone else's turn. */
+  fouls: { id: string; beat: number }[];
+  /** Beats before this one are settled. */
+  judged: number;
+  outs: ClapOut[];
+  /** The out is shown until then. */
+  until: number;
+}
+
+// ---- まねっこリズム ----
+export interface EchoConfig {
+  rounds: number;
+}
+export interface EchoState {
+  config: EchoConfig;
+  /** Who makes the rhythm, in turn. */
+  order: string[];
+  index: number;
+  /** copy: the rhythm is played at listenAt, then everyone copies it from copyAt. */
+  stage: "make" | "copy" | "reveal";
+  /** ms from the first tap. */
+  pattern: number[];
+  listenAt: number;
+  copyAt: number;
+  endsAt: number;
+  /** lined: their taps moved to where they fit the pattern best. ms: how far off per tap. */
+  copies: Record<string, { ms: number; lined: number[] }>;
+  history: { leader: string; scores: Record<string, number> }[];
+}
+
 // ---- 数字タッチ ----
 /** チーム戦: 1〜20 are dealt out among the team, and they touch them in order together. */
 export interface NumTouchTeam extends TeamMembers {
@@ -748,6 +867,52 @@ export interface MaruState {
   out: Record<string, number>;
   /** Everyone's answers to each question asked. */
   history: Record<string, boolean>[];
+}
+
+// ---- 消えたのはどれ？ ----
+export interface KietaQuestion {
+  /** Names of the pictures, in the order they lie on the screen. */
+  before: string[];
+  /** The same without one, in a new order. */
+  after: string[];
+  /** The answer. "" on phones until it is shown. */
+  missing: string;
+  choices: string[];
+}
+export interface KietaState {
+  config: { questions: number };
+  index: number;
+  q: KietaQuestion;
+  /** The pictures show from lookAt to hideAt; the question starts at askAt. */
+  lookAt: number;
+  hideAt: number;
+  askAt: number;
+  endsAt: number;
+  nextAt: number;
+  /** ms = time from askAt. Others' choices are hidden until revealed. */
+  answers: Record<string, { choice: string; ms: number }>;
+  revealed: boolean;
+  scores: Record<string, number>;
+}
+
+// ---- 光った順タッチ ----
+export interface HikariState {
+  /** Round, from 0. */
+  index: number;
+  /** Panels (0〜3) in the order they light up. New every round. */
+  order: number[];
+  showAt: number;
+  /** All have lit up: people tap from here to endsAt. */
+  tapAt: number;
+  /** End of the tapping time, or of the answer being shown. */
+  endsAt: number;
+  /** What each person has tapped in this round, up to their first mistake. */
+  taps: Record<string, number[]>;
+  revealed: boolean;
+  /** Nobody got the whole order in the round on show, so whoever got furthest stayed. */
+  close: boolean;
+  /** Player → index of the round that knocked them out. */
+  out: Record<string, number>;
 }
 
 // ---- 罰ゲームすごろく ----
@@ -1205,6 +1370,30 @@ export interface Penalty {
   rerolled: boolean;
 }
 
+export type DrawMethod = "roulette" | "kuji" | "janken";
+
+/** How the people with a 罰ゲーム are chosen from the losers (see draw.ts). */
+export interface PenaltyDraw {
+  /** How many get a 罰ゲーム. */
+  count: number;
+  from: string[];
+  /** null: nobody has chosen how to decide yet. */
+  method: DrawMethod | null;
+  picked: string[];
+  /** When everyone picked is known. */
+  doneAt: number | null;
+  /** くじ引き: one lot each. Phones get no `hits` until all are taken. */
+  tickets?: { hits: number[]; picks: Record<string, number> };
+  janken?: {
+    round: number;
+    alive: string[];
+    /** Phones get null for what someone else has already shown. */
+    hands: Record<string, Hand | null>;
+    /** The round before. `app`: the hand everyone played against. No losers: あいこ. */
+    last: { alive: string[]; hands: Record<string, Hand>; app: Hand | null; losers: string[] } | null;
+  };
+}
+
 export interface GameResult {
   rows: TimingResultRow[];
   teams?: TeamResultRow[];
@@ -1216,7 +1405,9 @@ export interface GameResult {
   teamScores?: { team: Team; score: number }[];
   winners: string[];
   losers: string[];
+  /** Empty until `draw`, if there is one, has decided who gets them. */
   penalties: Penalty[];
+  draw?: PenaltyDraw;
 }
 
 export type EntryChoice = "join" | "watch";
@@ -1235,6 +1426,8 @@ export interface Game {
   gesture?: GestureState | null;
   katakana?: KatakanaState | null;
   hitokoto?: HitokotoState | null;
+  dotchi?: DotchiState | null;
+  dareno?: DarenoState | null;
   quiz?: QuizState | null;
   match?: MatchState | null;
   mash?: MashState | null;
@@ -1261,6 +1454,8 @@ export interface Game {
   banana?: BananaState | null;
   stroop?: StroopState | null;
   numtouch?: NumTouchState | null;
+  clap?: ClapState | null;
+  echo?: EchoState | null;
   stack?: StackState | null;
   stackRace?: StackRaceState | null;
   slot?: SlotState | null;
@@ -1269,6 +1464,8 @@ export interface Game {
   memory?: MemoryState | null;
   bingo?: BingoState | null;
   maru?: MaruState | null;
+  kieta?: KietaState | null;
+  hikari?: HikariState | null;
   sugo?: SugoState | null;
   defuse?: DefuseState | null;
   hoi?: HoiState | null;
@@ -1312,6 +1509,8 @@ export type GameSpec =
   | { game: "gesture"; config: GestureConfig }
   | { game: "katakana"; config: KatakanaConfig }
   | { game: "hitokoto"; config: HitokotoConfig }
+  | { game: "dotchi"; config: DotchiConfig }
+  | { game: "dareno"; config: DarenoConfig }
   | { game: "quiz"; config: QuizConfig }
   | { game: "match"; config: MatchConfig }
   | { game: "mash"; config: MashConfig }
@@ -1337,6 +1536,8 @@ export type GameSpec =
   | { game: "tilt"; config: ModeConfig }
   | { game: "banana"; config: Record<string, never> }
   | { game: "stroop"; config: { questions: number } }
+  | { game: "clap"; config: Record<string, never> }
+  | { game: "echo"; config: EchoConfig }
   | { game: "numtouch"; config: ModeConfig }
   | { game: "stack"; config: StackConfig }
   | { game: "slot"; config: Record<string, never> }
@@ -1345,6 +1546,8 @@ export type GameSpec =
   | { game: "memory"; config: Record<string, never> }
   | { game: "bingo"; config: Record<string, never> }
   | { game: "maru"; config: Record<string, never> }
+  | { game: "kieta"; config: { questions: number } }
+  | { game: "hikari"; config: Record<string, never> }
   | { game: "sugo"; config: Record<string, never> }
   | { game: "defuse"; config: DefuseConfig }
   | { game: "hoi"; config: { laps: number } }
@@ -1362,6 +1565,8 @@ export interface RoomSettings {
   drinkMode: boolean;
   /** How many of the losers get a 罰ゲーム, drawn by lot. 0 or missing: all of them. */
   penaltyCount?: number;
+  /** The same, chosen for one game. Comes before penaltyCount. */
+  penaltyCounts?: Partial<Record<GameType, number>>;
 }
 
 /** Chairs on [top, right, bottom, left] of the table, seen from above. */
@@ -1467,6 +1672,14 @@ export type ClientMessage =
   /** `turn`: the turn the phone was showing. A choice can be changed until everyone has chosen. */
   | { type: "hitokotoVote"; turn: number; choice: number }
   | { type: "hitokotoNext" }
+  | { type: "dotchiPick"; no: number; choice: number }
+  | { type: "dotchiSwap"; no: number }
+  | { type: "dotchiNext" }
+  | { type: "darenoAnswer"; no: number; text: string }
+  | { type: "darenoEdit"; on: boolean }
+  | { type: "darenoSwap"; no: number }
+  | { type: "darenoPick"; no: number; index: number; who: string }
+  | { type: "darenoNext" }
   | { type: "quizAnswer"; choice: number }
   | { type: "quizNext" }
   | { type: "matchAnswer"; text: string }
@@ -1517,6 +1730,9 @@ export type ClientMessage =
   | ({ type: "tiltPos" } & TiltPos)
   | { type: "bananaNext" }
   | { type: "stroopAnswer"; choice: string }
+  | { type: "kietaAnswer"; choice: string }
+  /** Everything tapped in this round so far. */
+  | { type: "hikariTap"; index: number; taps: number[] }
   | { type: "numtouchDone"; misses: number }
   /** チーム戦: one touch. */
   | { type: "numtouchTap"; value: number }
@@ -1577,7 +1793,24 @@ export type ClientMessage =
   | { type: "pittariTalk"; target: string }
   | { type: "numberTopic"; index: number }
   | { type: "chickenStop" }
+  /** Server times of the taps on the practice beat. */
+  | { type: "clapPractice"; taps: number[] }
+  /** `ms`: server time of the tap, by the phone's own clock. */
+  | { type: "clapTap"; run: number; ms: number }
+  /** Taps in ms, counted from anywhere: only the gaps matter. */
+  | { type: "echoRhythm"; taps: number[] }
+  | { type: "echoCopy"; round: number; taps: number[] }
+  /** Uses a ready-made rhythm, when the person who should make one doesn't. */
+  | { type: "echoSkip" }
+  | { type: "echoNext" }
   | { type: "reroll" }
+  /** How many get a 罰ゲーム in the game about to start. */
+  | { type: "penaltyCount"; count: number }
+  | { type: "drawMethod"; method: DrawMethod }
+  | { type: "drawTicket"; card: number }
+  | { type: "drawHand"; hand: Hand; round: number }
+  /** Goes on without waiting for those who haven't drawn yet. */
+  | { type: "drawRest" }
   | { type: "penaltyDrink" }
   | { type: "penaltyCustom"; text: string }
   /** Moves on without the people whose offline phones are holding up the game. */
@@ -1587,7 +1820,11 @@ export type ClientMessage =
 /** `at`: the step the phone was showing, for the buttons that anyone can press (see step.ts). */
 export type SentMessage = ClientMessage & { at?: string };
 
+/** Sets a phone's clock by the server's. `t` comes back untouched, so the phone can tell how long the trip took. */
+export type ClockPing = { type: "clock"; t: number };
+
 export type ServerMessage =
+  | (ClockPing & { now: number })
   | { type: "state"; state: RoomState }
   | ({ type: "tiltPos"; id: string } & TiltPos)
   /** `full`: they could not join because the room has no place left. */

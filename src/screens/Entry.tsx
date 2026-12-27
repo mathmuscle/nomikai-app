@@ -1,11 +1,10 @@
 import { SK_CHOICES, skSecs } from "../../shared/shinken";
 import type { RoomProps } from "./RoomScreen";
 import { PlayerChip } from "./common";
-import { PenaltyCount } from "./Penalties";
 import { joinedPlayers } from "../../shared/room";
 import { MIN_PLAYERS_BY_GAME } from "../../shared/room";
 import type { GameSpec, TimingConfig } from "../../shared/types";
-import { DAIFUGO_RULES, daifugoRulesOn, MAHJONG_LAPS, UMIGAME_LENGTHS } from "../rules";
+import { NG_MODE_NAMES, DAIFUGO_RULES, daifugoRulesOn, MAHJONG_LAPS, UMIGAME_LENGTHS } from "../rules";
 
 export function timingSummary(config: TimingConfig): string {
   const target = config.target ? `目標${config.target}秒` : "目標タイムはランダム";
@@ -25,6 +24,8 @@ const TITLES: Record<GameSpec["game"], string> = {
   gesture: "ジェスチャー当て",
   katakana: "カタカナ禁止説明",
   hitokoto: "ひとこと演技当て",
+  dotchi: "あの人はどっち？",
+  dareno: "これ誰の話？",
   quiz: "早押しクイズ",
   match: "以心伝心",
   mash: "連打バトル",
@@ -50,6 +51,8 @@ const TITLES: Record<GameSpec["game"], string> = {
   tilt: "傾けバランス",
   banana: "マジカルバナナ",
   stroop: "色だまし",
+  clap: "手拍子リレー",
+  echo: "まねっこリズム",
   numtouch: "数字タッチ",
   stack: "スマホ積み木",
   slot: "スロット勝負",
@@ -58,6 +61,8 @@ const TITLES: Record<GameSpec["game"], string> = {
   memory: "みんなで神経衰弱",
   bingo: "5×5ビンゴ",
   maru: "○×サバイバル",
+  kieta: "消えたのはどれ？",
+  hikari: "光った順タッチ",
   sugo: "罰ゲームすごろく",
   defuse: "爆弾解除",
   hoi: "一斉あっちむいてホイ",
@@ -97,7 +102,7 @@ export function gameSummary(spec: GameSpec): string {
     case "wordwolf":
       return `話し合い${spec.config.talkMinutes}分`;
     case "ngword":
-      return `制限時間${spec.config.minutes}分`;
+      return `制限時間${spec.config.minutes}分／${NG_MODE_NAMES[spec.config.mode ?? "solo"]}`;
     case "survey":
       return `質問${spec.config.questions}問`;
     case "number":
@@ -109,6 +114,10 @@ export function gameSummary(spec: GameSpec): string {
       return `1人${spec.config.seconds}秒／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "hitokoto":
       return `お題${spec.config.rounds}つ・1人${spec.config.rounds}回ずつ／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
+    case "dotchi":
+      return `1人${spec.config.rounds}回ずつ主役`;
+    case "dareno":
+      return `お題${spec.config.rounds}つ`;
     case "match":
       return `${spec.config.rounds}問／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "mash":
@@ -155,8 +164,15 @@ export function gameSummary(spec: GameSpec): string {
       return `${spec.config.questions}問／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "tilt":
       return spec.config.mode === "team" ? "チーム戦・1人でも残れば勝ち" : "最初に落とした人が負け";
+    case "hikari":
+      return "3つから始まり、1回ごとに1つ増える";
+    case "kieta":
     case "stroop":
       return `${spec.config.questions}問`;
+    case "clap":
+      return "ズレたら脱落";
+    case "echo":
+      return `リズム${spec.config.rounds}つ`;
     case "bingo":
       return "1〜50・最下位が決まるまで";
     case "maru":
@@ -250,10 +266,6 @@ export default function Entry({ state, me, send }: RoomProps) {
           ))}
         </div>
         <p className="hint">前回の選択がそのまま入っています。変えたい人だけ押してください。接続が切れている人は見学になっています。</p>
-      </section>
-
-      <section className="card">
-        <PenaltyCount state={state} send={send} />
       </section>
 
       {pending ? (

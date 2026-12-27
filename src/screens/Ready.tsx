@@ -3,6 +3,8 @@ import type { RoomProps } from "./RoomScreen";
 import { PlayerChip } from "./common";
 import { gameSummary, gameTitle } from "./Entry";
 import { pointsFor, rulesFor } from "../rules";
+import { PenaltyCount } from "./Penalties";
+import { manyCanLose } from "../../shared/draw";
 import { SeatOrder } from "./Seating";
 import { ChinchiroHands } from "./ChinchiroHands";
 
@@ -47,6 +49,12 @@ export default function Ready({ state, me, send }: RoomProps) {
       {spec.game === "chinchiro" && (
         <section className="card">
           <ChinchiroHands />
+        </section>
+      )}
+
+      {manyCanLose(spec) && (
+        <section className="card">
+          <PenaltyCount state={state} send={send} />
         </section>
       )}
 

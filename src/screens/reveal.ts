@@ -18,8 +18,8 @@ const OPEN_MS = 300;
  * In the others (someone hit the bomb, someone was the last one left…) everyone already knows.
  */
 const ONE_BY_ONE = new Set<GameType>([
-  "timing", "number", "gesture", "katakana", "hitokoto", "quiz", "match", "mash", "kuji", "poker", "chicken", "warai", "stealth", "chinchiro", "approx", "stroop", "numtouch",
-  "slot", "daruma", "ato", "memory", "hoi", "umigame", "mahjong", "gocha", "ghost", "kakehoi",
+  "timing", "number", "gesture", "katakana", "hitokoto", "quiz", "match", "mash", "kuji", "poker", "chicken", "warai", "stealth", "chinchiro", "approx", "stroop", "numtouch", "kieta", "dotchi", "dareno",
+  "slot", "daruma", "ato", "memory", "hoi", "umigame", "mahjong", "gocha", "ghost", "kakehoi", "echo",
 ]);
 
 export function opensOneByOne(state: RoomState): boolean {

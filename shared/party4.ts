@@ -140,7 +140,7 @@ export function judgeKuji(k: KujiState) {
 export const JANKEN_MIN = 2;
 export const JANKEN_SECONDS = 10;
 export const HANDS: Hand[] = ["rock", "scissors", "paper"];
-const BEATS: Record<Hand, Hand> = { rock: "scissors", scissors: "paper", paper: "rock" };
+export const BEATS: Record<Hand, Hand> = { rock: "scissors", scissors: "paper", paper: "rock" };
 
 /** Everyone who picks a hand this round. */
 export function jankenPickers(j: JankenState): string[] {

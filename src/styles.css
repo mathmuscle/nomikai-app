@@ -1598,6 +1598,12 @@ body:has(.shiritori-turn) #root {
 .ng-row.out {
   background: var(--pink);
 }
+.ngword .ng-row:has(.confirm-ask) {
+  flex-wrap: wrap;
+}
+.ngword .ng-row .confirm-ask {
+  width: 100%;
+}
 .ng-info {
   flex: 1;
   display: flex;
@@ -5200,8 +5206,37 @@ button.ng-row.pick {
   gap: 12px;
   margin-top: 18px;
 }
-.back-room {
+.recent-rooms {
+  display: grid;
+  gap: 10px;
+}
+.recent-rooms h2 {
+  font-size: 18px;
+}
+.recent-rooms .btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
   background: var(--mint);
+}
+.recent-rooms strong {
+  font-family: var(--head);
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+.recent-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recent-go {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 /* ---------- 準備OK ---------- */
@@ -6582,4 +6617,64 @@ button.ng-row.pick {
 .guesser-grid .btn {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* ---------- 罰ゲームをする人を決める ---------- */
+.segmented.penalty-count {
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+}
+.segmented.penalty-count button {
+  padding: 8px 0;
+}
+.penalty-draw {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.penalty-draw > .sticker-title {
+  align-self: flex-start;
+  margin-bottom: 0;
+}
+.penalty-draw p {
+  margin: 0;
+}
+.draw-methods {
+  display: grid;
+  gap: 12px;
+}
+.penalty-draw .roulette-stage {
+  background: var(--paper);
+}
+.draw-shown {
+  font-weight: 800;
+}
+.penalties .kuji-grid {
+  margin: 4px 0 8px;
+}
+.penalties .kuji-ticket.mine {
+  background: var(--mint);
+}
+.penalties .kuji-ticket.bad {
+  background: var(--coral);
+}
+.penalties .kuji-ticket.bad .kuji-no,
+.penalties .kuji-ticket:disabled .kuji-no {
+  font-size: clamp(14px, 4.4vw, 18px);
+}
+.draw-last .chips {
+  margin-top: 6px;
+}
+.draw-last .chip.draw-lost {
+  background: var(--pink);
+}
+.draw-last .chip.draw-app {
+  background: var(--mint);
+}
+.draw-safe {
+  align-self: flex-start;
+}
+.draw-wait {
+  grid-column: 1 / -1;
+  margin: 0;
 }

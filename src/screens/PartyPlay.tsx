@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { CloseEarly, ConfirmButton, nameOf, SkipButton } from "./common";
-import { bombTurn, ngAlive } from "../../shared/party";
+import { bombTurn, ngAlive, ngTeamCount } from "../../shared/party";
+import type { Team } from "../../shared/types";
 import { playCymbal, playOut } from "../sound";
+import { TeamTotals } from "./ShinkenPlay";
 
 /** Seconds left until `endsAt`, updated every half second. */
 export function useSecondsLeft(endsAt: number): number {
@@ -184,6 +186,24 @@ export function WolfPlay({ state, me, send }: RoomProps) {
 
 // ---------------- NGワードゲーム ----------------
 
+/** Hidden until tapped, because the people beside you must not see it. */
+function SecretTeam({ team, known }: { team: Team; known: boolean }) {
+  const [open, setOpen] = useState(false);
+  if (known)
+    return (
+      <p className="summary">
+        あなたは <span className={`team-dot team-${team}`}>{team}</span> チーム{team}（公開済み）
+      </p>
+    );
+  return (
+    <button className="card word-card" onClick={() => setOpen(!open)}>
+      <span className="sticker-title tilt">あなたのチーム</span>
+      <strong className="secret-word">{open ? `チーム${team}` : "＊＊＊"}</strong>
+      <small>{open ? "タップでかくす" : "まわりに見られないように、タップで表示"}</small>
+    </button>
+  );
+}
+
 export function NgPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const n = g.ngword!;
@@ -200,27 +220,55 @@ export function NgPlay({ state, me, send }: RoomProps) {
     prevOut.current = outCount;
   }, [outCount]);
 
+  const secret = n.config.mode === "secret";
+  const open = n.config.mode === "team";
+  const mine = n.teams?.[me];
+  const count = (t: Team) => {
+    const { left, size } = ngTeamCount(n, g.participants, t);
+    return `残り${left}／${size}人`;
+  };
+  // With open teams the rivals, whose words you watch for, come first.
+  const rows = open && mine ? [...g.participants].sort((a, b) => Number(n.teams![a] === mine) - Number(n.teams![b] === mine)) : g.participants;
+
   return (
     <main className="page ngword">
       <div className="draw-head">
         <h2 className="page-title">NGワード</h2>
         <span className={`timer wide ${left <= 30 ? "hurry" : ""}`}>{clock(left)}</span>
       </div>
-      <p className="hint">自分のNGワードだけ見えません。言った人がいたら「アウト」を押そう。</p>
+      {open && <TeamTotals a={count("A")} b={count("B")} />}
+      {secret && mine && <SecretTeam team={mine} known={n.shown?.includes(me) ?? false} />}
+      <p className="hint">
+        {open
+          ? "見えるのは相手チームの言葉だけ。相手が言ったら「アウト」を押そう。"
+          : secret
+            ? "自分のNGワードだけ見えません。アウトになった人は、チームが公開されます。"
+            : "自分のNGワードだけ見えません。言った人がいたら「アウト」を押そう。"}
+      </p>
       <div className="ng-list">
-        {g.participants.map((id) => {
+        {rows.map((id) => {
           const out = isOut(id);
           const self = id === me;
+          const team = secret && !n.shown?.includes(id) ? null : n.teams?.[id];
+          const canCall = playing && !(open && n.teams?.[id] === mine);
           return (
             <div key={id} className={`card ng-row ${out ? "out" : ""} ${self ? "me" : ""}`}>
               <div className="ng-info">
-                <span className="ng-name">{nameOf(state, id)}</span>
-                <strong className="ng-word">{self ? "？？？" : n.words[id]}</strong>
+                <span className="ng-name">
+                  {team && <span className={`team-dot team-${team}`}>{team}</span>}
+                  {nameOf(state, id)}
+                </span>
+                <strong className="ng-word">{n.words[id] ?? "？？？"}</strong>
               </div>
-              {out ? (
+              {!canCall ? null : out ? (
                 <button className="btn small" onClick={() => send({ type: "ngUndo", target: id })}>
                   取り消す
                 </button>
+              ) : secret ? (
+                // A slip of the finger would give a team away for good.
+                <ConfirmButton className="btn small danger" ask="言った？チームが公開されます" yes="アウト" no="やめる" onConfirm={() => send({ type: "ngOut", target: id })}>
+                  アウト
+                </ConfirmButton>
               ) : (
                 <button className="btn small danger" data-sound="none" onClick={() => send({ type: "ngOut", target: id })}>
                   アウト

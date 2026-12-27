@@ -7,11 +7,14 @@
 import { DOUBT_WINDOW_MS, babaActive, babaTarget, doubtTurn, nanaPlayable, rankOf } from "./cards";
 import { BET_MAX, childrenOf, parentOf, settled } from "./chinchiro";
 import { canPlayDaifugo, daifugoFoul, strength } from "./daifugo";
+import { drawWaiting } from "./draw";
+import { dotchiStar } from "./dotchi";
 import { hitokotoActor, hitokotoAnswer, hitokotoRound } from "./hitokoto";
 import { HOI_DIRS } from "./hoi";
+import { HIKARI_COLORS, hikariDone } from "./kioku";
 import { katakanaCanJudge, katakanaSpeaker } from "./katakana";
 import { canDrawWin, canRiichi, handOf, waitsOf } from "./mahjong";
-import { bombTurn, ngAlive } from "./party";
+import { bombTurn, ngAlive, ngCanCall } from "./party";
 import { kokonTurn } from "./party2";
 import { HANDS, jankenPickers, pittariGroupOf, PITTARI_MAX_PICK, POKER_SWAPS, STEALTH_MAX_PICK, waraiListeners } from "./party4";
 import { kingSlots } from "./party5";
@@ -19,6 +22,7 @@ import { DARUMA_GOAL, darumaGreen, memoryTurn, SLOT_SPINS, SLOT_SYMBOLS, stackHo
 import { bingoCurrent, bingoWaiting, defuseBombOf, shuffle, sugoTurn } from "./party7";
 import { ghostMs, janSideOf, kakehoiPickers, limitWho, moji2Turn, moji2Who, taku2Right, taku2Who, type SkAct, type SkState } from "./shinken";
 import { connects, currentDrawer, lastDrawing, lastSound, START_WORDS } from "./shiritori";
+import { clapBeats, CLAP_BEAT_MS, CLAP_PRACTICE_BEATS, clapPracticeEnd, echoLeader } from "./rhythm";
 import { stepOf } from "./step";
 import { numberHolder } from "./teamplay";
 import { missionPlayer, SUM_MAX } from "./traitor";
@@ -47,6 +51,8 @@ export interface BotContext {
 /** Bots join in on a shared bomb this long before it goes off, in case the person testing is stuck. */
 const DEFUSE_HELP_MS = 60_000;
 
+/** Answers that could pass for almost any topic of これ誰の話？. */
+const DARENO_WORDS = ["カレー", "カメラ", "ねこ", "北海道", "自転車", "寝坊", "ギター", "お笑い", "キャンプ", "プリン", "めがね", "温泉", "すべり台", "料理", "鼻歌", "サウナ"];
 const WORDS = ["りんご", "いちご", "カレー", "ラーメン", "ねこ", "いぬ", "うみ", "おすし"];
 
 /** A steady "random" number for the same people and step, 0 to 1. */
@@ -72,10 +78,24 @@ export function botPlan(s: RoomState, id: string, ctx: BotContext): BotPlan | nu
     if (!s.ready?.participants.includes(id) || s.ready.ok.includes(id)) return null;
     return { key: "ready", wait: [300, 1_500], msg: () => ({ type: "readyOk" }) };
   }
+  if (s.phase === "result") return drawPlan(s, id, ctx.rand);
   const g = s.phase === "playing" ? s.game : null;
   if (!g || !g.participants.includes(id)) return null;
   const plan = playPlan(s, g, id, ctx);
   return plan && { ...plan, key: `${g.startedAt}/${plan.key}` };
+}
+
+/** 罰ゲームをする人を決める: takes a lot or shows a hand. How to decide is left to the person testing. */
+function drawPlan(s: RoomState, id: string, rand: Rand): BotPlan | null {
+  const d = s.game?.result?.draw;
+  if (!d || !drawWaiting(d).includes(id)) return null;
+  const { tickets, janken } = d;
+  if (tickets) {
+    const free = d.from.map((_, i) => i).filter((i) => !Object.values(tickets.picks).includes(i));
+    return { key: `ticket/${s.gamesPlayed}`, wait: [1_000, 5_000], msg: () => ({ type: "drawTicket", card: free[Math.floor(rand() * free.length)] }) };
+  }
+  const round = janken!.round;
+  return { key: `hand/${s.gamesPlayed}/${round}`, wait: [1_500, 4_500], msg: () => ({ type: "drawHand", hand: HANDS[Math.floor(rand() * 3)], round }) };
 }
 
 function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan | null {
@@ -111,7 +131,7 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
   }
   if (g.ngword) {
     const n = g.participants.length;
-    const targets = ngAlive(g.ngword, g.participants).filter((p) => p !== id);
+    const targets = ngAlive(g.ngword, g.participants).filter((p) => p !== id && ngCanCall(g.ngword!, id, p));
     return plan(g.ngword.out.length, [8_000 * n, 25_000 * n], () => (targets.length ? { type: "ngOut", target: one(targets) } : null));
   }
   if (g.survey) {
@@ -146,6 +166,21 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
     const h = g.hitokoto;
     if (h.revealed || hitokotoActor(h) === id || h.votes[id] !== undefined) return null;
     return plan(h.turn, [4_000, 9_000], () => ({ type: "hitokotoVote", turn: h.turn, choice: chance(0.45) ? hitokotoAnswer(h) : Math.floor(rand() * hitokotoRound(h).feelings.length) }));
+  }
+  if (g.dotchi) {
+    const d = g.dotchi;
+    if (d.revealed || d.picks[id] !== undefined) return null;
+    return plan(d.at, dotchiStar(d) === id ? [2_000, 5_000] : [2_500, 7_000], () => ({ type: "dotchiPick", no: d.at, choice: chance(0.5) ? 0 : 1 }));
+  }
+  if (g.dareno) {
+    const d = g.dareno;
+    if (d.stage === "write") {
+      if (d.answers[id]) return null;
+      return plan(d.at, [3_000, 9_000], () => ({ type: "darenoAnswer", no: d.at, text: one(DARENO_WORDS) }));
+    }
+    const names = d.left.filter((p) => p !== id);
+    if (d.revealed || d.picks[id] !== undefined || names.length === 0) return null;
+    return plan(`${d.at}/${d.index}`, [2_500, 7_000], () => ({ type: "darenoPick", no: d.at, index: d.index, who: one(names) }));
   }
   if (g.quiz) {
     const q = g.quiz;
@@ -258,6 +293,32 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
     if (st.revealed || st.answers[id]) return null;
     return plan(st.index, [700, 2_400], () => ({ type: "stroopAnswer", choice: chance(0.8) ? st.q.ink : one(st.q.choices) }), st.showAt);
   }
+  if (g.clap) {
+    const c = g.clap;
+    // The room looks at the time inside the message, so bots may send it a little after the beat.
+    if (c.stage === "practice") {
+      if (c.lags[id] !== undefined) return null;
+      const taps = () => range(CLAP_PRACTICE_BEATS).map((i) => c.startAt + i * CLAP_BEAT_MS + spread(60));
+      return plan("practice", [0, 300], () => ({ type: "clapPractice", taps: taps() }), clapPracticeEnd(c));
+    }
+    if (c.stage !== "run") return null;
+    const beats = clapBeats(c);
+    const k = beats.findIndex((b, i) => i >= c.judged && b.who === id && c.hits[i] === undefined);
+    if (k < 0) return null;
+    return plan(`${c.run}/${k}`, [0, 0], () => ({ type: "clapTap", run: c.run, ms: beats[k].at + (c.lags[id] ?? 0) + spread(chance(0.94) ? 90 : 280) }), beats[k].at + 100);
+  }
+  if (g.echo) {
+    const e = g.echo;
+    if (e.stage === "make") {
+      if (echoLeader(e) !== id) return null;
+      const steps = range(3 + Math.floor(rand() * 4)).map(() => one([250, 250, 500, 500, 750]));
+      return plan(`make${e.index}`, [3_000, 5_000], () => ({ type: "echoRhythm", taps: steps.reduce((t, ms) => [...t, t[t.length - 1] + ms], [0]) }));
+    }
+    if (e.stage !== "copy" || e.copies[id]) return null;
+    const length = e.pattern[e.pattern.length - 1];
+    const taps = () => e.pattern.filter(() => chance(0.95)).map((t) => t + spread(130));
+    return plan(`copy${e.index}`, [length + 300, length + 2_000], () => ({ type: "echoCopy", round: e.index, taps: taps() }), e.copyAt);
+  }
   if (g.numtouch?.teams) {
     const t = g.numtouch.teams.find((x) => x.members.includes(id));
     if (!t || numberHolder(t) !== id) return null;
@@ -309,6 +370,23 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
     const m = g.maru;
     if (m.revealed || m.out[id] !== undefined || m.answers[id] !== undefined) return null;
     return plan(m.index, [1_000, 6_000], () => ({ type: "maruAnswer", value: chance(0.75) === m.items[m.index].a }));
+  }
+  if (g.kieta) {
+    const k = g.kieta;
+    if (k.revealed || k.answers[id]) return null;
+    return plan(k.index, [1_200, 5_000], () => ({ type: "kietaAnswer", choice: chance(0.65) ? k.q.missing : one(k.q.choices) }), k.askAt);
+  }
+  if (g.hikari) {
+    const h = g.hikari;
+    if (h.revealed || h.out[id] !== undefined || hikariDone(h, id)) return null;
+    const length = h.order.length;
+    return plan(h.index, [length * 350, length * 800], () => {
+      const taps = [...h.order];
+      const at = Math.floor(rand() * length);
+      // The longer the order, the more of them slip.
+      if (!chance(Math.max(0.2, 1.3 - length * 0.12))) taps[at] = (taps[at] + 1) % HIKARI_COLORS;
+      return { type: "hikariTap", index: h.index, taps };
+    }, h.tapAt);
   }
   if (g.sugo) {
     const su = g.sugo;
@@ -625,6 +703,8 @@ function moveOn(g: Game, now: number, rand: Rand): { msg: ClientMessage; key?: s
     if (g.number.stage === "talk") return { msg: { type: "numberArrange" }, wait: talk };
     return g.number.stage === "arrange" ? { msg: { type: "numberSubmit" }, wait: talk } : null;
   }
+  if (g.dotchi) return g.dotchi.revealed ? { msg: { type: "dotchiNext" }, wait: talk } : null;
+  if (g.dareno) return g.dareno.revealed ? { msg: { type: "darenoNext" }, wait: talk } : null;
   if (g.quiz) return g.quiz.revealed ? { msg: { type: "quizNext" } } : null;
   if (g.hitokoto) return g.hitokoto.revealed ? { msg: { type: "hitokotoNext" } } : null;
   if (g.match) return g.match.revealed ? { msg: { type: "matchNext" } } : null;
@@ -642,6 +722,7 @@ function moveOn(g: Game, now: number, rand: Rand): { msg: ClientMessage; key?: s
   if (g.umigame) return umigameOver(g.umigame) ? { msg: { type: "umigameFinish" } } : null;
   if (g.traitor) return ["brief", "report", "talk"].includes(g.traitor.stage) ? { msg: { type: "traitorNext" }, wait: g.traitor.stage === "talk" ? talk : [5_000, 7_000] } : null;
   if (g.mahjong) return g.mahjong.stage === "end" ? { msg: { type: "mahjongNext" }, wait: talk } : null;
+  if (g.echo) return g.echo.stage === "reveal" ? { msg: { type: "echoNext" } } : null;
   if (g.yamanote) return { msg: { type: "yamanoteResult", losers }, wait: talk };
   if (g.yubi) return { msg: { type: "yubiResult", winners: [], losers }, wait: talk };
   if (g.nyokki) return { msg: { type: "nyokkiResult", losers }, wait: talk };

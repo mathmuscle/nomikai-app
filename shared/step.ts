@@ -15,6 +15,8 @@ const GUARDED: ReadonlySet<ClientMessage["type"]> = new Set<ClientMessage["type"
   "gestureEnd",
   "katakanaEnd",
   "hitokotoNext",
+  "dotchiNext",
+  "darenoNext",
   "yamanoteNext",
   "bananaNext",
   "liarNext",
@@ -26,6 +28,9 @@ const GUARDED: ReadonlySet<ClientMessage["type"]> = new Set<ClientMessage["type"
   "traitorNext",
   "traitorSwap",
   "mahjongNext",
+  "drawRest",
+  "echoSkip",
+  "echoNext",
 ]);
 
 export function isGuarded(msg: ClientMessage): boolean {
@@ -38,7 +43,11 @@ export const STEP_SETTLE_MS = 600;
 /** Names the step the room is at. Uses only what every phone can see, so phone and server agree. */
 export function stepOf(s: RoomState): string {
   const g = s.phase === "playing" ? s.game : null;
-  if (!g) return `${s.phase}/${s.gamesPlayed}`;
+  if (!g) {
+    const draw = s.phase === "result" ? s.game?.result?.draw : undefined;
+    // While the draw is on, so that two people pressing at once go on for the others only once.
+    return `${s.phase}/${s.gamesPlayed}${draw?.method && draw.doneAt === null ? `/${draw.method}${draw.janken?.round ?? ""}` : ""}`;
+  }
   const at = [
     g.survey && [g.survey.index, g.survey.revealed],
     g.match && [g.match.index, g.match.revealed],
@@ -49,6 +58,8 @@ export function stepOf(s: RoomState): string {
     g.gesture && [g.gesture.current, g.gesture.stage],
     g.katakana && [g.katakana.current, g.katakana.stage],
     g.hitokoto && [g.hitokoto.turn, g.hitokoto.revealed],
+    g.dotchi && [g.dotchi.at, g.dotchi.revealed],
+    g.dareno && [g.dareno.at, g.dareno.stage, g.dareno.index, g.dareno.revealed],
     g.yamanote && [g.yamanote.count],
     g.banana && [g.banana.round],
     g.liar && [g.liar.stage, g.liar.index],
@@ -68,6 +79,8 @@ export function stepOf(s: RoomState): string {
     g.mahjong && [g.mahjong.seq],
     g.traitor && [g.traitor.stage, g.traitor.step],
     g.sugo && [g.sugo.turn, g.sugo.stage],
+    g.clap && [g.clap.run, g.clap.stage],
+    g.echo && [g.echo.index, g.echo.stage],
   ].find(Boolean);
   return `${s.phase}/${s.gamesPlayed}/${g.type}/${g.startedAt}/${(at || []).join(",")}`;
 }
