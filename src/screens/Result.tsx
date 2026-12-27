@@ -26,10 +26,12 @@ import { DarumaResult, StackResult } from "./PartyPlay6";
 import { SlotResult } from "./SlotPlay";
 import { ApproxReview, NumTouchResult, RelayResult, TiltResult, UnuboreResult } from "./PartyPlay5";
 import { useReveal } from "./reveal";
-import { ApproxTeamReview, TeamOutcome, waraiTeamScore } from "./TeamPlay";
+import { ApproxTeamReview, TeamDot, TeamOutcome, waraiTeamScore } from "./TeamPlay";
 import { relayTeamOf, NUMTOUCH_COUNT } from "../../shared/party5";
 
-import type { BreakReason } from "../../shared/types";
+import { ngTeamCount } from "../../shared/party";
+import { TEAMS } from "../../shared/teamplay";
+import type { BreakReason, Team } from "../../shared/types";
 
 const BREAK_LABEL: Record<BreakReason, string> = {
   mismatch: "つながらない！",
@@ -495,16 +497,25 @@ function WolfResult(props: RoomProps) {
 function NgResult(props: RoomProps) {
   const { state } = props;
   const n = state.game!.ngword!;
+  const players = state.game!.participants;
+  const count = (t: Team) => {
+    const { left, size } = ngTeamCount(n, players, t);
+    return `残り${left}／${size}人`;
+  };
   return (
     <>
-      <p className="summary">{n.out.length === 0 ? "誰も言わなかった！全員の勝ち" : "生き残った人の勝ち"}</p>
+      {n.teams && <TeamOutcome state={state} teams={n.teams} score={count} />}
+      <p className="summary">{n.teams ? "残っている人の割合が多いチームの勝ち" : n.out.length === 0 ? "誰も言わなかった！全員の勝ち" : "生き残った人の勝ち"}</p>
       <div className="ng-list">
-        {state.game!.participants.map((id) => {
+        {(n.teams ? TEAMS.flatMap((t) => players.filter((id) => n.teams![id] === t)) : players).map((id) => {
           const out = n.out.find((o) => o.playerId === id);
           return (
             <div key={id} className={`card ng-row ${out ? "out" : ""}`}>
               <div className="ng-info">
-                <span className="ng-name">{nameOf(state, id)}</span>
+                <span className="ng-name">
+                  <TeamDot team={n.teams?.[id]} />
+                  {nameOf(state, id)}
+                </span>
                 <strong className="ng-word">{n.words[id]}</strong>
               </div>
               <span className={`mark ${out ? "lose" : "win"}`}>{out ? "アウト" : "セーフ"}</span>

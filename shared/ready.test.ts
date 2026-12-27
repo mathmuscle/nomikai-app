@@ -28,7 +28,7 @@ describe("準備OK", () => {
   it("starts only after every participant is OK, and timers run from then", () => {
     let s = chosen(["a", "b", "c", "w"], ["w"]);
     expect(s.phase).toBe("ready");
-    expect(s.pendingGame).toEqual({ game: "ngword", config: { minutes: 10 } });
+    expect(s.pendingGame).toEqual({ game: "ngword", config: { minutes: 10, mode: "solo" } });
     s = ok(s, "a", "b", "a");
     expect(s.phase).toBe("ready");
     expect(s.ready!.ok).toEqual(["a", "b"]);

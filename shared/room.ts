@@ -28,9 +28,12 @@ import {
   judgeBomb,
   judgeNg,
   judgeWolf,
-  ngAlive,
   NG_MIN,
-  NG_MINUTE_CHOICES,
+  NG_SECRET_MIN,
+  ngCanCall,
+  ngConfig,
+  ngOver,
+  viewNg,
   startBomb,
   startNg,
   startSurvey,
@@ -734,13 +737,15 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       requireParticipant(g, playerId);
       if (!g.participants.includes(msg.target)) throw new RoomError("その人はゲームに参加していません");
       const already = n.out.some((o) => o.playerId === msg.target);
+      if (!ngCanCall(n, playerId, msg.target)) throw new RoomError("押せるのは相手チームの人だけです");
       if (msg.type === "ngUndo") {
         n.out = n.out.filter((o) => o.playerId !== msg.target);
         return s;
       }
       if (already) return s;
       n.out.push({ playerId: msg.target, by: playerId, at: ctx.now });
-      if (ngAlive(n, g.participants).length <= 1) finishRound(s, ctx);
+      if (n.config.mode === "secret") n.shown = [...new Set([...(n.shown ?? []), msg.target])];
+      if (ngOver(n, g.participants)) finishRound(s, ctx);
       return s;
     }
 
@@ -2555,7 +2560,7 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "wordwolf")
     return { ...solo, type: "wordwolf", wordwolf: { ...startWolf({ talkMinutes: choose(spec.config.talkMinutes, WOLF_MINUTE_CHOICES, 3) }, [], 0, () => 0) } };
   if (spec.game === "ngword")
-    return { ...solo, type: "ngword", ngword: { config: { minutes: choose(spec.config.minutes, NG_MINUTE_CHOICES, 10) }, words: {}, out: [], endsAt: 0 } };
+    return { ...withMode, type: "ngword", ngword: { config: ngConfig(spec.config), words: {}, out: [], endsAt: 0 } };
   if (spec.game === "survey")
     return {
       ...solo,
@@ -2676,12 +2681,13 @@ function checkPlayers(s: RoomState, g: Game, joined: string[]) {
   // With this many hands all three kinds nearly always come out, so it would be あいこ forever.
   if (g.janken && !g.janken.config.oya && joined.length > USUAL_MAX_PLAYERS)
     throw new RoomError(`${USUAL_MAX_PLAYERS + 1}人以上のジャンケン大会は「親 対 全員」で遊べます`);
+  if (g.ngword?.config.mode === "secret" && joined.length < NG_SECRET_MIN) throw new RoomError(`「チームは秘密」は参加者が${NG_SECRET_MIN}人以上必要です`);
   if (g.config.mode === "team") {
     const teamOf = (id: string): Team | null => findPlayer(s, id).team;
     if (joined.some((id) => teamOf(id) === null)) throw new RoomError("チーム戦では、参加者全員がチームAかBに入ってください");
     if (!joined.some((id) => teamOf(id) === "A") || !joined.some((id) => teamOf(id) === "B"))
       throw new RoomError("チームAとチームBに1人以上ずつ必要です");
-    if ((g.type === "shiritori" || g.type === "pittari" || g.type === "defuse" || g.type === "numtouch") && ["A", "B"].some((t) => joined.filter((id) => teamOf(id) === t).length < 2))
+    if ((g.type === "shiritori" || g.type === "pittari" || g.type === "defuse" || g.type === "numtouch" || g.type === "ngword") && ["A", "B"].some((t) => joined.filter((id) => teamOf(id) === t).length < 2))
       throw new RoomError("このゲームのチーム戦は、各チーム2人以上必要です");
   }
 }
@@ -2709,7 +2715,7 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   }
   if (g.bomb) g.bomb = startBomb(g.bomb.config, order, ctx.rand);
   if (g.wordwolf) g.wordwolf = startWolf(g.wordwolf.config, joined, ctx.now, ctx.rand);
-  if (g.ngword) g.ngword = startNg(g.ngword.config, joined, ctx.now, ctx.rand);
+  if (g.ngword) g.ngword = startNg(g.ngword.config, joined, ctx.now, ctx.rand, teams);
   if (g.survey) g.survey = startSurvey(g.survey.config, ctx.rand);
   if (g.number) g.number = startNumber(g.number.config, joined, ctx.now, ctx.rand);
   if (g.kokon) g.kokon = startKokon(g.kokon.config, order, ctx.now, ctx.rand);
@@ -2922,7 +2928,7 @@ function finishRound(s: RoomState, ctx: Context) {
 /**
  * What one phone may see. Secrets stay hidden until the result:
  * 絵しりとり answers and older drawings, the bomb's tile, other players' ワードウルフ words
- * and who the wolf is, your own NGワード, and who voted for whom in 匿名アンケート (never shown).
+ * and who the wolf is, your own NGワード (and secret teams), and who voted for whom in 匿名アンケート (never shown).
  */
 export function publicView(state: RoomState, viewerId: string | null = null): RoomState {
   const g = state.game;
@@ -2968,11 +2974,7 @@ export function publicView(state: RoomState, viewerId: string | null = null): Ro
       },
     };
   }
-  if (playingNow && g.ngword) {
-    const words: Record<string, string | null> = { ...g.ngword.words };
-    if (viewerId && viewerId in words) words[viewerId] = null;
-    game = { ...g, ngword: { ...g.ngword, words } };
-  }
+  if (playingNow && g.ngword) game = { ...g, ngword: viewNg(g.ngword, viewerId) };
   if (g.survey) game = { ...g, survey: { ...g.survey, votes: maskVotes(g.survey.votes, viewerId) } };
   if (playingNow && g.number) {
     const numbers: Record<string, number | null> = {};

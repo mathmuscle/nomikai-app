@@ -111,14 +111,21 @@ export interface WolfState {
 }
 
 // ---- NGワード ----
+/** team: everyone knows the teams. secret: teams are drawn at the start and each phone knows only its own. */
+export type NgMode = "solo" | "team" | "secret";
 export interface NgConfig {
   minutes: number;
+  mode?: NgMode;
 }
 export interface NgState {
   config: NgConfig;
-  /** Each player's NG word. A phone never sees its own until the end. */
+  /** Each player's NG word. A phone never sees its own until the end, nor its team's when the teams are open. */
   words: Record<string, string | null>;
   out: { playerId: string; by: string; at: number }[];
+  /** null: 個人戦. With secret teams a phone gets only its own team and the ones already shown. */
+  teams?: Record<string, Team> | null;
+  /** Secret teams: whose team everyone has seen. It stays shown when an アウト is taken back. */
+  shown?: string[];
   endsAt: number;
 }
 

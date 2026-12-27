@@ -2,7 +2,8 @@
 // Each start/judge function is pure; room.ts wires them to messages.
 
 import { toHiragana } from "./shiritori";
-import type { BombConfig, BombState, NgConfig, NgState, SurveyConfig, SurveyState, WolfConfig, WolfState } from "./types";
+import { higherTeam, judgeTeamWin, TEAMS } from "./teamplay";
+import type { BombConfig, BombState, NgConfig, NgMode, NgState, SurveyConfig, SurveyState, Team, WolfConfig, WolfState } from "./types";
 
 type Rand = () => number;
 
@@ -167,6 +168,9 @@ export function judgeWolf(w: WolfState, players: string[]) {
 
 export const NG_MIN = 3;
 export const NG_MINUTE_CHOICES = [5, 10, 15];
+export const NG_MODES: NgMode[] = ["solo", "team", "secret"];
+/** With fewer, one アウト would give both teams away. */
+export const NG_SECRET_MIN = 4;
 
 /** Everyday words that come up naturally in conversation. */
 export const NG_WORDS = [
@@ -188,12 +192,44 @@ export const NG_WORDS = [
   "おかあさん", "おとうさん", "きょうだい", "こども", "せんせい", "けっこん", "こいびと", "モテる", "イケメン", "たんじょうび",
 ];
 
-export function startNg(config: NgConfig, players: string[], now: number, rand: Rand): NgState {
-  const minutes = choose(config.minutes, NG_MINUTE_CHOICES, 10);
+export function ngConfig(config: NgConfig): NgConfig {
+  return { minutes: choose(config.minutes, NG_MINUTE_CHOICES, 10), mode: choose(config.mode ?? "solo", NG_MODES, "solo") };
+}
+
+/** `openTeams` are the teams people chose themselves; secret ones are drawn here. */
+export function startNg(config: NgConfig, players: string[], now: number, rand: Rand, openTeams: Record<string, Team> | null = null): NgState {
+  const { minutes, mode } = ngConfig(config);
   const words = shuffle(NG_WORDS, rand);
   const byPlayer: Record<string, string> = {};
   players.forEach((id, i) => (byPlayer[id] = words[i % words.length]));
-  return { config: { minutes }, words: byPlayer, out: [], endsAt: now + minutes * 60_000 };
+  const teams = mode === "secret" ? Object.fromEntries(shuffle(players, rand).map((id, i) => [id, TEAMS[i % 2]])) : mode === "team" ? openTeams : null;
+  return { config: { minutes, mode }, words: byPlayer, out: [], endsAt: now + minutes * 60_000, teams, shown: [] };
+}
+
+/** With open teams only the other team knows the word, so only they can call it. */
+export function ngCanCall(n: NgState, by: string, target: string): boolean {
+  return n.config.mode !== "team" || n.teams?.[by] !== n.teams?.[target];
+}
+
+export function ngTeamCount(n: NgState, players: string[], team: Team): { left: number; size: number } {
+  const members = players.filter((id) => n.teams?.[id] === team);
+  return { left: ngAlive(n, members).length, size: members.length };
+}
+
+/** One player is left, or one whole team is out. */
+export function ngOver(n: NgState, players: string[]): boolean {
+  if (n.teams) return TEAMS.some((t) => ngTeamCount(n, players, t).left === 0);
+  return ngAlive(n, players).length <= 1;
+}
+
+/** What one phone may see during the game. */
+export function viewNg(n: NgState, viewerId: string | null): NgState {
+  const mine = viewerId ? n.teams?.[viewerId] : undefined;
+  const hidden = (id: string) => id === viewerId || (n.config.mode === "team" && mine !== undefined && n.teams?.[id] === mine);
+  const words = Object.fromEntries(Object.entries(n.words).map(([id, w]) => [id, hidden(id) ? null : w]));
+  if (n.config.mode !== "secret" || !n.teams) return { ...n, words };
+  const known = Object.entries(n.teams).filter(([id]) => id === viewerId || n.shown?.includes(id));
+  return { ...n, words, teams: Object.fromEntries(known) };
 }
 
 export function ngAlive(n: NgState, players: string[]): string[] {
@@ -201,6 +237,11 @@ export function ngAlive(n: NgState, players: string[]): string[] {
 }
 
 export function judgeNg(n: NgState, players: string[]) {
+  if (n.teams) {
+    // The share still in, compared without dividing so that equal shares are exactly equal.
+    const [a, b] = TEAMS.map((t) => ngTeamCount(n, players, t));
+    return judgeTeamWin(n.teams, players, higherTeam(a.left * b.size, b.left * a.size));
+  }
   return { winners: ngAlive(n, players), losers: players.filter((id) => n.out.some((o) => o.playerId === id)) };
 }
 

@@ -1,5 +1,5 @@
 // Rules text, shown both in a game's settings and on the 準備OK screen before it starts.
-import type { DaifugoRules, DefuseConfig, GameSpec, JankenConfig, MahjongConfig, Mode, StackConfig, UmigameConfig } from "../shared/types";
+import type { DaifugoRules, DefuseConfig, GameSpec, JankenConfig, MahjongConfig, Mode, NgMode, StackConfig, UmigameConfig } from "../shared/types";
 import { isSkType, skSecs, type SkType } from "../shared/shinken";
 import { DAIFUGO_RULE_KEYS } from "../shared/daifugo";
 import { MISSION_KINDS, MISSIONS, missionsNeeded } from "../shared/traitor";
@@ -324,6 +324,17 @@ export function teamGameRules(game: TeamGame, mode: Mode | undefined): string {
   return mode === "team" ? TEAM_RULES[game] : RULES[game];
 }
 
+export const NG_MODE_NAMES: Record<NgMode, string> = { solo: "個人戦", team: "チーム戦（公開）", secret: "チーム戦（秘密）" };
+const NG_RULES: Record<NgMode, string> = {
+  solo: RULES.ngword + "最後まで残った人の勝ち。",
+  team: "2チームに分かれて、相手チームにNGワードを言わせます。見えるのは相手チームの言葉だけで、自分と仲間の言葉はわかりません。相手が言ったら「アウト」を押します。先に全員アウトになったチームの負け。時間切れなら、残っている人の割合が多いチームの勝ち。各チーム2人以上必要です。",
+  secret: "チームは始まるときにランダムで決まり、自分がどちらかだけわかります。自分以外の全員のNGワードが見えるので、普通に話して言わせよう。言った人を見つけたら、誰でも「アウト」を押せます。アウトになった人は、その場でチームが公開されます。「何チーム？」と聞くのも、ウソをつくのもOK。先に全員アウトになったチームの負け。時間切れなら、残っている人の割合が多いチームの勝ち。",
+};
+
+export function ngRules(mode: NgMode | undefined): string {
+  return NG_RULES[mode ?? "solo"];
+}
+
 export function skRules(game: SkType, mode: Mode): string {
   return SK_RULES[game].how + SK_RULES[game][mode];
 }
@@ -366,6 +377,8 @@ function rulesText(spec: GameSpec, players: number): string {
     case "tilt":
     case "numtouch":
       return teamGameRules(spec.game, spec.config.mode);
+    case "ngword":
+      return ngRules(spec.config.mode);
     case "gesture":
       return RULES.gesture + gestureScoreRule(spec.config.mode);
     case "katakana":
@@ -396,6 +409,12 @@ export function pointsFor(spec: GameSpec): string[] | null {
         "ミスのふりをして失敗させる「裏切り者」がまざっている。役は自分のスマホで確認",
         `先に${missionsNeeded(spec.config.missions)}つ失敗したら投票。裏切り者を当てれば仲間の逆転勝ち、外せば裏切り者の勝ち`,
       ];
+    case "ngword":
+      if (spec.config.mode === "team")
+        return ["相手チームの言葉だけ見える。自分と仲間の言葉はわからない", "普通に話して、相手が言ったら「アウト」を押す", "先に全員アウトになったチームの負け"];
+      if (spec.config.mode === "secret")
+        return ["誰がどのチームかは秘密。わかるのは自分のチームだけ", "NGワードを言った人に「アウト」を押すと、その人のチームが公開される", "先に全員アウトになったチームの負け。チームのウソはOK"];
+      return null;
     case "gesture":
       return [
         "お題を、声を出さずに体だけで表現する",
@@ -549,6 +568,8 @@ export function listRules(id: string): RuleSection[] {
     case "tilt":
     case "numtouch":
       return [section("個人戦", teamGameRules(id, "solo")), section("チーム戦", teamGameRules(id, "team"))];
+    case "ngword":
+      return [section("個人戦", ngRules("solo")), section("チーム戦（チームを公開）", ngRules("team")), section("チーム戦（チームは秘密）", ngRules("secret"))];
     case "gesture":
       return [section(null, RULES.gesture), section("個人戦", gestureScoreRule("solo")), section("チーム戦", gestureScoreRule("team"))];
     case "katakana":
