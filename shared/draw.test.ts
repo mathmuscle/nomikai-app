@@ -64,6 +64,7 @@ describe("ゲームごとの罰ゲームの人数", () => {
 
   it("1人しか負けないゲームでは選ばせない", () => {
     expect(manyCanLose({ game: "bomb", config: { tiles: 9 } as never })).toBe(false);
+    expect(manyCanLose({ game: "clap", config: {} } as never)).toBe(false);
     expect(manyCanLose({ game: "relay", config: { mode: "solo" } })).toBe(false);
     expect(manyCanLose({ game: "relay", config: { mode: "team" } })).toBe(true);
     expect(manyCanLose({ game: "maru", config: {} })).toBe(true);

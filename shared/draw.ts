@@ -27,6 +27,7 @@ export function manyCanLose(spec: GameSpec): boolean {
     case "baba":
     case "nana":
     case "daifugo":
+    case "clap":
       return false;
     case "tilt":
     case "relay":
