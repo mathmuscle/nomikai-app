@@ -12,7 +12,7 @@ import { MINUTES_MAX, MINUTES_MIN } from "../../shared/shiritori";
 import { BOMB_TILE_CHOICES, NG_MINUTE_CHOICES, NG_MODES, NG_SECRET_MIN, SURVEY_QUESTION_CHOICES, WOLF_MINUTE_CHOICES } from "../../shared/party";
 import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "../../shared/party3";
 import { ECHO_ROUND_CHOICES, ECHO_ROUNDS } from "../../shared/rhythm";
-import { KATAKANA_SECOND_CHOICES, KATAKANA_SECONDS } from "../../shared/katakana";
+import { KATAKANA_SECOND_CHOICES, katakanaSecondsFor } from "../../shared/katakana";
 import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QUIZ_QUESTION_CHOICES } from "../../shared/party2";
 import { KIETA_QUESTION_CHOICES } from "../../shared/kioku";
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
@@ -32,7 +32,7 @@ import { GameSearch, GameTags } from "../GameSearch";
 import { searchGames } from "../tags";
 import { PenaltyCount } from "./Penalties";
 import Stats from "./Stats";
-import { ConfirmButton, PlayedCount, playedCount, PlayerChip } from "./common";
+import { LeaveButton, PlayedCount, playedCount, PlayerChip } from "./common";
 
 type LobbyTab = "members" | "stats";
 
@@ -78,17 +78,7 @@ export default function Lobby({ state, me, send }: RoomProps) {
             <p className="hint">負けた人は、出た罰ゲームの代わりに「お酒を飲む」を選べます。オフにすると選べません。</p>
             <PenaltyCount state={state} send={send} />
           </section>
-          {state.code !== SOLO_CODE && (
-            <ConfirmButton
-              className="btn ghost small"
-              ask="この部屋を出ますか？（あなたの名前がメンバーから消えて、トップに戻ります）"
-              yes="部屋を出る"
-              no="残る"
-              onConfirm={() => send({ type: "leaveRoom" })}
-            >
-              部屋を出る
-            </ConfirmButton>
-          )}
+          <LeaveButton state={state} send={send} />
         </>
       )}
 
@@ -547,7 +537,7 @@ function GameCard(props: {
         onStart={(seconds, mode) => props.send({ type: "selectGame", game: "gesture", config: { seconds, mode } })}
       />}
       {open && game.id === "katakana" && <ModeChoiceSetup state={props.state} send={props.send}
-        label="1人の持ち時間" choices={KATAKANA_SECOND_CHOICES} initial={KATAKANA_SECONDS} suffix="秒"
+        label="1人の持ち時間" choices={KATAKANA_SECOND_CHOICES} initial={katakanaSecondsFor(joinedPlayers(props.state).length)} suffix="秒"
         hint={RULES.katakana}
         rule={katakanaScoreRule}
         onStart={(seconds, mode) => props.send({ type: "selectGame", game: "katakana", config: { seconds, mode } })}

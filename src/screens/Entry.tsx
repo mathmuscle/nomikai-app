@@ -1,6 +1,6 @@
 import { SK_CHOICES, skSecs } from "../../shared/shinken";
 import type { RoomProps } from "./RoomScreen";
-import { PlayerChip } from "./common";
+import { LeaveButton, PlayerChip } from "./common";
 import { joinedPlayers } from "../../shared/room";
 import { MIN_PLAYERS_BY_GAME } from "../../shared/room";
 import type { GameSpec, TimingConfig } from "../../shared/types";
@@ -283,8 +283,9 @@ export default function Entry({ state, me, send }: RoomProps) {
         </button>
       )}
       <button className="btn ghost" onClick={() => send({ type: "toLobby" })}>
-        待合室に戻る
+        みんなで待合室に戻る
       </button>
+      <LeaveButton state={state} send={send} />
     </main>
   );
 }

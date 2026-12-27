@@ -48,3 +48,12 @@ describe("部屋を出る", () => {
     expect(() => send(roomWith("a"), "x", { type: "leaveRoom" })).toThrow("参加していません");
   });
 });
+
+describe("参加確認から部屋を出る", () => {
+  it("takes one person off and leaves everyone else on the same screen", () => {
+    let s = send(roomWith("a", "b", "c"), "a", { type: "openEntry", sameGame: false });
+    s = send(s, "b", { type: "leaveRoom" });
+    expect(s.phase).toBe("entry");
+    expect(s.players.map((p) => p.id)).toEqual(["a", "c"]);
+  });
+});

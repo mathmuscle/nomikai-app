@@ -45,10 +45,8 @@
   font-weight: 400;
 }
 .talk-mark {
-  position: absolute;
-  top: -12px;
-  left: -4px;
   max-width: 100%;
+  margin-top: -4px;
   padding: 0 8px;
   border: 2px solid var(--ink);
   background: var(--yellow);

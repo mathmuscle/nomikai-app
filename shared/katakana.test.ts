@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { KATAKANA_SETTLE_MS, katakanaScores } from "./katakana";
+import { KATAKANA_SETTLE_MS, katakanaScores, katakanaSecondsFor } from "./katakana";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
 import type { ClientMessage, RoomState } from "./types";
@@ -105,5 +105,11 @@ describe("カタカナ禁止説明", () => {
     for (let i = 0; i < 4; i++) s = send(s, "a", { type: "katakanaEnd" });
     expect(s.game!.result!.losers.sort()).toEqual(["a", "b"]);
     expect(s.game!.result!.winners.sort()).toEqual(["c", "d"]);
+  });
+});
+
+describe("カタカナ禁止説明：人数と持ち時間", () => {
+  it("人数が多いほど、最初の持ち時間が短い", () => {
+    expect([3, 6, 7, 9, 10, 12].map(katakanaSecondsFor)).toEqual([45, 45, 30, 30, 20, 20]);
   });
 });

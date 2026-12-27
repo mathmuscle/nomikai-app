@@ -1,11 +1,13 @@
 // Play screens for ハイ＆ロー, くじ引き, ジャンケン大会, インディアンポーカー and チキンレース.
 
+import { serverNow } from "../clock";
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf, fewNames } from "./common";
 import { Card } from "./CardPlay";
 import { HandIcon } from "./HandIcon";
 import { useSecondsLeft, Watching, WatchProgress } from "./PartyPlay";
+import { LaughList } from "./TeamPlay";
 import { CHICKEN_END_MS, chickenValue, HANDS, hiloCards, PITTARI_MAX_PICK, POKER_SWAPS, STEALTH_MAX_PICK } from "../../shared/party4";
 import { rankOf } from "../../shared/cards";
 import type { HiloState, KujiCard } from "../../shared/types";
@@ -474,9 +476,9 @@ export function ChickenPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const c = g.chicken!;
   const playing = g.participants.includes(me);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(serverNow);
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 50);
+    const t = setInterval(() => setNow(serverNow()), 50);
     return () => clearInterval(t);
   }, []);
   const toStart = Math.max(0, c.startsAt - now);
@@ -689,24 +691,8 @@ export function WaraiPlay({ state, me, send }: RoomProps) {
           <span className="mash-label">{nameOf(state, reader)} さんのセリフを聞いて、こらえよう</span>
         </div>
       )}
-      <p className="label">笑った人をタップ（間違えたら −）</p>
-      <div className="ng-list">
-        {g.participants.map((id) => (
-          <div key={id} className={`card ng-row ${(w.laughs[id] ?? 0) > 0 ? "out" : ""}`}>
-            <span className="who">
-              {nameOf(state, id)}
-              {id === reader && <small className="note">（読む人）</small>}
-            </span>
-            <strong>{w.laughs[id] ?? 0}回</strong>
-            <button className="btn small" disabled={!playing || (w.laughs[id] ?? 0) === 0} onClick={() => send({ type: "waraiLaugh", target: id, delta: -1 })}>
-              −
-            </button>
-            <button className="btn small danger" disabled={!playing} data-sound="out" onClick={() => send({ type: "waraiLaugh", target: id, delta: 1 })}>
-              笑った
-            </button>
-          </div>
-        ))}
-      </div>
+      <p className="label">笑った人の名前をタップ（間違えたら −）</p>
+      <LaughList state={state} send={send} ids={g.participants} canTap={playing} reader={reader} />
       {playing ? (
         <button className="btn primary big stay" onClick={() => send({ type: "waraiNext" })}>
           {isLast ? "結果を見る" : "次の人が読む"}

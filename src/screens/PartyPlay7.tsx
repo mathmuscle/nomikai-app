@@ -1,5 +1,6 @@
 // Play and result screens for 5×5ビンゴ, ○×サバイバル, 罰ゲームすごろく and 爆弾解除.
 
+import { serverNow } from "../clock";
 import { useEffect, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { CloseEarly, nameOf } from "./common";
@@ -32,9 +33,9 @@ export function BingoPlay({ state, me, send }: RoomProps) {
   const shown = b.called > 1 || toStart === 0;
   const current = bingoCurrent(b);
   const waiting = b.waiting ?? 0;
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(serverNow);
   useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 500);
+    const t = window.setInterval(() => setNow(serverNow()), 500);
     return () => window.clearInterval(t);
   }, []);
   const waited = now - b.calledAt;

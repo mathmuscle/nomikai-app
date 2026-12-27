@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import type { GameType, Player, RoomState } from "../../shared/types";
+import { SOLO_CODE } from "../../shared/solo";
+import type { ClientMessage, GameType, Player, RoomState } from "../../shared/types";
 
 export function PlayerChip({ player, me, note }: { player: Player; me: string; note?: string }) {
   return (
@@ -63,6 +64,22 @@ export function ConfirmButton(props: { className: string; ask: string; yes: stri
         </button>
       </div>
     </div>
+  );
+}
+
+/** 部屋を出る: takes only this person off the room. ひとりで試す has nobody else to leave. */
+export function LeaveButton({ state, send }: { state: RoomState; send: (msg: ClientMessage) => void }) {
+  if (state.code === SOLO_CODE) return null;
+  return (
+    <ConfirmButton
+      className="btn ghost small"
+      ask="この部屋を出ますか？（あなたの名前がメンバーから消えて、トップに戻ります）"
+      yes="部屋を出る"
+      no="残る"
+      onConfirm={() => send({ type: "leaveRoom" })}
+    >
+      自分だけ部屋を出る
+    </ConfirmButton>
   );
 }
 

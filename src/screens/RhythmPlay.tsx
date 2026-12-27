@@ -7,6 +7,7 @@ import {
   clapDue,
   clapPracticeEnd,
   clapRunBeatMs,
+  clapWon,
   ECHO_LENGTH_MAX_MS,
   ECHO_TAPS_MAX,
   ECHO_TAPS_MIN,
@@ -192,7 +193,7 @@ export function ClapPlay(props: RoomProps) {
         <span className="mash-label">{last.id === me ? "あなた" : `${nameOf(state, last.id)} さん`}</span>
         <span className="rhythm-word">脱落！</span>
         <span className="mash-label">{outReason(last)}</span>
-        <span className="rhythm-small">{c.alive.length > 1 ? `残り${c.alive.length}人。次は少し速くなります` : `${nameOf(state, c.alive[0])} さんの勝ち！`}</span>
+        <span className="rhythm-small">{clapWon(c) ? `${c.alive.map((id) => `${nameOf(state, id)} さん`).join("、")}の勝ち！` : `残り${c.alive.length}人。次は少し速くなります`}</span>
       </>
     );
   } else if (c.stage === "practice") {

@@ -1,5 +1,6 @@
 // 罰ゲームをする人を決める, on the result screen: ルーレット, くじ引き or じゃんけん among those who lost.
 
+import { serverNow } from "../clock";
 import { useEffect, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { fewNames, nameOf, useStalled } from "./common";
@@ -17,12 +18,12 @@ export function useDrawOver(draw: PenaltyDraw | undefined): boolean {
   const [, look] = useState(0);
   const doneAt = draw?.doneAt ?? null;
   useEffect(() => {
-    const left = (doneAt ?? 0) - Date.now();
+    const left = (doneAt ?? 0) - serverNow();
     if (left <= 0) return;
     const t = window.setTimeout(() => look((n) => n + 1), left + 20);
     return () => window.clearTimeout(t);
   }, [doneAt]);
-  return !draw || drawOver(draw, Date.now());
+  return !draw || drawOver(draw, serverNow());
 }
 
 type DrawProps = RoomProps & { draw: PenaltyDraw };
@@ -68,11 +69,11 @@ export function DrawStage(props: DrawProps) {
 }
 
 function Spin({ state, draw }: DrawProps) {
-  const index = Math.max(0, draw.picked.findIndex((_, i) => Date.now() < spinRevealAt(draw, i)));
+  const index = Math.max(0, draw.picked.findIndex((_, i) => serverNow() < spinRevealAt(draw, i)));
   const at = spinRevealAt(draw, index);
   const msLeft = useMsLeft(at);
   useEffect(() => {
-    const wait = at - Date.now();
+    const wait = at - serverNow();
     if (wait <= 0) return;
     playDrumroll(wait);
     // The last name comes up with the 罰ゲーム, which makes the sound itself.
