@@ -1,6 +1,8 @@
 // Logic for ハイ＆ロー, くじ引き, ジャンケン大会 and インディアンポーカー.
 
 import { SUITS } from "./cards";
+import type { TeamMap } from "./shinken";
+import { alternateTurn, higherTeam, judgeTeamWin, splitTeams } from "./teamplay";
 import type { ChickenState, Hand, HiloGuess, HiloState, PittariConfig, PittariGroup, PittariState, Team, WaraiState, JankenConfig, JankenState, KujiCard, KujiConfig, KujiState, PokerState } from "./types";
 
 type Rand = () => number;
@@ -498,17 +500,39 @@ export const WARAI_LINES = [
   "（真顔で、ゆっくり）ぷるん。ぷるん。……ぷるるん。",
 ];
 
-export function startWarai(players: string[], rand: Rand): WaraiState {
+export function startWarai(players: string[], rand: Rand, teams: TeamMap | null = null): WaraiState {
   const lines = shuffle(WARAI_LINES, rand);
-  return { order: [...players], index: 0, lines, laughs: Object.fromEntries(players.map((id) => [id, 0])) };
+  const sides = teams && splitTeams(players, teams);
+  // Both teams read equally often, so both have to hold out equally often.
+  const order = sides
+    ? Array.from({ length: 2 * Math.max(...sides.map((t) => t.members.length)) }, (_, i) => alternateTurn(sides, i))
+    : [...players];
+  return { teams, order, index: 0, lines, laughs: Object.fromEntries(players.map((id) => [id, 0])) };
 }
 
 export function waraiReader(w: WaraiState): string | null {
   return w.order[w.index] ?? null;
 }
 
+/** Whose laughs count now: everyone, or in チーム戦 the team that isn't reading. */
+export function waraiListeners(w: WaraiState, players: string[]): string[] {
+  const reader = waraiReader(w);
+  return w.teams && reader ? players.filter((id) => w.teams![id] !== w.teams![reader]) : players;
+}
+
+/** Laughs of one team. Teams of different sizes are compared by laughs per person. */
+export function waraiTeamLaughs(w: WaraiState, players: string[], team: Team): { total: number; each: number } {
+  const members = players.filter((id) => w.teams![id] === team);
+  const total = members.reduce((sum, id) => sum + (w.laughs[id] ?? 0), 0);
+  return { total, each: total / Math.max(1, members.length) };
+}
+
 /** Whoever laughed most loses; anyone who never laughed wins (if somebody laughed). */
 export function judgeWarai(w: WaraiState, players: string[]) {
+  if (w.teams) {
+    const each = (t: Team) => waraiTeamLaughs(w, players, t).each;
+    return judgeTeamWin(w.teams, players, higherTeam(-each("A"), -each("B")));
+  }
   const max = Math.max(0, ...players.map((id) => w.laughs[id] ?? 0));
   if (max === 0) return { winners: [], losers: [] };
   return {

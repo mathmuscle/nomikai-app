@@ -22,7 +22,7 @@ export interface PlayerStats {
   games?: Partial<Record<GameType, number>>;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | SkType;
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "katakana" | "hitokoto" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | SkType;
 
 export type Mode = "solo" | "team";
 
@@ -191,6 +191,64 @@ export interface GestureState {
   /** The topic being acted now. Only the actor's phone sees it. */
   topic: string | null;
   deck: string[];
+}
+
+// ---- カタカナ禁止説明 ----
+export interface KatakanaConfig {
+  mode: Mode;
+  seconds: number;
+}
+export interface KatakanaTurn {
+  playerId: string;
+  /** Guessed words, with who guessed each (個人戦). */
+  correct: { topic: string; by: string | null }[];
+  /** Words lost by saying a カタカナ word, with who caught it. */
+  outs: { topic: string; by: string }[];
+  passed: string[];
+}
+export interface KatakanaState {
+  config: KatakanaConfig;
+  order: string[];
+  turns: KatakanaTurn[];
+  /** Index into order of who is speaking. */
+  current: number;
+  stage: "ready" | "talking";
+  endsAt: number;
+  /** The word being described now. Only the speaker's phone sees it. */
+  topic: string | null;
+  topicAt: number;
+  /** Goes up with every new word, so a tap meant for the word before is ignored. */
+  seq: number;
+  /** The アウト that brought up the current word. Whoever tapped it can still take it back. */
+  lastOut: { topic: string; by: string } | null;
+  deck: string[];
+}
+
+// ---- ひとこと演技当て ----
+export interface HitokotoConfig {
+  mode: Mode;
+  /** How many different words to say. Everyone acts once for each. */
+  rounds: number;
+}
+export interface HitokotoRound {
+  /** What everyone says. */
+  phrase: string;
+  feelings: string[];
+  /** Index into feelings for each person in order. -1 on phones that may not know it yet. */
+  answers: number[];
+}
+export interface HitokotoState {
+  config: HitokotoConfig;
+  order: string[];
+  rounds: HitokotoRound[];
+  /** Counts on through all rounds. */
+  turn: number;
+  /** What each person chose, as an index into feelings. Until the reveal, -1 for everyone else's. */
+  votes: Record<string, number>;
+  revealed: boolean;
+  scores: Record<string, number>;
+  /** Turns that were played (not the skipped ones). */
+  history: { actor: string; phrase: string; feeling: string; right: string[] }[];
 }
 
 // ---- 早押しクイズ ----
@@ -429,8 +487,21 @@ export interface PittariState {
 }
 
 // ---- 笑ったら負け ----
+/** Settings of games whose only choice is 個人戦 or チーム戦. Missing means 個人戦. */
+export interface ModeConfig {
+  mode?: Mode;
+}
+
+/** One side of a チーム戦, in turn order. */
+export interface TeamMembers {
+  team: Team;
+  members: string[];
+}
+
 export interface WaraiState {
-  /** Reading order; everyone reads once. */
+  /** チーム戦: who is on which side. The teams take turns reading, and only the other team may laugh. */
+  teams?: Record<string, Team> | null;
+  /** Reading order; everyone reads once (in チーム戦 a smaller team goes round again). */
   order: string[];
   index: number;
   /** Lines in the order they come up. Phones see only the reader's current line (to the reader). */
@@ -487,6 +558,8 @@ export interface KingState {
 
 // ---- 時限爆弾リレー ----
 export interface RelayState {
+  /** チーム戦: the bomb goes back and forth between the teams. The team listed first starts. */
+  teams?: TeamMembers[] | null;
   order: string[];
   holder: string;
   topic: string;
@@ -509,6 +582,8 @@ export interface TiltPos {
   wind: number;
 }
 export interface TiltState {
+  /** チーム戦: who is on which side. */
+  teams?: Record<string, Team> | null;
   /** ready: everyone taps 準備OK (and allows the tilt sensor). play: countdown then balancing. */
   stage: "ready" | "play";
   ready: string[];
@@ -547,7 +622,19 @@ export interface StroopState {
 }
 
 // ---- 数字タッチ ----
+/** チーム戦: 1〜20 are dealt out among the team, and they touch them in order together. */
+export interface NumTouchTeam extends TeamMembers {
+  /** Everyone's numbers, in the order they show on that phone. */
+  hands: Record<string, number[]>;
+  next: number;
+  misses: number;
+  /** After a wrong number nobody in the team can touch until then. */
+  lockedUntil: number;
+  doneAt: number | null;
+}
+
 export interface NumTouchState {
+  teams?: NumTouchTeam[] | null;
   /** Same shuffled 1〜20 on every phone. */
   layout: number[];
   startAt: number;
@@ -1062,6 +1149,10 @@ export interface UnuboreState {
 // ---- だいたい当てクイズ ----
 export interface ApproxState {
   config: { questions: number };
+  /** チーム戦: who is on which side. answers, scores and history then go by team ("A", "B") instead of by person. */
+  teams?: Record<string, Team> | null;
+  /** チーム戦: who sent in each team's answer. */
+  by?: Record<string, string>;
   /** The current answer is hidden (−1) until revealed. */
   items: { q: string; unit: string; answer: number }[];
   index: number;
@@ -1142,6 +1233,8 @@ export interface Game {
   number?: NumberState | null;
   kokon?: KokonState | null;
   gesture?: GestureState | null;
+  katakana?: KatakanaState | null;
+  hitokoto?: HitokotoState | null;
   quiz?: QuizState | null;
   match?: MatchState | null;
   mash?: MashState | null;
@@ -1217,6 +1310,8 @@ export type GameSpec =
   | { game: "number"; config: NumberConfig }
   | { game: "kokon"; config: KokonConfig }
   | { game: "gesture"; config: GestureConfig }
+  | { game: "katakana"; config: KatakanaConfig }
+  | { game: "hitokoto"; config: HitokotoConfig }
   | { game: "quiz"; config: QuizConfig }
   | { game: "match"; config: MatchConfig }
   | { game: "mash"; config: MashConfig }
@@ -1231,18 +1326,18 @@ export type GameSpec =
   | { game: "poker"; config: Record<string, never> }
   | { game: "chicken"; config: Record<string, never> }
   | { game: "pittari"; config: PittariConfig }
-  | { game: "warai"; config: Record<string, never> }
+  | { game: "warai"; config: ModeConfig }
   | { game: "stealth"; config: Record<string, never> }
   | { game: "chinchiro"; config: Record<string, never> }
   | { game: "king"; config: Record<string, never> }
-  | { game: "relay"; config: Record<string, never> }
+  | { game: "relay"; config: ModeConfig }
   | { game: "nyokki"; config: Record<string, never> }
   | { game: "unubore"; config: Record<string, never> }
-  | { game: "approx"; config: { questions: number } }
-  | { game: "tilt"; config: Record<string, never> }
+  | { game: "approx"; config: { questions: number } & ModeConfig }
+  | { game: "tilt"; config: ModeConfig }
   | { game: "banana"; config: Record<string, never> }
   | { game: "stroop"; config: { questions: number } }
-  | { game: "numtouch"; config: Record<string, never> }
+  | { game: "numtouch"; config: ModeConfig }
   | { game: "stack"; config: StackConfig }
   | { game: "slot"; config: Record<string, never> }
   | { game: "daruma"; config: Record<string, never> }
@@ -1362,6 +1457,14 @@ export type ClientMessage =
   | { type: "gestureStart" }
   | { type: "gestureMark"; result: "correct" | "pass"; by?: string }
   | { type: "gestureEnd" }
+  | { type: "katakanaStart" }
+  | { type: "katakanaMark"; result: "correct" | "pass"; by?: string; seq: number }
+  | { type: "katakanaOut"; seq: number }
+  | { type: "katakanaUndo"; seq: number }
+  | { type: "katakanaEnd" }
+  /** `turn`: the turn the phone was showing. A choice can be changed until everyone has chosen. */
+  | { type: "hitokotoVote"; turn: number; choice: number }
+  | { type: "hitokotoNext" }
   | { type: "quizAnswer"; choice: number }
   | { type: "quizNext" }
   | { type: "matchAnswer"; text: string }
@@ -1413,6 +1516,8 @@ export type ClientMessage =
   | { type: "bananaNext" }
   | { type: "stroopAnswer"; choice: string }
   | { type: "numtouchDone"; misses: number }
+  /** チーム戦: one touch. */
+  | { type: "numtouchTap"; value: number }
   | { type: "stackDrop"; x: number }
   | { type: "slotResult"; reels: string[] }
   | { type: "darumaProgress"; progress: number; resets: number }

@@ -49,6 +49,8 @@ export const RULES: Record<FixedRules, string> = {
   number: "1〜100の秘密の数字が配られます。お題は3つから選べます。数字は言わずに、数字の大きさに合うものをお題の中から言って伝え合います。例：お題が「人気の食べ物」で、数字が90なら「お寿司」、10なら「ゴーヤ」。みんなの答えを聞いて、上から大きい順に並びます。間違った位置の人が負け。",
   kokon: "お題に合うものを順番に口で答えます。言えたら誰かが「言えた」を押して次の人へ。詰まった人が負け。",
   gesture: "演じる人のスマホにだけお題が出ます。声を出さずに体で表現して、ほかの人が声に出して当てます。全員1回ずつ演じます。",
+  katakana: "説明する人のスマホにだけお題が出ます。カタカナの言葉を使わずに、口だけで説明します。「パン」「テレビ」のように、ふだんカタカナで書く言葉はぜんぶ禁止。ほかの人は声に出して当てます。答える人はカタカナを使ってOK。説明する人がうっかり言ったら、気づいた人が「アウト！」をタップ。1点減って次のお題に変わります。全員1回ずつ説明します。",
+  hitokoto: "全員が同じ一言を、1人ずつ順番に言います。どんな気持ちで言うかは、演じる人のスマホにだけ出ます。使えるのは声の調子と顔だけで、身ぶりとほかの言葉は禁止。ほかの人は、6つの中からどの気持ちかをこっそり選びます。同じ気持ちが2回出ることもあります。当てた人に1点、演じた人には当てた人数と同じ点。",
   quiz: "全員のスマホに同じ4択が出ます。正解で1点、一番早く正解した人はさらに1点。1問ごとに全員の正解・不正解が出て、最後に全問を振り返れます。",
   match: "お題に全員がこっそり答えます。答えは必ずひらがなで書きます。同じ答えの人が1人いるごとに1点。",
   mash: "3秒のカウントダウンのあと、画面をひたすら連打。",
@@ -94,9 +96,19 @@ export function scoreRule(mode: Mode): string {
   return mode === "team" ? "チーム戦はチームの平均点で勝負。" : "一番点が高い人の勝ち、一番低い人の負け。";
 }
 
+/** ひとこと演技当て: how it is won. Everyone guesses in teams too, so nobody sits and waits. */
+export function hitokotoScoreRule(mode: Mode): string {
+  return (mode === "team" ? "チームは交互に演じて、相手チームの演技も全員で当てます。" : "") + scoreRule(mode);
+}
+
 /** ジェスチャー当て: who gets the points, then how it is won. */
 export function gestureScoreRule(mode: Mode): string {
   return (mode === "team" ? "1つ当ててもらえるごとに、演じた人に1点。" : "1つ当たるごとに、演じた人と当てた人に1点ずつ。") + scoreRule(mode);
+}
+
+/** カタカナ禁止説明: who judges in teams, who gets the points, then how it is won. */
+export function katakanaScoreRule(mode: Mode): string {
+  return (mode === "team" ? "答えるのは同じチームの人、「アウト！」を押すのは相手チームの人。1つ当ててもらえるごとに、説明した人に1点。" : "1つ当たるごとに、説明した人と当てた人に1点ずつ。") + scoreRule(mode);
 }
 
 export function shiritoriRules(mode: Mode): string {
@@ -293,6 +305,25 @@ const SK_RULES: Record<SkType, { how: string; solo: string; team: string }> = {
   },
 };
 
+/** Games whose チーム戦 is played differently, not only scored differently. */
+export type TeamGame = "warai" | "relay" | "approx" | "tilt" | "numtouch";
+const TEAM_RULES: Record<TeamGame, string> = {
+  warai:
+    "2チームが交互に、1人ずつ変なセリフを読んで相手チームを笑わせます。セリフは読む人のスマホにだけ出ます。がまんするのは相手チームだけで、読む側は笑ってもOK。笑った人はみんなでタップ。笑った回数が少ないチームの勝ち（人数が違うときは1人あたりの回数で比べます）。",
+  relay:
+    "爆弾は2チームの間を行ったり来たりします。持っている人は、お題に合うものを1つ答えてボタンで相手チームにパス。20〜60秒のどこかで爆発し、そのとき持っていた人のチームが全員負け。",
+  approx:
+    "「東京タワーの高さは？」のような数字の問題に、チームで相談して答えを1つ出します。だれか1人が入力すればチームの答えになり、相手が答えるまでは変えられます。正解に近いチームに1点。最後に点が多いチームの勝ち。結果画面で全問の正解と両チームの答えを振り返れます。",
+  tilt:
+    "全員同時に、スマホを傾けて画面のボールを円の中に保ちます。風は矢印の方向から吹いてきて、数秒ごとに向きが変わります。風はだんだん強くなり、円もだんだん狭くなります。落とした人は、残った仲間のボールを見て応援。先に全員が落としたチームの負け。60秒たったら、残っている人数が多いチームの勝ち。iPhoneは最初に傾きの許可が出ます。",
+  numtouch:
+    "1〜20の数字が、チーム全員のスマホにバラバラに配られます。「次、7だれ？」と声をかけ合って、1から順番に自分の数字をタッチ。5秒止まると、いま必要な数字が画面に出ます。間違えるとチーム全員が1秒押せません。先に20まで押したチームの勝ち。90秒たったら、先に進んでいるチームの勝ち。各チーム2人以上必要です。",
+};
+
+export function teamGameRules(game: TeamGame, mode: Mode | undefined): string {
+  return mode === "team" ? TEAM_RULES[game] : RULES[game];
+}
+
 export function skRules(game: SkType, mode: Mode): string {
   return SK_RULES[game].how + SK_RULES[game][mode];
 }
@@ -329,8 +360,18 @@ function rulesText(spec: GameSpec, players: number): string {
       return mahjongRules(spec.config, players);
     case "daifugo":
       return daifugoText(spec.config);
+    case "warai":
+    case "relay":
+    case "approx":
+    case "tilt":
+    case "numtouch":
+      return teamGameRules(spec.game, spec.config.mode);
     case "gesture":
       return RULES.gesture + gestureScoreRule(spec.config.mode);
+    case "katakana":
+      return RULES.katakana + katakanaScoreRule(spec.config.mode);
+    case "hitokoto":
+      return RULES.hitokoto + hitokotoScoreRule(spec.config.mode);
     case "quiz":
     case "match":
     case "mash":
@@ -361,6 +402,14 @@ export function pointsFor(spec: GameSpec): string[] | null {
         "ほかの人は、声に出して当てる",
         spec.config.mode === "team" ? "演じた人に点が入る。平均点が高いチームの勝ち" : "演じた人と当てた人に1点ずつ。一番点が高い人の勝ち",
       ];
+    case "katakana":
+      return [
+        "カタカナの言葉を使わずに、お題を口だけで説明する",
+        spec.config.mode === "team" ? "うっかり言ったら、相手チームが「アウト！」をタップ。1点減る" : "うっかり言ったら、気づいた人が「アウト！」をタップ。1点減る",
+        spec.config.mode === "team" ? "当ててもらえたら1点。平均点が高いチームの勝ち" : "当たったら、説明した人と当てた人に1点ずつ。一番点が高い人の勝ち",
+      ];
+    case "hitokoto":
+      return ["全員同じ一言を、自分のスマホにだけ出た気持ちで言う。声の調子と顔だけで演じる", "ほかの人は、6つの中からどの気持ちかを選ぶ", `当てた人に1点、演じた人に当てた人数と同じ点。${HIGH_SCORE(spec.config.mode)}`];
     case "number":
       return ["1〜100の数字が配られる。数字は言わずに、大きさに合うものをお題の中から言う", "例：お題が「人気の食べ物」で、90なら「お寿司」、10なら「ゴーヤ」", "みんなで大きい順に並ぶ。間違った位置の人が負け"];
     case "yubi":
@@ -371,8 +420,14 @@ export function pointsFor(spec: GameSpec): string[] | null {
       return ["1〜10をこっそり1つ選んで、合計を目標の数字にぴったり合わせる", "相談は禁止。話したら負け！", spec.config.mode === "team" ? "少ない回数でそろえたチームの勝ち" : "ぴったりになるまで、全員で協力して繰り返す"];
     case "chinchiro":
       return ["子が1〜10点を賭けてサイコロを振り、最後に親が振る", `親と子で1対1の勝負。強い役の勝ちで、${CHINCHIRO_TIE}`, "親が全員に回って、一番点が多い人の勝ち、少ない人の負け"];
+    case "warai":
+      return spec.config.mode === "team" ? ["2チームが交互に、変なセリフを読んで相手チームを笑わせる", "がまんするのは相手チームだけ。笑った人はみんなでタップ", "笑った回数が少ないチームの勝ち"] : null;
+    case "approx":
+      return spec.config.mode === "team" ? ["チームで相談して、数字の答えを1つ出す", "だれか1人が入力すれば、チームの答えになる", "正解に近いチームに1点。点が多いチームの勝ち"] : null;
+    case "numtouch":
+      return spec.config.mode === "team" ? ["1〜20の数字が、チーム全員のスマホにバラバラに配られる", "声をかけ合って、1から順番に押す。間違えるとチーム全員が1秒押せない", "先に20まで押したチームの勝ち"] : null;
     case "tilt":
-      return ["スマホを傾けて、ボールを円の中に保つ", "風の向きが変わり、円もだんだん狭くなる", "最初に落とした人の負け"];
+      return ["スマホを傾けて、ボールを円の中に保つ", "風の向きが変わり、円もだんだん狭くなる", spec.config.mode === "team" ? "先に全員が落としたチームの負け" : "最初に落とした人の負け"];
     case "bingo":
       return ["出た数字が自分のカードにあったら、タップして空ける", "空ける人が全員空けたら、次の数字へ進む", "最初にビンゴした人の勝ち、最後までできなかった人の負け"];
     case "maru":
@@ -488,8 +543,18 @@ export function listRules(id: string): RuleSection[] {
       ];
     case "umigame":
       return [section(null, umigameRules("short"))];
+    case "warai":
+    case "relay":
+    case "approx":
+    case "tilt":
+    case "numtouch":
+      return [section("個人戦", teamGameRules(id, "solo")), section("チーム戦", teamGameRules(id, "team"))];
     case "gesture":
       return [section(null, RULES.gesture), section("個人戦", gestureScoreRule("solo")), section("チーム戦", gestureScoreRule("team"))];
+    case "katakana":
+      return [section(null, RULES.katakana), section("個人戦", katakanaScoreRule("solo")), section("チーム戦", katakanaScoreRule("team"))];
+    case "hitokoto":
+      return [section(null, RULES.hitokoto), section("個人戦", hitokotoScoreRule("solo")), section("チーム戦", hitokotoScoreRule("team"))];
     case "quiz":
     case "match":
     case "mash":

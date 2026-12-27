@@ -32,11 +32,25 @@ describe("ゲーム中のルール", () => {
     { game: "umigame", config: { length: "full" } },
     { game: "daifugo", config: { revolution: true, eight: true } },
     { game: "mahjong", config: { laps: 0, riichi: false, safe: true } },
+    { game: "approx", config: { questions: 3 } },
   ];
   it.each(specs.map((s) => [s.game, s] as const))("%s: 準備OKの画面と同じルールが、参加者にも見学者にも出る", (_game, spec) => {
     for (const viewer of ["b", "d"]) {
       const { shown, before } = rulesWhilePlaying(spec, viewer);
       expect(shown).toEqual(before);
     }
+  });
+
+  it.each(["warai", "relay", "approx", "tilt", "numtouch"] as const)("%s: チーム戦のルールが、ゲーム中も出る", (game) => {
+    const names = ["a", "b", "c", "d"];
+    let s = newRoom("ABCD", 0);
+    for (const n of names) s = applyMessage(s, n, { type: "join", playerId: n, name: n }, ctx);
+    names.forEach((n, i) => (s = applyMessage(s, n, { type: "setTeam", team: i % 2 ? "A" : "B", playerId: n }, ctx)));
+    s = applyMessage(s, "a", { type: "openSelect" }, ctx);
+    s = applyMessage(s, "a", { type: "selectGame", game, config: { questions: 3, mode: "team" } } as ClientMessage, ctx);
+    const before = rulesFor(s.pendingGame!, 4);
+    s = allReady(s, ctx);
+    expect(rulesFor(specOf(publicView(s, "b").game!), 4)).toEqual(before);
+    expect(before.join("")).toContain("チーム");
   });
 });

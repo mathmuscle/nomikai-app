@@ -2,13 +2,15 @@
 
 import { babaActive, doubtTurn } from "./cards";
 import { childrenOf, parentOf, settled } from "./chinchiro";
+import { hitokotoActor, hitokotoWaiting } from "./hitokoto";
 import { sugoTurn } from "./party7";
 import { SLOT_SPINS } from "./party6";
 import { mahjongWaiting } from "./mahjong";
 import { traitorWaiting } from "./traitor";
+import { numberHolder } from "./teamplay";
 import type { RoomState } from "./types";
 
-/** Who the game is waiting for, in groups that wait separately (the two teams of ぴったり合計). */
+/** Who the game is waiting for, in groups that wait separately (the two teams of ぴったり合計 and 数字タッチ). */
 function waitingOn(s: RoomState): string[][] {
   const g = s.phase === "playing" ? s.game : null;
   if (!g) return [];
@@ -21,12 +23,20 @@ function waitingOn(s: RoomState): string[][] {
   if (g.traitor) return [traitorWaiting(g.traitor)];
   if (g.mahjong) return mahjongWaiting(g.mahjong);
   if (g.king) return g.king.command ? [] : [[g.king.king]];
+  if (g.hitokoto) {
+    if (g.hitokoto.revealed) return [];
+    // Once someone has chosen, the acting is over and only the others are awaited.
+    const acted = Object.keys(g.hitokoto.votes).length > 0;
+    return acted ? [hitokotoWaiting(g.hitokoto)] : [[hitokotoActor(g.hitokoto)], hitokotoWaiting(g.hitokoto)];
+  }
   if (g.unubore) return g.unubore.stage === "topic" ? [[g.unubore.chooser]] : [];
   if (g.kuji) return missing((id) => g.kuji!.picks[id] !== undefined);
   if (g.slot) return missing((id) => (g.slot!.spins[id]?.length ?? 0) >= SLOT_SPINS);
   if (g.poker) return missing((id) => g.poker!.ready.includes(id));
   if (g.stealth) return missing((id) => g.stealth!.picks[id] !== undefined);
   if (g.pittari) return g.pittari.groups.filter((gr) => !gr.done && !gr.revealed).map((gr) => gr.members.filter((id) => gr.picks[id] === undefined));
+  // Nobody else in the team can touch the number they have next.
+  if (g.numtouch?.teams) return g.numtouch.teams.map((t) => numberHolder(t)).filter((id) => id !== null).map((id) => [id]);
   if (g.chinchiro) {
     const c = g.chinchiro;
     if (c.stage === "settle") return [];

@@ -16,7 +16,7 @@ import type {
 
 type Rand = () => number;
 
-function shuffle<T>(items: readonly T[], rand: Rand): T[] {
+export function shuffle<T>(items: readonly T[], rand: Rand): T[] {
   const a = [...items];
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
@@ -403,20 +403,22 @@ export const GESTURE_TOPICS = [
   "雨宿り", "強風で傘が裏返る", "蚊をたたく", "静電気", "熱いお茶を飲む", "正座で足がしびれる", "笑いをこらえる", "高いところの物を取る",
 ];
 
+/** A, B, A, B so both teams take the same number of turns as far as possible. */
+export function alternateTeams(ids: string[], allPlayers: Player[]): string[] {
+  const teamOf = (id: string) => allPlayers.find((p) => p.id === id)?.team;
+  const a = ids.filter((id) => teamOf(id) === "A");
+  const b = ids.filter((id) => teamOf(id) === "B");
+  const order: string[] = [];
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (a[i]) order.push(a[i]);
+    if (b[i]) order.push(b[i]);
+  }
+  return order;
+}
+
 export function startGesture(config: GestureConfig, players: string[], allPlayers: Player[], rand: Rand): GestureState {
   const seconds = choose(config.seconds, GESTURE_SECOND_CHOICES, 60);
-  let order = [...players];
-  if (config.mode === "team") {
-    // Alternate A, B, A, B so both teams act the same number of times as far as possible.
-    const teamOf = (id: string) => allPlayers.find((p) => p.id === id)?.team;
-    const a = order.filter((id) => teamOf(id) === "A");
-    const b = order.filter((id) => teamOf(id) === "B");
-    order = [];
-    for (let i = 0; i < Math.max(a.length, b.length); i++) {
-      if (a[i]) order.push(a[i]);
-      if (b[i]) order.push(b[i]);
-    }
-  }
+  const order = config.mode === "team" ? alternateTeams(players, allPlayers) : [...players];
   return {
     config: { mode: config.mode, seconds },
     order,

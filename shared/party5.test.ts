@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
-import { APPROX_QUESTIONS, KING_COMMANDS, fillCommand, kingSlots, makeStroopQuestion, relayTilt, TILT_LIMIT_MS, TILT_MIN_RADIUS, tiltRadius, turnWind } from "./party5";
+import { APPROX_QUESTIONS, APPROX_UNITS, KING_COMMANDS, fillCommand, kingSlots, makeStroopQuestion, relayTilt, TILT_LIMIT_MS, TILT_MIN_RADIUS, tiltRadius, turnWind } from "./party5";
 import type { ClientMessage, GameSpec, RoomState } from "./types";
 
 let now = 1000;
@@ -169,6 +169,8 @@ describe("だいたい当てクイズの問題", () => {
     expect(APPROX_QUESTIONS.length).toBeGreaterThanOrEqual(100);
     expect(new Set(APPROX_QUESTIONS.map((x) => x.q)).size).toBe(APPROX_QUESTIONS.length);
     for (const x of APPROX_QUESTIONS) expect(x.answer).toBeGreaterThan(0);
+    // Units written in letters need their name in APPROX_UNITS.
+    for (const x of APPROX_QUESTIONS) if (/[a-z]/i.test(x.unit)) expect(APPROX_UNITS).toHaveProperty([x.unit]);
   });
 });
 

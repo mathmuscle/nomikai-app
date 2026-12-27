@@ -7,17 +7,20 @@
 import { DOUBT_WINDOW_MS, babaActive, babaTarget, doubtTurn, nanaPlayable, rankOf } from "./cards";
 import { BET_MAX, childrenOf, parentOf, settled } from "./chinchiro";
 import { canPlayDaifugo, daifugoFoul, strength } from "./daifugo";
+import { hitokotoActor, hitokotoAnswer, hitokotoRound } from "./hitokoto";
 import { HOI_DIRS } from "./hoi";
+import { katakanaCanJudge, katakanaSpeaker } from "./katakana";
 import { canDrawWin, canRiichi, handOf, waitsOf } from "./mahjong";
 import { bombTurn, ngAlive } from "./party";
 import { kokonTurn } from "./party2";
-import { HANDS, jankenPickers, pittariGroupOf, PITTARI_MAX_PICK, POKER_SWAPS, STEALTH_MAX_PICK } from "./party4";
+import { HANDS, jankenPickers, pittariGroupOf, PITTARI_MAX_PICK, POKER_SWAPS, STEALTH_MAX_PICK, waraiListeners } from "./party4";
 import { kingSlots } from "./party5";
 import { DARUMA_GOAL, darumaGreen, memoryTurn, SLOT_SPINS, SLOT_SYMBOLS, stackHolder } from "./party6";
 import { bingoCurrent, bingoWaiting, defuseBombOf, shuffle, sugoTurn } from "./party7";
 import { ghostMs, janSideOf, kakehoiPickers, limitWho, moji2Turn, moji2Who, taku2Right, taku2Who, type SkAct, type SkState } from "./shinken";
 import { connects, currentDrawer, lastDrawing, lastSound, START_WORDS } from "./shiritori";
 import { stepOf } from "./step";
+import { numberHolder } from "./teamplay";
 import { missionPlayer, SUM_MAX } from "./traitor";
 import type { ClientMessage, DefuseBomb, Game, RoomState, ShiritoriChain, StackState, TraitorAct, TraitorState } from "./types";
 import { umigameActor, umigameOver } from "./umigame";
@@ -126,6 +129,24 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
     if (now >= ge.endsAt) return plan(`end${ge.current}`, [200, 600], () => ({ type: "gestureEnd" }));
     return plan(`act${ge.current}`, [3_000, 7_000], () => (chance(0.75) ? { type: "gestureMark", result: "correct", by: one(others) } : { type: "gestureMark", result: "pass" }));
   }
+  if (g.katakana) {
+    const k = g.katakana;
+    if (katakanaSpeaker(k) !== id) {
+      if (k.stage !== "talking" || !katakanaCanJudge(k, id, g.participants, s.players)) return null;
+      // One plan per turn, so the whole group catches someone about once in a turn or two.
+      const secs = k.config.seconds * 1000;
+      return plan(`out${k.current}`, [4_000, secs * Math.max(1.5, others.length / 1.5)], () => ({ type: "katakanaOut", seq: k.seq }));
+    }
+    if (k.stage === "ready") return plan(`start${k.current}`, [1_500, 3_000], () => ({ type: "katakanaStart" }));
+    if (now >= k.endsAt) return plan(`end${k.current}`, [200, 600], () => ({ type: "katakanaEnd" }));
+    return plan(`word${k.seq}`, [4_000, 9_000], () => (chance(0.8) ? { type: "katakanaMark", result: "correct", by: one(others), seq: k.seq } : { type: "katakanaMark", result: "pass", seq: k.seq }));
+  }
+
+  if (g.hitokoto) {
+    const h = g.hitokoto;
+    if (h.revealed || hitokotoActor(h) === id || h.votes[id] !== undefined) return null;
+    return plan(h.turn, [4_000, 9_000], () => ({ type: "hitokotoVote", turn: h.turn, choice: chance(0.45) ? hitokotoAnswer(h) : Math.floor(rand() * hitokotoRound(h).feelings.length) }));
+  }
   if (g.quiz) {
     const q = g.quiz;
     if (q.revealed || q.answers[id]) return null;
@@ -182,7 +203,10 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
   if (g.warai) {
     // Now and then a bot owns up to a laugh, at most once for each line.
     const w = g.warai;
-    const due = range(w.index + 1).filter((i) => hash(`${id}/${i}/${g.startedAt}`) < 0.3).length;
+    // チーム戦: only at lines the other team read, and only while it is their turn to hold out.
+    if (!waraiListeners(w, g.participants).includes(id)) return null;
+    const heard = (i: number) => !w.teams || w.teams[w.order[i]] !== w.teams[id];
+    const due = range(w.index + 1).filter((i) => heard(i) && hash(`${id}/${i}/${g.startedAt}`) < 0.3).length;
     if ((w.laughs[id] ?? 0) >= due) return null;
     return plan(w.index, [3_000, 9_000], () => ({ type: "waraiLaugh", target: id, delta: 1 }));
   }
@@ -218,7 +242,9 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
   }
   if (g.approx) {
     const a = g.approx;
-    if (a.revealed || a.answers[id] !== undefined) return null;
+    if (a.revealed || a.answers[a.teams ? a.teams[id] : id] !== undefined) return null;
+    // The person testing answers for their own team.
+    if (a.teams && a.teams[id] === a.teams[viewer]) return null;
     return plan(a.index, [3_000, 9_000], () => ({ type: "approxAnswer", value: Math.round(a.items[a.index].answer * (0.6 + rand() * 0.9)) }));
   }
   if (g.tilt) {
@@ -231,6 +257,11 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
     const st = g.stroop;
     if (st.revealed || st.answers[id]) return null;
     return plan(st.index, [700, 2_400], () => ({ type: "stroopAnswer", choice: chance(0.8) ? st.q.ink : one(st.q.choices) }), st.showAt);
+  }
+  if (g.numtouch?.teams) {
+    const t = g.numtouch.teams.find((x) => x.members.includes(id));
+    if (!t || numberHolder(t) !== id) return null;
+    return plan(`${t.next}/${t.misses}`, [900, 3_000], () => ({ type: "numtouchTap", value: t.next }), Math.max(g.numtouch.startAt, t.lockedUntil));
   }
   if (g.numtouch) {
     if (g.numtouch.times[id] !== undefined) return null;
@@ -595,6 +626,7 @@ function moveOn(g: Game, now: number, rand: Rand): { msg: ClientMessage; key?: s
     return g.number.stage === "arrange" ? { msg: { type: "numberSubmit" }, wait: talk } : null;
   }
   if (g.quiz) return g.quiz.revealed ? { msg: { type: "quizNext" } } : null;
+  if (g.hitokoto) return g.hitokoto.revealed ? { msg: { type: "hitokotoNext" } } : null;
   if (g.match) return g.match.revealed ? { msg: { type: "matchNext" } } : null;
   if (g.hilo) return g.hilo.stage === "reveal" ? { msg: { type: "hiloNext" }, key: g.hilo.round, wait: [3_000, 4_000] } : null;
   if (g.janken) return g.janken.stage === "reveal" ? { msg: { type: "jankenNext" }, key: g.janken.round } : null;
