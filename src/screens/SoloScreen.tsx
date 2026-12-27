@@ -34,7 +34,7 @@ export default function SoloScreen() {
       <main className="page solo-start">
         <h1 className="page-title">ひとりで試す</h1>
         <section className="card">
-          <h3 className="sticker-title tilt">自分を入れて何人？</h3>
+          <h3 className="sticker-title">自分を入れて何人？</h3>
           <PeopleStepper people={people} onChange={setPeople} />
           <div className="solo-presets">
             {PRESETS.map((n) => (

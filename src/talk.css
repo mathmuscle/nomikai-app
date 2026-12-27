@@ -51,7 +51,6 @@
   border: 2px solid var(--ink);
   background: var(--yellow);
   font-size: 13px;
-  transform: rotate(-3deg);
 }
 .talk-names .btn {
   min-width: 0;

@@ -34,7 +34,7 @@ export function DrawStage(props: DrawProps) {
   const playing = state.game!.participants.includes(me);
   return (
     <section className="card penalties penalty-draw">
-      <h3 className="sticker-title tilt">罰ゲームをする人を決める</h3>
+      <h3 className="sticker-title">罰ゲームをする人を決める</h3>
       {!draw.method ? (
         <>
           <p>

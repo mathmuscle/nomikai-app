@@ -6,7 +6,7 @@ import { Die } from "./Dice";
 export function ChinchiroHands() {
   return (
     <div className="hands-table">
-      <h3 className="sticker-title tilt">役の早見表（強い順）</h3>
+      <h3 className="sticker-title">役の早見表（強い順）</h3>
       <ol>
         {CHINCHIRO_HANDS.map((h) => (
           <li key={h.name}>

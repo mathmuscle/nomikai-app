@@ -52,7 +52,7 @@
 .kieta-card.missing {
   background: var(--mint);
   box-shadow: var(--shadow);
-  transform: rotate(-4deg) scale(1.08);
+  transform: scale(1.08);
 }
 .kieta-choices {
   display: grid;

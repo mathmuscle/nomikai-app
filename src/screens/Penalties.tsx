@@ -17,7 +17,7 @@ export default function Penalties({ state, me, send }: RoomProps) {
   if (r.penalties.length === 0) return null;
   return (
     <section className="card penalties">
-      <h3 className="sticker-title tilt">罰ゲーム</h3>
+      <h3 className="sticker-title">罰ゲーム</h3>
       {r.draw && (
         <>
           <p className="hint">

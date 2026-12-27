@@ -495,7 +495,7 @@ export function NanaPlay({ state, me, send }: RoomProps) {
       </div>
       {g.participants.includes(me) ? (
         <section className="card">
-          <span className="sticker-title tilt">あなたの手札（{hand.length}枚）・パス残り{Math.max(0, passesLeft)}回</span>
+          <span className="sticker-title">あなたの手札（{hand.length}枚）・パス残り{Math.max(0, passesLeft)}回</span>
           <div className="hand">
             {hand.map((c) => (
               <Card key={c} c={c} dim={!playable.includes(c)} onClick={mine && playable.includes(c) ? () => send({ type: "nanaPlay", card: c }) : undefined} />

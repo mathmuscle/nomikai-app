@@ -33,7 +33,7 @@ export default function Ready({ state, me, send }: RoomProps) {
       <p className="summary">{gameSummary(spec)}</p>
 
       <section className="card">
-        <h3 className="sticker-title tilt">ルール</h3>
+        <h3 className="sticker-title">ルール</h3>
         <ul className="ready-rules">
           {(points && !details ? points : rulesFor(spec, ready.participants.length)).map((line) => (
             <li key={line}>{line}</li>

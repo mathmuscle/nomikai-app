@@ -269,7 +269,7 @@ function DarenoGuess({ state, me, send }: RoomProps) {
 
   const quote = (
     <div className="card topic-card talk-quote">
-      <span className="sticker-title tilt">{d.topics[d.at]}</span>
+      <span className="sticker-title">{d.topics[d.at]}</span>
       <strong>「{text}」</strong>
     </div>
   );

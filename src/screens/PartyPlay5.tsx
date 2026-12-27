@@ -53,7 +53,7 @@ function KingOrder({ draft, count, send }: { draft: string; count: number; send:
   return (
     <>
       <div className="card topic-card">
-        <span className="sticker-title tilt">命令の候補</span>
+        <span className="sticker-title">命令の候補</span>
         <strong className="secret-word">{fillCommand(draft, picks)}</strong>
       </div>
       {slots > 0 && (
@@ -103,7 +103,7 @@ export function KingPlay({ state, me, send }: RoomProps) {
       {!g.participants.includes(me) && <Watching />}
       {k.command ? (
         <div className="card topic-card acting">
-          <span className="sticker-title tilt">王様の命令</span>
+          <span className="sticker-title">王様の命令</span>
           <strong className="secret-word">{k.command}</strong>
         </div>
       ) : iAmKing ? (
@@ -154,7 +154,7 @@ export function RelayPlay({ state, me, send }: RoomProps) {
   return (
     <main className={`page relay ${mine ? "holding" : ""}`}>
       <div className="card topic-card">
-        <span className="sticker-title tilt">お題</span>
+        <span className="sticker-title">お題</span>
         <strong className="secret-word">{r.topic}</strong>
       </div>
       {team && (
@@ -235,7 +235,7 @@ export function BananaPlay({ state, me, send }: RoomProps) {
     <main className="page banana">
       <p className="label">{b.round}つ目のお題</p>
       <div className={`card topic-card acting banana-word ${beat && n % 2 ? "pulse" : ""}`}>
-        <span className="sticker-title tilt">マジカルバナナ</span>
+        <span className="sticker-title">マジカルバナナ</span>
         <strong className="secret-word">{b.word}といったら？</strong>
       </div>
       <p className="hint">「{b.word}といったら〇〇」「〇〇といったら△△」とリズムに合わせて連想をつなごう。詰まった人・つながっていない人が負け。</p>
@@ -291,7 +291,7 @@ export function UnuborePlay({ state, me, send }: RoomProps) {
 
   const topicCard = (
     <div className="card topic-card">
-      <span className="sticker-title tilt">お題</span>
+      <span className="sticker-title">お題</span>
       <strong className="secret-word">{u.topic}</strong>
     </div>
   );
@@ -469,7 +469,7 @@ export function ApproxPlay({ state, me, send }: RoomProps) {
         {a.index + 1} / {a.items.length} 問目
       </p>
       <div className="card topic-card">
-        <span className="sticker-title tilt">だいたいでOK</span>
+        <span className="sticker-title">だいたいでOK</span>
         <strong className="secret-word">{item.q}</strong>
         <ApproxUnit unit={item.unit} />
       </div>
