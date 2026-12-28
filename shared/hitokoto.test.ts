@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { HITOKOTO_FEELING_COUNT, hitokotoActor, hitokotoAnswer, startHitokoto } from "./hitokoto";
+import { HITOKOTO_FEELING_COUNT, hitokotoActor, hitokotoTopic, startHitokoto } from "./hitokoto";
 import { HITOKOTO_FEELINGS } from "./hitokotoTopics";
 import { stalledBy } from "./offline";
-import { applyMessage, newRoom, publicView } from "./room";
+import { applyMessage, dropRemovedGame, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
-import type { ClientMessage, RoomState } from "./types";
+import type { ClientMessage, HitokotoState, RoomState } from "./types";
 
 const ctx = { now: 1000, rand: () => 0.5 };
 const send = (s: RoomState, id: string, msg: ClientMessage) => applyMessage(s, id, msg, ctx);
@@ -25,17 +25,34 @@ const guessers = (s: RoomState) => ids.filter((id) => id !== hitokotoActor(hOf(s
 const offline = (s: RoomState, ...gone: string[]): RoomState => ({ ...s, players: s.players.map((p) => ({ ...p, connected: !gone.includes(p.id) })) });
 
 describe("ひとこと演技当て", () => {
-  it("deals six feelings with exactly one pair from the same group, none twice in a game, and no feeling to more than two people", () => {
+  it("gives every turn new words and six new feelings, with exactly one pair from the same group", () => {
     for (let i = 0; i < 200; i++) {
       const h = startHitokoto({ mode: "solo", rounds: 3 }, Array.from({ length: 12 }, (_, k) => String(k)), Math.random);
-      const all = h.rounds.flatMap((r) => r.feelings);
-      expect(new Set(all).size).toBe(3 * HITOKOTO_FEELING_COUNT);
-      expect(new Set(h.rounds.map((r) => r.phrase)).size).toBe(3);
-      for (const r of h.rounds) {
-        expect(new Set(r.feelings.map((f) => HITOKOTO_FEELINGS.findIndex((g) => g.includes(f)))).size).toBe(HITOKOTO_FEELING_COUNT - 1);
-        for (let f = 0; f < HITOKOTO_FEELING_COUNT; f++) expect(r.answers.filter((a) => a === f).length).toBeLessThanOrEqual(2);
+      expect(h.topics).toHaveLength(36);
+      expect(new Set(h.topics.map((t) => t.phrase)).size).toBe(36);
+      for (const t of h.topics) {
+        expect(new Set(t.feelings).size).toBe(HITOKOTO_FEELING_COUNT);
+        expect(new Set(t.feelings.map((f) => HITOKOTO_FEELINGS.findIndex((g) => g.includes(f)))).size).toBe(HITOKOTO_FEELING_COUNT - 1);
+        expect(t.feelings[t.answer]).toBeTruthy();
       }
     }
+  });
+
+  it("does not repeat a feeling in a game of five, so there is nothing to work out from earlier turns", () => {
+    for (let i = 0; i < 200; i++) {
+      const all = startHitokoto({ mode: "solo", rounds: 1 }, ["1", "2", "3", "4", "5"], Math.random).topics.flatMap((t) => t.feelings);
+      expect(new Set(all).size).toBe(30);
+    }
+  });
+
+  it("a game saved before every turn had its own topic goes back to the participation check", () => {
+    const s = started();
+    const old = structuredClone(s);
+    delete (hOf(old) as Partial<HitokotoState>).topics;
+    dropRemovedGame(old);
+    expect([old.phase, old.game]).toEqual(["entry", null]);
+    dropRemovedGame(s);
+    expect(s.phase).toBe("playing");
   });
 
   it("shows the feeling to the actor only, and nobody's choice before the reveal", () => {
@@ -43,10 +60,10 @@ describe("ひとこと演技当て", () => {
     const actor = hitokotoActor(hOf(s));
     const [x, y] = guessers(s);
     s = vote(s, x, 3);
-    expect(hitokotoAnswer(hOf(publicView(s, actor)))).toBe(hitokotoAnswer(hOf(s)));
-    for (const id of [x, null]) expect(hOf(publicView(s, id)).rounds.flatMap((r) => r.answers)).toEqual([-1, -1, -1, -1]);
-    // Not even the actor sees the feelings of the people after them.
-    expect(hOf(publicView(s, actor)).rounds.flatMap((r) => r.answers).filter((a) => a >= 0)).toHaveLength(1);
+    expect(hitokotoTopic(hOf(publicView(s, actor))).answer).toBe(hitokotoTopic(hOf(s)).answer);
+    // Nobody, not even the actor, sees what comes after this turn.
+    expect(hOf(publicView(s, actor)).topics).toHaveLength(1);
+    for (const id of [x, null]) expect(hOf(publicView(s, id)).topics.map((t) => t.answer)).toEqual([-1]);
     expect(hOf(publicView(s, x)).votes[x]).toBe(3);
     expect(hOf(publicView(s, y)).votes[x]).toBe(-1);
   });
@@ -54,7 +71,7 @@ describe("ひとこと演技当て", () => {
   it("gives a point to each who got it and as many to the actor, and lets a choice be changed until the last one", () => {
     let s = started();
     const actor = hitokotoActor(hOf(s));
-    const answer = hitokotoAnswer(hOf(s));
+    const answer = hitokotoTopic(hOf(s)).answer;
     const wrong = (answer + 1) % 6;
     const [x, y, z] = guessers(s);
     expect(() => vote(s, actor, answer)).toThrow("演じる人");
@@ -76,7 +93,7 @@ describe("ひとこと演技当て", () => {
     const actors: string[] = [];
     while (s.phase === "playing") {
       actors.push(hitokotoActor(hOf(s)));
-      const answer = hitokotoAnswer(hOf(s));
+      const answer = hitokotoTopic(hOf(s)).answer;
       for (const id of guessers(s)) s = vote(s, id, id === "a" ? answer : (answer + 1) % 6);
       s = send(s, "b", { type: "hitokotoNext" });
     }
@@ -92,7 +109,7 @@ describe("ひとこと演技当て", () => {
     expect(hOf(s).order.map((id) => teams[id as keyof typeof teams]).slice(0, 2)).toEqual(["A", "B"]);
     expect([...hOf(s).order].sort()).toEqual(ids);
     while (s.phase === "playing") {
-      const answer = hitokotoAnswer(hOf(s));
+      const answer = hitokotoTopic(hOf(s)).answer;
       for (const id of guessers(s)) s = vote(s, id, id === "d" ? answer : (answer + 1) % 6);
       s = send(s, "a", { type: "hitokotoNext" });
     }
@@ -104,7 +121,7 @@ describe("ひとこと演技当て", () => {
     let s = started();
     s = send(s, guessers(s)[0], { type: "closeRound" });
     expect(hOf(s)).toMatchObject({ turn: 1, revealed: false, history: [] });
-    s = vote(s, guessers(s)[0], hitokotoAnswer(hOf(s)));
+    s = vote(s, guessers(s)[0], hitokotoTopic(hOf(s)).answer);
     s = send(s, guessers(s)[1], { type: "closeRound" });
     expect(hOf(s)).toMatchObject({ turn: 1, revealed: true });
   });

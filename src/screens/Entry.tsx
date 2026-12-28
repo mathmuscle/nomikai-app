@@ -113,7 +113,7 @@ export function gameSummary(spec: GameSpec): string {
     case "katakana":
       return `1人${spec.config.seconds}秒／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "hitokoto":
-      return `お題${spec.config.rounds}つ・1人${spec.config.rounds}回ずつ／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
+      return `1人${spec.config.rounds}回ずつ演じる／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "dotchi":
       return `1人${spec.config.rounds}回ずつ主役`;
     case "dareno":

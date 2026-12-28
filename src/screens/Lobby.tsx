@@ -537,7 +537,7 @@ function GameCard(props: {
         onStart={(seconds, mode) => props.send({ type: "selectGame", game: "katakana", config: { seconds, mode } })}
       />}
       {open && game.id === "hitokoto" && <ModeChoiceSetup state={props.state} send={props.send}
-        label="お題の数（1つにつき全員が1回演じる）" choices={HITOKOTO_ROUND_CHOICES} initial={hitokotoRoundsFor(joinedPlayers(props.state).length)} suffix="つ"
+        label="1人が演じる回数" choices={HITOKOTO_ROUND_CHOICES} initial={hitokotoRoundsFor(joinedPlayers(props.state).length)} suffix="回ずつ"
         hint={RULES.hitokoto}
         rule={hitokotoScoreRule}
         onStart={(rounds, mode) => props.send({ type: "selectGame", game: "hitokoto", config: { rounds, mode } })}
