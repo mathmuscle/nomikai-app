@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReadyToEnd } from "./testing";
 import {
-  aliveOf, ghostRight, ghostWords, gochaRight, janSideOf, kakehoiPickers, kakehoiRounds, limitWho, moji2Turn, moji2Who, SK_CHOICES, SK_TYPES, skConfig, skDue, startSk, tickSk, taku2Right, taku2Who,
+  aliveOf, ghostRight, ghostWords, gochaRight, janSideOf, kakehoiPickers, kakehoiRounds, limitWho, otherWord, moji2Turn, moji2Who, SK_CHOICES, SK_TYPES, skConfig, skDue, startSk, tickSk, taku2Right, taku2Who,
   type GhostState, type GochaState, type KakehoiState, type KakejanState, type LimitState, type Moji2State, type SkAct, type SkState, type SkType, type Taku2State,
 } from "./shinken";
+import { lawDraws, OTHER_WAYS, otherPairs } from "./ghostAlt";
 import { DROP_ONE, LAWS, MOJI2_TOPICS, TAKU_THEMES, WORDS } from "./shinkenData";
 import type { HoiDir, Mode, RoomState } from "./types";
 
@@ -76,6 +77,24 @@ describe("問題", () => {
       expect(new Set(no).size, rule).toBeGreaterThanOrEqual(2);
       expect(yes.filter((x) => no.includes(x)), rule).toEqual([]);
     }
+  });
+
+  it("each rule can be shown so that no other pair stands out", () => {
+    for (const law of LAWS) {
+      const clear = lawDraws(law).filter((d) => otherPairs(law[0], [...d.good, ...d.bad], d.bad) !== null);
+      expect(clear.length, law[0]).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("the other ways to sort a rule's words use those words", () => {
+    expect(Object.keys(OTHER_WAYS).sort()).toEqual(LAWS.map((l) => l[0]).sort());
+    for (const [rule, yes, no] of LAWS)
+      for (const x of OTHER_WAYS[rule].split(/[;,]/)) expect([...yes, ...no], `${rule} ${x}`).toContain(x);
+  });
+
+  it("spots another pair that stands out", () => {
+    // 「緑色のもの」, but also: two animals and four vegetables.
+    expect(otherPairs("緑色のもの", ["ピーマン", "キュウリ", "カエル", "枝豆", "トマト", "カラス"], ["トマト", "カラス"])).toBeNull();
   });
 
   it("no two items of a theme are equal", () => {
@@ -319,8 +338,13 @@ describe("おばけの仲間はずれ", () => {
       for (const q of qs) {
         expect(q.odd).toHaveLength(2);
         expect(ghostRight(q, q.odd)).toBe(true);
-        if (q.type === "word") expect([...ghostWords(q)]).toEqual([q.note]);
-        else expect(q.ghosts).toHaveLength(6);
+        if (q.type === "word") {
+          expect([...ghostWords(q)]).toEqual([q.note]);
+          expect(otherWord(q)).toBe(false);
+        } else {
+          expect(q.ghosts).toHaveLength(6);
+          expect(otherPairs(q.note, q.ghosts, q.odd.map((i) => q.ghosts[i]))).not.toBeNull();
+        }
       }
       expect(sk<GhostState>(publicView(s, "a")).qs).toMatchObject([{ odd: [], note: "" }]);
     }
