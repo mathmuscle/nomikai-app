@@ -16,6 +16,8 @@
   --head: "Dela Gothic One", "M PLUS Rounded 1c", sans-serif;
   --body: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", sans-serif;
   color-scheme: light;
+  /* Dela Gothic One has one weight. Made bolder by the browser, its kanji fill in and can't be read. */
+  font-synthesis: none;
 }
 
 * {

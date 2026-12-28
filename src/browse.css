@@ -157,12 +157,6 @@
   width: 50px;
   font-size: 11px;
 }
-/* Dela Gothic One has one weight. Made bolder by the browser, its kanji fill in and can't be read. */
-.game-name,
-.top-btn,
-.panel-tabs button {
-  font-weight: 400;
-}
 .row-card .game-desc {
   word-break: auto-phrase;
 }
