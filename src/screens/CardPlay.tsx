@@ -15,7 +15,6 @@ import {
   babaSceneMs,
   babaTarget,
   DOUBT_OPEN_MS,
-  DOUBT_SCENE_MS,
   DOUBT_WINDOW_MS,
   doubtLap,
   doubtNext,
@@ -528,26 +527,19 @@ export function NanaResult(props: RoomProps) {
 // ---------------- ダウト ----------------
 
 /**
- * Plays each ダウト on this phone's own clock: who called whom ("call"), then the cards open ("open").
- * `left` counts down to the next player's turn. A phone that has just (re)joined doesn't replay the last one.
+ * Each ダウト: who called whom ("call"), then on this phone's own clock the cards open ("open") and stay until someone
+ * presses 次へ. A phone that has just (re)joined goes straight to the open cards.
  */
-function useDoubtScene(d: DoubtState): { scene: "idle" | "call" | "open"; left: number } {
+function useDoubtScene(d: DoubtState): "idle" | "call" | "open" {
   const calls = d.calls ?? 0;
-  const [seen, setSeen] = useState(calls);
-  const [at, setAt] = useState(0);
+  const [opened, setOpened] = useState(calls);
   useEffect(() => {
-    if (seen === calls) return;
-    const start = Date.now();
-    setAt(0);
-    const t = window.setInterval(() => {
-      const ms = Date.now() - start;
-      if (ms >= DOUBT_SCENE_MS) setSeen(calls);
-      else setAt(ms);
-    }, 100);
-    return () => window.clearInterval(t);
-  }, [calls, seen]);
-  if (!d.lastDoubt || seen === calls) return { scene: "idle", left: 0 };
-  return { scene: at >= DOUBT_OPEN_MS ? "open" : "call", left: Math.ceil((DOUBT_SCENE_MS - at) / 1000) };
+    if (opened === calls) return;
+    const t = window.setTimeout(() => setOpened(calls), DOUBT_OPEN_MS);
+    return () => window.clearTimeout(t);
+  }, [calls, opened]);
+  if (!d.showing || !d.lastDoubt) return "idle";
+  return opened === calls ? "open" : "call";
 }
 
 /** Seconds left to call, on this phone's own clock so that a wrong clock doesn't matter. */
@@ -669,7 +661,7 @@ function doubtRecap(x: DoubtLog, who: (id: string) => string): string {
 export function DoubtPlay({ state, me, send }: RoomProps) {
   const g = state.game!;
   const d = g.doubt!;
-  const { scene, left } = useDoubtScene(d);
+  const scene = useDoubtScene(d);
   const showing = scene !== "idle";
   const last = d.lastDoubt;
   const turn = doubtTurn(d);
@@ -677,7 +669,7 @@ export function DoubtPlay({ state, me, send }: RoomProps) {
   const mine = turn === me && !d.play && !showing && !d.over;
   const who = (id: string) => (id === me ? "あなた" : `${nameOf(state, id)} さん`);
   const windowLeft = useDoubtLeft(d.play !== null);
-  useDue(d.play ? d.windowEndsAt : d.over ? d.showUntil : 0, send);
+  useDue(d.play ? d.windowEndsAt : 0, send);
 
   // The hands as they were before the call, so the counts don't give the answer away early.
   const before = useRef(d.hands);
@@ -729,6 +721,12 @@ export function DoubtPlay({ state, me, send }: RoomProps) {
   const lapTag = <em className={lastLap ? "last" : ""}>{lastLap ? "最後の1周" : `${lap}／${d.laps}周目`}</em>;
   const turnsLeft = d.laps * d.order.length - d.turn;
   const whenMine = !next || d.over ? "" : next.away >= turnsLeft ? "もうありません" : next.away === 0 ? "このあとすぐ" : next.away === 1 ? "次" : `${next.away}人あと`;
+
+  const after = !d.over
+    ? `このあと、${who(turn)}が「${rankLabel(d.expect)}」を出す番`
+    : d.winner
+      ? `${who(d.winner)}の手札がなくなった！`
+      : "これで終了！手札が一番少ない人の勝ち";
 
   const [near, ...others] = clockwiseFrom(d.order.indexOf(me), d.order.length).map((i) => d.order[i]);
   const sides = doubtSides(others.length);
@@ -810,18 +808,14 @@ export function DoubtPlay({ state, me, send }: RoomProps) {
           <div className="doubt-center">{center}</div>
         </div>
         {/* One slot for whatever this phone can do now, always in the same place. */}
-        {showing ? (
-          <div className={`doubt-next ${turn === me && !d.over ? "me" : ""}`}>
-            {d.over ? (
-              <strong>{scene !== "open" ? "結果は…" : d.winner ? `${who(d.winner)}の手札がなくなった！` : "これで終了！手札が一番少ない人の勝ち"}</strong>
-            ) : (
-              <>
-                <strong>
-                  このあと、{who(turn)}が「{rankLabel(d.expect)}」を出す番
-                </strong>
-                <span>あと{left}秒で出せます</span>
-              </>
-            )}
+        {showing && joined && scene === "open" ? (
+          <button className="btn primary big doubt-btn" onClick={() => send({ type: "revealNext" })}>
+            {d.over ? "結果を見る" : "次へ"}
+            <small>{after}</small>
+          </button>
+        ) : showing ? (
+          <div className="doubt-next">
+            <strong>{scene === "open" ? after : "結果は…"}</strong>
           </div>
         ) : !joined ? (
           <div className="doubt-next">

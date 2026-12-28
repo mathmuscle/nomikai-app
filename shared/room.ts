@@ -2,6 +2,7 @@
 // and broadcasts the new state; keeping it pure makes it easy to test.
 
 import { stalledBy } from "./offline";
+import { leaveReveal } from "./reveal";
 import { isGuarded, stepOf } from "./step";
 import { judgeTiming, maxLosers, resolveTarget, TARGET_MAX } from "./timing";
 import { DRAW_METHODS, drawForRest, drawWaiting, newDraw, showHand, startDraw, takeTicket, viewDraw } from "./draw";
@@ -209,7 +210,6 @@ import {
   MARU_MIN,
   nextSugo,
   closeMaruQuestion,
-  nextMaru,
   rollSugo,
   shuffle,
   startBingo,
@@ -265,7 +265,6 @@ import {
   memoryDone,
   memoryPairs,
   memoryTurn,
-  nextAto,
   revealAto,
   settleMemory,
   SLOT_MIN,
@@ -291,14 +290,11 @@ import {
   startHikari,
   startKieta,
   tapHikari,
-  tickHikari,
-  tickKieta,
   viewKieta,
 } from "./kioku";
 import {
   BANANA_MIN,
   judgeNumTouch,
-  nextStroop,
   NUMTOUCH_MIN,
   NUMTOUCH_MISS_MS,
   revealStroop,
@@ -385,7 +381,7 @@ import {
   viewMahjong,
   winOnDraw,
 } from "./mahjong";
-import { HOI_DIRS, HOI_LAP_CHOICES, HOI_LAPS, HOI_MIN, nextHoi, revealHoi, startHoi } from "./hoi";
+import { HOI_DIRS, HOI_LAP_CHOICES, HOI_LAPS, HOI_MIN, revealHoi, startHoi } from "./hoi";
 import { numberHolder, passNumbersOn, touchNumber } from "./teamplay";
 import { canChooseOneLoss, endsAtOneLoss } from "./oneloss";
 import { actSk, isSkType, judgeSk, SK_MIN, skConfig, startSk, tickSk, viewSk, type SkState, type TeamMap } from "./shinken";
@@ -1291,7 +1287,7 @@ function applyOne(state: RoomState, playerId: string, msg: ClientMessage & { at?
     case "roundTimeUp": {
       const g = s.game;
       if (s.phase !== "playing" || !g) return s;
-      if (g.sk && tickSk(g.sk, ctx.now, ctx.rand, g.oneLoss)) finishRound(s, ctx);
+      if (g.sk) tickSk(g.sk, ctx.now, ctx.rand);
       if (g.ngword?.closeAt && ctx.now >= g.ngword.closeAt) finishRound(s, ctx);
       if (g.hilo && g.hilo.stage === "guess" && ctx.now >= g.hilo.endsAt) resolveHilo(g.hilo, null, ctx.rand);
       if (g.janken && g.janken.stage === "pick" && ctx.now >= g.janken.endsAt) resolveJanken(g.janken, ctx.rand);
@@ -1300,28 +1296,22 @@ function applyOne(state: RoomState, playerId: string, msg: ClientMessage & { at?
       if (g.tilt && g.tilt.stage === "play" && ctx.now >= g.tilt.endsAt) finishRound(s, ctx);
       if (g.numtouch && ctx.now >= g.numtouch.endsAt) finishRound(s, ctx);
       if (g.daruma && ctx.now >= g.daruma.endsAt) finishRound(s, ctx);
-      if (g.maru && ctx.now >= g.maru.endsAt) {
-        if (!g.maru.revealed) closeMaruQuestion(g.maru, g.participants, ctx.now);
-        else if (!nextMaru(g.maru, g.participants, ctx.now, g.oneLoss)) finishRound(s, ctx);
-      }
-      if (g.kieta && tickKieta(g.kieta, ctx.now, ctx.rand)) finishRound(s, ctx);
-      if (g.hikari && tickHikari(g.hikari, g.participants, ctx.now, ctx.rand, g.oneLoss)) finishRound(s, ctx);
+      // Once an answer is on show, the game goes on by revealNext only.
+      const answering = (q: { revealed: boolean; endsAt: number } | null | undefined) => !!q && !q.revealed && ctx.now >= q.endsAt;
+      if (answering(g.maru)) closeMaruQuestion(g.maru!, g.participants);
+      if (answering(g.kieta)) revealKieta(g.kieta!);
+      if (answering(g.hikari)) closeHikari(g.hikari!, g.participants);
+      if (answering(g.hoi)) revealHoi(g.hoi!, ctx.now, ctx.rand);
+      if (answering(g.ato)) revealAto(g.ato!);
+      if (answering(g.stroop)) revealStroop(g.stroop!);
       if (g.defuse && ctx.now >= g.defuse.endsAt) finishRound(s, ctx);
       if (g.mahjong) tickMahjong(g.mahjong, ctx.now);
-      if (g.clap && settleClap(g.clap, s.players, ctx.now, g.oneLoss)) finishRound(s, ctx);
+      if (g.clap && settleClap(g.clap, s.players, ctx.now)) finishRound(s, ctx);
       if (g.echo) tickEcho(g.echo, g.participants, s.players, ctx.now);
       if (g.traitor) tickTraitor(g.traitor, ctx.now, ctx.rand);
-      if (g.hoi) {
-        const h = g.hoi;
-        if (!h.revealed && ctx.now >= h.endsAt) revealHoi(h, ctx.now, ctx.rand);
-        else if (h.revealed && ctx.now >= h.nextAt && !nextHoi(h, ctx.now)) finishRound(s, ctx);
-      }
       if (g.doubt && g.doubt.play && ctx.now >= g.doubt.windowEndsAt) {
         passDoubtWindow(g.doubt);
         if (g.doubt.over) finishRound(s, ctx);
-      } else if (g.doubt?.over && ctx.now >= g.doubt.showUntil) {
-        // Ended on a ダウト: the cards are shown before the result.
-        finishRound(s, ctx);
       }
       if (g.daifugo && dropLateDaifugo(g.daifugo, ctx.now) && daifugoActive(g.daifugo).length <= 1) finishRound(s, ctx);
       if (g.stack && dropLateStack(g.stack, ctx.now)) finishRound(s, ctx);
@@ -1338,22 +1328,14 @@ function applyOne(state: RoomState, playerId: string, msg: ClientMessage & { at?
           m.turnEndsAt = ctx.now + MEMORY_TURN_MS;
         }
       }
-      if (g.ato) {
-        const a = g.ato;
-        if (!a.revealed && ctx.now >= a.endsAt) revealAto(a, ctx.now);
-        else if (a.revealed && ctx.now >= a.nextAt) {
-          if (a.index + 1 >= a.config.questions) finishRound(s, ctx);
-          else nextAto(a, ctx.now, ctx.rand);
-        }
-      }
-      if (g.stroop) {
-        const st = g.stroop;
-        if (!st.revealed && ctx.now >= st.endsAt) revealStroop(st, ctx.now);
-        else if (st.revealed && ctx.now >= st.nextAt) {
-          if (st.index + 1 >= st.config.questions) finishRound(s, ctx);
-          else nextStroop(st, ctx.now, ctx.rand);
-        }
-      }
+      return s;
+    }
+
+    case "revealNext": {
+      const g = s.game;
+      if (s.phase !== "playing" || !g) return s; // a late press after the game ended
+      requireParticipant(g, playerId);
+      if (leaveReveal(g, ctx.now, ctx.rand)) finishRound(s, ctx);
       return s;
     }
 
@@ -1734,7 +1716,7 @@ function applyOne(state: RoomState, playerId: string, msg: ClientMessage & { at?
       if (st.revealed || ctx.now < st.showAt || st.answers[playerId]) return s;
       if (!st.q.choices.includes(msg.choice)) throw new RoomError("選び直してください");
       st.answers[playerId] = { choice: msg.choice, ms: ctx.now - st.showAt };
-      if (g.participants.every((id) => st.answers[id])) revealStroop(st, ctx.now);
+      if (g.participants.every((id) => st.answers[id])) revealStroop(st);
       return s;
     }
 
@@ -1746,7 +1728,7 @@ function applyOne(state: RoomState, playerId: string, msg: ClientMessage & { at?
       if (k.revealed || ctx.now < k.askAt || k.answers[playerId]) return s;
       if (!k.q.choices.includes(msg.choice)) throw new RoomError("選び直してください");
       k.answers[playerId] = { choice: msg.choice, ms: ctx.now - k.askAt };
-      if (g.participants.every((id) => k.answers[id])) revealKieta(k, ctx.now);
+      if (g.participants.every((id) => k.answers[id])) revealKieta(k);
       return s;
     }
 
@@ -1757,7 +1739,7 @@ function applyOne(state: RoomState, playerId: string, msg: ClientMessage & { at?
       const h = g.hikari!;
       if (msg.index !== h.index || h.revealed) return s; // meant for the round before
       tapHikari(h, playerId, msg.taps);
-      if (hikariAlive(h, g.participants).every((id) => hikariDone(h, id))) closeHikari(h, g.participants, ctx.now);
+      if (hikariAlive(h, g.participants).every((id) => hikariDone(h, id))) closeHikari(h, g.participants);
       return s;
     }
 
@@ -1843,7 +1825,7 @@ function applyOne(state: RoomState, playerId: string, msg: ClientMessage & { at?
       if (a.revealed || ctx.now < a.showAt || a.answers[playerId]) return s;
       if (!["rock", "scissors", "paper"].includes(msg.hand)) throw new RoomError("選び直してください");
       a.answers[playerId] = { hand: msg.hand, ms: ctx.now - a.showAt };
-      if (g.participants.every((id) => a.answers[id])) revealAto(a, ctx.now);
+      if (g.participants.every((id) => a.answers[id])) revealAto(a);
       return s;
     }
 
@@ -2093,7 +2075,7 @@ function applyOne(state: RoomState, playerId: string, msg: ClientMessage & { at?
         }
       }
       if (d.play) throw new RoomError("ダウトの受付中です");
-      if (d.over || ctx.now < d.showUntil) throw new RoomError("ダウトの結果を発表中です");
+      if (d.over || d.showing) throw new RoomError("ダウトの結果を発表中です");
       if (doubtTurn(d) !== playerId) throw new RoomError("あなたの番ではありません");
       const cards = Array.isArray(msg.cards) ? [...new Set(msg.cards)] : [];
       if (cards.length < 1 || cards.length > 4 || !cards.every((c) => d.hands[playerId].includes(c))) throw new RoomError("1〜4枚選んでください");
@@ -2542,7 +2524,6 @@ function playForOffline(s: RoomState, ids: string[], ctx: Context) {
     return;
   }
   if (g.doubt) {
-    if (ctx.now < g.doubt.showUntil) throw new RoomError("少し待ってから押してください");
     const hand = g.doubt.hands[id];
     playDoubt(g.doubt, id, [hand[Math.floor(ctx.rand() * hand.length)]], ctx.now);
     return;

@@ -572,7 +572,6 @@ export const STROOP_MIN = 2;
 export const STROOP_QUESTION_CHOICES = [5, 10];
 export const STROOP_LEAD_MS = 1_500;
 export const STROOP_ANSWER_MS = 5_000;
-export const STROOP_REVEAL_MS = 2_500;
 
 export const STROOP_COLORS = [
   { id: "red", name: "あか", hex: "#E63946" },
@@ -597,7 +596,6 @@ export function startStroop(questions: number, players: string[], now: number, r
     q: makeStroopQuestion(rand),
     showAt: now + STROOP_LEAD_MS,
     endsAt: now + STROOP_LEAD_MS + STROOP_ANSWER_MS,
-    nextAt: 0,
     answers: {},
     revealed: false,
     scores: Object.fromEntries(players.map((id) => [id, 0])),
@@ -605,13 +603,12 @@ export function startStroop(questions: number, players: string[], now: number, r
 }
 
 /** The first right answer scores 2, other right answers 1, wrong or none 0. */
-export function revealStroop(st: StroopState, now: number) {
+export function revealStroop(st: StroopState) {
   const right = Object.entries(st.answers)
     .filter(([, a]) => a.choice === st.q.ink)
     .sort((a, b) => a[1].ms - b[1].ms);
   right.forEach(([id], i) => (st.scores[id] = (st.scores[id] ?? 0) + (i === 0 ? 2 : 1)));
   st.revealed = true;
-  st.nextAt = now + STROOP_REVEAL_MS;
 }
 
 export function nextStroop(st: StroopState, now: number, rand: Rand) {
@@ -621,7 +618,6 @@ export function nextStroop(st: StroopState, now: number, rand: Rand) {
   st.endsAt = st.showAt + STROOP_ANSWER_MS;
   st.answers = {};
   st.revealed = false;
-  st.nextAt = 0;
 }
 
 // ---------------- 数字タッチ ----------------

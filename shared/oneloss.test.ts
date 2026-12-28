@@ -6,6 +6,7 @@ import { canChooseOneLoss, ONE_LOSS_DEFAULT } from "./oneloss";
 import { NG_UNDO_MS } from "./party";
 import { CLAP_BEAT_MS, CLAP_PRACTICE_BEATS, clapPracticeEnd } from "./rhythm";
 import { applyMessage, newRoom } from "./room";
+import { onReveal } from "./reveal";
 import { limitWho, moji2Turn, moji2Who, skDue, taku2Right, taku2Who, type LimitState, type Moji2State, type Taku2State } from "./shinken";
 import { allReady } from "./testing";
 import type { ClientMessage, GameSpec, GameType, Hand, RoomState } from "./types";
@@ -30,9 +31,10 @@ class Room {
   send(id: string, msg: ClientMessage) {
     this.s = applyMessage(this.s, id, msg, { now: this.now, rand: () => 0.4 });
   }
+  /** Whatever comes next at that time: 次へ on what is on show, or else a timer runs out. */
   tick(at: number) {
     this.now = Math.max(this.now, at);
-    this.send("a", { type: "roundTimeUp" });
+    this.send("a", { type: onReveal(this.g) ? "revealNext" : "roundTimeUp" });
   }
   get g() {
     return this.s.game!;

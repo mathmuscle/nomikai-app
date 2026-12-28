@@ -32,6 +32,7 @@ const GUARDED: ReadonlySet<ClientMessage["type"]> = new Set<ClientMessage["type"
   "drawRest",
   "echoSkip",
   "echoNext",
+  "revealNext",
 ]);
 
 export function isGuarded(msg: ClientMessage): boolean {
@@ -74,7 +75,13 @@ export function stepOf(s: RoomState): string {
     g.chinchiro && [g.chinchiro.round, g.chinchiro.stage],
     g.baba && [g.baba.draws],
     g.nana && [g.nana.turn, g.nana.board.length, ...Object.values(g.nana.passes)],
-    g.doubt && [g.doubt.turn, !!g.doubt.play],
+    g.doubt && [g.doubt.turn, !!g.doubt.play, !!g.doubt.showing],
+    g.maru && [g.maru.index, g.maru.revealed],
+    g.kieta && [g.kieta.index, g.kieta.revealed],
+    g.hikari && [g.hikari.index, g.hikari.revealed],
+    g.stroop && [g.stroop.index, g.stroop.revealed],
+    g.ato && [g.ato.index, g.ato.revealed],
+    g.hoi && [g.hoi.turn, g.hoi.revealed],
     g.daifugo && [g.daifugo.turns, g.daifugo.step?.queue.length ?? 0],
     g.sk && [g.sk.seq],
     g.mahjong && [g.mahjong.seq],

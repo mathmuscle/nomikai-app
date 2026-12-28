@@ -198,9 +198,8 @@ export function nanaRanking(n: NanaState): string[] {
 export const DOUBT_MIN = 3;
 export const DOUBT_MAX = 8;
 export const DOUBT_WINDOW_MS = 6_000;
-/** After a call: who called whom, then the cards open, then on to the next player. */
+/** After a call: who called whom, then the cards open. The next player's turn comes when someone presses 次へ. */
 export const DOUBT_OPEN_MS = 1_300;
-export const DOUBT_SCENE_MS = 4_000;
 /** Cards each at the start; the rest of the deck stays out of the game. */
 export const DOUBT_HAND = 7;
 /** Roughly how many turns a whole game may take, whatever the number of players. */
@@ -217,7 +216,7 @@ const DOUBT_LOG = 4;
 export function startDoubt(players: string[], rand: Rand): DoubtState {
   const order = [...players];
   const cards = shuffle(fullDeck(), rand).slice(0, doubtHandSize(order.length) * order.length);
-  return { order, hands: deal(cards, order), turn: 0, expect: 1, pile: [], play: null, windowEndsAt: 0, lastDoubt: null, calls: 0, showUntil: 0, log: [], passed: [], laps: doubtLaps(order.length), over: false, winner: null };
+  return { order, hands: deal(cards, order), turn: 0, expect: 1, pile: [], play: null, windowEndsAt: 0, lastDoubt: null, calls: 0, showing: false, showUntil: 0, log: [], passed: [], laps: doubtLaps(order.length), over: false, winner: null };
 }
 
 export function doubtTurn(d: DoubtState): string {
@@ -270,6 +269,11 @@ export function passDoubtWindow(d: DoubtState) {
   advanceDoubt(d, p.id);
 }
 
+/** The cards of a ダウト have been seen: on to the next player. */
+export function closeDoubtScene(d: DoubtState) {
+  d.showing = false;
+}
+
 export function callDoubt(d: DoubtState, doubter: string, now: number) {
   const p = d.play!;
   const lie = p.cards.some((c) => rankOf(c) !== p.claim);
@@ -278,8 +282,9 @@ export function callDoubt(d: DoubtState, doubter: string, now: number) {
   d.lastDoubt = { doubter, player: p.id, lie, taker, cards: p.cards, count: d.pile.length };
   logDoubt(d, { player: p.id, claim: p.claim, count: p.cards.length, doubter, lie, taker, took: d.pile.length });
   d.calls = (d.calls ?? 0) + 1;
-  // A bit shorter than the scene on the phones, so a tap right after it is never refused.
-  d.showUntil = now + DOUBT_SCENE_MS - 500;
+  d.showing = true;
+  // A bit shorter than on the phones, so a tap right after the cards open is never ignored.
+  d.showUntil = now + DOUBT_OPEN_MS - 500;
   d.pile = [];
   d.play = null;
   advanceDoubt(d, p.id);

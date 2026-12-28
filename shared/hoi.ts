@@ -15,9 +15,6 @@ export function hoiLapsFor(players: number): number {
 export const HOI_PICK_MS = 8_000;
 /** 「あっちむいて…」 between the last pick and the reveal. */
 export const HOI_LEAD_MS = 1_500;
-export const HOI_REVEAL_MS = 3_000;
-/** Longer when the game is over, so everyone can read the last result. */
-export const HOI_END_MS = 4_000;
 export const HOI_DIRS: readonly HoiDir[] = ["up", "down", "left", "right"];
 
 const pickOne = <T>(items: readonly T[], rand: Rand): T => items[Math.floor(rand() * items.length)];
@@ -32,7 +29,6 @@ export function startHoi(laps: number, order: string[], now: number): HoiState {
     revealed: false,
     endsAt: now + HOI_PICK_MS,
     showAt: 0,
-    nextAt: 0,
     outs: [],
     hits: Object.fromEntries(order.map((id) => [id, 0])),
   };
@@ -65,20 +61,16 @@ export function revealHoi(h: HoiState, now: number, rand: Rand) {
   for (const id of h.outs) h.hits[id]++;
   h.revealed = true;
   h.showAt = now + HOI_LEAD_MS;
-  h.nextAt = h.showAt + (hoiLast(h) ? HOI_END_MS : HOI_REVEAL_MS);
 }
 
-/** Goes on to the next pointer. Returns false when the game is over. */
-export function nextHoi(h: HoiState, now: number): boolean {
-  if (hoiLast(h)) return false;
+/** Goes on to the next pointer. */
+export function nextHoi(h: HoiState, now: number) {
   h.turn++;
   h.answers = {};
   h.outs = [];
   h.revealed = false;
   h.showAt = 0;
-  h.nextAt = 0;
   h.endsAt = now + HOI_PICK_MS;
-  return true;
 }
 
 /** Rooms saved while this game still ran on hearts or points: a running game starts over. */

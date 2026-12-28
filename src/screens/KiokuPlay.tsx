@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
-import { CloseEarly, nameOf } from "./common";
+import { CloseEarly, nameOf, RevealNext } from "./common";
 import { Watching } from "./PartyPlay";
 import { useMsLeft } from "./PartyPlay3";
 import { useDue } from "./PartyPlay6";
@@ -22,7 +22,7 @@ export function KietaPlay({ state, me, send }: RoomProps) {
   const toAsk = useMsLeft(k.askAt);
   const toEnd = useMsLeft(k.endsAt);
   const step = k.revealed ? "reveal" : toLook > 0 ? "lead" : toHide > 0 ? "look" : toAsk > 0 ? "cover" : "ask";
-  useDue(k.revealed ? k.nextAt : k.endsAt, send);
+  useDue(k.revealed ? 0 : k.endsAt, send);
 
   useEffect(() => {
     if (step === "look") playTap();
@@ -92,6 +92,11 @@ export function KietaPlay({ state, me, send }: RoomProps) {
             </span>
           ))}
       </div>
+      {k.revealed && (
+        <RevealNext state={state} me={me} send={send}>
+          次の問題へ
+        </RevealNext>
+      )}
     </main>
   );
 }
@@ -145,7 +150,7 @@ function HikariRound({ state, me, send }: RoomProps) {
   const toEnd = useMsLeft(h.endsAt);
   const step = h.revealed ? "reveal" : toShow > 0 ? "lead" : toTap > 0 ? "watch" : "tap";
   const canTap = step === "tap" && inRound && !finished && toEnd > 0;
-  useDue(h.endsAt, send);
+  useDue(h.revealed ? 0 : h.endsAt, send);
 
   // Which light is on now. It goes off for a moment in between, so the same panel twice shows as two.
   const pace = hikariStep(length);
@@ -255,6 +260,11 @@ function HikariRound({ state, me, send }: RoomProps) {
           );
         })}
       </div>
+      {h.revealed && (
+        <RevealNext state={state} me={me} send={send}>
+          次の回へ
+        </RevealNext>
+      )}
       <CloseEarly state={state} me={me} ask="光った順タッチを全員分終わりにしますか？" yes="終わる" onConfirm={() => send({ type: "closeRound" })}>
         ここで終わって結果を見る
       </CloseEarly>

@@ -23,6 +23,7 @@ import { bingoCurrent, bingoWaiting, defuseBombOf, shuffle, sugoTurn } from "./p
 import { ghostMs, janSideOf, kakehoiPickers, limitWho, moji2Turn, moji2Who, taku2Right, taku2Who, type SkAct, type SkState } from "./shinken";
 import { connects, currentDrawer, lastDrawing, lastSound, START_WORDS } from "./shiritori";
 import { clapBeats, CLAP_BEAT_MS, CLAP_PRACTICE_BEATS, clapPracticeEnd, echoLeader } from "./rhythm";
+import { onReveal, revealAt } from "./reveal";
 import { stepOf } from "./step";
 import { numberHolder } from "./teamplay";
 import { missionPlayer, SUM_MAX } from "./traitor";
@@ -424,14 +425,14 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
   }
   if (g.doubt) {
     const d = g.doubt;
-    if (d.over) return null;
+    if (d.over || d.showing) return null;
     if (d.play) {
       if (d.play.id === id || d.passed.includes(id) || now >= d.windowEndsAt) return null;
       return plan(`doubt${d.turn}`, [800, DOUBT_WINDOW_MS - 1_500], () => ({ type: chance(0.1) ? "doubtCall" : "doubtPass" }));
     }
     if (doubtTurn(d) !== id) return null;
     const honest = d.hands[id].filter((c) => rankOf(c) === d.expect);
-    return plan(`play${d.turn}`, [1_200, 3_000], () => ({ type: "doubtPlay", cards: honest.length ? honest : [one(d.hands[id])] }), d.showUntil);
+    return plan(`play${d.turn}`, [1_200, 3_000], () => ({ type: "doubtPlay", cards: honest.length ? honest : [one(d.hands[id])] }));
   }
   if (g.daifugo) {
     const f = g.daifugo;
@@ -723,6 +724,7 @@ function moveOn(g: Game, now: number, rand: Rand): { msg: ClientMessage; key?: s
   if (g.traitor) return ["brief", "report", "talk"].includes(g.traitor.stage) ? { msg: { type: "traitorNext" }, wait: g.traitor.stage === "talk" ? talk : [5_000, 7_000] } : null;
   if (g.mahjong) return g.mahjong.stage === "end" ? { msg: { type: "mahjongNext" }, wait: talk } : null;
   if (g.echo) return g.echo.stage === "reveal" ? { msg: { type: "echoNext" } } : null;
+  if (onReveal(g)) return { msg: { type: "revealNext" }, wait: [3_500, 5_000], from: revealAt(g) };
   if (g.yamanote) return { msg: { type: "yamanoteResult", losers }, wait: talk };
   if (g.yubi) return { msg: { type: "yubiResult", winners: [], losers }, wait: talk };
   if (g.nyokki) return { msg: { type: "nyokkiResult", losers }, wait: talk };

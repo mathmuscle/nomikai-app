@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import type { RoomProps } from "./RoomScreen";
-import { nameOf } from "./common";
+import { nameOf, RevealNext } from "./common";
 import { useSecondsLeft, Watching } from "./PartyPlay";
 import { useMsLeft } from "./PartyPlay3";
 import { useDue } from "./PartyPlay6";
@@ -82,7 +82,7 @@ export function HoiPlay({ state, me, send }: RoomProps) {
   const toShow = useMsLeft(h.showAt);
   const shown = h.revealed && toShow === 0;
   const nextPointer = hoiPointer(h, h.turn + 1);
-  useDue(h.revealed ? h.nextAt : h.endsAt, send);
+  useDue(h.revealed ? 0 : h.endsAt, send);
   useEffect(() => {
     if (!shown) return;
     playCymbal();
@@ -158,6 +158,9 @@ export function HoiPlay({ state, me, send }: RoomProps) {
                 ? "次はあなたが指す人"
                 : `次に指す人は ${nameOf(state, nextPointer)} さん`}
           </p>
+          <RevealNext state={state} me={me} send={send}>
+            次のホイへ
+          </RevealNext>
         </>
       )}
 

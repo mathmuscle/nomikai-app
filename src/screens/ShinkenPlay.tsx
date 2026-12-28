@@ -3,7 +3,7 @@
 import { serverNow } from "../clock";
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
-import { CloseEarly, nameOf } from "./common";
+import { CloseEarly, nameOf, RevealNext } from "./common";
 import { WinLose } from "./WinLose";
 import { Watching } from "./PartyPlay";
 import { Scoreboard, useMsLeft } from "./PartyPlay3";
@@ -164,6 +164,9 @@ function Moji2({ state, me, send, g, act, inGame }: SkProps<Moji2State>) {
               まちがえて押した（取り消す）
             </button>
           )}
+          <RevealNext state={state} me={me} send={send}>
+            次のお題へ
+          </RevealNext>
         </>
       ) : turn < 0 ? (
         <div className={`turn-banner big-turn ${next === me ? "mine" : ""}`}>
@@ -273,6 +276,11 @@ function Taku2({ state, me, send, g, act, inGame }: SkProps<Taku2State>) {
       )}
       {g.stage === "lead" && <p className="summary">1人6秒で答えます。正解した方は次の問題にも残ります。</p>}
       {!inGame && <Watching />}
+      {(shown || g.stage === "lap") && (
+        <RevealNext state={state} me={me} send={send}>
+          {g.stage === "lap" ? "次の周へ" : "次へ"}
+        </RevealNext>
+      )}
       <Survivors state={state} me={me} g={g} current={who} />
       <CloseButton state={state} me={me} send={send} />
     </main>
@@ -376,6 +384,11 @@ function Limit({ state, me, send, g, act, inGame }: SkProps<LimitState>) {
           </div>
         ))}
       </div>
+      {(g.stage === "show" || g.stage === "lap") && (
+        <RevealNext state={state} me={me} send={send}>
+          {g.stage === "lap" ? "次の周へ" : "次へ"}
+        </RevealNext>
+      )}
       <p className="hint">答えは口で言います。小さい文字と「ー」も1文字。「ん」で終わる言葉と、同じ周に出た言葉はアウト。</p>
       <CloseButton state={state} me={me} send={send} />
     </main>
@@ -408,7 +421,7 @@ function RaceAnswers({ state, me, g }: { state: RoomProps["state"]; me: string; 
 
 const LEVELS = ["並べ替え", "いらない文字が1つ！", "1文字抜いて別の言葉に！"];
 
-function Gocha({ state, me, g, act, inGame }: SkProps<GochaState>) {
+function Gocha({ state, me, send, g, act, inGame }: SkProps<GochaState>) {
   const q = g.qs[g.index];
   const toStart = useMsLeft(g.startAt);
   const left = useMsLeft(g.endsAt);
@@ -500,6 +513,11 @@ function Gocha({ state, me, g, act, inGame }: SkProps<GochaState>) {
         </>
       )}
       <Points state={state} me={me} g={g} />
+      {shown && (
+        <RevealNext state={state} me={me} send={send}>
+          次の問題へ
+        </RevealNext>
+      )}
     </main>
   );
 }
@@ -536,7 +554,7 @@ function GhostShape() {
   );
 }
 
-function Ghost({ state, me, g, act, inGame }: SkProps<GhostState>) {
+function Ghost({ state, me, send, g, act, inGame }: SkProps<GhostState>) {
   const q = g.qs[g.index];
   const toStart = useMsLeft(g.startAt);
   const left = useMsLeft(g.endsAt);
@@ -599,13 +617,18 @@ function Ghost({ state, me, g, act, inGame }: SkProps<GhostState>) {
         <p className="hint">2体目をたたいたら決まり。1体目はもう一度タップすると取り消せます。</p>
       )}
       <Points state={state} me={me} g={g} />
+      {shown && (
+        <RevealNext state={state} me={me} send={send}>
+          次の問題へ
+        </RevealNext>
+      )}
     </main>
   );
 }
 
 // ---------------- ドボンあっち向いてホイ ----------------
 
-function Kakehoi({ state, me, g, act, inGame }: SkProps<KakehoiState>) {
+function Kakehoi({ state, me, send, g, act, inGame }: SkProps<KakehoiState>) {
   const { pointer, faces } = g.rounds[g.round];
   const left = useMsLeft(g.endsAt);
   const toShow = useMsLeft(g.showAt);
@@ -680,6 +703,11 @@ function Kakehoi({ state, me, g, act, inGame }: SkProps<KakehoiState>) {
         </div>
       )}
       {(!g.revealed || shown) && (g.teams ? <TeamTotals a={`${g.scores.A}点`} b={`${g.scores.B}点`} /> : <Scoreboard state={state} me={me} scores={g.scores} />)}
+      {shown && (
+        <RevealNext state={state} me={me} send={send}>
+          次の回戦へ
+        </RevealNext>
+      )}
     </main>
   );
 }
@@ -703,7 +731,7 @@ function sideName(state: RoomProps["state"], side: JanSide, teams: TeamMap | nul
   return teams ? `チーム${teams[side.members[0]]}` : nameOf(state, side.members[0]);
 }
 
-function Kakejan({ state, me, g, act, inGame }: SkProps<KakejanState>) {
+function Kakejan({ state, me, send, g, act, inGame }: SkProps<KakejanState>) {
   const left = useMsLeft(g.endsAt);
   const toShow = useMsLeft(g.showAt);
   const shown = g.stage === "show" && toShow === 0;
@@ -808,6 +836,11 @@ function Kakejan({ state, me, g, act, inGame }: SkProps<KakejanState>) {
         </section>
       ))}
       {g.stage !== "show" && waiting.length > 0 && <p className="hint">まだの人：{waiting.map((s) => sideName(state, s, g.teams)).join("、")}</p>}
+      {shown && (
+        <RevealNext state={state} me={me} send={send}>
+          次の回戦へ
+        </RevealNext>
+      )}
     </main>
   );
 }

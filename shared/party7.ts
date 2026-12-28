@@ -109,7 +109,6 @@ export const MARU_MIN = 2;
 export const MARU_MAX_QUESTIONS = 15;
 /** Always runs to the end, so people can keep changing sides. */
 export const MARU_ANSWER_MS = 10_000;
-export const MARU_REVEAL_MS = 5_000;
 
 /** Only statements that are plainly true or false: no 「〜とされることが多い」「〜ことがある」「約〜」 and no known exceptions. */
 export const MARU_QUESTIONS: { q: string; a: boolean; note: string }[] = [
@@ -296,13 +295,12 @@ export function maruAlive(m: MaruState, players: string[]): string[] {
 }
 
 /** Shows the answer and knocks out whoever was wrong. No answer counts as wrong. If everyone left was wrong, nobody goes out. */
-export function closeMaruQuestion(m: MaruState, players: string[], now: number) {
+export function closeMaruQuestion(m: MaruState, players: string[]) {
   const alive = maruAlive(m, players);
   const wrong = alive.filter((id) => m.answers[id] !== m.items[m.index].a);
   if (wrong.length < alive.length) for (const id of wrong) m.out[id] = m.index;
   m.history.push({ ...m.answers });
   m.revealed = true;
-  m.endsAt = now + MARU_REVEAL_MS;
 }
 
 export function maruOver(m: MaruState, players: string[], oneLoss = false): boolean {
@@ -310,14 +308,12 @@ export function maruOver(m: MaruState, players: string[], oneLoss = false): bool
   return m.index + 1 >= m.items.length || left <= 1 || (oneLoss && left < players.length);
 }
 
-/** Moves on from a shown answer. Returns false when the game is over. */
-export function nextMaru(m: MaruState, players: string[], now: number, oneLoss = false): boolean {
-  if (maruOver(m, players, oneLoss)) return false;
+/** Goes on from a shown answer to the next question. */
+export function nextMaru(m: MaruState, now: number) {
   m.index++;
   m.answers = {};
   m.revealed = false;
   m.endsAt = now + MARU_ANSWER_MS;
-  return true;
 }
 
 /** Whoever is left wins; whoever went out first loses. */

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { revealLast } from "../../shared/reveal";
 import { SOLO_CODE } from "../../shared/solo";
 import type { ClientMessage, GameType, Player, RoomState } from "../../shared/types";
 
@@ -90,6 +91,17 @@ export function CloseEarly(props: { state: RoomState; me: string; ask: string; y
     <ConfirmButton className="btn ghost" ask={props.ask} yes={props.yes} onConfirm={props.onConfirm}>
       {props.children}
     </ConfirmButton>
+  );
+}
+
+/** 次へ on a shown answer or result. Nothing moves on by itself, so everyone can read and talk about it first. */
+export function RevealNext(props: { state: RoomState; me: string; send: (msg: ClientMessage) => void; className?: string; children: ReactNode }) {
+  const g = props.state.game!;
+  if (!g.participants.includes(props.me)) return null;
+  return (
+    <button className={`btn primary big ${props.className ?? "stay"}`} onClick={() => props.send({ type: "revealNext" })}>
+      {revealLast(g) ? "結果を見る" : props.children}
+    </button>
   );
 }
 

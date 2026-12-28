@@ -15,7 +15,6 @@ export const KIETA_LOOK_MS = 3_000;
 /** All cards are face down while one is taken away and the rest change places. */
 export const KIETA_COVER_MS = 900;
 export const KIETA_ANSWER_MS = 8_000;
-export const KIETA_REVEAL_MS = 4_000;
 
 /** Names of the pictures; the drawings are in src/screens/KiokuArt.tsx. */
 export const KIETA_PICTURES = [
@@ -51,7 +50,6 @@ function askKieta(k: KietaState, now: number, rand: Rand) {
   k.endsAt = k.askAt + KIETA_ANSWER_MS;
   k.answers = {};
   k.revealed = false;
-  k.nextAt = 0;
 }
 
 export function startKieta(questions: number, players: string[], now: number, rand: Rand): KietaState {
@@ -68,23 +66,15 @@ export function kietaPoints(k: KietaState): Record<string, number> {
   return Object.fromEntries(right.map(([id], i) => [id, i === 0 ? 2 : 1]));
 }
 
-export function revealKieta(k: KietaState, now: number) {
+export function revealKieta(k: KietaState) {
   for (const [id, n] of Object.entries(kietaPoints(k))) k.scores[id] = (k.scores[id] ?? 0) + n;
   k.revealed = true;
-  k.nextAt = now + KIETA_REVEAL_MS;
 }
 
-/** Closes the question or moves on when its time is up. Returns true when the game is over. */
-export function tickKieta(k: KietaState, now: number, rand: Rand): boolean {
-  if (!k.revealed) {
-    if (now >= k.endsAt) revealKieta(k, now);
-    return false;
-  }
-  if (now < k.nextAt) return false;
-  if (k.index + 1 >= k.config.questions) return true;
+/** Goes on from a shown answer to the next question. */
+export function nextKieta(k: KietaState, now: number, rand: Rand) {
   k.index++;
   askKieta(k, now, rand);
-  return false;
 }
 
 /** What was taken away and what others chose stay secret until the answer is shown. */
@@ -103,7 +93,6 @@ export const HIKARI_START = 3;
 /** Whoever gets this many right has won; the game doesn't go on forever. */
 export const HIKARI_MAX = 12;
 export const HIKARI_LEAD_MS = 2_000;
-export const HIKARI_REVEAL_MS = 4_000;
 
 /** From one light to the next. Longer rounds flash faster. */
 export function hikariStep(length: number): number {
@@ -167,27 +156,23 @@ export function tapHikari(h: HikariState, id: string, taps: unknown) {
  * Whoever didn't get the whole order goes out. When nobody left did, whoever got furthest stays,
  * so the game always comes to an end.
  */
-export function closeHikari(h: HikariState, players: string[], now: number) {
+export function closeHikari(h: HikariState, players: string[]) {
   const alive = hikariAlive(h, players);
   const best = Math.max(0, ...alive.map((id) => hikariRight(h, id)));
   h.close = best < h.order.length;
   for (const id of alive) if (hikariRight(h, id) < best) h.out[id] = h.index;
   h.revealed = true;
-  h.endsAt = now + HIKARI_REVEAL_MS;
 }
 
-/** Closes the round or moves on when its time is up. Returns true when the game is over. */
-export function tickHikari(h: HikariState, players: string[], now: number, rand: Rand, oneLoss = false): boolean {
-  if (now < h.endsAt) return false;
-  if (!h.revealed) {
-    closeHikari(h, players, now);
-    return false;
-  }
+export function hikariOver(h: HikariState, players: string[], oneLoss = false): boolean {
   const left = hikariAlive(h, players).length;
-  if (left <= 1 || (oneLoss && left < players.length) || h.order.length >= HIKARI_MAX) return true;
+  return left <= 1 || (oneLoss && left < players.length) || h.order.length >= HIKARI_MAX;
+}
+
+/** Goes on from a shown answer to the next round. */
+export function nextHikari(h: HikariState, now: number, rand: Rand) {
   h.index++;
   lightHikari(h, now, rand);
-  return false;
 }
 
 /** Whoever is left wins; whoever went out first loses. */
