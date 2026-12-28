@@ -237,20 +237,22 @@ export interface KatakanaState {
 // ---- ひとこと演技当て ----
 export interface HitokotoConfig {
   mode: Mode;
-  /** How many different words to say. Everyone acts once for each. */
+  /** How many times everyone acts. */
   rounds: number;
 }
-export interface HitokotoRound {
-  /** What everyone says. */
+/** What one person acts. Everything is new for the next one, so nobody gains from having heard the others. */
+export interface HitokotoTopic {
+  /** The only words the actor may say. */
   phrase: string;
   feelings: string[];
-  /** Index into feelings for each person in order. -1 on phones that may not know it yet. */
-  answers: number[];
+  /** Index into feelings. -1 on phones that may not know it yet. */
+  answer: number;
 }
 export interface HitokotoState {
   config: HitokotoConfig;
   order: string[];
-  rounds: HitokotoRound[];
+  /** One for each turn. */
+  topics: HitokotoTopic[];
   /** Counts on through all rounds. */
   turn: number;
   /** What each person chose, as an index into feelings. Until the reveal, -1 for everyone else's. */

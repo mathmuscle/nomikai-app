@@ -1,8 +1,8 @@
-// ひとこと演技当て: everyone says the same words, each with a feeling only they know. The others pick it from six.
+// ひとこと演技当て: one person says a few set words with a feeling only they know. The others pick it from six.
 
 import { freshFirst, type Seen } from "./fresh";
 import { HITOKOTO_FEELINGS, HITOKOTO_PHRASES } from "./hitokotoTopics";
-import type { HitokotoConfig, HitokotoRound, HitokotoState } from "./types";
+import type { HitokotoConfig, HitokotoTopic, HitokotoState } from "./types";
 
 type Rand = () => number;
 
@@ -11,7 +11,7 @@ export const HITOKOTO_ROUND_CHOICES = [1, 2, 3];
 /** Feelings to choose from. Two of them come from the same group. */
 export const HITOKOTO_FEELING_COUNT = 6;
 
-/** With few people one round is over at once, so it starts with two. */
+/** With few people it is over at once, so everyone acts twice. */
 export function hitokotoRoundsFor(players: number): number {
   return players <= 4 ? 2 : 1;
 }
@@ -25,10 +25,14 @@ function shuffle<T>(items: readonly T[], rand: Rand): T[] {
   return a;
 }
 
-/** Six feelings, one group giving two. Nothing in `used` comes again. */
+/** Six feelings, one group giving two. Nothing in `used` comes again until its group has run out. */
 function pickFeelings(used: Set<string>, rand: Rand): string[] {
   const groups = shuffle(HITOKOTO_FEELINGS, rand).slice(0, HITOKOTO_FEELING_COUNT - 1);
-  const picked = groups.flatMap((g, i) => shuffle(g.filter((f) => !used.has(f)), rand).slice(0, i === 0 ? 2 : 1));
+  const picked = groups.flatMap((g, i) => {
+    const count = i === 0 ? 2 : 1;
+    if (g.filter((f) => !used.has(f)).length < count) g.forEach((f) => used.delete(f));
+    return shuffle(g.filter((f) => !used.has(f)), rand).slice(0, count);
+  });
   picked.forEach((f) => used.add(f));
   return shuffle(picked, rand);
 }
@@ -39,11 +43,9 @@ export function startHitokoto(config: HitokotoConfig, order: string[], rand: Ran
   return {
     config,
     order: [...order],
-    rounds: Array.from({ length: config.rounds }, (_, r): HitokotoRound => {
+    topics: Array.from({ length: config.rounds * order.length }, (_, i): HitokotoTopic => {
       const feelings = pickFeelings(used, rand);
-      // Each feeling can come up twice, so the last people can't be worked out from what is left.
-      const deck = shuffle([...feelings.keys(), ...feelings.keys()], rand);
-      return { phrase: phrases[r], feelings, answers: order.map((_, i) => deck[i % deck.length]) };
+      return { phrase: phrases[i], feelings, answer: Math.floor(rand() * feelings.length) };
     }),
     turn: 0,
     votes: {},
@@ -57,13 +59,8 @@ export function hitokotoActor(h: HitokotoState): string {
   return h.order[h.turn % h.order.length];
 }
 
-export function hitokotoRound(h: HitokotoState): HitokotoRound {
-  return h.rounds[Math.floor(h.turn / h.order.length)];
-}
-
-/** Which feeling is being acted. -1 on phones that may not know. */
-export function hitokotoAnswer(h: HitokotoState): number {
-  return hitokotoRound(h).answers[h.turn % h.order.length];
+export function hitokotoTopic(h: HitokotoState): HitokotoTopic {
+  return h.topics[h.turn];
 }
 
 export function hitokotoLast(h: HitokotoState): boolean {
@@ -83,13 +80,13 @@ export function voteHitokoto(h: HitokotoState, id: string, choice: number) {
 
 /** A point for everyone who got it, and as many for the one who acted. */
 export function revealHitokoto(h: HitokotoState) {
-  const answer = hitokotoAnswer(h);
+  const { phrase, feelings, answer } = hitokotoTopic(h);
   const actor = hitokotoActor(h);
   const right = h.order.filter((id) => h.votes[id] === answer);
   for (const id of right) h.scores[id]++;
   h.scores[actor] += right.length;
   h.revealed = true;
-  h.history.push({ actor, phrase: hitokotoRound(h).phrase, feeling: hitokotoRound(h).feelings[answer], right });
+  h.history.push({ actor, phrase, feeling: feelings[answer], right });
 }
 
 /** On to the next person. False when everyone has had their turns. */
@@ -101,14 +98,12 @@ export function nextHitokoto(h: HitokotoState): boolean {
   return true;
 }
 
-/** While playing: the feeling is for the actor only, choices stay hidden until the reveal, and nothing shows of later rounds. */
+/** While playing: the feeling is for the actor only, choices stay hidden until the reveal, and nothing shows of later turns. */
 export function viewHitokoto(h: HitokotoState, viewerId: string | null): HitokotoState {
-  const n = h.order.length;
-  const now = Math.floor(h.turn / n);
-  const known = (turn: number) => turn < h.turn || (turn === h.turn && (h.revealed || hitokotoActor(h) === viewerId));
+  const known = h.revealed || hitokotoActor(h) === viewerId;
   return {
     ...h,
-    rounds: h.rounds.slice(0, now + 1).map((r, i) => ({ ...r, answers: r.answers.map((a, k) => (known(i * n + k) ? a : -1)) })),
+    topics: h.topics.slice(0, h.turn + 1).map((t, i) => (i < h.turn || known ? t : { ...t, answer: -1 })),
     votes: h.revealed ? h.votes : Object.fromEntries(Object.entries(h.votes).map(([id, v]) => [id, id === viewerId ? v : -1])),
   };
 }

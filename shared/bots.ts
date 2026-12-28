@@ -9,7 +9,7 @@ import { BET_MAX, childrenOf, parentOf, settled } from "./chinchiro";
 import { canPlayDaifugo, daifugoFoul, strength } from "./daifugo";
 import { drawWaiting } from "./draw";
 import { dotchiStar } from "./dotchi";
-import { hitokotoActor, hitokotoAnswer, hitokotoRound } from "./hitokoto";
+import { hitokotoActor, hitokotoTopic } from "./hitokoto";
 import { HOI_DIRS } from "./hoi";
 import { HIKARI_COLORS, hikariDone } from "./kioku";
 import { katakanaCanJudge, katakanaSpeaker } from "./katakana";
@@ -165,7 +165,7 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
   if (g.hitokoto) {
     const h = g.hitokoto;
     if (h.revealed || hitokotoActor(h) === id || h.votes[id] !== undefined) return null;
-    return plan(h.turn, [4_000, 9_000], () => ({ type: "hitokotoVote", turn: h.turn, choice: chance(0.45) ? hitokotoAnswer(h) : Math.floor(rand() * hitokotoRound(h).feelings.length) }));
+    return plan(h.turn, [4_000, 9_000], () => ({ type: "hitokotoVote", turn: h.turn, choice: chance(0.45) ? hitokotoTopic(h).answer : Math.floor(rand() * hitokotoTopic(h).feelings.length) }));
   }
   if (g.dotchi) {
     const d = g.dotchi;

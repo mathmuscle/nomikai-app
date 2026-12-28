@@ -5,7 +5,7 @@ import type { RoomProps } from "./RoomScreen";
 import { CloseEarly, nameOf, SkipButton } from "./common";
 import { WatchProgress } from "./PartyPlay";
 import { WinLose } from "./WinLose";
-import { hitokotoActor, hitokotoAnswer, hitokotoLast, hitokotoRound, hitokotoWaiting } from "../../shared/hitokoto";
+import { hitokotoActor, hitokotoLast, hitokotoTopic, hitokotoWaiting } from "../../shared/hitokoto";
 import { playCymbal, playOut, playSuccess } from "../sound";
 
 const average = (scores: number[]) => Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10;
@@ -16,8 +16,7 @@ export function HitokotoPlay({ state, me, send }: RoomProps) {
   const actor = hitokotoActor(h);
   const acting = actor === me;
   const playing = g.participants.includes(me);
-  const { phrase, feelings } = hitokotoRound(h);
-  const answer = hitokotoAnswer(h);
+  const { phrase, feelings, answer } = hitokotoTopic(h);
   const mine = h.votes[me];
   const voted = Object.keys(h.votes);
   const teamOf = (id: string) => (h.config.mode === "team" ? (state.players.find((p) => p.id === id)?.team ?? null) : null);
@@ -35,7 +34,7 @@ export function HitokotoPlay({ state, me, send }: RoomProps) {
   const head = (
     <>
       <p className="label">
-        {h.config.rounds > 1 && `お題${Math.floor(h.turn / h.order.length) + 1}/${h.config.rounds}・`}
+        {h.config.rounds > 1 && `${Math.floor(h.turn / h.order.length) + 1}周目／全${h.config.rounds}周・`}
         {(h.turn % h.order.length) + 1}人目／全{h.order.length}人
         {team && (
           <>

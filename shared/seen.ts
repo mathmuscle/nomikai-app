@@ -64,7 +64,7 @@ function shownIn(g: Game): [ListName, string[]][] {
   add("kokon", g.kokon?.topic, g.yamanote?.topic, g.relay?.topic);
   if (g.gesture) add("gesture", ...g.gesture.turns.flatMap((t) => [...t.correct, ...t.passed]), g.gesture.topic);
   if (g.katakana) add("katakana", ...g.katakana.turns.flatMap((t) => [...t.correct.map((x) => x.topic), ...t.outs.map((x) => x.topic), ...t.passed]), g.katakana.topic);
-  if (g.hitokoto) add("hitokoto", ...g.hitokoto.rounds.slice(0, Math.floor(g.hitokoto.turn / g.hitokoto.order.length) + 1).map((r) => r.phrase));
+  if (g.hitokoto) add("hitokoto", ...g.hitokoto.topics.slice(0, g.hitokoto.turn + 1).map((r) => r.phrase));
   if (g.dotchi) add("dotchi", ...g.dotchi.questions.slice(0, g.dotchi.at + 1).map((x) => x.q));
   if (g.dareno) add("dareno", ...g.dareno.topics.slice(0, g.dareno.at + 1));
   if (g.quiz) add("quiz", ...g.quiz.questions.slice(0, g.quiz.index + 1).map((x) => x.q));

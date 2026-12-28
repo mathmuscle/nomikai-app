@@ -338,7 +338,7 @@ import {
   HITOKOTO_MIN,
   HITOKOTO_ROUND_CHOICES,
   hitokotoActor,
-  hitokotoRound,
+  hitokotoTopic,
   nextHitokoto,
   revealHitokoto,
   startHitokoto,
@@ -985,7 +985,7 @@ function applyOne(state: RoomState, playerId: string, msg: ClientMessage & { at?
       requireParticipant(g, playerId);
       if (msg.turn !== h.turn || h.revealed) return s; // crossed with the reveal or the next turn
       if (hitokotoActor(h) === playerId) throw new RoomError("演じる人は選べません");
-      if (!Number.isInteger(msg.choice) || !hitokotoRound(h).feelings[msg.choice]) throw new RoomError("選び直してください");
+      if (!Number.isInteger(msg.choice) || !hitokotoTopic(h).feelings[msg.choice]) throw new RoomError("選び直してください");
       voteHitokoto(h, playerId, msg.choice);
       return s;
     }
@@ -3023,6 +3023,11 @@ export function dropRemovedGame(s: RoomState) {
   if (removed(s.game?.type)) {
     s.game = null;
     if (s.phase === "playing" || s.phase === "result") s.phase = "entry";
+  }
+  // ひとこと演技当て saved in the middle of a game when it still had one topic for everyone.
+  if (s.phase === "playing" && s.game?.hitokoto && !s.game.hitokoto.topics) {
+    s.game = null;
+    s.phase = "entry";
   }
 }
 
