@@ -1,0 +1,295 @@
+/* 爆弾解除 (also a mission in 裏切り者は誰だ！): hints, the time bomb and its keys on one phone screen. */
+.page.defuse {
+  gap: 10px;
+}
+.defuse .topic-card {
+  padding-block: 14px 10px;
+}
+.defuse .topic-card .secret-word {
+  font-size: 18px;
+  line-height: 1.45;
+}
+
+/* ---------- The bomb ---------- */
+.tb {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px;
+  border: var(--border);
+  border-radius: 14px;
+  background: #4a4a55;
+  color: #fff8e7;
+  box-shadow: var(--shadow-lg);
+}
+.tb.other {
+  margin-top: 0;
+}
+.tb.panic {
+  background: #8f2b1a;
+  animation: tb-shake 0.12s infinite alternate;
+}
+@keyframes tb-shake {
+  from { transform: translateX(-2px); }
+  to { transform: translateX(2px); }
+}
+
+/* The fuse burns from the right toward the bomb. */
+.tb-fuse {
+  position: absolute;
+  top: -15px;
+  left: 18px;
+  right: 18px;
+  height: 10px;
+}
+.tb-rope {
+  position: relative;
+  display: block;
+  height: 100%;
+  min-width: 8px;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  background: repeating-linear-gradient(90deg, #fff8e7 0 8px, #c9a56a 8px 14px);
+}
+.tb-spark {
+  position: absolute;
+  right: -15px;
+  top: -12px;
+  width: 30px;
+  height: 30px;
+  fill: var(--yellow);
+  stroke: var(--coral);
+  stroke-width: 2.5;
+  animation: tb-spark 0.18s infinite alternate;
+}
+@keyframes tb-spark {
+  from { transform: scale(0.75); }
+  to { transform: scale(1.15) rotate(25deg); }
+}
+
+.tb-top {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 68px;
+}
+.tb-sticks {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  gap: 0;
+}
+.tb-sticks i {
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  /* The black tape that holds the sticks together. */
+  background: linear-gradient(90deg, transparent 11%, var(--ink) 11% 16%, transparent 16% 84%, var(--ink) 84% 89%, transparent 89%), var(--coral);
+}
+.tb-sticks i + i {
+  margin-top: -3px;
+}
+.tb-led {
+  position: relative;
+  display: flex;
+  gap: 5px;
+  padding: 5px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background: #17090a;
+  outline: 3px solid #b9b6c2;
+  outline-offset: -1px;
+}
+.tb-led svg {
+  width: 25px;
+  height: 41px;
+  fill: #3a1416;
+}
+.tb-led svg.dot {
+  width: 10px;
+}
+.tb-led .on {
+  fill: #ff4b3a;
+}
+.tb.hurry .tb-led .on {
+  animation: tb-blink 0.5s steps(2, jump-none) infinite;
+}
+.tb.panic .tb-led .on {
+  animation-duration: 0.25s;
+}
+@keyframes tb-blink {
+  from { fill: #ff4b3a; }
+  to { fill: #ffd166; }
+}
+
+.tb-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 14px;
+}
+.tb-lamps {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-weight: 800;
+}
+.tb-lamps i {
+  width: 18px;
+  height: 18px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--mint);
+}
+.tb-lamps i.off {
+  background: var(--coral);
+}
+
+.tb-code {
+  display: grid;
+  grid-template-columns: auto repeat(4, 1fr);
+  align-items: end;
+  gap: 8px;
+}
+.tb-from {
+  align-self: start;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 18px;
+}
+.tb-slot {
+  display: grid;
+  text-align: center;
+}
+.tb-slot small {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 18px;
+}
+.tb-slot b {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: #fff8e7;
+  color: var(--ink);
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 28px;
+}
+.tb-slot b.filled {
+  background: var(--yellow);
+}
+.tb.other .tb-slot b {
+  height: 38px;
+  font-size: 22px;
+}
+.tb-keys {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.tb-keys .btn {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px;
+  touch-action: manipulation;
+}
+.tb .btn {
+  color: var(--ink);
+}
+.tb-keys .btn.small {
+  padding: 0;
+  font-size: 13px;
+}
+.tb .ranking,
+.tb .traitor-rows {
+  margin: 0;
+  color: var(--ink);
+}
+
+/* ---------- The end ---------- */
+.blast {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  overflow: hidden;
+  background: var(--coral);
+  color: var(--ink);
+  text-align: center;
+  animation: blast-flash 0.45s steps(1);
+}
+.blast.safe {
+  background: var(--mint);
+  animation: none;
+}
+@keyframes blast-flash {
+  0% { background: #fff8e7; }
+  35% { background: var(--ink); }
+  65% { background: var(--yellow); }
+}
+.blast strong {
+  position: relative;
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: min(15vw, 84px);
+  line-height: 1.2;
+  animation: blast-in 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.blast span {
+  position: relative;
+  padding: 4px 14px;
+  border: var(--border);
+  border-radius: 8px;
+  background: #fff8e7;
+  font-size: 18px;
+  font-weight: 800;
+}
+.blast-bomb {
+  width: min(76vw, 340px);
+  margin-bottom: 12px;
+}
+/* Switched off: the numbers turn green. */
+.blast-bomb .tb-led .on {
+  fill: var(--mint);
+}
+.blast-bomb .tb-led {
+  background: #0b1a16;
+}
+.blast-bomb .tb-led svg {
+  fill: #14332a;
+}
+.blast-star {
+  position: absolute;
+  width: max(150vw, 95vh);
+  height: max(150vw, 95vh);
+  stroke: var(--ink);
+  stroke-width: 2;
+  animation: blast-in 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) both, tb-shake 0.08s 0.4s 14 alternate;
+}
+.blast-star .outer { fill: #ff8a3d; }
+.blast-star .middle { fill: var(--yellow); transform: scale(0.8) rotate(9deg); }
+.blast-star .inner { fill: #fff8e7; transform: scale(0.58); }
+@keyframes blast-in {
+  from { transform: scale(0.1); }
+  to { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb,
+  .tb *,
+  .blast,
+  .blast * {
+    animation: none !important;
+  }
+}

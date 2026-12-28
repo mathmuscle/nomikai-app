@@ -719,21 +719,22 @@ export const DEFUSE_TRIES = 3;
 type Hint = { text: string; ok: (c: number[]) => boolean };
 
 function hintPool(code: number[], rand: Rand): Hint[] {
-  const pos = ["1桁目", "2桁目", "3桁目", "4桁目"];
+  const pos = ["1番目", "2番目", "3番目", "4番目"];
   const hints: Hint[] = [];
+  // Said aloud, "1桁目" could be either end, so every hint says which side to count from.
   for (let i = 0; i < 4; i++) {
     const d = code[i];
-    hints.push({ text: `${pos[i]}は${d % 2 ? "奇数" : "偶数"}`, ok: (c) => c[i] % 2 === d % 2 });
+    hints.push({ text: `左から${pos[i]}は${d % 2 ? "奇数" : "偶数"}`, ok: (c) => c[i] % 2 === d % 2 });
     const t = 2 + Math.floor(rand() * 6);
-    hints.push(d > t ? { text: `${pos[i]}は${t}より大きい`, ok: (c) => c[i] > t } : { text: `${pos[i]}は${t}以下`, ok: (c) => c[i] <= t });
-    hints.push({ text: `${pos[i]}は${d}`, ok: (c) => c[i] === d });
+    hints.push(d > t ? { text: `左から${pos[i]}は${t}より大きい`, ok: (c) => c[i] > t } : { text: `左から${pos[i]}は${t}以下`, ok: (c) => c[i] <= t });
+    hints.push({ text: `左から${pos[i]}は${d}`, ok: (c) => c[i] === d });
     for (let j = i + 1; j < 4; j++) {
       const s = d + code[j];
-      hints.push({ text: `${pos[i]}と${pos[j]}を足すと${s}`, ok: (c) => c[i] + c[j] === s });
+      hints.push({ text: `左から${pos[i]}と${pos[j]}を足すと${s}`, ok: (c) => c[i] + c[j] === s });
       hints.push(
         d > code[j]
-          ? { text: `${pos[i]}は${pos[j]}より大きい`, ok: (c) => c[i] > c[j] }
-          : { text: `${pos[i]}は${pos[j]}より小さい`, ok: (c) => c[i] < c[j] },
+          ? { text: `左から${pos[i]}は${pos[j]}より大きい`, ok: (c) => c[i] > c[j] }
+          : { text: `左から${pos[i]}は${pos[j]}より小さい`, ok: (c) => c[i] < c[j] },
       );
     }
   }

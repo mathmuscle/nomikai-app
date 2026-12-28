@@ -4118,59 +4118,6 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
   font-weight: 800;
 }
 
-/* ---------- 爆弾解除 ---------- */
-.defuse-own,
-.defuse-other {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.defuse-head {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  margin: 0;
-  font-size: 14px;
-}
-.defuse-left {
-  margin-left: auto;
-}
-.defuse-code {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-}
-.defuse-code span {
-  display: grid;
-  place-items: center;
-  height: 60px;
-  border: 3px solid var(--ink);
-  border-radius: 10px;
-  background: #fff8e7;
-  font-family: var(--head);
-  font-size: 34px;
-}
-.defuse-code span.filled {
-  background: #ffd166;
-}
-.defuse-other .defuse-code span {
-  height: 40px;
-  font-size: 22px;
-}
-.defuse-keys {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-.defuse-keys .btn {
-  width: 100%;
-  min-height: 48px;
-  margin: 0;
-  padding: 4px;
-  touch-action: manipulation;
-}
-
 /* ---------- 一斉あっちむいてホイ ---------- */
 .hoi-icon {
   width: 60px;
@@ -6273,24 +6220,6 @@ button.ng-row.pick {
 }
 .umi-result li {
   position: relative;
-}
-/* 爆弾解除: hints, code, keys and the button on one screen. */
-.defuse .topic-card {
-  padding-block: 14px 10px;
-}
-.defuse .topic-card .secret-word {
-  font-size: 18px;
-  line-height: 1.45;
-}
-.page.defuse {
-  gap: 12px;
-}
-.defuse-own .defuse-code span {
-  height: 46px;
-  font-size: 28px;
-}
-.defuse-own {
-  gap: 10px;
 }
 /* ウミガメの島: a smaller island on short screens leaves room for the dice and the buttons. */
 .page.umigame {

@@ -242,6 +242,28 @@ export function playDice() {
   vibrate([0, 200, 40, 60, 30, 60, 20]);
 }
 
+/** ピッ: a time bomb counting down, higher and louder as it runs out. */
+export function playBeep(urgent: 0 | 1 | 2) {
+  note([1050, 1250, 1500][urgent], 0, 0.06, "square", [0.12, 0.25, 0.4][urgent]);
+}
+
+/** ドカーン！: phone speakers drop the low end, so most of it is noise and a falling mid tone. */
+export function playExplosion() {
+  hiss(0, 0.12, 4, 2400);
+  hiss(0, 0.9, 5, 1000);
+  hiss(0.12, 1.5, 3, 600);
+  note(900, 0, 0.5, "sawtooth", 0.8, 90);
+  note(160, 0, 0.9, "sine", 1, 40);
+  vibrate([400, 60, 200, 60, 120]);
+}
+
+/** ピッ・プシュー: the bomb switches off, then the fanfare. */
+export function playDefused() {
+  note(1500, 0, 0.3, "square", 0.25, 500);
+  hiss(0.1, 0.4, 1, 3000);
+  window.setTimeout(playSuccess, 450);
+}
+
 /**
  * Sounds for every button, set up once: primary buttons play playConfirm, others playTap.
  * A button can choose with data-sound="none" | "confirm" | "success" | "out".
