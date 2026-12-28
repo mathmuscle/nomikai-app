@@ -7,7 +7,7 @@ import type { Penalty } from "../../shared/types";
 import { BIG_GROUP_PENALTIES } from "../../shared/room";
 import { USUAL_MAX_PLAYERS } from "../../shared/types";
 import { DrawStage, LastHands, METHOD_LABEL, Tickets, useDrawOver, useDrawSound } from "./PenaltyDraw";
-import { CUSTOM_MAX, PENALTY_COUNT_CHOICES, penaltyEndsAt, penaltySeconds } from "../../shared/penalties";
+import { chosenPenalties, CUSTOM_MAX, EXERCISE_PENALTIES, otherPenalties, PENALTIES, PENALTY_COUNT_CHOICES, penaltyEndsAt, penaltySeconds, TALK_PENALTIES } from "../../shared/penalties";
 
 /** The penalties box on the result screen. The loser can change, drink, or decide their own. */
 export default function Penalties({ state, me, send }: RoomProps) {
@@ -95,6 +95,58 @@ export function PenaltyTimer({ penalty, send }: { penalty: Penalty; send: RoomPr
   );
 }
 
+const PENALTY_GROUPS = [
+  { label: "話す・ちょっとやる", texts: TALK_PENALTIES },
+  { label: "体を動かす", texts: EXERCISE_PENALTIES },
+];
+
+/** 使う罰ゲーム: which ones can come up in this room. Anyone can change it. */
+export function PenaltyChoice({ state, send }: Pick<RoomProps, "state" | "send">) {
+  const [open, setOpen] = useState(false);
+  const chosen = chosenPenalties(state.settings);
+  const use = (texts: readonly string[], on: boolean) => send({ type: "usePenalties", texts: [...texts], on });
+  return (
+    <div className="field penalty-choice">
+      <span>
+        使う罰ゲーム（{chosen.length}/{PENALTIES.length}）
+      </span>
+      <p className="hint">
+        {chosen.length ? "負けた人には、選んだ中からランダムで1つ出ます。" : "1つも選んでいないので、全部の中からランダムで1つ出ます。"}
+      </p>
+      <button className="btn small" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "一覧を閉じる" : "使う罰ゲームを選ぶ"}
+      </button>
+      {open &&
+        PENALTY_GROUPS.map(({ label, texts }) => (
+          <div key={label} className="field">
+            <span>
+              {label}（{texts.filter((p) => chosen.includes(p)).length}/{texts.length}）
+            </span>
+            <div className="row">
+              <button className="btn small" aria-label={`${label}を全部入れる`} onClick={() => use(texts, true)}>
+                全部入れる
+              </button>
+              <button className="btn small" aria-label={`${label}を全部外す`} onClick={() => use(texts, false)}>
+                全部外す
+              </button>
+            </div>
+            {texts.map((p) => (
+              <label key={p} className="switch">
+                <input type="checkbox" checked={chosen.includes(p)} onChange={(e) => use([p], e.target.checked)} />
+                <span>{p}</span>
+              </label>
+            ))}
+          </div>
+        ))}
+      {open && (
+        <button className="btn small" onClick={() => setOpen(false)}>
+          一覧を閉じる
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** 罰ゲームをする人数. On the rules screen it is for the game about to start, in the lobby for every game without its own. Anyone can change it. */
 export function PenaltyCount({ state, send }: Pick<RoomProps, "state" | "send">) {
   const game = state.phase === "ready" ? state.pendingGame!.game : null;
@@ -127,9 +179,10 @@ export function PenaltyCount({ state, send }: Pick<RoomProps, "state" | "send">)
 export function PenaltyActions({ state, mine, send }: Pick<RoomProps, "state" | "send"> & { mine: Penalty }) {
   const [custom, setCustom] = useState(false);
   const [text, setText] = useState("");
+  const others = otherPenalties(state.settings, mine.text, state.game?.result?.penalties.length ?? 0);
   return (
     <div className="penalty-actions">
-      {mine.kind === "random" && !mine.rerolled && (
+      {mine.kind === "random" && !mine.rerolled && others.length > 0 && (
         <button className="btn small" onClick={() => send({ type: "reroll" })}>
           別のにする（1回だけ）
         </button>

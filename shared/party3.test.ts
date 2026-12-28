@@ -224,7 +224,7 @@ describe("山手線・指スマ・ルーレット", () => {
     expect(s.game!.roulette!.spins[1].purpose).toBe("指名");
   });
 
-  it("ルーレットの「罰ゲーム」 also picks what to do, without repeating", () => {
+  it("ルーレットの「罰ゲーム」 also picks what to do", () => {
     let s = started(["a", "b", "c"], { game: "roulette", config: {} });
     s = send(s, "a", { type: "rouletteSpin", purpose: "乾杯の音頭" });
     expect(s.game!.roulette!.spins[0].penalty).toBeUndefined();
@@ -234,7 +234,6 @@ describe("山手線・指スマ・ルーレット", () => {
     }
     const penalties = s.game!.roulette!.spins.slice(1).map((x) => x.penalty!.text);
     expect(penalties.every((p) => PENALTIES.includes(p) && p !== PER_LOSER_PUSHUPS)).toBe(true);
-    expect(new Set(penalties).size).toBe(10);
   });
 
   it("ルーレットの「罰ゲーム」 can be changed by the person picked, just like after other games", () => {

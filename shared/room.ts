@@ -5,7 +5,7 @@ import { stalledBy } from "./offline";
 import { isGuarded, stepOf } from "./step";
 import { judgeTiming, maxLosers, resolveTarget, TARGET_MAX } from "./timing";
 import { DRAW_METHODS, drawForRest, drawWaiting, newDraw, showHand, startDraw, takeTicket, viewDraw } from "./draw";
-import { CUSTOM_MAX, DRINK_PENALTY, PENALTY_COUNT_CHOICES, PENALTY_LEAD_MS, penaltyEndsAt, penaltySeconds, penaltyText, PER_LOSER_PUSHUPS, pickPenalty, type PenaltyRules } from "./penalties";
+import { chosenPenalties, CUSTOM_MAX, DRINK_PENALTY, PENALTY_COUNT_CHOICES, PENALTY_LEAD_MS, penaltyEndsAt, penaltySeconds, penaltyText, otherPenalties, PENALTIES, penaltyPool, PER_LOSER_PUSHUPS, pickPenalty } from "./penalties";
 import { quickSpec } from "./quick";
 import { noteSeen, seenWords } from "./seen";
 import {
@@ -548,8 +548,16 @@ function applyOne(state: RoomState, playerId: string, msg: ClientMessage & { at?
     case "setSettings": {
       findPlayer(s, playerId);
       if (typeof msg.settings.drinkMode === "boolean") s.settings.drinkMode = msg.settings.drinkMode;
-      if (typeof msg.settings.exercise === "boolean") s.settings.exercise = msg.settings.exercise;
       if (PENALTY_COUNT_CHOICES.includes(msg.settings.penaltyCount!)) s.settings.penaltyCount = msg.settings.penaltyCount;
+      return s;
+    }
+
+    case "usePenalties": {
+      findPlayer(s, playerId);
+      const chosen = chosenPenalties(s.settings);
+      // Kept as those left out, so a 罰ゲーム added to the app later is in.
+      s.settings.penaltyOff = PENALTIES.filter((p) => (msg.texts.includes(p) ? !msg.on : !chosen.includes(p)));
+      delete s.settings.exercise;
       return s;
     }
 
@@ -1237,7 +1245,7 @@ function applyOne(state: RoomState, playerId: string, msg: ClientMessage & { at?
       const spin: RouletteSpin = { playerId: pool[Math.floor(ctx.rand() * pool.length)], purpose, revealAt: ctx.now + ROULETTE_COUNTDOWN_MS };
       if (purpose === ROULETTE_PENALTY) {
         // The one counted by losers makes no sense for a single person.
-        spin.penalty = { playerId: spin.playerId, text: pickPenalty([PER_LOSER_PUSHUPS], ctx.rand, penaltyRules(s)), kind: "random", rerolled: false };
+        spin.penalty = { playerId: spin.playerId, text: penaltyText(pickPenalty(penaltyPool(s.settings), [PER_LOSER_PUSHUPS], ctx.rand), 1), kind: "random", rerolled: false };
       }
       r.spins.push(spin);
       return s;
@@ -2371,9 +2379,10 @@ function applyOne(state: RoomState, playerId: string, msg: ClientMessage & { at?
       const pen = myPenalty(s, playerId, ctx.now);
       if (pen.rerolled) throw new RoomError("引き直しは1回だけです");
       if (pen.kind !== "random") throw new RoomError("ランダムの罰ゲームだけ変更できます");
-      const losers = s.game?.result?.penalties.length;
-      // A roulette picks one person, so the one counted by losers makes no sense there.
-      pen.text = losers ? penaltyText(pickPenalty([pen.text], ctx.rand, penaltyRules(s)), losers) : pickPenalty([PER_LOSER_PUSHUPS, pen.text], ctx.rand, penaltyRules(s));
+      const losers = s.game?.result?.penalties.length ?? 0;
+      const others = otherPenalties(s.settings, pen.text, losers);
+      if (!others.length) throw new RoomError("この部屋で使う罰ゲームは、ほかにありません");
+      pen.text = penaltyText(pickPenalty(others, [], ctx.rand), losers || 1);
       delete pen.timerAt;
       pen.rerolled = true;
       return s;
@@ -3137,14 +3146,10 @@ function myPenalty(s: RoomState, playerId: string, now: number): Penalty {
   return pen;
 }
 
-function penaltyRules(s: RoomState): PenaltyRules {
-  return { exercise: s.settings.exercise, seen: s.seen?.penalty };
-}
-
 function givePenalties(s: RoomState, ids: string[], rand: () => number): Penalty[] {
   const used: string[] = [];
   return ids.map((id) => {
-    const raw = pickPenalty(used, rand, penaltyRules(s));
+    const raw = pickPenalty(penaltyPool(s.settings), used, rand);
     used.push(raw);
     return { playerId: id, text: penaltyText(raw, ids.length), kind: "random", rerolled: false };
   });

@@ -6667,6 +6667,12 @@ button.ng-row.pick {
   font-size: 14px;
   white-space: nowrap;
 }
+.penalty-choice {
+  margin: 18px 0 22px;
+}
+.penalty-choice .field {
+  margin-top: 14px;
+}
 .segmented.penalty-count {
   grid-template-columns: repeat(6, 1fr);
   gap: 5px;
