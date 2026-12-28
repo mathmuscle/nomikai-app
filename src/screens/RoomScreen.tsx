@@ -323,7 +323,7 @@ export function RoomBody({ code, name, joined, inRoom, room, onName }: {
             body = <ClapPlay key={state.game.startedAt ?? 0} {...props} />;
             break;
           case "echo":
-            body = <EchoPlay key={`${state.game.startedAt}/${state.game.echo!.index}`} {...props} />;
+            body = <EchoPlay key={state.game.startedAt ?? 0} {...props} />;
             break;
           case "numtouch":
             body = state.game.numtouch?.teams ? <NumTouchTeamPlay key={state.game.startedAt ?? 0} {...props} /> : <NumTouchPlay key={state.game.startedAt ?? 0} {...props} />;
