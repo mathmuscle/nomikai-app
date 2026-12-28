@@ -20,7 +20,7 @@ function waitingOn(s: RoomState): string[][] {
   const missing = (done: (id: string) => boolean) => [g.participants.filter((id) => !done(id))];
   if (g.baba) return babaActive(g.baba).length > 1 ? [[g.baba.turn]] : [];
   if (g.nana) return [[g.nana.turn]];
-  if (g.doubt) return g.doubt.play || g.doubt.over ? [] : [[doubtTurn(g.doubt)]];
+  if (g.doubt) return g.doubt.play || g.doubt.over || g.doubt.showing ? [] : [[doubtTurn(g.doubt)]];
   if (g.daifugo) return [[g.daifugo.turn]];
   if (g.sugo) return g.sugo.stage === "roll" ? [[sugoTurn(g.sugo)]] : [];
   if (g.traitor) return [traitorWaiting(g.traitor)];

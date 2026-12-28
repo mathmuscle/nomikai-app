@@ -282,15 +282,13 @@ describe("色だまし", () => {
     s = send(s, "c", { type: "stroopAnswer", choice: wrong });
     expect(s.game!.stroop!.revealed).toBe(true);
     expect(s.game!.stroop!.scores).toEqual({ a: 1, b: 2, c: 0 });
-    now = s.game!.stroop!.nextAt;
-    s = send(s, "a", { type: "roundTimeUp" });
+    s = send(s, "a", { type: "revealNext" });
     expect(s.game!.stroop!.index).toBe(1);
     expect(s.game!.stroop!.answers).toEqual({});
     for (let i = 1; i < 5; i++) {
       now = s.game!.stroop!.endsAt;
       s = send(s, "a", { type: "roundTimeUp" }); // nobody answered: reveal
-      now = s.game!.stroop!.nextAt;
-      s = send(s, "a", { type: "roundTimeUp" });
+      s = send(s, "a", { type: "revealNext" });
     }
     expect(s.phase).toBe("result");
     expect(s.game!.result!.winners).toEqual(["b"]);

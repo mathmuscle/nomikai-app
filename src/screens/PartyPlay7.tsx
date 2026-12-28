@@ -3,7 +3,7 @@
 import { serverNow } from "../clock";
 import { useEffect, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
-import { CloseEarly, nameOf } from "./common";
+import { CloseEarly, nameOf, RevealNext } from "./common";
 import { clock, Watching } from "./PartyPlay";
 import { useMsLeft } from "./PartyPlay3";
 import { useDue } from "./PartyPlay6";
@@ -170,7 +170,7 @@ export function MaruPlay({ state, me, send }: RoomProps) {
   const big = facing.length > USUAL_MAX_PLAYERS;
   const undecided = facing.filter((id) => m.answers[id] === undefined);
   const left = Math.ceil(useMsLeft(m.endsAt) / 1000);
-  useDue(m.endsAt, send);
+  useDue(m.revealed ? 0 : m.endsAt, send);
   useEffect(() => {
     if (!m.revealed || !facing.includes(me)) return;
     (m.answers[me] === item.a ? playSuccess : playOut)();
@@ -253,6 +253,11 @@ export function MaruPlay({ state, me, send }: RoomProps) {
         <p className="summary">時間内なら何度でも選び直せます</p>
       ) : (
         <p className="watch-note">{m.out[me] + 1}問目で脱落しました。みんなの迷いっぷりを見守ろう。</p>
+      )}
+      {m.revealed && (
+        <RevealNext state={state} me={me} send={send}>
+          次の問題へ
+        </RevealNext>
       )}
       <CloseEarly state={state} me={me} ask="○×サバイバルを全員分終わりにしますか？" yes="終わる" onConfirm={() => send({ type: "closeRound" })}>
         ここで終わって結果を見る

@@ -3,7 +3,7 @@
 import { serverNow } from "../clock";
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
-import { nameOf } from "./common";
+import { nameOf, RevealNext } from "./common";
 import { Watching } from "./PartyPlay";
 import { Scoreboard, useMsLeft } from "./PartyPlay3";
 import { HandIcon } from "./HandIcon";
@@ -354,7 +354,7 @@ export function AtoPlay({ state, me, send }: RoomProps) {
   const toEnd = useMsLeft(a.endsAt);
   const shown = toShow === 0;
   const mine = a.answers[me];
-  useDue(a.revealed ? a.nextAt : a.endsAt, send);
+  useDue(a.revealed ? 0 : a.endsAt, send);
   useEffect(() => {
     if (!a.revealed || !a.answers[me]) return;
     (a.answers[me].hand === a.q.answer ? playSuccess : playOut)();
@@ -427,6 +427,11 @@ export function AtoPlay({ state, me, send }: RoomProps) {
       )}
       {mine && !a.revealed && <p className="summary">回答済み。みんなを待っています…</p>}
       <Scoreboard state={state} me={me} scores={a.scores} />
+      {a.revealed && (
+        <RevealNext state={state} me={me} send={send}>
+          次の問題へ
+        </RevealNext>
+      )}
     </main>
   );
 }
