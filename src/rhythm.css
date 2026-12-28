@@ -30,7 +30,7 @@
   overflow: hidden;
   padding: 16px;
   text-align: center;
-  touch-action: none;
+  touch-action: var(--touch-hold);
 }
 .rhythm-zone > * {
   position: relative;

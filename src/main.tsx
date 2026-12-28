@@ -12,16 +12,14 @@ import "./kioku.css";
 import "./rhythm.css";
 import "./talk.css";
 import { installButtonSounds } from "./sound";
+import { installZoomGuard } from "./zoom";
 
 installButtonSounds();
 
 // Going back closes the ゲーム一覧 panel, and the page under it must stay where it is.
 history.scrollRestoration = "manual";
 
-// iOS Safari ignores user-scalable=no, so pinches are also stopped here (see touch-action in styles.css).
-for (const type of ["gesturestart", "gesturechange"]) {
-  document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
-}
+installZoomGuard(window);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

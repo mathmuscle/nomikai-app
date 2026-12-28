@@ -95,7 +95,7 @@
   color: var(--ink);
   font-size: 46px;
   line-height: 1;
-  touch-action: none;
+  touch-action: var(--touch-hold);
   user-select: none;
   -webkit-user-select: none;
   cursor: pointer;
