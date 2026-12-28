@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { PlayerChip } from "./common";
 import { gameSummary, gameTitle } from "./Entry";
@@ -13,10 +13,6 @@ import { ChinchiroHands } from "./ChinchiroHands";
 export default function Ready({ state, me, send }: RoomProps) {
   const spec = state.pendingGame;
   const ready = state.ready;
-  // The phone that chose the game was scrolled down the game list; show the rules from the top.
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
   const [details, setDetails] = useState(false);
   if (!spec || !ready) return null;
 

@@ -122,6 +122,11 @@ export function RoomBody({ code, name, joined, inRoom, room, onName }: {
   onName: (name: string) => void;
 }) {
   const { state, status, error, full, retryJoin, send, playerId } = room;
+  const phase = state?.phase;
+  // The button that led here may have been far down the last screen.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [phase]);
 
   if (status === "missing" || status === "expired") {
     return (

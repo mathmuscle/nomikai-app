@@ -2,6 +2,7 @@
 // バラバラ文字ならべ, 頭2文字リレー, 勝ち残り2択, 文字数しばりしりとり, おばけの仲間はずれ, ドボンあっち向いてホイ, 手札じゃんけん.
 // They share one slot in the game state (`sk`), one message type and one set of hooks in room.ts.
 
+import { freshFirst, type Seen } from "./fresh";
 import { DROP_ONE, LAWS, LIMIT_GENRES, MOJI2_TOPICS, TAKU_THEMES, WORDS } from "./shinkenData";
 import type { Hand, HoiDir, Mode, Team } from "./types";
 
@@ -48,6 +49,15 @@ function shuffled<T>(items: readonly T[], rand: Rand): T[] {
   return a;
 }
 const pickOne = <T>(items: readonly T[], rand: Rand): T => items[Math.floor(rand() * items.length)];
+
+/** What this room has already had, by list. */
+export interface SkSeen {
+  moji2?: Seen;
+  taku2?: Seen;
+  dropOne?: Seen;
+  laws?: Seen;
+  words?: ReadonlySet<string>;
+}
 
 interface Common {
   config: SkConfig;
@@ -149,8 +159,8 @@ export interface Moji2State extends Survival {
   nextAt: number;
 }
 
-export function startMoji2(config: SkConfig, order: string[], teams: TeamMap | null, now: number, rand: Rand): Moji2State {
-  const [topic, ...deck] = shuffled(MOJI2_TOPICS, rand);
+export function startMoji2(config: SkConfig, order: string[], teams: TeamMap | null, now: number, rand: Rand, seen?: Seen): Moji2State {
+  const [topic, ...deck] = freshFirst(MOJI2_TOPICS, rand, seen);
   const ring = alternate(order, teams);
   return { kind: "moji2", config, teams, seq: 0, order: ring, out: {}, deck, topic, stage: "play", ring, startAt: now + MOJI2_LEAD_MS, lastOut: null, nextAt: 0 };
 }
@@ -244,11 +254,11 @@ export interface Taku2State extends Survival {
   endsAt: number;
 }
 
-export function startTaku2(config: SkConfig, order: string[], teams: TeamMap | null, now: number, rand: Rand): Taku2State {
+export function startTaku2(config: SkConfig, order: string[], teams: TeamMap | null, now: number, rand: Rand, seen?: Seen): Taku2State {
   const none: Taku2Option = { name: "", value: null };
   const g: Taku2State = {
     kind: "taku2", config, teams, seq: 0, order: alternate(order, teams), out: {}, lap: -1, lapOrder: [], pos: 0, revived: false,
-    theme: 0, themes: [], used: [], champ: 0, options: [none, none], picked: null, stage: "lead", endsAt: 0,
+    theme: 0, themes: freshFirst(TAKU_THEMES.map((_, t) => t), rand, seen), used: [], champ: 0, options: [none, none], picked: null, stage: "lead", endsAt: 0,
   };
   taku2Lap(g, now, rand);
   return g;
@@ -529,29 +539,34 @@ export interface GochaState extends Race {
   qs: GochaQ[];
 }
 
-function gochaQ(level: 0 | 1, used: string[], rand: Rand): GochaQ {
-  for (;;) {
-    const hint = pickOne(Object.keys(WORDS), rand);
-    const long = WORDS[hint].filter((w) => [...w].length >= 5 && !used.includes(w));
-    if (!long.length) continue;
-    const word = pickOne(long, rand);
-    const letters = [...word];
-    const extra = level === 1 ? [pickOne(KANA.filter((k) => !letters.includes(k)), rand)] : [];
-    let tiles = shuffled([...letters, ...extra], rand);
-    // Never already in order.
-    if (tiles.join("").includes(word)) tiles = [...tiles].reverse();
-    used.push(word);
-    return { level, hint, tiles, word, len: letters.length, head: letters[0], from: null };
-  }
+/** A genre and one of its words, not in `used`. Words this room has not had yet (`old`) come first. */
+function pickWord(fits: (word: string) => boolean, used: string[], old: ReadonlySet<string>, rand: Rand): { hint: string; word: string } {
+  const free = Object.entries(WORDS).map(([hint, words]) => ({ hint, words: words.filter((w) => fits(w) && !used.includes(w)) }));
+  const unseen = free.map(({ hint, words }) => ({ hint, words: words.filter((w) => !old.has(w)) }));
+  const genres = [unseen, free].map((list) => list.filter((g) => g.words.length > 0)).find((list) => list.length > 0)!;
+  const { hint, words } = pickOne(genres, rand);
+  return { hint, word: pickOne(words, rand) };
 }
 
-export function startGocha(config: SkConfig, players: string[], teams: TeamMap | null, now: number, rand: Rand): GochaState {
+function gochaQ(level: 0 | 1, used: string[], old: ReadonlySet<string>, rand: Rand): GochaQ {
+  const { hint, word } = pickWord((w) => [...w].length >= 5, used, old, rand);
+  const letters = [...word];
+  const extra = level === 1 ? [pickOne(KANA.filter((k) => !letters.includes(k)), rand)] : [];
+  let tiles = shuffled([...letters, ...extra], rand);
+  // Never already in order.
+  if (tiles.join("").includes(word)) tiles = [...tiles].reverse();
+  used.push(word);
+  return { level, hint, tiles, word, len: letters.length, head: letters[0], from: null };
+}
+
+export function startGocha(config: SkConfig, players: string[], teams: TeamMap | null, now: number, rand: Rand, seen: SkSeen = {}): GochaState {
   const each = Math.floor(config.n / 3);
   const used: string[] = [];
+  const old = seen.words ?? new Set<string>();
   const qs: GochaQ[] = [
-    ...Array.from({ length: each }, () => gochaQ(0, used, rand)),
-    ...Array.from({ length: each }, () => gochaQ(1, used, rand)),
-    ...shuffled(DROP_ONE, rand)
+    ...Array.from({ length: each }, () => gochaQ(0, used, old, rand)),
+    ...Array.from({ length: each }, () => gochaQ(1, used, old, rand)),
+    ...freshFirst(DROP_ONE, rand, seen.dropOne)
       .slice(0, each)
       .map(([from, word, hint]): GochaQ => ({ level: 2, hint, tiles: [...from], word, len: [...word].length, head: [...word][0], from })),
   ];
@@ -606,12 +621,9 @@ export function ghostWords(q: { hint: string | null; ghosts: string[] }): Set<st
   return found;
 }
 
-function wordQ(used: string[], rand: Rand): GhostQ {
+function wordQ(used: string[], old: ReadonlySet<string>, rand: Rand): GhostQ {
   for (;;) {
-    const hint = pickOne(Object.keys(WORDS), rand);
-    const short = WORDS[hint].filter((w) => [...w].length <= 4 && !used.includes(w));
-    if (!short.length) continue;
-    const word = pickOne(short, rand);
+    const { hint, word } = pickWord((w) => [...w].length <= 4, used, old, rand);
     const letters = [...word].map((k) => ({ k, odd: false }));
     for (const k of shuffled(KANA.filter((x) => !word.includes(x)), rand).slice(0, 2)) letters.splice(Math.floor(rand() * (letters.length + 1)), 0, { k, odd: true });
     const q: GhostQ = { type: "word", hint, ghosts: letters.map((x) => x.k), odd: letters.flatMap((x, i) => (x.odd ? [i] : [])), note: word };
@@ -621,12 +633,13 @@ function wordQ(used: string[], rand: Rand): GhostQ {
   }
 }
 
-export function startGhost(config: SkConfig, players: string[], teams: TeamMap | null, now: number, rand: Rand): GhostState {
+export function startGhost(config: SkConfig, players: string[], teams: TeamMap | null, now: number, rand: Rand, seen: SkSeen = {}): GhostState {
   const half = Math.floor(config.n / 2);
   const used: string[] = [];
+  const old = seen.words ?? new Set<string>();
   const qs = [
-    ...shuffled(LAWS, rand).slice(0, half).map((l) => lawQ(l, rand)),
-    ...Array.from({ length: half }, () => wordQ(used, rand)),
+    ...freshFirst(LAWS, rand, seen.laws).slice(0, half).map((l) => lawQ(l, rand)),
+    ...Array.from({ length: half }, () => wordQ(used, old, rand)),
   ];
   const startAt = now + RACE_LEAD_MS + 1_000;
   return { kind: "ghost", config, teams, seq: 0, qs, index: 0, stage: "play", startAt, endsAt: startAt + ghostMs(config), answers: {}, scores: zeros(players) };
@@ -887,18 +900,18 @@ export function skConfig(type: SkType, config: Partial<SkConfig> | undefined): S
 }
 
 /** `order` is the turn order, which follows the seating chart. */
-export function startSk(kind: SkType, config: SkConfig, order: string[], teams: TeamMap | null, now: number, rand: Rand): SkState {
+export function startSk(kind: SkType, config: SkConfig, order: string[], teams: TeamMap | null, now: number, rand: Rand, seen: SkSeen = {}): SkState {
   switch (kind) {
     case "gocha":
-      return startGocha(config, order, teams, now, rand);
+      return startGocha(config, order, teams, now, rand, seen);
     case "moji2":
-      return startMoji2(config, order, teams, now, rand);
+      return startMoji2(config, order, teams, now, rand, seen.moji2);
     case "taku2":
-      return startTaku2(config, order, teams, now, rand);
+      return startTaku2(config, order, teams, now, rand, seen.taku2);
     case "limit":
       return startLimit(config, order, teams, now, rand);
     case "ghost":
-      return startGhost(config, order, teams, now, rand);
+      return startGhost(config, order, teams, now, rand, seen);
     case "kakehoi":
       return startKakehoi(config, order, teams, now);
     case "kakejan":

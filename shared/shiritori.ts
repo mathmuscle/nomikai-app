@@ -1,6 +1,7 @@
 // 絵しりとり: each person draws something that starts with the last sound of the previous
 // drawing's answer, seeing only the previous drawing. Answers are revealed at the end.
 
+import { pickFresh, type Seen } from "./fresh";
 import type { Player, ShiritoriBreak, ShiritoriChain, ShiritoriConfig, ShiritoriTurn, Team } from "./types";
 
 export const MIN_PLAYERS = 4;
@@ -72,13 +73,14 @@ export function makeChains(
   players: Player[],
   now: number,
   rand: () => number,
+  seen?: Seen,
 ): ShiritoriChain[] {
   const teamOf = new Map(players.map((p) => [p.id, p.team]));
   const groups: { team: Team | null; ids: string[] }[] =
     config.mode === "team"
       ? (["A", "B"] as Team[]).map((team) => ({ team, ids: participants.filter((id) => teamOf.get(id) === team) }))
       : [{ team: null, ids: participants }];
-  const start = START_WORDS[Math.floor(rand() * START_WORDS.length)];
+  const start = pickFresh(START_WORDS, rand, seen);
   return groups.map(({ team, ids }) => {
     return { team, order: ids, startWord: start, turns: [], turnStartedAt: now };
   });

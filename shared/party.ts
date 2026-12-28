@@ -1,6 +1,7 @@
 // Logic for ドキドキ爆弾, ワードウルフ, NGワードゲーム and 匿名アンケート.
 // Each start/judge function is pure; room.ts wires them to messages.
 
+import { freshFirst, pickFresh, type Seen } from "./fresh";
 import { toHiragana } from "./shiritori";
 import { higherTeam, judgeTeamWin, TEAMS } from "./teamplay";
 import type { BombConfig, BombState, NgConfig, NgMode, NgState, SurveyConfig, SurveyState, Team, WolfConfig, WolfState } from "./types";
@@ -117,9 +118,9 @@ export const WOLF_GROUPS: string[][] = [
   ["キャンプ", "バーベキュー"],
 ];
 
-export function startWolf(config: WolfConfig, players: string[], now: number, rand: Rand): WolfState {
+export function startWolf(config: WolfConfig, players: string[], now: number, rand: Rand, seen?: Seen): WolfState {
   const talkMinutes = choose(config.talkMinutes, WOLF_MINUTE_CHOICES, 3);
-  const group = WOLF_GROUPS[Math.floor(rand() * WOLF_GROUPS.length)];
+  const group = pickFresh(WOLF_GROUPS, rand, seen);
   const [majorityWord, minorityWord] = shuffle(group, rand);
   const wolves = shuffle(players, rand).slice(0, players.length >= 7 ? 2 : 1);
   const words: Record<string, string> = {};
@@ -199,9 +200,9 @@ export function ngConfig(config: NgConfig): NgConfig {
 }
 
 /** `openTeams` are the teams people chose themselves; secret ones are drawn here. */
-export function startNg(config: NgConfig, players: string[], now: number, rand: Rand, openTeams: Record<string, Team> | null = null): NgState {
+export function startNg(config: NgConfig, players: string[], now: number, rand: Rand, openTeams: Record<string, Team> | null = null, seen?: Seen): NgState {
   const { minutes, mode } = ngConfig(config);
-  const words = shuffle(NG_WORDS, rand);
+  const words = freshFirst(NG_WORDS, rand, seen);
   const byPlayer: Record<string, string> = {};
   players.forEach((id, i) => (byPlayer[id] = words[i % words.length]));
   const teams = mode === "secret" ? Object.fromEntries(shuffle(players, rand).map((id, i) => [id, TEAMS[i % 2]])) : mode === "team" ? openTeams : null;
@@ -400,9 +401,9 @@ export const SURVEY_QUESTIONS = [
   "この中で一番1日入れ替わってみたいのは？",
 ];
 
-export function startSurvey(config: SurveyConfig, rand: Rand): SurveyState {
+export function startSurvey(config: SurveyConfig, rand: Rand, seen?: Seen): SurveyState {
   const questions = choose(config.questions, SURVEY_QUESTION_CHOICES, 3);
-  return { config: { questions }, questions: shuffle(SURVEY_QUESTIONS, rand).slice(0, questions), index: 0, votes: {}, revealed: false, history: [] };
+  return { config: { questions }, questions: freshFirst(SURVEY_QUESTIONS, rand, seen).slice(0, questions), index: 0, votes: {}, revealed: false, history: [] };
 }
 
 export function countVotes(votes: Record<string, string>): Record<string, number> {

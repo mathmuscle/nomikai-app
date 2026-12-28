@@ -17,6 +17,7 @@ import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QU
 import { KIETA_QUESTION_CHOICES } from "../../shared/kioku";
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
+import { OYA_FROM } from "../../shared/party4";
 import { isSkType, SK_CHOICES, SK_SECS, type SkType } from "../../shared/shinken";
 import { TRAITOR_MISSION_CHOICES } from "../../shared/traitor";
 import { DARENO_ROUND_CHOICES, darenoRoundsFor } from "../../shared/dareno";
@@ -30,6 +31,7 @@ import { SeatLink, useShuffling } from "./Seating";
 import { useSavedIds } from "../SavedGames";
 import { GameSearch, GameTags } from "../GameSearch";
 import { searchGames } from "../tags";
+import { EXERCISE_PENALTIES } from "../../shared/penalties";
 import { PenaltyCount } from "./Penalties";
 import Stats from "./Stats";
 import { LeaveButton, PlayedCount, playedCount, PlayerChip } from "./common";
@@ -76,6 +78,15 @@ export default function Lobby({ state, me, send }: RoomProps) {
               <span>罰ゲームで「お酒を飲む」を選べる</span>
             </label>
             <p className="hint">負けた人は、出た罰ゲームの代わりに「お酒を飲む」を選べます。オフにすると選べません。</p>
+            <label className="switch">
+              <input
+                type="checkbox"
+                checked={state.settings.exercise !== false}
+                onChange={(e) => send({ type: "setSettings", settings: { exercise: e.target.checked } })}
+              />
+              <span>体を動かす罰ゲームを出す</span>
+            </label>
+            <p className="hint">オフにすると、腕立て伏せやスクワットなどの{EXERCISE_PENALTIES.length}種類が出なくなります。お店で遊ぶときにどうぞ。</p>
             <PenaltyCount state={state} send={send} />
           </section>
           <LeaveButton state={state} send={send} />
@@ -200,6 +211,13 @@ function MyPanel({ name, team, send }: { name: string; team: Team | null; send: 
   );
 }
 
+/** 今のおすすめ for these people, in sets of three. The same on every phone, and different after each game. */
+export function suggestFor(state: RoomProps["state"], joined: string[], exclude?: string): GameInfo[][] {
+  const playedByGroup = (id: string) => Math.max(0, ...joined.map((p) => playedCount(state, p, id)));
+  const rounds = Math.max(0, ...joined.map((p) => state.stats[p]?.played ?? 0));
+  return suggest(joined.length, `${state.code}:${rounds}`, playedByGroup, exclude);
+}
+
 /** ゲーム選び: recommends games for the people who chose to play. */
 export function GamePicker({ state, me, send }: RoomProps) {
   const [duration, setDuration] = useState<Duration | null>(null);
@@ -226,11 +244,7 @@ export function GamePicker({ state, me, send }: RoomProps) {
   }, [pick?.at]);
   const spinning = useShuffling(pick?.omakase ? pick.at : undefined, OMAKASE_MS);
   const games = recommend(duration, playing, kind).filter((g) => g.id !== jumped?.id && (!savedOnly || saved.has(g.id)));
-  // Suggestions are the same on every phone, and change after each game.
-  const joined = joinedPlayers(state);
-  const playedByGroup = (id: string) => Math.max(0, ...joined.map((p) => playedCount(state, p, id)));
-  const rounds = Math.max(0, ...joined.map((p) => state.stats[p]?.played ?? 0));
-  const sets = suggest(playing, `${state.code}:${rounds}`, playedByGroup, jumped?.id);
+  const sets = suggestFor(state, joinedPlayers(state), jumped?.id);
   const suggested = sets.length ? sets[page % sets.length] : [];
   // おまかせ: this phone draws the game, and the room shows the draw on every phone.
   const pool = games.filter((g) => g.available);
@@ -1008,9 +1022,6 @@ function DefuseSetup({ state, send }: { state: RoomProps["state"]; send: RoomPro
     </div>
   );
 }
-
-/** From this many people 「みんなで」 takes about ten あいこ to get anywhere, so 「親 対 全員」 comes chosen. */
-const OYA_FROM = 8;
 
 function JankenSetup({ playerCount, send }: { playerCount: number; send: RoomProps["send"] }) {
   const [rule, setRule] = useState<"win" | "lose" | "rank">("win");

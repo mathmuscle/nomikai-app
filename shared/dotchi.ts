@@ -1,5 +1,6 @@
 // あの人はどっち？: one person secretly answers an either-or question, the others guess what they chose.
 
+import { freshFirst, type Seen } from "./fresh";
 import { DOTCHI_QUESTIONS } from "./talkTopics";
 import type { DotchiConfig, DotchiState } from "./types";
 
@@ -13,12 +14,8 @@ export function dotchiRoundsFor(players: number): number {
   return players <= 3 ? 3 : players <= 5 ? 2 : 1;
 }
 
-export function startDotchi(config: DotchiConfig, order: string[], rand: Rand): DotchiState {
-  const deck = DOTCHI_QUESTIONS.map(([q, a, b]) => ({ q, choices: [a, b] as [string, string] }));
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
+export function startDotchi(config: DotchiConfig, order: string[], rand: Rand, seen?: Seen): DotchiState {
+  const deck = freshFirst(DOTCHI_QUESTIONS, rand, seen).map(([q, a, b]) => ({ q, choices: [a, b] as [string, string] }));
   return {
     config,
     order: [...order],

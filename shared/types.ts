@@ -1,5 +1,6 @@
 // Types shared by the browser app and the Cloudflare Worker.
 
+import type { SeenLists } from "./seen";
 import type { SkAct, SkConfig, SkState, SkType } from "./shinken";
 
 export type Team = "A" | "B";
@@ -1370,6 +1371,8 @@ export interface Penalty {
   text: string;
   kind: PenaltyKind;
   rerolled: boolean;
+  /** For one with a time (30秒): when the countdown on every phone starts. */
+  timerAt?: number;
 }
 
 export type DrawMethod = "roulette" | "kuji" | "janken";
@@ -1567,6 +1570,8 @@ export type GameSpec =
 export interface RoomSettings {
   /** When true, a loser may choose to drink instead of the penalty. */
   drinkMode: boolean;
+  /** False leaves 体を動かす罰ゲーム out. Missing: they are in. */
+  exercise?: boolean;
   /** How many of the losers get a 罰ゲーム, drawn by lot. 0 or missing: all of them. */
   penaltyCount?: number;
   /** The same, chosen for one game. Comes before penaltyCount. */
@@ -1612,6 +1617,8 @@ export interface RoomState {
   pick?: { game: GameType; at: number; omakase?: boolean } | null;
   /** The seating chart. While there is one, turn games go clockwise around it. */
   seats?: Seats | null;
+  /** Topics and 罰ゲーム that have come up in this room, so they come again only after all the others. Never sent to phones. */
+  seen?: SeenLists;
 }
 
 // ---- Messages ----
@@ -1650,6 +1657,10 @@ export type ClientMessage =
   | { type: "closeRound" }
   | { type: "abortGame" }
   | { type: "replaySame" }
+  /** Straight from the result to the rules of a suggested game, with its usual settings. */
+  | { type: "quickGame"; game: GameType }
+  /** Starts the countdown of someone's 罰ゲーム on every phone. */
+  | { type: "penaltyTimer"; playerId: string }
   | { type: "shiritoriSubmit"; image: string; word: string }
   | { type: "shiritoriPass" }
   /** Sent by phones when the 絵しりとり timer has run out; ignored if it hasn't. */

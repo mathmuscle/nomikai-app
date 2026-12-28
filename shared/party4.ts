@@ -1,5 +1,6 @@
 // Logic for ハイ＆ロー, くじ引き, ジャンケン大会 and インディアンポーカー.
 
+import { freshFirst, type Seen } from "./fresh";
 import { SUITS } from "./cards";
 import type { TeamMap } from "./shinken";
 import { alternateTurn, higherTeam, judgeTeamWin, splitTeams } from "./teamplay";
@@ -139,6 +140,9 @@ export function judgeKuji(k: KujiState) {
 
 export const JANKEN_MIN = 2;
 export const JANKEN_SECONDS = 10;
+/** From this many people 「みんなで」 takes about ten あいこ to get anywhere, so 「親 対 全員」 comes chosen. */
+export const OYA_FROM = 8;
+
 export const HANDS: Hand[] = ["rock", "scissors", "paper"];
 export const BEATS: Record<Hand, Hand> = { rock: "scissors", scissors: "paper", paper: "rock" };
 
@@ -502,8 +506,8 @@ export const WARAI_LINES = [
   "（真顔で、ゆっくり）ぷるん。ぷるん。……ぷるるん。",
 ];
 
-export function startWarai(players: string[], rand: Rand, teams: TeamMap | null = null): WaraiState {
-  const lines = shuffle(WARAI_LINES, rand);
+export function startWarai(players: string[], rand: Rand, teams: TeamMap | null = null, seen?: Seen): WaraiState {
+  const lines = freshFirst(WARAI_LINES, rand, seen);
   const sides = teams && splitTeams(players, teams);
   // Both teams read equally often, so both have to hold out equally often.
   const order = sides

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { CloseEarly, nameOf, SkipButton } from "./common";
 import { clock, useSecondsLeft, Watching, WatchProgress } from "./PartyPlay";
-import { PenaltyActions } from "./Penalties";
+import { PenaltyActions, PenaltyTimer } from "./Penalties";
 import DrawPad, { type DrawPadHandle } from "./DrawPad";
 import { ANSWER_MAX, ROULETTE_PURPOSES, STATEMENT_MAX, TEL_GUESS_SECONDS, telCurrent, telKind } from "../../shared/party3";
 import type { RoomState } from "../../shared/types";
@@ -595,6 +595,9 @@ export function RoulettePlay({ state, me, send }: RoomProps) {
           <span className="mash-label">何を決める？</span>
         )}
       </div>
+      {!counting && last?.penalty && (
+        <PenaltyTimer key={`${last.revealAt}/${last.penalty.text}`} penalty={last.penalty} send={send} />
+      )}
       {!counting && last?.penalty?.playerId === me && <PenaltyActions key={last.revealAt} state={state} mine={last.penalty} send={send} />}
       {!playing && <Watching />}
       {playing && (

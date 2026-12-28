@@ -1,5 +1,6 @@
 // Logic for 価値観ナンバー, 古今東西, ジェスチャー当て and 早押しクイズ.
 
+import { freshFirst, pickFresh, type Seen } from "./fresh";
 import { choose } from "./party";
 import type {
   GestureConfig,
@@ -168,7 +169,7 @@ export const NUMBER_TOPICS = [
   "お土産でもらいたいもの（1=いらない、100=取り合いになる）",
 ];
 
-export function startNumber(config: NumberConfig, players: string[], now: number, rand: Rand): NumberState {
+export function startNumber(config: NumberConfig, players: string[], now: number, rand: Rand, seen?: Seen): NumberState {
   const minutes = choose(config.minutes, NUMBER_MINUTE_CHOICES, 3);
   const pool = shuffle(Array.from({ length: 100 }, (_, i) => i + 1), rand);
   const numbers: Record<string, number> = {};
@@ -176,7 +177,7 @@ export function startNumber(config: NumberConfig, players: string[], now: number
   return {
     config: { minutes },
     topic: "",
-    topicChoices: shuffle(NUMBER_TOPICS, rand).slice(0, 3),
+    topicChoices: freshFirst(NUMBER_TOPICS, rand, seen).slice(0, 3),
     numbers,
     stage: "pick",
     talkEndsAt: 0,
@@ -349,11 +350,11 @@ export const KOKON_TOPICS = [
   "言われてうれしい言葉",
 ];
 
-export function startKokon(config: KokonConfig, players: string[], now: number, rand: Rand): KokonState {
+export function startKokon(config: KokonConfig, players: string[], now: number, rand: Rand, seen?: Seen): KokonState {
   const seconds = choose(config.seconds, KOKON_SECOND_CHOICES, 8);
   return {
     config: { seconds },
-    topic: KOKON_TOPICS[Math.floor(rand() * KOKON_TOPICS.length)],
+    topic: pickFresh(KOKON_TOPICS, rand, seen),
     order: [...players],
     count: 0,
     turnEndsAt: now + seconds * 1000,
@@ -416,7 +417,7 @@ export function alternateTeams(ids: string[], allPlayers: Player[]): string[] {
   return order;
 }
 
-export function startGesture(config: GestureConfig, players: string[], allPlayers: Player[], rand: Rand): GestureState {
+export function startGesture(config: GestureConfig, players: string[], allPlayers: Player[], rand: Rand, seen?: Seen): GestureState {
   const seconds = choose(config.seconds, GESTURE_SECOND_CHOICES, 60);
   const order = config.mode === "team" ? alternateTeams(players, allPlayers) : [...players];
   return {
@@ -427,7 +428,7 @@ export function startGesture(config: GestureConfig, players: string[], allPlayer
     stage: "ready",
     endsAt: 0,
     topic: null,
-    deck: shuffle(GESTURE_TOPICS, rand),
+    deck: freshFirst(GESTURE_TOPICS, rand, seen),
   };
 }
 
@@ -598,9 +599,9 @@ export const QUIZ_BANK: [string, string, string, string, string][] = [
   ["ことわざ「泣きっ面に○○」に入るのは？", "蜂", "蚊", "犬", "塩"],
 ];
 
-export function startQuiz(config: QuizConfig, players: string[], now: number, rand: Rand): QuizState {
+export function startQuiz(config: QuizConfig, players: string[], now: number, rand: Rand, seen?: Seen): QuizState {
   const count = choose(config.questions, QUIZ_QUESTION_CHOICES, 5);
-  const questions = shuffle(QUIZ_BANK, rand)
+  const questions = freshFirst(QUIZ_BANK, rand, seen)
     .slice(0, count)
     .map(([q, right, ...wrong]) => {
       const choices = shuffle([right, ...wrong], rand);

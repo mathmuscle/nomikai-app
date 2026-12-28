@@ -1,5 +1,6 @@
 // Logic for 王様ゲーム, 時限爆弾リレー, たけのこニョッキ and ジャッジ投票.
 
+import { freshFirst, pickFresh, type Seen } from "./fresh";
 import { SURVEY_QUESTIONS } from "./party";
 import { KOKON_TOPICS } from "./party2";
 import type { TeamMap } from "./shinken";
@@ -152,7 +153,7 @@ export function validKingPicks(k: KingState, picks: unknown): picks is number[] 
 }
 
 /** Picks a king (not the same one twice in a row when possible) and deals numbers 1〜N to everyone else. */
-export function dealKing(k: KingState, players: string[], rand: Rand) {
+export function dealKing(k: KingState, players: string[], rand: Rand, seen?: Seen) {
   const pool = players.length > 1 && k.king ? players.filter((id) => id !== k.king) : players;
   const king = pool[Math.floor(rand() * pool.length)];
   const others = shuffle(
@@ -162,14 +163,12 @@ export function dealKing(k: KingState, players: string[], rand: Rand) {
   k.round++;
   k.king = king;
   k.numbers = Object.fromEntries(others.map((id, i) => [id, i + 1]));
-  k.draft = KING_COMMANDS[Math.floor(rand() * KING_COMMANDS.length)];
+  k.draft = pickFresh(KING_COMMANDS, rand, seen);
   k.command = null;
 }
 
-export function rerollKing(k: KingState, rand: Rand) {
-  let next = k.draft;
-  for (let i = 0; i < 5 && next === k.draft; i++) next = KING_COMMANDS[Math.floor(rand() * KING_COMMANDS.length)];
-  k.draft = next;
+export function rerollKing(k: KingState, rand: Rand, seen?: Seen) {
+  k.draft = pickFresh(KING_COMMANDS, rand, seen, (c) => c === k.draft);
 }
 
 // ---------------- 時限爆弾リレー ----------------
@@ -178,13 +177,13 @@ export const RELAY_MIN = 3;
 export const RELAY_MIN_MS = 20_000;
 export const RELAY_MAX_MS = 60_000;
 
-export function startRelay(players: string[], now: number, rand: Rand, teams: TeamMap | null = null): RelayState {
+export function startRelay(players: string[], now: number, rand: Rand, teams: TeamMap | null = null, seen?: Seen): RelayState {
   const order = [...players];
   return {
     teams: teams && splitTeams(order, teams),
     order,
     holder: order[0],
-    topic: KOKON_TOPICS[Math.floor(rand() * KOKON_TOPICS.length)],
+    topic: pickFresh(KOKON_TOPICS, rand, seen),
     passes: 0,
     startedAt: now,
     explodesAt: now + RELAY_MIN_MS + Math.floor(rand() * (RELAY_MAX_MS - RELAY_MIN_MS)),
@@ -226,11 +225,11 @@ export function unuborePicks(players: number): number {
   return players >= 7 ? 5 : 3;
 }
 
-export function startUnubore(players: string[], rand: Rand): UnuboreState {
+export function startUnubore(players: string[], rand: Rand, seen?: Seen): UnuboreState {
   return {
     stage: "topic",
     chooser: players[Math.floor(rand() * players.length)] ?? "",
-    topicChoices: shuffle(SURVEY_QUESTIONS, rand).slice(0, 3),
+    topicChoices: freshFirst(SURVEY_QUESTIONS, rand, seen).slice(0, 3),
     topic: "",
     picks: unuborePicks(players.length),
     votes: {},
@@ -415,12 +414,12 @@ export const APPROX_UNITS: Record<string, { name: string; hint?: string }> = {
   L: { name: "リットル" },
 };
 
-export function startApprox(questions: number, players: string[], rand: Rand, teams: TeamMap | null = null): ApproxState {
+export function startApprox(questions: number, players: string[], rand: Rand, teams: TeamMap | null = null, seen?: Seen): ApproxState {
   return {
     teams,
     by: {},
     config: { questions },
-    items: shuffle(APPROX_QUESTIONS, rand).slice(0, questions),
+    items: freshFirst(APPROX_QUESTIONS, rand, seen).slice(0, questions),
     index: 0,
     answers: {},
     revealed: false,
@@ -563,9 +562,8 @@ export const BANANA_WORDS = [
   "クリスマス", "ハロウィン", "夏休み", "結婚式", "運動会", "宝くじ", "お年玉", "宿題", "給料日", "初恋",
 ];
 
-export function pickBananaWord(current: string, rand: Rand): string {
-  const pool = BANANA_WORDS.filter((w) => w !== current);
-  return pool[Math.floor(rand() * pool.length)];
+export function pickBananaWord(current: string, rand: Rand, seen?: Seen): string {
+  return pickFresh(BANANA_WORDS, rand, seen, (w) => w === current);
 }
 
 // ---------------- 色だまし ----------------

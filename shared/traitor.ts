@@ -1,6 +1,7 @@
 // 裏切り者は誰だ！: everyone works together on short missions while the traitor quietly spoils them,
 // then the group votes on who it was.
 
+import { freshFirst, pickFresh, type Seen } from "./fresh";
 import { fullDeck, rankOf } from "./cards";
 import { APPROX_QUESTIONS, makeStroopQuestion } from "./party5";
 import { NUMBER_TOPICS } from "./party2";
@@ -245,14 +246,17 @@ export function missionDue(m: TraitorMission): number {
   return m.kind === "stack" ? m.tower.turnEndsAt : m.kind === "mash" || m.kind === "draw" ? m.endsAt + LATE_MS : m.endsAt;
 }
 
-function makeMission(t: TraitorState, kind: MissionKind, now: number, rand: Rand): TraitorMission {
+/** What this room has already had, by list. */
+type TraitorSeen = Partial<Record<"pose" | "traitorMatch" | "start" | "number" | "approx", Seen>>;
+
+function makeMission(t: TraitorState, kind: MissionKind, now: number, rand: Rand, seen: TraitorSeen): TraitorMission {
   const n = t.order.length;
   const order = t.order.map((_, i) => relayPlayer(t, i));
   switch (kind) {
     case "stop":
       return { kind, endsAt: now + STOP_TURN_MS, target: 4 + Math.floor(rand() * 4), turn: 0, diffs: {} };
     case "pose": {
-      const choices = shuffle(some(POSE_TOPICS, rand), rand);
+      const choices = shuffle(pickFresh(POSE_TOPICS, rand, seen.pose), rand);
       return { kind, endsAt: now + POSE_MS, posers: shuffle(t.order, rand).slice(0, posersFor(n)), choices, answer: Math.floor(rand() * choices.length), picks: {} };
     }
     case "defuse": {
@@ -264,7 +268,7 @@ function makeMission(t: TraitorState, kind: MissionKind, now: number, rand: Rand
     case "stack":
       return { kind, endsAt: 0, goal: stackGoal(n), tower: slowTower(startStack(order, now, rand)) };
     case "match":
-      return { kind, endsAt: now + MATCH_MS, questions: shuffle(TRAITOR_MATCH, rand).slice(0, MATCH_QUESTIONS), index: 0, picks: {}, best: [], log: [] };
+      return { kind, endsAt: now + MATCH_MS, questions: freshFirst(TRAITOR_MATCH, rand, seen.traitorMatch).slice(0, MATCH_QUESTIONS), index: 0, picks: {}, best: [], log: [] };
     case "memory": {
       const ranks = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], rand).slice(0, MEMORY_PAIRS);
       const deck = shuffle(ranks.flatMap((r) => fullDeck().filter((c) => rankOf(c) === r).slice(0, 2)), rand);
@@ -279,14 +283,14 @@ function makeMission(t: TraitorState, kind: MissionKind, now: number, rand: Rand
       return {
         kind,
         endsAt: now + DRAW_MS,
-        chain: { team: null, order: order.slice(0, drawersFor(n)), startWord: some(START_WORDS, rand), turns: [], turnStartedAt: now },
+        chain: { team: null, order: order.slice(0, drawersFor(n)), startWord: pickFresh(START_WORDS, rand, seen.start), turns: [], turnStartedAt: now },
       };
     case "number": {
       const numbers = shuffle(Array.from({ length: 100 }, (_, i) => i + 1), rand);
       return {
         kind,
         endsAt: now + NUMBER_MS,
-        topic: some(NUMBER_TOPICS, rand),
+        topic: pickFresh(NUMBER_TOPICS, rand, seen.number),
         numbers: Object.fromEntries(t.order.map((id, i) => [id, numbers[i]])),
         order: shuffle(t.order, rand),
         ok: [],
@@ -296,7 +300,7 @@ function makeMission(t: TraitorState, kind: MissionKind, now: number, rand: Rand
       return { kind, startAt: now + LEAD_MS, endsAt: now + LEAD_MS + MASH_MS, goal: mashGoal(n), counts: {} };
     case "average": {
       // An average of years is always close, so those are left out.
-      const { q, unit, answer } = some(APPROX_QUESTIONS.filter((x) => x.unit !== "年"), rand);
+      const { q, unit, answer } = pickFresh(APPROX_QUESTIONS, rand, seen.approx, (x) => x.unit === "年");
       return { kind, endsAt: now + AVERAGE_MS, q, unit, answer, picks: {} };
     }
     case "count":
@@ -326,9 +330,9 @@ const rowsOf = (t: TraitorState, text: (id: string) => string, bad?: (id: string
 // ---- Moving through the game ----
 
 /** 次へ, whatever that means on the current screen. */
-export function nextTraitor(t: TraitorState, now: number, rand: Rand) {
+export function nextTraitor(t: TraitorState, now: number, rand: Rand, seen: TraitorSeen = {}) {
   if (t.stage === "brief") {
-    t.mission = makeMission(t, t.missions[t.index], now, rand);
+    t.mission = makeMission(t, t.missions[t.index], now, rand, seen);
     t.stage = "play";
   } else if (t.stage === "report") {
     const side = missionsWonBy(t);
