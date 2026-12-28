@@ -20,6 +20,15 @@ const NAMES = [
 ];
 const botId = (i: number) => `solo-bot-${i + 1}`;
 
+/**
+ * Whose phone plays a beat that only one phone should play: the first participant who is here.
+ * In ひとりで試す the others have no phone, so it is always the one in hand.
+ */
+export function beatKeeper(s: Pick<RoomState, "code" | "players">, participants: string[], me: string): string {
+  if (s.code === SOLO_CODE) return me;
+  return participants.find((id) => s.players.find((p) => p.id === id)?.connected) ?? participants[0];
+}
+
 export class SoloRoom {
   state: RoomState;
   /** Whose screen is showing. This person is played by hand and everyone else by bots, their own player included. */

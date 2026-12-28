@@ -16,7 +16,8 @@ import {
   echoDue,
   echoLeader,
 } from "../../shared/rhythm";
-import type { ClapOut, RoomState } from "../../shared/types";
+import { beatKeeper } from "../../shared/solo";
+import type { ClapOut } from "../../shared/types";
 import { serverNow, tapTime } from "../clock";
 import { audioRunning, isMuted, onMutedChange, playOut, playStomp, playSuccess, playTurn, setMuted } from "../sound";
 import type { RoomProps } from "./RoomScreen";
@@ -74,21 +75,19 @@ function useSounds(sounds: Sound[], on: boolean) {
   }, [sounds, on]);
 }
 
-/** One phone plays the beat, because several would be slightly apart. Anyone can turn it on for their own phone. */
-function useKeeper(state: RoomState, me: string, first: string) {
-  const online = (id: string) => state.players.find((p) => p.id === id)?.connected;
-  const keeper = online(first) ? first : (state.game!.participants.find(online) ?? first);
+/** Whether this phone plays the sounds, and the button to change that. `off` is what the button says while it doesn't. */
+function useSoundChoice(initial: boolean, off: string) {
   const [choice, setChoice] = useState<boolean | null>(null);
   const [muted, setMutedState] = useState(isMuted);
   useEffect(() => onMutedChange(setMutedState), []);
-  const on = choice ?? keeper === me;
+  const on = choice ?? initial;
   const button = (
     <button
       className={`btn small rhythm-sound ${on && !muted ? "selected" : ""}`}
       data-sound="none"
       onClick={() => (on && muted ? setMuted(false) : setChoice(!on))}
     >
-      {on && muted ? "音がOFFです。ONにして鳴らす" : on ? "このスマホから音が鳴ります" : `音は ${nameOf(state, keeper)} さんから（ここでも鳴らす）`}
+      {on && muted ? "音がOFFです。ONにして鳴らす" : on ? "このスマホから音が鳴ります" : off}
     </button>
   );
   return { on, button };
@@ -141,7 +140,9 @@ export function ClapPlay(props: RoomProps) {
   const aliveKey = c.alive.join();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const beats = useMemo(() => (c.stage === "run" ? clapBeats(c) : []), [c.stage, c.run, c.seed, c.startAt, aliveKey]);
-  const { on, button } = useKeeper(state, me, state.game!.participants[0]);
+  // One phone plays the beat, because several would be slightly apart. Anyone can turn it on for their own phone.
+  const keeper = beatKeeper(state, state.game!.participants, me);
+  const { on, button } = useSoundChoice(keeper === me, `音は ${nameOf(state, keeper)} さんから（ここでも鳴らす）`);
 
   const sounds = useMemo<Sound[]>(() => {
     if (c.stage === "practice") return range(CLAP_PRACTICE_BEATS).map((i) => ({ at: c.startAt + i * CLAP_BEAT_MS, play: playStomp }));
@@ -289,11 +290,14 @@ function Dots({ times, length, lit, className = "" }: { times: number[]; length:
 
 export function EchoPlay(props: RoomProps) {
   const e = props.state.game!.echo!;
-  if (e.stage === "reveal") return <EchoReveal {...props} />;
-  return <EchoTap key={e.stage} {...props} />;
+  // Every phone plays the model: only the gaps between taps count, so phones slightly apart do no harm, and one phone
+  // is hard to hear across a table. The choice lasts the whole game.
+  const sound = useSoundChoice(true, "このスマホの音は止めています（鳴らす）");
+  if (e.stage === "reveal") return <EchoReveal key={e.index} {...props} />;
+  return <EchoTap key={`${e.index}/${e.stage}`} {...props} sound={sound} />;
 }
 
-function EchoTap(props: RoomProps) {
+function EchoTap({ sound: { on, button }, ...props }: RoomProps & { sound: ReturnType<typeof useSoundChoice> }) {
   const { state, me, send } = props;
   const e = state.game!.echo!;
   const now = useServerNow();
@@ -304,10 +308,12 @@ function EchoTap(props: RoomProps) {
   const [taps, setTaps] = useState<number[]>([]);
   const [short, setShort] = useState(false);
   const sent = useRef(false);
-  const { on, button } = useKeeper(state, me, leader);
   const length = e.pattern[e.pattern.length - 1] ?? 0;
 
-  const sounds = useMemo<Sound[]>(() => (making ? [] : e.pattern.map((t) => ({ at: e.listenAt + t, play: playStomp }))), [making, e.pattern, e.listenAt]);
+  // Every message from the room brings a new array, which would play the sounds already planned a second time.
+  const patternKey = e.pattern.join();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const sounds = useMemo<Sound[]>(() => (making ? [] : e.pattern.map((t) => ({ at: e.listenAt + t, play: playStomp }))), [making, patternKey, e.listenAt]);
   useSounds(sounds, on);
   useServerDue(echoDue(e), props);
 
@@ -363,7 +369,7 @@ function EchoTap(props: RoomProps) {
       <>
         <span className="mash-label">{who}が</span>
         <span className="rhythm-word">作り中…</span>
-        <span className="mash-label">音をよく聞こう</span>
+        <span className="mash-label">できたら、お手本の音が流れます</span>
       </>
     );
   } else if (now < e.copyAt) {
@@ -397,12 +403,11 @@ function EchoTap(props: RoomProps) {
       <TapZone className={look} onTap={canTap ? tap : undefined}>
         {zone}
       </TapZone>
-      {making ? (
+      {button}
+      {making && (
         <SkipButton state={state} me={me} who={leader} step={`${e.index}`} onSkip={() => send({ type: "echoSkip" })}>
           おまかせのリズムで進める
         </SkipButton>
-      ) : (
-        button
       )}
     </main>
   );

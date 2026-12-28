@@ -15,6 +15,7 @@ import {
   type GhostState, type GochaQ, type GochaState, type JanCard, type JanSide, type KakehoiState, type KakejanState, type LimitCard, type LimitState, type Moji2State, type SkAct, type Taku2State, type TeamMap,
 } from "../../shared/shinken";
 import { TAKU_THEMES } from "../../shared/shinkenData";
+import { beatKeeper } from "../../shared/solo";
 import type { Hand, HoiDir } from "../../shared/types";
 import { isMuted, onMutedChange, playClap, playCymbal, playOut, playStomp, playSuccess, playTap, setMuted } from "../sound";
 
@@ -112,7 +113,7 @@ const names = (state: RoomProps["state"], ids: string[]) => ids.map((id) => `${n
 function Moji2({ state, me, send, g, act, inGame }: SkProps<Moji2State>) {
   const [now, setNow] = useState(serverNow);
   // One phone keeps the beat, so that they don't all play slightly apart.
-  const keeper = state.game!.participants[0];
+  const keeper = beatKeeper(state, state.game!.participants, me);
   const [sound, setSound] = useState(keeper === me);
   const [muted, setMutedState] = useState(isMuted);
   useEffect(() => onMutedChange(setMutedState), []);
