@@ -25,9 +25,21 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Scrolling only: no pinch or double-tap zoom anywhere. */
+/*
+ * Scrolling only: no pinch or double-tap zoom anywhere.
+ * An element that scrolls by itself (overflow: auto) starts over from "auto", so it needs --touch-scroll-y too.
+ * For places that must not move at all, use --touch-hold instead of "none".
+ */
 html {
+  --touch-hold: none;
+  --touch-scroll-y: pan-y;
   touch-action: pan-x pan-y;
+}
+/* Zoomed in anyway (see zoom.ts): pinches are allowed everywhere, so the page can always be put back. */
+html.zoomed {
+  --touch-hold: pinch-zoom;
+  --touch-scroll-y: manipulation;
+  touch-action: manipulation;
 }
 
 html,
@@ -792,7 +804,7 @@ input:focus {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  touch-action: none;
+  touch-action: var(--touch-hold);
   background-color: var(--yellow);
   background-image: radial-gradient(rgba(30, 30, 36, 0.15) 1.5px, transparent 1.5px);
   background-size: 18px 18px;
@@ -1085,7 +1097,7 @@ body:has(.shiritori-turn) {
   inset: 0;
   min-height: 0;
   overflow: hidden;
-  touch-action: none;
+  touch-action: var(--touch-hold);
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -1265,7 +1277,7 @@ body:has(.shiritori-turn) #root {
   display: block;
   width: 100%;
   height: 100%;
-  touch-action: none;
+  touch-action: var(--touch-hold);
   cursor: crosshair;
 }
 .tools {
@@ -1982,7 +1994,7 @@ body:has(.panel) {
   z-index: 3000;
   overflow-y: auto;
   overscroll-behavior: contain;
-  touch-action: pan-y;
+  touch-action: var(--touch-scroll-y);
   background-color: var(--paper);
   background-image: radial-gradient(rgba(30, 30, 36, 0.12) 1.2px, transparent 1.2px);
   background-size: 18px 18px;
@@ -2173,7 +2185,7 @@ body:has(.page.mash) {
   inset: 0;
   min-height: 0;
   overflow: hidden;
-  touch-action: none;
+  touch-action: var(--touch-hold);
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -2978,6 +2990,7 @@ body:has(.page.chinchiro) #root {
   place-items: center;
   padding: 16px;
   overflow-y: auto;
+  touch-action: var(--touch-scroll-y);
   background: rgba(30, 30, 36, 0.6);
 }
 .hands-sheet > .card {
@@ -3262,7 +3275,7 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
   width: min(76vw, 340px);
   aspect-ratio: 1;
   margin: 14px auto;
-  touch-action: none;
+  touch-action: var(--touch-hold);
 }
 .tilt-arena {
   position: absolute;
@@ -3831,7 +3844,7 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  touch-action: none;
+  touch-action: var(--touch-hold);
 }
 .daruma-pad.wait {
   background: var(--paper-dark);
@@ -6419,6 +6432,7 @@ button.ng-row.pick {
   width: min(448px, 100%);
   max-height: 80dvh;
   overflow-y: auto;
+  touch-action: var(--touch-scroll-y);
   display: flex;
   flex-direction: column;
   gap: 12px;
