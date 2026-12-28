@@ -3,6 +3,7 @@
 // They share one slot in the game state (`sk`), one message type and one set of hooks in room.ts.
 
 import { freshFirst, type Seen } from "./fresh";
+import { clearDraw, lawDraws, MORE_WORDS } from "./ghostAlt";
 import { DROP_ONE, LAWS, LIMIT_GENRES, MOJI2_TOPICS, TAKU_THEMES, WORDS } from "./shinkenData";
 import type { Hand, HoiDir, Mode, Team } from "./types";
 
@@ -601,10 +602,10 @@ export interface GhostState extends Race {
   qs: GhostQ[];
 }
 
-function lawQ([rule, yes, no]: (typeof LAWS)[number], rand: Rand): GhostQ {
-  const bad = shuffled(no, rand).slice(0, 2);
-  const ghosts = shuffled([...shuffled(yes, rand).slice(0, 4), ...bad], rand);
-  return { type: "law", hint: null, ghosts, odd: ghosts.flatMap((x, i) => (bad.includes(x) ? [i] : [])), note: rule };
+function lawQ(law: (typeof LAWS)[number], rand: Rand): GhostQ {
+  const { good, bad } = clearDraw(law[0], shuffled(lawDraws(law), rand));
+  const ghosts = shuffled([...good, ...bad], rand);
+  return { type: "law", hint: null, ghosts, odd: ghosts.flatMap((x, i) => (bad.includes(x) ? [i] : [])), note: law[0] };
 }
 
 const without = (ghosts: string[], odd: number[]) => ghosts.filter((_, i) => !odd.includes(i)).join("");
@@ -621,13 +622,20 @@ export function ghostWords(q: { hint: string | null; ghosts: string[] }): Set<st
   return found;
 }
 
+const ALL_WORDS = new Set([...Object.values(WORDS).flat(), ...MORE_WORDS]);
+
+/** Is any other word left when two are knocked down, whatever its genre? */
+export function otherWord(q: { ghosts: string[]; note: string }): boolean {
+  return q.ghosts.some((_, i) => q.ghosts.some((__, j) => j > i && without(q.ghosts, [i, j]) !== q.note && ALL_WORDS.has(without(q.ghosts, [i, j]))));
+}
+
 function wordQ(used: string[], old: ReadonlySet<string>, rand: Rand): GhostQ {
   for (;;) {
     const { hint, word } = pickWord((w) => [...w].length <= 4, used, old, rand);
     const letters = [...word].map((k) => ({ k, odd: false }));
     for (const k of shuffled(KANA.filter((x) => !word.includes(x)), rand).slice(0, 2)) letters.splice(Math.floor(rand() * (letters.length + 1)), 0, { k, odd: true });
     const q: GhostQ = { type: "word", hint, ghosts: letters.map((x) => x.k), odd: letters.flatMap((x, i) => (x.odd ? [i] : [])), note: word };
-    if (ghostWords(q).size !== 1) continue;
+    if (ghostWords(q).size !== 1 || otherWord(q)) continue;
     used.push(word);
     return q;
   }
