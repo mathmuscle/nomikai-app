@@ -6725,3 +6725,45 @@ button.ng-row.pick {
   grid-column: 1 / -1;
   margin: 0;
 }
+
+/* ---------- 秒数つきの罰ゲーム / 次はこれ？ ---------- */
+.penalty-timer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.penalty-timer .btn {
+  width: 100%;
+}
+.penalty-timer.ready,
+.penalty-timer.running {
+  padding: 10px 12px 14px;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+}
+.penalty-timer.running {
+  background: var(--mint);
+}
+.penalty-timer small {
+  font-size: 16px;
+  font-weight: 800;
+}
+.penalty-timer strong {
+  font-family: var(--head);
+  font-size: 88px;
+  font-weight: 400;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.penalty-done {
+  margin: 0;
+  font-weight: 800;
+}
+.suggest .hint {
+  margin: 4px 0 0;
+}
+.hint + .switch {
+  margin-top: 16px;
+}

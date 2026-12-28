@@ -1,9 +1,11 @@
-import { InviteToggle } from "./Lobby";
+import { InviteToggle, suggestFor } from "./Lobby";
 import type { RoomProps } from "./RoomScreen";
 import { formatSec, nameOf } from "./common";
 import Penalties from "./Penalties";
 import { useDrawOver } from "./PenaltyDraw";
 import Stats from "./Stats";
+import { kindOf } from "../games";
+import { joinedPlayers } from "../../shared/room";
 import { WinLose } from "./WinLose";
 import { SurveyBars } from "./PartyPlay";
 import { QuizReview } from "./PartyPlay2";
@@ -35,7 +37,7 @@ import { relayTeamOf, NUMTOUCH_COUNT } from "../../shared/party5";
 
 import { ngTeamCount } from "../../shared/party";
 import { TEAMS } from "../../shared/teamplay";
-import type { BreakReason, Team } from "../../shared/types";
+import type { BreakReason, GameType, Team } from "../../shared/types";
 
 const BREAK_LABEL: Record<BreakReason, string> = {
   mismatch: "つながらない！",
@@ -53,6 +55,9 @@ function ResultScreen(props: RoomProps) {
   const { state, me, send } = props;
   const penaltyEnd = useRef<HTMLDivElement>(null);
   const { stage, rowMs, body, skip } = useReveal(state, me);
+  // With 罰ゲーム, everything about the next game waits until someone on this phone says they are done.
+  const noPenalty = state.game!.result!.penalties.length === 0 && !state.game!.result!.draw;
+  const [done, setDone] = useState(noPenalty);
   if (stage === "roll")
     return (
       <main className="page result">
@@ -76,6 +81,7 @@ function ResultScreen(props: RoomProps) {
         <>
           <Penalties {...props} />
           <div ref={penaltyEnd} />
+          {done && <NextGames state={state} send={send} jump={!noPenalty} />}
           <StatsToggle state={state} me={me} />
           <section className="card next-step">
             <h3 className="sticker-title">ほかの進め方</h3>
@@ -91,7 +97,7 @@ function ResultScreen(props: RoomProps) {
           <button className="btn ghost" onClick={() => send({ type: "toLobby" })}>
             待合室に戻る
           </button>
-          <NextBar {...props} penaltyEnd={penaltyEnd} />
+          <NextBar {...props} penaltyEnd={penaltyEnd} done={done} onDone={() => setDone(true)} />
         </>
       )}
     </main>
@@ -287,17 +293,47 @@ function GameResult(props: RoomProps) {
   );
 }
 
+/** 次はこれ？: three games for these people. One press takes everyone to the rules, with the usual settings. */
+function NextGames({ state, send, jump }: Pick<RoomProps, "state" | "send"> & { jump: boolean }) {
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (jump) box.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [jump]);
+  // People whose phones are offline sit the next game out.
+  const joined = joinedPlayers(state).filter((id) => state.players.find((p) => p.id === id)?.connected);
+  const games = suggestFor(state, joined, state.game!.type)[0] ?? [];
+  if (games.length === 0) return null;
+  return (
+    <section ref={box} className="suggest">
+      <div className="suggest-head">
+        <h3 className="sticker-title">次はこれ？</h3>
+      </div>
+      {games.map((g) => (
+        <div key={g.id} className={`game-card row-card kind-${kindOf(g.id)}`}>
+          <button className="game-head" onClick={() => send({ type: "quickGame", game: g.id as GameType })}>
+            <div className="row-top">
+              <span className="game-name">{g.name}</span>
+              <span className="row-time">{g.minMinutes === g.maxMinutes ? `${g.minMinutes}分` : `${g.minMinutes}〜${g.maxMinutes}分`}</span>
+            </div>
+            <div className="game-desc">{g.description}</div>
+          </button>
+        </div>
+      ))}
+      <p className="hint">押すと、全員のスマホがルール画面に変わります。</p>
+    </section>
+  );
+}
+
 /**
  * The buttons that stay at the bottom. Choosing the next game takes everyone off this screen, so with
  * 罰ゲーム they come only after this phone has shown them all and someone says they are done.
  */
-function NextBar({ state, send, penaltyEnd }: RoomProps & { penaltyEnd: React.RefObject<HTMLDivElement | null> }) {
+function NextBar({ state, send, penaltyEnd, done, onDone }: RoomProps & { penaltyEnd: React.RefObject<HTMLDivElement | null>; done: boolean; onDone: () => void }) {
   const [seen, setSeen] = useState(false);
   /** The draw is on the screen, so there is nowhere to send people. */
   const [atDraw, setAtDraw] = useState(false);
   const result = state.game!.result!;
   const drawn = useDrawOver(result.draw);
-  const [done, setDone] = useState(result.penalties.length === 0 && !result.draw);
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (done || seen) return;
@@ -337,7 +373,7 @@ function NextBar({ state, send, penaltyEnd }: RoomProps & { penaltyEnd: React.Re
           </button>
         </>
       ) : seen ? (
-        <button className="btn big wide" onClick={() => setDone(true)}>
+        <button className="btn big wide" onClick={onDone}>
           罰ゲームが終わったら次へ
         </button>
       ) : !drawn && atDraw ? (

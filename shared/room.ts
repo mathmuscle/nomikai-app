@@ -5,7 +5,9 @@ import { stalledBy } from "./offline";
 import { isGuarded, stepOf } from "./step";
 import { judgeTiming, maxLosers, resolveTarget, TARGET_MAX } from "./timing";
 import { DRAW_METHODS, drawForRest, drawWaiting, newDraw, showHand, startDraw, takeTicket, viewDraw } from "./draw";
-import { CUSTOM_MAX, DRINK_PENALTY, PENALTY_COUNT_CHOICES, penaltyText, PER_LOSER_PUSHUPS, pickPenalty } from "./penalties";
+import { CUSTOM_MAX, DRINK_PENALTY, PENALTY_COUNT_CHOICES, PENALTY_LEAD_MS, penaltyEndsAt, penaltySeconds, penaltyText, PER_LOSER_PUSHUPS, pickPenalty, type PenaltyRules } from "./penalties";
+import { quickSpec } from "./quick";
+import { noteSeen, seenWords } from "./seen";
 import {
   currentDrawer,
   stuckChain,
@@ -476,6 +478,12 @@ export interface Context {
  * Throws RoomError with a user-facing message when the action is not allowed.
  */
 export function applyMessage(state: RoomState, playerId: string, msg: ClientMessage & { at?: string }, ctx: Context): RoomState {
+  const next = applyOne(state, playerId, msg, ctx);
+  if (next !== state) noteSeen(next);
+  return next;
+}
+
+function applyOne(state: RoomState, playerId: string, msg: ClientMessage & { at?: string }, ctx: Context): RoomState {
   // Two people pressed 次へ at once: the room has already moved on for the second one.
   if (msg.at !== undefined && isGuarded(msg) && msg.at !== stepOf(state)) return state;
   const s: RoomState = structuredClone(state);
@@ -540,6 +548,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     case "setSettings": {
       findPlayer(s, playerId);
       if (typeof msg.settings.drinkMode === "boolean") s.settings.drinkMode = msg.settings.drinkMode;
+      if (typeof msg.settings.exercise === "boolean") s.settings.exercise = msg.settings.exercise;
       if (PENALTY_COUNT_CHOICES.includes(msg.settings.penaltyCount!)) s.settings.penaltyCount = msg.settings.penaltyCount;
       return s;
     }
@@ -1189,7 +1198,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     case "yamanoteNext": {
       const g = playing(s, "yamanote");
       requireParticipant(g, playerId);
-      g.yamanote!.topic = pickTopic(ctx.rand, g.yamanote!.topic);
+      g.yamanote!.topic = pickTopic(ctx.rand, g.yamanote!.topic, s.seen?.kokon);
       g.yamanote!.count++;
       return s;
     }
@@ -1227,9 +1236,8 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const purpose = Array.from((msg.purpose ?? "").trim()).slice(0, PURPOSE_MAX).join("") || "指名";
       const spin: RouletteSpin = { playerId: pool[Math.floor(ctx.rand() * pool.length)], purpose, revealAt: ctx.now + ROULETTE_COUNTDOWN_MS };
       if (purpose === ROULETTE_PENALTY) {
-        // Nothing twice until most have come up. The one counted by losers makes no sense for a single person.
-        const recent = r.spins.flatMap((x) => x.penalty?.text ?? []).slice(-10);
-        spin.penalty = { playerId: spin.playerId, text: pickPenalty([PER_LOSER_PUSHUPS, ...recent], ctx.rand), kind: "random", rerolled: false };
+        // The one counted by losers makes no sense for a single person.
+        spin.penalty = { playerId: spin.playerId, text: pickPenalty([PER_LOSER_PUSHUPS], ctx.rand, penaltyRules(s)), kind: "random", rerolled: false };
       }
       r.spins.push(spin);
       return s;
@@ -1555,7 +1563,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const k = g.king!;
       if (k.king !== playerId) throw new RoomError("命令を出せるのは王様だけです");
       if (k.command) throw new RoomError("もう命令を出しました");
-      rerollKing(k, ctx.rand);
+      rerollKing(k, ctx.rand, s.seen?.king);
       return s;
     }
 
@@ -1573,7 +1581,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     case "kingNext": {
       const g = playing(s, "king");
       requireParticipant(g, playerId);
-      dealKing(g.king!, g.participants, ctx.rand);
+      dealKing(g.king!, g.participants, ctx.rand, s.seen?.king);
       return s;
     }
 
@@ -1929,7 +1937,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
     case "traitorSwap": {
       const g = playing(s, "traitor");
       requireParticipant(g, playerId);
-      if (msg.type === "traitorNext") nextTraitor(g.traitor!, ctx.now, ctx.rand);
+      if (msg.type === "traitorNext") nextTraitor(g.traitor!, ctx.now, ctx.rand, s.seen);
       else swapMission(g.traitor!, ctx.rand);
       if (g.traitor!.stage === "done") finishRound(s, ctx); // enough missions succeeded: no vote
       return s;
@@ -2148,7 +2156,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       const g = playing(s, "banana");
       requireParticipant(g, playerId);
       const b = g.banana!;
-      b.word = pickBananaWord(b.word, ctx.rand);
+      b.word = pickBananaWord(b.word, ctx.rand, s.seen?.banana);
       b.round++;
       return s;
     }
@@ -2184,6 +2192,15 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
         s.pendingGame = spec;
         s.phase = "entry";
       }
+      return s;
+    }
+
+    case "quickGame": {
+      findPlayer(s, playerId);
+      if (s.phase !== "result") throw new RoomError("結果画面ではありません");
+      if (!Object.hasOwn(MIN_PLAYERS_BY_GAME, msg.game)) throw new RoomError("不明なゲームです");
+      benchOffline(s);
+      askReady(s, buildGame(quickSpec(msg.game, joinedPlayers(s).length)));
       return s;
     }
 
@@ -2356,8 +2373,20 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (pen.kind !== "random") throw new RoomError("ランダムの罰ゲームだけ変更できます");
       const losers = s.game?.result?.penalties.length;
       // A roulette picks one person, so the one counted by losers makes no sense there.
-      pen.text = losers ? penaltyText(pickPenalty([pen.text], ctx.rand), losers) : pickPenalty([PER_LOSER_PUSHUPS, pen.text], ctx.rand);
+      pen.text = losers ? penaltyText(pickPenalty([pen.text], ctx.rand, penaltyRules(s)), losers) : pickPenalty([PER_LOSER_PUSHUPS, pen.text], ctx.rand, penaltyRules(s));
+      delete pen.timerAt;
       pen.rerolled = true;
+      return s;
+    }
+
+    case "penaltyTimer": {
+      findPlayer(s, playerId);
+      // On a result, or the one the roulette has just given.
+      const last = s.phase === "playing" ? s.game?.roulette?.spins.at(-1) : undefined;
+      const pen = s.phase === "result" ? s.game?.result?.penalties.find((p) => p.playerId === msg.playerId) : last && ctx.now >= last.revealAt ? last.penalty : undefined;
+      if (!pen || pen.playerId !== msg.playerId || penaltySeconds(pen) === null) return s; // it has been changed for another one
+      if (pen.timerAt !== undefined && ctx.now < penaltyEndsAt(pen)) return s; // someone else pressed first
+      pen.timerAt = ctx.now + PENALTY_LEAD_MS;
       return s;
     }
 
@@ -2417,6 +2446,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (!s.settings.drinkMode) throw new RoomError("この部屋は「飲みなし」です");
       pen.text = DRINK_PENALTY;
       pen.kind = "drink";
+      delete pen.timerAt;
       return s;
     }
 
@@ -2426,6 +2456,7 @@ export function applyMessage(state: RoomState, playerId: string, msg: ClientMess
       if (!text) throw new RoomError("罰ゲームの内容を入力してください");
       pen.text = text;
       pen.kind = "custom";
+      delete pen.timerAt;
       return s;
     }
 
@@ -2503,7 +2534,7 @@ function playForOffline(s: RoomState, ids: string[], ctx: Context) {
     else nextSugo(g.sugo);
     return;
   }
-  if (g.king) return dealKing(g.king, g.participants, ctx.rand);
+  if (g.king) return dealKing(g.king, g.participants, ctx.rand, s.seen?.king);
   if (g.hitokoto) {
     if (!ids.includes(hitokotoActor(g.hitokoto))) revealHitokoto(g.hitokoto);
     else if (!nextHitokoto(g.hitokoto)) finishRound(s, ctx);
@@ -3008,43 +3039,43 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   g.targetSec = g.type === "timing" ? resolveTarget(g.config, ctx.rand) : null;
   const teams = g.config.mode === "team" ? (Object.fromEntries(joined.map((id) => [id, findPlayer(s, id).team])) as TeamMap) : null;
   if (g.shiritori) {
-    g.shiritori.chains = makeChains(g.shiritori.config, order, s.players, ctx.now, ctx.rand);
+    g.shiritori.chains = makeChains(g.shiritori.config, order, s.players, ctx.now, ctx.rand, s.seen?.start);
     g.shiritori.endsAt = ctx.now + g.shiritori.config.minutes * 60_000;
   }
   if (g.bomb) g.bomb = startBomb(g.bomb.config, order, ctx.rand);
-  if (g.wordwolf) g.wordwolf = startWolf(g.wordwolf.config, joined, ctx.now, ctx.rand);
-  if (g.ngword) g.ngword = startNg(g.ngword.config, joined, ctx.now, ctx.rand, teams);
-  if (g.survey) g.survey = startSurvey(g.survey.config, ctx.rand);
-  if (g.number) g.number = startNumber(g.number.config, joined, ctx.now, ctx.rand);
-  if (g.kokon) g.kokon = startKokon(g.kokon.config, order, ctx.now, ctx.rand);
-  if (g.gesture) g.gesture = startGesture(g.gesture.config, order, s.players, ctx.rand);
-  if (g.katakana) g.katakana = startKatakana(g.katakana.config, order, s.players, ctx.rand);
-  if (g.hitokoto) g.hitokoto = startHitokoto(g.hitokoto.config, g.config.mode === "team" ? alternateTeams(order, s.players) : order, ctx.rand);
-  if (g.dotchi) g.dotchi = startDotchi(g.dotchi.config, order, ctx.rand);
-  if (g.dareno) g.dareno = startDareno(g.dareno.config, joined, ctx.rand);
-  if (g.quiz) g.quiz = startQuiz(g.quiz.config, joined, ctx.now, ctx.rand);
-  if (g.match) g.match = startMatch(g.match.config, joined, ctx.rand);
+  if (g.wordwolf) g.wordwolf = startWolf(g.wordwolf.config, joined, ctx.now, ctx.rand, s.seen?.wolf);
+  if (g.ngword) g.ngword = startNg(g.ngword.config, joined, ctx.now, ctx.rand, teams, s.seen?.ng);
+  if (g.survey) g.survey = startSurvey(g.survey.config, ctx.rand, s.seen?.survey);
+  if (g.number) g.number = startNumber(g.number.config, joined, ctx.now, ctx.rand, s.seen?.number);
+  if (g.kokon) g.kokon = startKokon(g.kokon.config, order, ctx.now, ctx.rand, s.seen?.kokon);
+  if (g.gesture) g.gesture = startGesture(g.gesture.config, order, s.players, ctx.rand, s.seen?.gesture);
+  if (g.katakana) g.katakana = startKatakana(g.katakana.config, order, s.players, ctx.rand, s.seen?.katakana);
+  if (g.hitokoto) g.hitokoto = startHitokoto(g.hitokoto.config, g.config.mode === "team" ? alternateTeams(order, s.players) : order, ctx.rand, s.seen?.hitokoto);
+  if (g.dotchi) g.dotchi = startDotchi(g.dotchi.config, order, ctx.rand, s.seen?.dotchi);
+  if (g.dareno) g.dareno = startDareno(g.dareno.config, joined, ctx.rand, s.seen?.dareno);
+  if (g.quiz) g.quiz = startQuiz(g.quiz.config, joined, ctx.now, ctx.rand, s.seen?.quiz);
+  if (g.match) g.match = startMatch(g.match.config, joined, ctx.rand, s.seen?.match);
   if (g.mash) g.mash = startMash(g.mash.config, ctx.now);
   if (g.liar) g.liar = startLiar(order, ctx.rand);
   if (g.tel) g.tel = startTel(g.tel.config, order, ctx.now, ctx.rand);
-  if (g.yamanote) g.yamanote = { config: {}, topic: pickTopic(ctx.rand), count: 1 };
+  if (g.yamanote) g.yamanote = { config: {}, topic: pickTopic(ctx.rand, undefined, s.seen?.kokon), count: 1 };
   if (g.hilo) g.hilo = startHilo(order, ctx.now, ctx.rand);
   if (g.kuji) g.kuji = startKuji(g.kuji.config, joined, ctx.rand);
   if (g.janken) g.janken = startJanken(g.janken.config, joined, ctx.now, ctx.rand);
   if (g.poker) g.poker = startPoker(joined, ctx.rand);
   if (g.chicken) g.chicken = startChicken(ctx.now, ctx.rand);
-  if (g.warai) g.warai = startWarai(order, ctx.rand, teams);
+  if (g.warai) g.warai = startWarai(order, ctx.rand, teams, s.seen?.warai);
   if (g.chinchiro) g.chinchiro = startChinchiro(order);
-  if (g.king) dealKing(g.king, joined, ctx.rand);
-  if (g.relay) g.relay = startRelay(order, ctx.now, ctx.rand, teams);
+  if (g.king) dealKing(g.king, joined, ctx.rand, s.seen?.king);
+  if (g.relay) g.relay = startRelay(order, ctx.now, ctx.rand, teams, s.seen?.kokon);
   if (g.bingo) g.bingo = startBingo(joined, ctx.now, ctx.rand);
-  if (g.maru) g.maru = startMaru(ctx.now, ctx.rand);
+  if (g.maru) g.maru = startMaru(ctx.now, ctx.rand, s.seen?.maru);
   if (g.kieta) g.kieta = startKieta(g.kieta.config.questions, joined, ctx.now, ctx.rand);
   if (g.hikari) g.hikari = startHikari(ctx.now, ctx.rand);
-  if (g.sugo) g.sugo = startSugo(order, ctx.rand);
+  if (g.sugo) g.sugo = startSugo(order, ctx.rand, s.seen?.sugo);
   if (g.defuse) g.defuse = startDefuse(joined, ctx.now, ctx.rand, g.config.mode === "team" ? (id) => findPlayer(s, id).team : undefined);
   if (g.hoi) g.hoi = startHoi(g.hoi.config.laps, order, ctx.now);
-  if (g.sk) g.sk = startSk(g.sk.kind, g.sk.config, order, teams, ctx.now, ctx.rand);
+  if (g.sk) g.sk = startSk(g.sk.kind, g.sk.config, order, teams, ctx.now, ctx.rand, { ...s.seen, words: seenWords(s) });
   if (g.baba) g.baba = startBaba(order, ctx.rand);
   if (g.nana) g.nana = startNana(order, ctx.rand);
   if (g.doubt) g.doubt = startDoubt(order, ctx.rand);
@@ -3069,9 +3100,9 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.clap) g.clap = startClap(order, ctx.now, ctx.rand);
   if (g.echo) g.echo = startEcho(g.echo.config, order);
   if (g.numtouch) g.numtouch = startNumTouch(ctx.now, ctx.rand, order, teams);
-  if (g.banana) g.banana = { word: pickBananaWord("", ctx.rand), round: 1, losers: [] };
-  if (g.unubore) g.unubore = startUnubore(joined, ctx.rand);
-  if (g.approx) g.approx = startApprox(g.approx.config.questions, joined, ctx.rand, teams);
+  if (g.banana) g.banana = { word: pickBananaWord("", ctx.rand, s.seen?.banana), round: 1, losers: [] };
+  if (g.unubore) g.unubore = startUnubore(joined, ctx.rand, s.seen?.survey);
+  if (g.approx) g.approx = startApprox(g.approx.config.questions, joined, ctx.rand, teams, s.seen?.approx);
   if (g.pittari) g.pittari = startPittari(g.pittari.config, joined, (id) => findPlayer(s, id).team, ctx.rand);
   g.oneLoss = endsAtOneLoss(s.settings, specOf(g));
   g.startedAt = ctx.now;
@@ -3106,10 +3137,14 @@ function myPenalty(s: RoomState, playerId: string, now: number): Penalty {
   return pen;
 }
 
-function givePenalties(ids: string[], rand: () => number): Penalty[] {
+function penaltyRules(s: RoomState): PenaltyRules {
+  return { exercise: s.settings.exercise, seen: s.seen?.penalty };
+}
+
+function givePenalties(s: RoomState, ids: string[], rand: () => number): Penalty[] {
   const used: string[] = [];
   return ids.map((id) => {
-    const raw = pickPenalty(used, rand);
+    const raw = pickPenalty(used, rand, penaltyRules(s));
     used.push(raw);
     return { playerId: id, text: penaltyText(raw, ids.length), kind: "random", rerolled: false };
   });
@@ -3126,7 +3161,7 @@ function openDraw(s: RoomState, playerId: string): PenaltyDraw {
 /** Hands out the 罰ゲーム once the draw has decided. */
 function settleDraw(s: RoomState, ctx: Context) {
   const r = s.game!.result!;
-  if (r.draw!.doneAt !== null) r.penalties = givePenalties(r.draw!.picked, ctx.rand);
+  if (r.draw!.doneAt !== null) r.penalties = givePenalties(s, r.draw!.picked, ctx.rand);
 }
 
 /** Judges the round, assigns penalties and updates today's stats. */
@@ -3243,7 +3278,7 @@ function finishRound(s: RoomState, ctx: Context) {
   g.result =
     judged.losers.length > most
       ? { ...judged, penalties: [], draw: newDraw(judged.losers, most) }
-      : { ...judged, penalties: givePenalties(judged.losers, ctx.rand) };
+      : { ...judged, penalties: givePenalties(s, judged.losers, ctx.rand) };
   for (const id of g.participants) {
     const st = (s.stats[id] ??= { played: 0, wins: 0, losses: 0 });
     st.played++;
@@ -3261,7 +3296,9 @@ function finishRound(s: RoomState, ctx: Context) {
  * 絵しりとり answers and older drawings, the bomb's tile, other players' ワードウルフ words
  * and who the wolf is, your own NGワード (and secret teams), and who voted for whom in 匿名アンケート (never shown).
  */
-export function publicView(state: RoomState, viewerId: string | null = null): RoomState {
+export function publicView(room: RoomState, viewerId: string | null = null): RoomState {
+  // `seen` would give away the secret words of the game that is on.
+  const { seen: _, ...state } = room;
   const g = state.game;
   if (!g) return state;
   const playingNow = state.phase === "playing";

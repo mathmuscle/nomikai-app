@@ -1,5 +1,6 @@
 // Logic for カタカナ禁止説明: describe a カタカナ word aloud without saying any other カタカナ word.
 
+import { freshFirst, type Seen } from "./fresh";
 import { choose } from "./party";
 import { alternateTeams, shuffle } from "./party2";
 import type { KatakanaConfig, KatakanaState, Player } from "./types";
@@ -56,7 +57,7 @@ export const KATAKANA_TOPICS = [
   "ゴリラ", "ラクダ", "ダチョウ", "フクロウ", "ゴキブリ", "カブトムシ", "チューリップ", "サボテン",
 ];
 
-export function startKatakana(config: KatakanaConfig, players: string[], allPlayers: Player[], rand: Rand): KatakanaState {
+export function startKatakana(config: KatakanaConfig, players: string[], allPlayers: Player[], rand: Rand, seen?: Seen): KatakanaState {
   return {
     config: { mode: config.mode, seconds: choose(config.seconds, KATAKANA_SECOND_CHOICES, KATAKANA_SECONDS) },
     order: config.mode === "team" ? alternateTeams(players, allPlayers) : [...players],
@@ -68,7 +69,7 @@ export function startKatakana(config: KatakanaConfig, players: string[], allPlay
     topicAt: 0,
     seq: 0,
     lastOut: null,
-    deck: shuffle(KATAKANA_TOPICS, rand),
+    deck: freshFirst(KATAKANA_TOPICS, rand, seen),
   };
 }
 

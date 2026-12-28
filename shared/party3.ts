@@ -1,6 +1,7 @@
 // Logic and word lists for 以心伝心, 連打バトル, ウソつき自己紹介, お絵かき伝言ゲーム,
 // 山手線ゲーム, 指スマ and ルーレット指名.
 
+import { freshFirst, pickFresh, type Seen } from "./fresh";
 import { choose } from "./party";
 import { KOKON_TOPICS } from "./party2";
 import type { LiarState, MashConfig, MashState, MatchConfig, MatchState, TelConfig, TelState } from "./types";
@@ -159,11 +160,11 @@ export function normalizeAnswer(text: string): string {
     .join("");
 }
 
-export function startMatch(config: MatchConfig, players: string[], rand: Rand): MatchState {
+export function startMatch(config: MatchConfig, players: string[], rand: Rand, seen?: Seen): MatchState {
   const rounds = choose(config.rounds, MATCH_ROUND_CHOICES, 3);
   return {
     config: { mode: config.mode, rounds },
-    topics: shuffle(MATCH_TOPICS, rand).slice(0, rounds),
+    topics: freshFirst(MATCH_TOPICS, rand, seen).slice(0, rounds),
     index: 0,
     answers: {},
     editing: [],
@@ -256,9 +257,8 @@ export function telCurrent(t: TelState): string | null {
 export const YAMANOTE_MIN = 2;
 export const YAMANOTE_TOPICS = KOKON_TOPICS;
 
-export function pickTopic(rand: Rand, not?: string): string {
-  const pool = YAMANOTE_TOPICS.filter((t) => t !== not);
-  return pool[Math.floor(rand() * pool.length)];
+export function pickTopic(rand: Rand, not?: string, seen?: Seen): string {
+  return pickFresh(YAMANOTE_TOPICS, rand, seen, (t) => t === not);
 }
 
 // ---------------- 指スマ / ルーレット指名 ----------------

@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { serverNow } from "../clock";
+import { playConfirm, playCymbal, playTap } from "../sound";
 import type { RoomProps } from "./RoomScreen";
 import { nameOf } from "./common";
 import type { Penalty } from "../../shared/types";
 import { BIG_GROUP_PENALTIES } from "../../shared/room";
 import { USUAL_MAX_PLAYERS } from "../../shared/types";
 import { DrawStage, LastHands, METHOD_LABEL, Tickets, useDrawOver, useDrawSound } from "./PenaltyDraw";
-import { CUSTOM_MAX, PENALTY_COUNT_CHOICES } from "../../shared/penalties";
+import { CUSTOM_MAX, PENALTY_COUNT_CHOICES, penaltyEndsAt, penaltySeconds } from "../../shared/penalties";
 
 /** The penalties box on the result screen. The loser can change, drink, or decide their own. */
 export default function Penalties({ state, me, send }: RoomProps) {
@@ -32,10 +34,64 @@ export default function Penalties({ state, me, send }: RoomProps) {
           <strong>{nameOf(state, p.playerId)}</strong>
           <span>{p.text}</span>
           {p.kind === "custom" && <small className="hint">自分で決めた罰ゲーム</small>}
+          <PenaltyTimer key={p.text} penalty={p} send={send} />
         </div>
       ))}
       {mine && <PenaltyActions state={state} mine={mine} send={send} />}
     </section>
+  );
+}
+
+/** 「30秒スタート」 for a 罰ゲーム with a time. Anyone can press it, and every phone counts down together. */
+export function PenaltyTimer({ penalty, send }: { penalty: Penalty; send: RoomProps["send"] }) {
+  const seconds = penaltySeconds(penalty);
+  const { timerAt } = penalty;
+  const [now, setNow] = useState(serverNow);
+  const box = useRef<HTMLDivElement>(null);
+  const endsAt = penaltyEndsAt(penalty);
+  const on = timerAt !== undefined && now < endsAt;
+
+  useEffect(() => {
+    if (timerAt === undefined || serverNow() >= endsAt) return;
+    setNow(serverNow());
+    box.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const t = window.setInterval(() => {
+      const at = serverNow();
+      setNow(at);
+      if (at >= endsAt) window.clearInterval(t);
+    }, 50);
+    return () => window.clearInterval(t);
+  }, [timerAt, endsAt]);
+
+  // The number on the screen: 3, 2, 1 to get ready, then the seconds left.
+  const ready = on && now < timerAt;
+  const left = on ? Math.ceil(((ready ? timerAt : endsAt) - now) / 1000) : 0;
+  const shown = useRef({ on, ready });
+  useEffect(() => {
+    const before = shown.current;
+    shown.current = { on, ready };
+    if (before.on && !on) playCymbal();
+    else if (before.ready && !ready && on) playConfirm();
+    else if (on && (ready || left <= 5)) playTap();
+  }, [on, ready, left]);
+
+  if (seconds === null) return null;
+  return (
+    <div ref={box} className={`penalty-timer ${on ? (ready ? "ready" : "running") : ""}`}>
+      {on ? (
+        <>
+          <small>{ready ? "よーい…" : "そのままキープ！"}</small>
+          <strong role="timer">{left}</strong>
+        </>
+      ) : (
+        <>
+          {timerAt !== undefined && <p className="penalty-done">{seconds}秒たちました。おつかれさま！</p>}
+          <button className={`btn ${timerAt === undefined ? "primary" : "small"}`} data-sound="none" onClick={() => send({ type: "penaltyTimer", playerId: penalty.playerId })}>
+            {timerAt === undefined ? `${seconds}秒スタート` : "もう一度はかる"}
+          </button>
+        </>
+      )}
+    </div>
   );
 }
 

@@ -24,6 +24,7 @@ const GUARDED: ReadonlySet<ClientMessage["type"]> = new Set<ClientMessage["type"
   "closeRound",
   "skipOffline",
   "replaySame",
+  "quickGame",
   "openEntry",
   "traitorNext",
   "traitorSwap",

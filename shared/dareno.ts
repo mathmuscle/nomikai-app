@@ -1,5 +1,6 @@
 // これ誰の話？: everyone answers a topic in a few words, then the answers come up one by one without a name.
 
+import { freshFirst, type Seen } from "./fresh";
 import { DARENO_TOPICS } from "./talkTopics";
 import type { DarenoConfig, DarenoItem, DarenoState } from "./types";
 
@@ -23,11 +24,11 @@ function shuffle<T>(items: readonly T[], rand: Rand): T[] {
   return a;
 }
 
-export function startDareno(config: DarenoConfig, players: string[], rand: Rand): DarenoState {
+export function startDareno(config: DarenoConfig, players: string[], rand: Rand, seen?: Seen): DarenoState {
   return {
     config,
     // One for every round, and one more in case it is swapped.
-    topics: shuffle(DARENO_TOPICS, rand).slice(0, config.rounds * 2),
+    topics: freshFirst(DARENO_TOPICS, rand, seen).slice(0, config.rounds * 2),
     at: 0,
     round: 0,
     swapped: false,

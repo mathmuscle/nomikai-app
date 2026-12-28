@@ -1,5 +1,6 @@
 // Logic for 5×5ビンゴ, ○×サバイバル, 罰ゲームすごろく and 爆弾解除.
 
+import { freshFirst, type Seen } from "./fresh";
 import type { BingoState, DefuseBomb, DefuseState, MaruState, SugoState, Team } from "./types";
 
 type Rand = () => number;
@@ -277,9 +278,9 @@ export const MARU_QUESTIONS: { q: string; a: boolean; note: string }[] = [
   { q: "十二支の最後は犬", a: false, note: "最後はいのしし。犬は11番目です" },
 ];
 
-export function startMaru(now: number, rand: Rand): MaruState {
+export function startMaru(now: number, rand: Rand, seen?: Seen): MaruState {
   return {
-    items: shuffle(MARU_QUESTIONS, rand).slice(0, MARU_MAX_QUESTIONS),
+    items: freshFirst(MARU_QUESTIONS, rand, seen).slice(0, MARU_MAX_QUESTIONS),
     index: 0,
     answers: {},
     revealed: false,
@@ -449,9 +450,9 @@ export const SUGO_TASKS = [
   "今日の自分に点数をつける",
 ];
 
-export function makeSugoBoard(rand: Rand): string[] {
-  const tasks = shuffle(SUGO_TASKS, rand);
-  return SUGO_LAYOUT.map((sq) => sq ?? tasks.pop()!);
+export function makeSugoBoard(rand: Rand, seen?: Seen): string[] {
+  const tasks = freshFirst(SUGO_TASKS, rand, seen);
+  return SUGO_LAYOUT.map((sq) => sq ?? tasks.shift()!);
 }
 
 /** A room made before boards were random gets the first tasks in order. */
@@ -467,8 +468,8 @@ export function squareMove(text: string): number {
   return m[2] === "進む" ? Number(m[1]) : -Number(m[1]);
 }
 
-export function startSugo(players: string[], rand: Rand): SugoState {
-  return { squares: makeSugoBoard(rand), order: [...players], turn: 0, pos: Object.fromEntries(players.map((id) => [id, 0])), skip: {}, goals: [], last: null, stage: "roll" };
+export function startSugo(players: string[], rand: Rand, seen?: Seen): SugoState {
+  return { squares: makeSugoBoard(rand, seen), order: [...players], turn: 0, pos: Object.fromEntries(players.map((id) => [id, 0])), skip: {}, goals: [], last: null, stage: "roll" };
 }
 
 export function sugoTurn(s: SugoState): string {
