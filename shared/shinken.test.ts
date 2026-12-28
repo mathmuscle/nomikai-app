@@ -1,8 +1,9 @@
+import { nextSk, skShown, skShownAt } from "./shinken";
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReadyToEnd } from "./testing";
 import {
-  aliveOf, ghostRight, ghostWords, gochaRight, janSideOf, kakehoiPickers, kakehoiRounds, limitWho, moji2Turn, moji2Who, nextSk, SK_CHOICES, SK_TYPES, skConfig, skDue, skShown, skShownAt, startSk, tickSk, taku2Right, taku2Who,
+  aliveOf, ghostRight, ghostWords, gochaRight, janSideOf, kakehoiPickers, kakehoiRounds, limitWho, moji2Turn, moji2Who, SK_CHOICES, SK_TYPES, skConfig, skDue, startSk, tickSk, taku2Right, taku2Who,
   type GhostState, type GochaState, type KakehoiState, type KakejanState, type LimitState, type Moji2State, type SkAct, type SkState, type SkType, type Taku2State,
 } from "./shinken";
 import { DROP_ONE, LAWS, MOJI2_TOPICS, TAKU_THEMES, WORDS } from "./shinkenData";
