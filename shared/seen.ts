@@ -17,7 +17,7 @@ import { POSE_TOPICS, TRAITOR_MATCH } from "./traitorTopics";
 import type { Game, RoomState } from "./types";
 
 /** How each entry of each list is recognised in the game. */
-const LISTS = {
+export const LISTS = {
   wolf: WOLF_GROUPS.map((g) => g.join()),
   ng: NG_WORDS,
   survey: SURVEY_QUESTIONS,
