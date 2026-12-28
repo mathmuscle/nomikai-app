@@ -162,6 +162,13 @@ describe("爆弾解除", () => {
     }
   });
 
+  it("every hint about a place says to count from the left", () => {
+    for (let k = 0; k < 20; k++) {
+      const hints = Object.values(startDefuse(["a", "b", "c"], 0, Math.random).bombs[0].hints).flat();
+      for (const h of hints) expect(h).toMatch(/^左から[1-4]番目|使われていない$|どこかに入っている$/);
+    }
+  });
+
   it("everyone types into one number that every phone sees, and solving it wins for all", () => {
     let s = started(["a", "b", "c"], { game: "defuse", config: { mode: "solo" } });
     const { code } = s.game!.defuse!.bombs[0];

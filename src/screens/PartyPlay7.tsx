@@ -1,14 +1,14 @@
-// Play and result screens for 5×5ビンゴ, ○×サバイバル, 罰ゲームすごろく and 爆弾解除.
+// Play and result screens for 5×5ビンゴ, ○×サバイバル and 罰ゲームすごろく.
 
 import { serverNow } from "../clock";
 import { useEffect, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
 import { CloseEarly, nameOf } from "./common";
-import { clock, Watching } from "./PartyPlay";
+import { Watching } from "./PartyPlay";
 import { useMsLeft } from "./PartyPlay3";
 import { useDue } from "./PartyPlay6";
-import { BINGO_EMPTY_MS, BINGO_SKIP_MS, bingoCurrent, bingoLines, bingoReach, canPressDefuse, DEFUSE_TRIES, defuseBlown, defuseBombOf, maruAlive, SUGO_GOAL, SUGO_SHORT_FROM, SUGO_SHORT_GOALS, sugoSquares, sugoTurn } from "../../shared/party7";
-import { USUAL_MAX_PLAYERS, type DefuseBomb } from "../../shared/types";
+import { BINGO_EMPTY_MS, BINGO_SKIP_MS, bingoCurrent, bingoLines, bingoReach, maruAlive, SUGO_GOAL, SUGO_SHORT_FROM, SUGO_SHORT_GOALS, sugoSquares, sugoTurn } from "../../shared/party7";
+import { USUAL_MAX_PLAYERS } from "../../shared/types";
 import { isMuted, playConfirm, playCymbal, playOut, playSuccess, playTap } from "../sound";
 
 function speak(text: string) {
@@ -372,138 +372,5 @@ export function SugoPlay({ state, me, send }: RoomProps) {
       )}
       <p className="hint">止まったマスのお題をやろう。{su.order.length >= SUGO_SHORT_FROM ? `${SUGO_SHORT_GOALS}人がゴールしたら終わりで、一番後ろの人の負け。` : "最後までゴールできなかった人の負け。"}ゴール：{su.goals.map((id) => nameOf(state, id)).join("、") || "まだ"}</p>
     </main>
-  );
-}
-
-// ---------------- 爆弾解除 ----------------
-
-const DEFUSE_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "clear", "0", "back"];
-const DEFUSE_KEY_LABEL: Record<string, string> = { clear: "全部消す", back: "1つ消す" };
-
-export function DefusePlay({ state, me, send }: RoomProps) {
-  const d = state.game!.defuse!;
-  const left = Math.ceil(useMsLeft(d.endsAt) / 1000);
-  useDue(d.endsAt, send);
-  const own = defuseBombOf(d, me);
-  const others = d.bombs.filter((b) => b !== own);
-  const misses = d.bombs.reduce((n, b) => n + b.guesses.length, 0);
-  useEffect(() => {
-    if (misses) playOut();
-  }, [misses]);
-  return (
-    <main className="page defuse">
-      <div className="draw-head">
-        <h2 className="page-title">爆弾解除</h2>
-        <span className={`timer wide ${left <= 30 ? "hurry" : ""}`}>{clock(left)}</span>
-      </div>
-      {own ? (
-        <div className="card topic-card">
-          <span className="sticker-title">あなたのヒント（声に出して伝えよう）</span>
-          {(own.hints[me] ?? []).map((h) => (
-            <strong key={h} className="secret-word">
-              {h}
-            </strong>
-          ))}
-        </div>
-      ) : (
-        <Watching />
-      )}
-      {own && (
-        <section className="card defuse-own">
-          <DefuseCode state={state} bomb={own} mine />
-          <div className="defuse-keys">
-            {DEFUSE_KEYS.map((k) => (
-              <button key={k} className={`btn ${DEFUSE_KEY_LABEL[k] ? "small" : ""}`} disabled={!canPressDefuse(own, k)} onClick={() => send({ type: "defuseKey", key: k })}>
-                {DEFUSE_KEY_LABEL[k] ?? k}
-              </button>
-            ))}
-          </div>
-          <button className="btn primary big stay" disabled={own.draft.length < 4} onClick={() => send({ type: "defuseGuess", code: own.draft })}>
-            このコードで解除（残り{DEFUSE_TRIES - own.guesses.length}回）
-          </button>
-          <DefuseMisses state={state} bomb={own} />
-        </section>
-      )}
-      {others.map((b) => (
-        <section key={b.team ?? ""} className="card defuse-other">
-          <DefuseCode state={state} bomb={b} />
-          <DefuseMisses state={state} bomb={b} />
-        </section>
-      ))}
-      <p className="hint">
-        解除コードは4けたで、同じ数字は使われていません。
-        {own?.team ? "コードはチームごとに別々。先に解除したチームの勝ちです。" : ""}
-      </p>
-    </main>
-  );
-}
-
-/** The number being typed, the same on every phone. */
-function DefuseCode({ state, bomb: b, mine }: { state: RoomProps["state"]; bomb: DefuseBomb; mine?: boolean }) {
-  return (
-    <>
-      <p className="defuse-head">
-        {b.team && <span className={`team-dot team-${b.team}`}>{b.team}</span>}
-        {b.team && <strong>{mine ? "あなたのチーム" : `チーム${b.team}`}</strong>}
-        <span>{b.draft && b.draftBy ? `${nameOf(state, b.draftBy)} さんが入力中` : mine ? "番号は誰でも押せます" : "まだ入力なし"}</span>
-        {!mine && <span className="defuse-left">残り{DEFUSE_TRIES - b.guesses.length}回</span>}
-      </p>
-      <div className="defuse-code" role="img" aria-label={`入力中の番号 ${b.draft || "なし"}`}>
-        {[0, 1, 2, 3].map((i) => (
-          <span key={i} className={b.draft[i] ? "filled" : ""}>
-            {b.draft[i] ?? ""}
-          </span>
-        ))}
-      </div>
-    </>
-  );
-}
-
-function DefuseMisses({ state, bomb: b }: { state: RoomProps["state"]; bomb: DefuseBomb }) {
-  if (!b.guesses.length) return null;
-  return (
-    <ul className="ranking">
-      {b.guesses.map((x, i) => (
-        <li key={i} className="loser">
-          <span className="who">
-            {x.code} <small className="note">{nameOf(state, x.id)}・位置まで合っている数字 {x.hit}個</small>
-          </span>
-          <span className="mark lose">ハズレ</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export function DefuseResult({ state }: RoomProps) {
-  const { bombs } = state.game!.defuse!;
-  const solved = bombs.find((b) => b.solved);
-  const blown = bombs.find(defuseBlown);
-  const summary =
-    bombs.length === 1
-      ? solved
-        ? "解除成功！全員の勝ち"
-        : "ドカーン！解除失敗…全員の負け"
-      : solved
-        ? `チーム${solved.team}が先に解除！`
-        : blown
-          ? `ドカーン！チーム${blown.team}が3回間違えて爆発`
-          : "ドカーン！どちらも解除できず、両チームの負け";
-  return (
-    <>
-      <p className="summary">{summary}</p>
-      {bombs.map((b) => (
-        <div key={b.team ?? ""}>
-          <p className="summary">
-            {b.team && <span className={`team-dot team-${b.team}`}>{b.team}</span>} 解除コードは {b.code}
-          </p>
-          {Object.entries(b.hints).map(([id, hs]) => (
-            <p key={id} className="hint">
-              {nameOf(state, id)}：{hs.join("／")}
-            </p>
-          ))}
-        </div>
-      ))}
-    </>
   );
 }

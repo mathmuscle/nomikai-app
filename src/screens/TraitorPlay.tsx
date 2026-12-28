@@ -7,11 +7,11 @@ import { clock, Watching } from "./PartyPlay";
 import { useMsLeft } from "./PartyPlay3";
 import { askTiltPermission, TiltArena, TiltWatch } from "./PartyPlay5";
 import { StackArena, useDue } from "./PartyPlay6";
+import { Blast, CodeSlots, Keypad, Lamps, TimeBomb } from "./DefusePlay";
 import { DrawTurn } from "./ShiritoriPlay";
 import { rankLabel, rankOf, SUIT_MARK, suitOf } from "../../shared/cards";
 import { STROOP_COLORS } from "../../shared/party5";
 import { stackHeight } from "../../shared/party6";
-import { canPressDefuse, DEFUSE_TRIES } from "../../shared/party7";
 import { lastDrawing } from "../../shared/shiritori";
 import {
   COUNT_TRIES,
@@ -204,15 +204,18 @@ function Report(props: PlayProps) {
   const { state, me, t, send, playing } = props;
   const r = t.results[t.index];
   const m = t.mission;
+  const bomb = r.kind === "defuse";
   useEffect(() => {
+    if (bomb) return; // Blast has its own sounds
     playCymbal();
     const timer = window.setTimeout(r.ok ? playSuccess : playOut, 400);
     return () => window.clearTimeout(timer);
-  }, [t.index, r.ok]);
+  }, [t.index, r.ok, bomb]);
   const side = missionsWonBy(t);
   const need = missionsNeeded(t.missions.length);
   return (
     <main className="page traitor">
+      {bomb && <Blast key={t.index} safe={r.ok} brief />}
       <Tally t={t} />
       <h2 className="page-title">{MISSIONS[r.kind].name}</h2>
       <div className={`traitor-stamp ${r.ok ? "ok" : "ng"}`}>{r.ok ? "ミッション成功！" : "ミッション失敗…"}</div>
@@ -362,7 +365,7 @@ function Frame(props: PlayProps & { kind: MissionKind; endsAt: number; startAt?:
     <main className={`page traitor ${className}`}>
       <div className="draw-head">
         <h2 className="page-title small">{MISSIONS[kind].name}</h2>
-        <span className={`timer ${long ? "wide" : ""} ${left <= HURRY_SEC && wait === 0 ? "hurry" : ""}`}>{wait > 0 ? "--" : long ? clock(left) : left}</span>
+        {kind !== "defuse" && <span className={`timer ${long ? "wide" : ""} ${left <= HURRY_SEC && wait === 0 ? "hurry" : ""}`}>{wait > 0 ? "--" : long ? clock(left) : left}</span>}
       </div>
       {turn && <div className={`turn-banner ${turn === me ? "mine" : ""}`}>{turn === me ? yours : `${nameOf(state, turn)} さんの番`}</div>}
       {children}
@@ -458,9 +461,6 @@ function Choices({ items, mine, act }: { items: string[]; mine: number | undefin
   );
 }
 
-const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "clear", "0", "back"];
-const KEY_LABEL: Record<string, string> = { clear: "全部消す", back: "1つ消す" };
-
 function DefuseMission(props: MissionProps<"defuse">) {
   const { state, me, m, act, playing } = props;
   const b = m.bomb;
@@ -482,28 +482,13 @@ function DefuseMission(props: MissionProps<"defuse">) {
       ) : (
         <Watching />
       )}
-      <section className="card defuse-own">
-        <div className="defuse-code" role="img" aria-label={`入力中の番号 ${b.draft || "なし"}`}>
-          {[0, 1, 2, 3].map((i) => (
-            <span key={i} className={b.draft[i] ? "filled" : ""}>
-              {b.draft[i] ?? ""}
-            </span>
-          ))}
-        </div>
-        {playing && (
-          <>
-            <div className="defuse-keys">
-              {KEYS.map((k) => (
-                <button key={k} className={`btn ${KEY_LABEL[k] ? "small" : ""}`} disabled={!canPressDefuse(b, k)} onClick={() => act({ do: "key", key: k })}>
-                  {KEY_LABEL[k] ?? k}
-                </button>
-              ))}
-            </div>
-            <button className="btn primary big" disabled={b.draft.length < 4} onClick={() => act({ do: "code", code: b.draft })}>
-              このコードで解除（残り{DEFUSE_TRIES - b.guesses.length}回）
-            </button>
-          </>
-        )}
+      <TimeBomb endsAt={m.endsAt}>
+        <p className="tb-head">
+          <span>{b.draft && b.draftBy ? `${nameOf(state, b.draftBy)} さんが入力中` : "番号は誰でも押せます"}</span>
+          <Lamps misses={b.guesses.length} />
+        </p>
+        <CodeSlots draft={b.draft} />
+        {playing && <Keypad bomb={b} onKey={(key) => act({ do: "key", key })} onTry={() => act({ do: "code", code: b.draft })} />}
         <ul className="traitor-rows">
           {b.guesses.map((g, i) => (
             <li key={i} className="bad">
@@ -514,7 +499,7 @@ function DefuseMission(props: MissionProps<"defuse">) {
             </li>
           ))}
         </ul>
-      </section>
+      </TimeBomb>
       <p className="hint">4けたで、同じ数字は使われていません。</p>
     </Frame>
   );

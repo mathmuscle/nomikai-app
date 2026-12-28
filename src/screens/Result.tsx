@@ -23,7 +23,8 @@ import { memoryPairs } from "../../shared/party6";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ShinkenResult } from "./ShinkenPlay";
 import { TraitorResult } from "./TraitorPlay";
-import { BingoResult, DefuseResult, MaruResult } from "./PartyPlay7";
+import { DefuseEnding, DefuseResult } from "./DefusePlay";
+import { BingoResult, MaruResult } from "./PartyPlay7";
 import { HitokotoResult } from "./HitokotoPlay";
 import { DarenoResult, DotchiResult } from "./TalkPlay";
 import { BabaResult, DoubtResult, NanaResult } from "./CardPlay";
@@ -63,9 +64,13 @@ function ResultScreen(props: RoomProps) {
     return (
       <main className="page result">
         <h2 className="page-title result-banner">結果発表</h2>
-        <div className="card reveal-roll" role="status">
-          <span>結果は…</span>
-        </div>
+        {state.game!.defuse ? (
+          <DefuseEnding defuse={state.game!.defuse} me={me} />
+        ) : (
+          <div className="card reveal-roll" role="status">
+            <span>結果は…</span>
+          </div>
+        )}
       </main>
     );
   return (

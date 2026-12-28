@@ -5,6 +5,8 @@ import { USUAL_MAX_PLAYERS, type GameType, type RoomState } from "../../shared/t
 import { playCymbal, playDrumroll, playOut, playSuccess, playTap } from "../sound";
 
 const ROLL_MS = 1200;
+/** 爆弾解除 shows the bomb going off (or not) in place of the drum roll. */
+const BLAST_MS = 2400;
 const ROW_MS = 550;
 /** A long list opens faster, so nobody waits much longer than this for it. */
 const ROWS_MAX_MS = 4500;
@@ -52,6 +54,7 @@ export function useReveal(state: RoomState, me: string) {
   const [stage, setStage] = useState<"roll" | "rows" | "all">(() => (seen(id) ? "all" : "roll"));
   const rowMs = Math.min(ROW_MS, ROWS_MAX_MS / state.game!.participants.length);
   const body = useRef<HTMLDivElement>(null);
+  const blast = state.game!.type === "defuse";
   const oneByOne = opensOneByOne(state);
   const won = state.game!.result!.winners.includes(me);
   const lost = state.game!.result!.losers.includes(me);
@@ -59,14 +62,15 @@ export function useReveal(state: RoomState, me: string) {
 
   useEffect(() => {
     if (stage !== "roll") return;
-    playDrumroll(ROLL_MS);
+    if (!blast) playDrumroll(ROLL_MS);
     const t = window.setTimeout(() => {
       if (oneByOne) return setStage("rows");
-      playCymbal();
       setStage("all");
       markSeen(id);
+      if (blast) return; // its sounds have already told who won
+      playCymbal();
       window.setTimeout(ending, 500);
-    }, ROLL_MS);
+    }, blast ? BLAST_MS : ROLL_MS);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage]);

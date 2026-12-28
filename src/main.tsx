@@ -11,6 +11,7 @@ import "./hitokoto.css";
 import "./kioku.css";
 import "./rhythm.css";
 import "./talk.css";
+import "./defuse.css";
 import { installButtonSounds } from "./sound";
 import { installZoomGuard } from "./zoom";
 
