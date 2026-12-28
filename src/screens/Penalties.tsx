@@ -7,7 +7,7 @@ import type { Penalty } from "../../shared/types";
 import { BIG_GROUP_PENALTIES } from "../../shared/room";
 import { USUAL_MAX_PLAYERS } from "../../shared/types";
 import { DrawStage, LastHands, METHOD_LABEL, Tickets, useDrawOver, useDrawSound } from "./PenaltyDraw";
-import { chosenPenalties, CUSTOM_MAX, EXERCISE_PENALTIES, otherPenalties, PENALTIES, PENALTY_COUNT_CHOICES, penaltyEndsAt, penaltySeconds, TALK_PENALTIES } from "../../shared/penalties";
+import { ADDED_MAX, allPenalties, chosenPenalties, cleanPenalty, CUSTOM_MAX, EXERCISE_PENALTIES, otherPenalties, PENALTY_COUNT_CHOICES, penaltyEndsAt, penaltySeconds, TALK_PENALTIES } from "../../shared/penalties";
 
 /** The penalties box on the result screen. The loser can change, drink, or decide their own. */
 export default function Penalties({ state, me, send }: RoomProps) {
@@ -108,7 +108,7 @@ export function PenaltyChoice({ state, send }: Pick<RoomProps, "state" | "send">
   return (
     <div className="field penalty-choice">
       <span>
-        使う罰ゲーム（{chosen.length}/{PENALTIES.length}）
+        使う罰ゲーム（{chosen.length}/{allPenalties(state.settings).length}）
       </span>
       <p className="hint">
         {chosen.length ? "負けた人には、選んだ中からランダムで1つ出ます。" : "1つも選んでいないので、全部の中からランダムで1つ出ます。"}
@@ -138,10 +138,52 @@ export function PenaltyChoice({ state, send }: Pick<RoomProps, "state" | "send">
             ))}
           </div>
         ))}
+      {open && <AddedPenalties state={state} send={send} chosen={chosen} use={use} />}
       {open && (
         <button className="btn small" onClick={() => setOpen(false)}>
           一覧を閉じる
         </button>
+      )}
+    </div>
+  );
+}
+
+/** 自分たちで追加: 罰ゲーム only this room has. Anyone can add, switch off or remove one. */
+function AddedPenalties({ state, send, chosen, use }: Pick<RoomProps, "state" | "send"> & { chosen: string[]; use: (texts: string[], on: boolean) => void }) {
+  const [text, setText] = useState("");
+  const added = state.settings.penaltyAdded ?? [];
+  const full = added.length >= ADDED_MAX;
+  return (
+    <div className="field">
+      <span>自分たちで追加（{added.length}個）</span>
+      {added.map((p) => (
+        <div key={p} className="added-penalty">
+          <label className="switch">
+            <input type="checkbox" checked={chosen.includes(p)} onChange={(e) => use([p], e.target.checked)} />
+            <span>{p}</span>
+          </label>
+          <button className="btn small" aria-label={`「${p}」を消す`} onClick={() => send({ type: "removePenalty", text: p })}>
+            消す
+          </button>
+        </div>
+      ))}
+      {full ? (
+        <p className="hint">追加できるのは{ADDED_MAX}個までです。</p>
+      ) : (
+        <form
+          className="row custom-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!cleanPenalty(text)) return;
+            send({ type: "addPenalty", text });
+            setText("");
+          }}
+        >
+          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={CUSTOM_MAX} placeholder="例：一発ギャグ" aria-label="追加する罰ゲーム" />
+          <button className="btn small mint" type="submit" disabled={!cleanPenalty(text)}>
+            追加する
+          </button>
+        </form>
       )}
     </div>
   );

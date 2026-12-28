@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { GAMES } from "../src/games";
 import { freshFirst, pickFresh } from "./fresh";
 import { QUIZ_BANK } from "./party2";
-import { chosenPenalties, PENALTIES, PENALTY_LEAD_MS, penaltySeconds, PER_LOSER_PUSHUPS, TALK_PENALTIES } from "./penalties";
+import { ADDED_MAX, chosenPenalties, PENALTIES, PENALTY_LEAD_MS, penaltySeconds, PER_LOSER_PUSHUPS, TALK_PENALTIES } from "./penalties";
 import { applyMessage, MAX_PLAYERS_BY_GAME, MIN_PLAYERS_BY_GAME, newRoom, publicView } from "./room";
 import type { ListName } from "./seen";
 import { stepOf } from "./step";
@@ -177,6 +177,33 @@ describe("罰ゲーム", () => {
     expect(chosenPenalties(s.settings)).toEqual(TALK_PENALTIES);
     const next = use(s, ["プランク30秒"], true);
     expect(chosenPenalties(next.settings)).toEqual([...TALK_PENALTIES, "プランク30秒"]);
+  });
+
+  it("can have ones people add, which come up like the others until removed", () => {
+    const add = (s: RoomState, text: string, id = "p1") => send(s, id, { type: "addPenalty", text });
+    let s = add(use(room(3), PENALTIES, false), "  変顔を  10秒 ");
+    expect(s.settings.penaltyAdded).toEqual(["変顔を 10秒"]);
+    s = lose(s);
+    expect(texts(s)).toEqual(["変顔を 10秒"]);
+    expect(penaltySeconds(s.game!.result!.penalties[0])).toBeNull();
+    // Off, then typed again: back in, and not twice. The same for one in the app.
+    s = add(use(s, ["変顔を 10秒"], false), "変顔を 10秒", "p2");
+    s = add(s, PENALTIES[3]);
+    expect(s.settings.penaltyAdded).toEqual(["変顔を 10秒"]);
+    expect(chosenPenalties(s.settings)).toEqual([PENALTIES[3], "変顔を 10秒"]);
+    s = send(use(s, ["変顔を 10秒"], false), "p0", { type: "removePenalty", text: "変顔を 10秒" });
+    s = send(s, "p0", { type: "removePenalty", text: PENALTIES[3] }); // not an added one
+    expect(chosenPenalties(s.settings)).toEqual([PENALTIES[3]]);
+    expect(s.settings.penaltyOff).not.toContain("変顔を 10秒");
+  });
+
+  it("takes up to 20 added ones, 40 letters each, and none that is empty", () => {
+    let s = room(2);
+    expect(() => send(s, "p0", { type: "addPenalty", text: "  " })).toThrow("入力");
+    for (let i = 0; i < ADDED_MAX; i++) s = send(s, "p0", { type: "addPenalty", text: `${i}`.padEnd(60, "あ") });
+    expect(s.settings.penaltyAdded).toHaveLength(ADDED_MAX);
+    expect(s.settings.penaltyAdded!.every((p) => p.length === 40)).toBe(true);
+    expect(() => send(s, "p0", { type: "addPenalty", text: "もう1つ" })).toThrow("20個まで");
   });
 
   it("counts down only those with a time", () => {

@@ -44,18 +44,32 @@ export const PENALTY_COUNT_CHOICES = [0, 1, 2, 3, 4, 5];
 
 export const CUSTOM_MAX = 40;
 
-type PenaltySettings = Pick<RoomSettings, "penaltyOff" | "exercise">;
+type PenaltySettings = Pick<RoomSettings, "penaltyOff" | "penaltyAdded" | "exercise">;
+
+/** How many 罰ゲーム of its own a room can add. */
+export const ADDED_MAX = 20;
+
+/** Every 罰ゲーム the room can choose from: the ones in the app, then the ones people added. */
+export function allPenalties({ penaltyAdded = [] }: PenaltySettings): readonly string[] {
+  return [...PENALTIES, ...penaltyAdded];
+}
+
+/** What someone typed as a 罰ゲーム, tidied up. Empty when there is nothing in it. */
+export function cleanPenalty(text: string): string {
+  return Array.from((text ?? "").replace(/\s+/g, " ").trim()).slice(0, CUSTOM_MAX).join("");
+}
 
 /** The 罰ゲーム this room has chosen to use. Can be empty while people are choosing. */
-export function chosenPenalties({ penaltyOff, exercise }: PenaltySettings): string[] {
+export function chosenPenalties(settings: PenaltySettings): string[] {
+  const { penaltyOff, exercise } = settings;
   const off = penaltyOff ?? (exercise === false ? EXERCISE_PENALTIES : []);
-  return PENALTIES.filter((p) => !off.includes(p));
+  return allPenalties(settings).filter((p) => !off.includes(p));
 }
 
 /** The 罰ゲーム that can come up: those chosen, or all of them when none is. */
 export function penaltyPool(settings: PenaltySettings): readonly string[] {
   const chosen = chosenPenalties(settings);
-  return chosen.length ? chosen : PENALTIES;
+  return chosen.length ? chosen : allPenalties(settings);
 }
 
 /** What 別のにする can give instead of `text`. The one counted by losers makes no sense for the one person a roulette picks (`losers` 0). */
@@ -73,9 +87,9 @@ export function pickPenalty(pool: readonly string[], exclude: readonly string[],
 /** Before the countdown of a 罰ゲーム starts, so the person can get into position. */
 export const PENALTY_LEAD_MS = 3_000;
 
-/** How long to keep it up, for the 罰ゲーム with a time. */
+/** How long to keep it up, for the 罰ゲーム in the app with a time. Those people write themselves have no countdown. */
 export function penaltySeconds(p: Pick<Penalty, "text" | "kind">): number | null {
-  const m = p.kind === "random" ? p.text.match(/(\d+)秒/) : null;
+  const m = p.kind === "random" && PENALTIES.includes(p.text) ? p.text.match(/(\d+)秒/) : null;
   return m ? Number(m[1]) : null;
 }
 

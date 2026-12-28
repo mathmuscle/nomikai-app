@@ -1572,6 +1572,8 @@ export interface RoomSettings {
   drinkMode: boolean;
   /** 罰ゲーム this room leaves out (see chosenPenalties). Missing: all are in. */
   penaltyOff?: string[];
+  /** 罰ゲーム people in this room added themselves. */
+  penaltyAdded?: string[];
   /** Only in rooms made before penaltyOff: false left 体を動かす罰ゲーム out. */
   exercise?: boolean;
   /** How many of the losers get a 罰ゲーム, drawn by lot. 0 or missing: all of them. */
@@ -1636,6 +1638,9 @@ export type ClientMessage =
   | { type: "setSettings"; settings: Partial<RoomSettings> }
   /** Puts these 罰ゲーム in or out, leaving the others, so two people can choose at once. */
   | { type: "usePenalties"; texts: string[]; on: boolean }
+  | { type: "addPenalty"; text: string }
+  /** Only one that was added. */
+  | { type: "removePenalty"; text: string }
   | ({ type: "selectGame" } & GameSpec)
   | { type: "openEntry"; sameGame: boolean }
   | { type: "entry"; choice: EntryChoice }

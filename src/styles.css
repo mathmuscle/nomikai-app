@@ -6673,6 +6673,22 @@ button.ng-row.pick {
 .penalty-choice .field {
   margin-top: 14px;
 }
+.added-penalty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.added-penalty .switch {
+  min-width: 0;
+}
+.added-penalty .switch span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.added-penalty .btn {
+  flex: none;
+}
 .segmented.penalty-count {
   grid-template-columns: repeat(6, 1fr);
   gap: 5px;
