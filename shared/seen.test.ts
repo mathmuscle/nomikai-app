@@ -4,7 +4,7 @@ import { freshFirst, pickFresh } from "./fresh";
 import { QUIZ_BANK } from "./party2";
 import { ADDED_MAX, chosenPenalties, PENALTIES, PENALTY_LEAD_MS, penaltySeconds, PER_LOSER_PUSHUPS, TALK_PENALTIES } from "./penalties";
 import { applyMessage, MAX_PLAYERS_BY_GAME, MIN_PLAYERS_BY_GAME, newRoom, publicView } from "./room";
-import type { ListName } from "./seen";
+import { LISTS, type ListName } from "./seen";
 import { stepOf } from "./step";
 import { allReady } from "./testing";
 import type { ClientMessage, GameSpec, GameType, RoomState } from "./types";
@@ -39,6 +39,12 @@ describe("fresh", () => {
 });
 
 describe("topics that have come up in this room", () => {
+  // What came up is remembered by its text, so of two alike the second would never count as used.
+  // "words" may: えだまめ belongs to two genres, and used words are compared by text there.
+  it.each(Object.entries(LISTS).filter(([name]) => name !== "words"))("%s has no text twice", (_, texts: readonly string[]) => {
+    expect(texts.filter((t, i) => texts.indexOf(t) !== i)).toEqual([]);
+  });
+
   it("asks every quiz question once before any comes again", () => {
     let s = room(2);
     const asked: string[] = [];
