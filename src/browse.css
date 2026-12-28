@@ -1,0 +1,197 @@
+/* ゲーム一覧 and ゲーム選び */
+.picker,
+.panel-body {
+  /* Where the type buttons stop: under the buttons, or the panel's header, that stay at the top. */
+  --stick: calc(58px + env(safe-area-inset-top));
+  --shelves: 94px;
+}
+.panel-body {
+  --stick: calc(66px + env(safe-area-inset-top));
+}
+.picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.picker-head .summary {
+  flex: none;
+  align-self: center;
+  margin: 0;
+}
+.shelf-start {
+  height: 0;
+  margin-bottom: -16px;
+  scroll-margin-top: calc(var(--stick) - 1px);
+}
+.shelves {
+  position: sticky;
+  top: var(--stick);
+  z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 -16px;
+  padding: 6px 16px 8px;
+  background: var(--paper);
+}
+.shelves button {
+  min-height: 40px;
+  padding: 0 2px;
+  border: 2px solid var(--ink);
+  border-bottom: 8px solid var(--kind);
+  border-radius: 4px;
+  background: #fffdf6;
+  /* The type's color is under the name; this keeps the ink line around it. */
+  box-shadow: 0 2px 0 var(--ink);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.shelves button[aria-pressed="true"] {
+  background: var(--kind, var(--ink));
+}
+.shelves button:not([class*="kind-"])[aria-pressed="true"],
+.shelves .kind-cards[aria-pressed="true"] {
+  color: var(--yellow);
+}
+/* Not types of game. */
+.shelves button:not([class*="kind-"]) {
+  border-bottom: 2px solid var(--ink);
+}
+.shelves button:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.menus {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.menu {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+}
+.menu select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 22px 0 8px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  appearance: none;
+  background: #fffdf6;
+  box-shadow: 2px 2px 0 var(--ink);
+  color: var(--ink);
+  font: inherit;
+  /* 16px or more, or iPhones zoom in. */
+  font-size: 16px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.menu.on select {
+  background: var(--mint);
+}
+.menu::after {
+  content: "";
+  position: absolute;
+  right: 9px;
+  bottom: 18px;
+  border: 5px solid transparent;
+  border-top: 7px solid var(--ink);
+  border-bottom: 0;
+  pointer-events: none;
+}
+.browse-count {
+  margin: 0;
+}
+.picker .omakase {
+  gap: 6px;
+  margin: 0;
+}
+.picker .omakase .hint {
+  margin: 4px 0 0;
+}
+.game-rows h4 {
+  position: sticky;
+  top: calc(var(--stick) + var(--shelves));
+  z-index: 4;
+  padding-block: 4px;
+  background: var(--paper);
+  /* Out to the edges of the screen, so the shadows of the cards passing under it don't stick out. */
+  box-shadow: 16px 0 0 var(--paper), -16px 0 0 var(--paper);
+}
+.row-card {
+  scroll-margin-top: calc(var(--stick) + var(--shelves) + 38px);
+}
+.row-card .row-top + .row-top {
+  margin-top: 2px;
+}
+.row-card .game-name {
+  font-size: 17px;
+}
+.row-card .row-top .game-desc {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.row-card .game-desc.full {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.row-people {
+  flex: none;
+  font-size: 12px;
+}
+.row-card .game-line .game-head {
+  padding-right: 8px;
+}
+.row-card .save-btn {
+  width: 50px;
+  font-size: 11px;
+}
+/* Dela Gothic One has one weight. Made bolder by the browser, its kanji fill in and can't be read. */
+.game-name,
+.top-btn,
+.panel-tabs button {
+  font-weight: 400;
+}
+.row-card .game-desc {
+  word-break: auto-phrase;
+}
+.picker-head .page-title {
+  white-space: nowrap;
+}
+@media (max-width: 379px) {
+  .row-card .row-top .game-desc {
+    font-size: 12px;
+  }
+  .row-card .played {
+    gap: 3px;
+    font-size: 10px;
+  }
+}
+@media (max-width: 339px) {
+  .picker-head .page-title {
+    font-size: 24px;
+  }
+  .shelves button {
+    font-size: 13px;
+  }
+  .menus:has(> :nth-child(3)) {
+    grid-template-columns: 1fr 1fr 1.3fr;
+  }
+  .menu select {
+    padding: 0 16px 0 6px;
+  }
+  .menu::after {
+    right: 5px;
+  }
+}

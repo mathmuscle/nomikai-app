@@ -1,7 +1,7 @@
 // ハッシュタグ and search for the game-selection screen and ゲーム一覧.
 // When a game is added, give it an entry in TAGS here (shared/tags.test.ts fails without one).
 
-import { bestOf, GAMES, type GameInfo } from "./games";
+import { bestOf, catchOf, GAMES, type GameInfo } from "./games";
 
 /** Every tag with how it is read, in the order shown. The reading lets people find it before turning it into kanji. */
 export const TAG_YOMI = {
@@ -149,7 +149,7 @@ const INDEX: Entry[] = LISTED.map((game) => ({
   names: [fold(game.name)],
   words: (TAGS[game.id]?.[1] ?? "").split(" ").map(fold).filter(Boolean),
   tags: tagsOf(game).flatMap((t) => [t, ...TAG_YOMI[t].split(" ")]).map(fold),
-  description: fold(game.description),
+  description: fold(`${catchOf(game.id)} ${game.description}`),
 }));
 
 /** How well one word matches a game: smaller is better, null when it doesn't. */

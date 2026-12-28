@@ -1,3 +1,4 @@
+import { GameLine } from "../GameBrowse";
 import { InviteToggle, suggestFor } from "./Lobby";
 import type { RoomProps } from "./RoomScreen";
 import { formatSec, nameOf } from "./common";
@@ -311,11 +312,7 @@ function NextGames({ state, send, jump }: Pick<RoomProps, "state" | "send"> & { 
       {games.map((g) => (
         <div key={g.id} className={`game-card row-card kind-${kindOf(g.id)}`}>
           <button className="game-head" onClick={() => send({ type: "quickGame", game: g.id as GameType })}>
-            <div className="row-top">
-              <span className="game-name">{g.name}</span>
-              <span className="row-time">{g.minMinutes === g.maxMinutes ? `${g.minMinutes}分` : `${g.minMinutes}〜${g.maxMinutes}分`}</span>
-            </div>
-            <div className="game-desc">{g.description}</div>
+            <GameLine game={g} />
           </button>
         </div>
       ))}

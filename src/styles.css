@@ -676,18 +676,6 @@ input:focus {
   box-shadow: var(--shadow);
   overflow: hidden;
 }
-.game-card.variant-0 {
-  border-left-width: 12px;
-  border-left-color: var(--mint);
-}
-.game-card.variant-1 {
-  border-left-width: 12px;
-  border-left-color: var(--coral);
-}
-.game-card.variant-2 {
-  border-left-width: 12px;
-  border-left-color: var(--pink);
-}
 .game-head {
   width: 100%;
   display: flex;
@@ -713,14 +701,6 @@ input:focus {
   font-size: 13px;
   font-weight: 500;
   margin-top: 2px;
-}
-.game-meta {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  font-size: 13px;
 }
 .badge {
   display: inline-block;
@@ -2008,7 +1988,8 @@ body:has(.panel) {
 .panel-top {
   position: sticky;
   top: 0;
-  z-index: 1;
+  /* Over the headings and buttons that stay at the top of the list. */
+  z-index: 10;
   background: var(--yellow);
   border-bottom: var(--border);
   padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
@@ -5951,47 +5932,11 @@ button.ng-row.pick {
   font-size: 12px;
   margin-top: 2px;
 }
-.row-card:not(.open) .game-desc {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .row-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 6px;
-}
-.minutes {
-  display: grid;
-  grid-template-columns: 1.5fr repeat(7, 1fr);
-  border: 2px solid var(--ink);
-  border-radius: 6px;
-  box-shadow: 2px 2px 0 var(--ink);
-  overflow: hidden;
-}
-.minutes button {
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  border-left: 2px solid var(--ink);
-  border-radius: 0;
-  background: #fffdf6;
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 800;
-  cursor: pointer;
-}
-.minutes button:first-child {
-  border-left: 0;
-}
-.minutes button.active {
-  background: var(--ink);
-  color: var(--yellow);
-}
-.moods.compact .pill {
-  font-size: 13px;
-  padding: 8px 11px;
 }
 
 /* ---------- 裏切り者は誰だ！ ---------- */
@@ -6188,30 +6133,6 @@ button.ng-row.pick {
   margin: 0;
   font-size: 14px;
 }
-.list-views {
-  display: flex;
-  border: var(--border);
-  border-radius: 8px;
-  background: #fffdf6;
-  box-shadow: var(--shadow);
-  overflow: hidden;
-}
-.list-views button {
-  flex: 1 1 auto;
-  min-height: 46px;
-  padding: 8px 6px;
-  border: none;
-  background: none;
-  font-family: var(--head);
-  font-size: 14px;
-  cursor: pointer;
-}
-.list-views button + button {
-  border-left: var(--border);
-}
-.list-views button[aria-pressed="true"] {
-  background: var(--coral);
-}
 .game-line {
   display: flex;
 }
@@ -6305,15 +6226,6 @@ button.ng-row.pick {
   border: 2px dashed var(--ink);
   border-radius: 4px;
   font-size: 14px;
-}
-@media (max-width: 359px) {
-  .game-line .game-head {
-    flex-wrap: wrap;
-  }
-  .game-line .game-meta {
-    flex-direction: row;
-    align-items: center;
-  }
 }
 .backup {
   margin-top: 12px;
