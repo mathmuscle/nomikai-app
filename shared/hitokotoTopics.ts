@@ -1,6 +1,6 @@
 // ひとこと演技当て: the words to say, and the feelings to say them with.
 
-/** Everyone says the same one. Plain words that carry no feeling of their own, so any feeling can be put into them. */
+/** A new one for every turn. Plain words that carry no feeling of their own, so any feeling can be put into them. */
 export const HITOKOTO_PHRASES: readonly string[] = [
   "カレーライス", "おにぎり", "たまごやき", "ラーメン", "とんかつ", "みそしる", "たこやき", "プリン", "からあげ", "ひややっこ",
   "えだまめ", "しょうゆ", "マヨネーズ", "おでん", "バナナ", "ちくわ", "こんにゃく", "ポテトサラダ", "メロンパン", "なっとう",
