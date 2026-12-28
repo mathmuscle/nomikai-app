@@ -16,13 +16,14 @@ export const MOODS: { id: Mood; label: string }[] = [
 ];
 
 export type Kind = "mind" | "luck" | "cards" | "speed" | "real" | "together";
-export const KINDS: { id: Kind; label: string }[] = [
-  { id: "mind", label: "心理戦・読み合い" },
-  { id: "luck", label: "運・ギャンブル" },
-  { id: "cards", label: "トランプ" },
-  { id: "speed", label: "反射・スピード" },
-  { id: "real", label: "言葉・リアル" },
-  { id: "together", label: "みんなで" },
+/** `short` fits the buttons that filter by type. */
+export const KINDS: { id: Kind; label: string; short: string }[] = [
+  { id: "mind", label: "心理戦・読み合い", short: "心理戦" },
+  { id: "luck", label: "運・ギャンブル", short: "運だめし" },
+  { id: "cards", label: "トランプ", short: "トランプ" },
+  { id: "speed", label: "反射・スピード", short: "スピード" },
+  { id: "real", label: "言葉・リアル", short: "言葉" },
+  { id: "together", label: "みんなで", short: "みんなで" },
 ];
 
 const KIND_OF: Record<string, Kind> = {
@@ -46,8 +47,80 @@ const BEST: Record<string, [number, number]> = {
   clap: [3, 8], echo: [3, 10],
 };
 
+/** What the game is in CATCH_MAX letters or fewer, so a list shows it whole on one line. */
+export const CATCH_MAX = 14;
+const CATCH: Record<string, string> = {
+  timing: "目標の秒数ぴったりで止めろ",
+  shiritori: "絵だけでしりとりをつなぐ",
+  traitor: "じゃまする裏切り者を探せ",
+  wordwolf: "1人だけお題が違うのは誰？",
+  ngword: "言ったらアウトの秘密の言葉",
+  number: "数字を言葉でたとえて並ぶ",
+  survey: "一番〇〇な人に匿名で投票",
+  quiz: "4択クイズを早い者勝ち",
+  kokon: "お題の答えを順番に言う",
+  gesture: "体の動きだけで伝える",
+  katakana: "カタカナなしで説明しろ",
+  hitokoto: "同じ一言、どんな気持ち？",
+  dotchi: "主役が選んだ方を当てる",
+  dareno: "名前を隠した話の主を当てる",
+  bomb: "めくって爆弾なら負け",
+  match: "みんなと同じ答えを書け",
+  mash: "とにかく画面を連打",
+  yubi: "上がる親指の数を当てる",
+  hilo: "次の数字は上か下か",
+  kuji: "当たりかハズレか1枚引く",
+  janken: "全員で一斉にじゃんけん",
+  poker: "自分だけ見えない数で勝負",
+  chicken: "上限ぎりぎりで止めろ",
+  pittari: "しゃべらず合計をそろえる",
+  warai: "変なセリフを真顔で読め",
+  stealth: "かぶらない大きい数を選べ",
+  chinchiro: "サイコロ3個で賭け勝負",
+  king: "王様が番号を指名して命令",
+  relay: "答えて爆弾を次の人へ",
+  nyokki: "かぶらないように手を上げろ",
+  banana: "「といったら」で連想つなぎ",
+  unubore: "自分は何位？うぬぼれ注意",
+  approx: "一番遠い数字を答えたら負け",
+  tilt: "傾けて玉を円の中に残せ",
+  stroop: "文字の「色」だけを答えろ",
+  numtouch: "1から20まで急いで押せ",
+  kieta: "消えた絵を早押しで当てる",
+  hikari: "光った順番を覚えて押す",
+  clap: "自分の番の拍でたたけ",
+  echo: "聞いたリズムをまねる",
+  stack: "崩さずブロックを積む",
+  slot: "3回まわして合計点勝負",
+  daruma: "緑で進んで赤で止まれ",
+  ato: "言われた通りに勝て・負けろ",
+  memory: "52枚から同じ数字を探す",
+  bingo: "最後までそろわないと負け",
+  maru: "間違えたら即脱落の○×",
+  sugo: "お題をこなしてゴールへ",
+  umigame: "カメに乗って島を一周",
+  defuse: "ヒントを伝え合って解除",
+  hoi: "1人が指す、全員がよける",
+  gocha: "並べ替えて言葉を当てる",
+  moji2: "もらった2文字に続けて言う",
+  taku2: "2択に正解して勝ち残れ",
+  limit: "決まった文字数でしりとり",
+  ghost: "仲間はずれのおばけをたたけ",
+  kakehoi: "当たると点がぜんぶ消える",
+  kakejan: "5枚の手札でじゃんけん勝負",
+  baba: "最後にジョーカーなら負け",
+  nana: "7から順にカードを並べる",
+  doubt: "ウソのカードを見破れ",
+  daifugo: "手札を早く出し切れ",
+  mahjong: "5枚でできる簡単な麻雀",
+  roulette: "次の人をルーレットで決定",
+};
+
 export function kindOf(id: string): Kind {
   return KIND_OF[id] ?? "together";
+}
+export function catchOf(id: string): string {
+  return CATCH[id] ?? "";
 }
 export function bestOf(id: string): [number, number] {
   return BEST[id] ?? [2, 12];
@@ -155,6 +228,26 @@ export const GAMES: GameInfo[] = [
   { id: "mahjong", name: "ミニ麻雀", description: "手持ち5枚で、3枚組を2つそろえたら上がり。麻雀を知らなくても遊べる。6人以上は2〜3人で1つの手を相談", minMinutes: 3, maxMinutes: 15, minPlayers: 2, team: false, moods: ["brain", "hype"], available: true },
   { id: "roulette", name: "ルーレット指名", description: "5秒のカウントダウンで、次に話す人や罰ゲームをする人を決める", minMinutes: 1, maxMinutes: 3, minPlayers: 2, team: false, moods: ["talk", "hype"], available: true },
 ];
+
+/** 1〜3分, or 1分 when it is always the same. */
+export function minutesOf(game: GameInfo): string {
+  return game.minMinutes === game.maxMinutes ? `${game.minMinutes}分` : `${game.minMinutes}〜${game.maxMinutes}分`;
+}
+
+/** The order of a list of games: under a heading for each type, or one list. */
+export type Order = "kind" | "short" | "fresh";
+
+/** Splits games into headed groups. `label` is null for a list without types. */
+export function arrange(games: GameInfo[], order: Order, playedBy: (id: string) => number): { id: string; label: string | null; games: GameInfo[] }[] {
+  if (order === "kind") {
+    return KINDS.map((k) => ({ id: k.id, label: k.label, games: games.filter((g) => kindOf(g.id) === k.id) })).filter((x) => x.games.length > 0);
+  }
+  if (!games.length) return [];
+  const sorted = [...games].sort((a, b) =>
+    order === "short" ? a.maxMinutes - b.maxMinutes || a.minMinutes - b.minMinutes : playedBy(a.id) - playedBy(b.id),
+  );
+  return [{ id: order, label: null, games: sorted }];
+}
 
 /** Whether this many players is within the recommended range. */
 export function fitsBest(id: string, players: number): boolean {

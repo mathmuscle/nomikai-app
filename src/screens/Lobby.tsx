@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import type { RoomProps } from "./RoomScreen";
-import { bestOf, DURATIONS, fitsBest, GAMES, KINDS, kindOf, maxPlayersOf, recommend, suggest, type Duration, type GameInfo, type Kind } from "../games";
+import { arrange, bestOf, DURATIONS, fitsBest, GAMES, kindOf, maxPlayersOf, recommend, suggest, type Duration, type GameInfo, type Order } from "../games";
+import { GameLine, Menu, ShelfTabs, useKeepInView, type Shelf } from "../GameBrowse";
 import { maxLosers, TARGET_MAX, TARGET_MIN } from "../../shared/timing";
 import type { DaifugoRules, GameType, MahjongConfig, Mode, NgMode, Team, UmigameConfig } from "../../shared/types";
 import { USUAL_MAX_PLAYERS } from "../../shared/types";
@@ -212,12 +213,12 @@ export function suggestFor(state: RoomProps["state"], joined: string[], exclude?
 /** ゲーム選び: recommends games for the people who chose to play. */
 export function GamePicker({ state, me, send }: RoomProps) {
   const [duration, setDuration] = useState<Duration | null>(null);
-  const [kind, setKind] = useState<Kind | null>(null);
+  const [shelf, setShelf] = useState<Shelf>(null);
+  const [order, setOrder] = useState<Order | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   // A suggested game is in the list below too: this one is open in the suggestions.
   const [openSuggested, setOpenSuggested] = useState<string | null>(null);
   const [page, setPage] = useState(0);
-  const [savedOnly, setSavedOnly] = useState(false);
   const saved = useSavedIds();
   const [query, setQueryText] = useState("");
   const playing = joinedPlayers(state).length;
@@ -234,7 +235,7 @@ export function GamePicker({ state, me, send }: RoomProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pick?.at]);
   const spinning = useShuffling(pick?.omakase ? pick.at : undefined, OMAKASE_MS);
-  const games = recommend(duration, playing, kind).filter((g) => g.id !== jumped?.id && (!savedOnly || saved.has(g.id)));
+  const games = recommend(duration, playing, shelf === "saved" ? null : shelf).filter((g) => g.id !== jumped?.id && (shelf !== "saved" || saved.has(g.id)));
   const sets = suggestFor(state, joinedPlayers(state), jumped?.id);
   const suggested = sets.length ? sets[page % sets.length] : [];
   // おまかせ: this phone draws the game, and the room shows the draw on every phone.
@@ -263,8 +264,10 @@ export function GamePicker({ state, me, send }: RoomProps) {
 
   const head = (
     <>
-      <h2 className="page-title">何して遊ぶ？</h2>
-      <p className="summary">{playing}人で遊ぶ</p>
+      <div className="picker-head">
+        <h2 className="page-title">何して遊ぶ？</h2>
+        <p className="summary">{playing}人で遊ぶ</p>
+      </div>
       {playing > USUAL_MAX_PLAYERS && (
         <p className="hint">
           {USUAL_MAX_PLAYERS + 1}人以上で遊べるゲームだけ出ています。見学する人を決めて{USUAL_MAX_PLAYERS}人以下にすると、ほかのゲームも選べます。
@@ -381,34 +384,25 @@ export function GamePicker({ state, me, send }: RoomProps) {
       )}
 
       <h3 className="picker-more">自分で選ぶ</h3>
-      <div className="list-views">
-        {[false, true].map((on) => (
-          <button key={String(on)} aria-pressed={savedOnly === on} onClick={() => setSavedOnly(on)}>
-            {on ? `気になるゲーム（${saved.size}）` : "すべてのゲーム"}
-          </button>
-        ))}
-      </div>
-      <p className="label">遊べる時間（分）</p>
-      <div className="minutes">
-        <button className={duration === null ? "active" : ""} aria-pressed={duration === null} onClick={() => setDuration(null)}>
-          全部
-        </button>
-        {DURATIONS.map((d) => (
-          <button key={d} className={d === duration ? "active" : ""} aria-pressed={d === duration} aria-label={`${d}分`} onClick={() => setDuration(d)}>
-            {d}
-          </button>
-        ))}
-      </div>
-      <p className="label">タイプ</p>
-      <div className="moods compact">
-        <button className={`pill ${kind === null ? "active" : ""}`} onClick={() => setKind(null)}>
-          すべて
-        </button>
-        {KINDS.map((k) => (
-          <button key={k.id} className={`pill ${kind === k.id ? "active" : ""}`} onClick={() => setKind(kind === k.id ? null : k.id)}>
-            {k.label}
-          </button>
-        ))}
+      <ShelfTabs
+        shelf={shelf}
+        onShelf={(to) => {
+          setSelected(null);
+          setShelf(to);
+        }}
+      />
+      <div className="menus">
+        <Menu label="遊べる時間" value={duration} onChange={setDuration} options={[[null, "全部"], ...DURATIONS.map((d): [Duration, string] => [d, `${d}分`])]} />
+        <Menu
+          label="並べ方"
+          value={order}
+          onChange={setOrder}
+          options={[
+            [null, "タイプ別"],
+            ["short", "短い順"],
+            ["fresh", "遊んでない順"],
+          ]}
+        />
       </div>
 
       {games.length > 0 && (
@@ -422,34 +416,33 @@ export function GamePicker({ state, me, send }: RoomProps) {
 
       {games.length === 0 && (
         <p className="hint">
-          {savedOnly && saved.size === 0
+          {shelf === "saved" && saved.size === 0
             ? "まだ保存したゲームがありません。画面上の「ゲーム一覧」で「保存」を押すと、ここに出ます。"
-            : `この時間・人数・タイプで遊べる${savedOnly ? "気になる" : ""}ゲームはありません。`}
+            : `この時間・人数・タイプで遊べる${shelf === "saved" ? "気になる" : ""}ゲームはありません。`}
         </p>
       )}
-      {KINDS.map((k) => ({ ...k, list: games.filter((g) => kindOf(g.id) === k.id) })).map(
-        ({ id, label, list }) =>
-          list.length > 0 && (
-            <div key={id} className="game-rows">
-              <h4 className={`kind-${id}`}>
-                {label}（{list.length}）
-              </h4>
-              {list.map((g) => (
-                <GameCard
-                  key={g.id}
-                  game={g}
-                  open={selected === g.id}
-                  onOpen={() => toggle(g.id)}
-                  onTag={searchTag}
-                  playerCount={playing}
-                  played={playedCount(state, me, g.id)}
-                  state={state}
-                  send={send}
-                />
-              ))}
-            </div>
-          ),
-      )}
+      {arrange(games, order ?? "kind", (id) => playedCount(state, me, id)).map(({ id, label, games: list }) => (
+        <div key={id} className="game-rows">
+          {label && (
+            <h4 className={`kind-${id}`}>
+              {label}（{list.length}）
+            </h4>
+          )}
+          {list.map((g) => (
+            <GameCard
+              key={g.id}
+              game={g}
+              open={selected === g.id}
+              onOpen={() => toggle(g.id)}
+              onTag={searchTag}
+              playerCount={playing}
+              played={playedCount(state, me, g.id)}
+              state={state}
+              send={send}
+            />
+          ))}
+        </div>
+      ))}
       <InviteToggle code={state.code} />
     </section>
   );
@@ -470,7 +463,7 @@ function SpinningNames({ names }: { names: string[] }) {
   );
 }
 
-/** One line per game, so many fit on a screen. The full description and the settings show when it is opened. */
+/** Two lines per game, so many fit on a screen. The full description and the settings show when it is opened. */
 function GameCard(props: {
   game: GameInfo;
   open: boolean;
@@ -483,15 +476,11 @@ function GameCard(props: {
 }) {
   const { game, open, onOpen } = props;
   const [from, to] = bestOf(game.id);
+  const card = useKeepInView(open);
   return (
-    <div className={`game-card row-card kind-${kindOf(game.id)} ${open ? "open" : ""}`}>
+    <div ref={card} className={`game-card row-card kind-${kindOf(game.id)} ${open ? "open" : ""}`}>
       <button className="game-head" aria-expanded={open} onClick={onOpen}>
-        <div className="row-top">
-          <span className="game-name">{game.name}</span>
-          <span className="row-time">{game.minMinutes === game.maxMinutes ? `${game.minMinutes}分` : `${game.minMinutes}〜${game.maxMinutes}分`}</span>
-          <PlayedCount count={props.played} />
-        </div>
-        <div className="game-desc">{game.description}</div>
+        <GameLine game={game} open={open} side={<PlayedCount count={props.played} />} />
         {open && (
           <div className="row-tags">
             <span className={`tag ${fitsBest(game.id, props.playerCount) ? "best" : ""}`}>

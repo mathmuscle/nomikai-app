@@ -1,16 +1,19 @@
 import { useState } from "react";
 import { joinedPlayers } from "../shared/room";
 import type { GameType, RoomState } from "../shared/types";
-import { bestOf, GAMES, KINDS, kindOf, maxPlayersOf, type GameInfo, type Kind } from "./games";
+import { arrange, bestOf, DURATIONS, fitsBest, GAMES, kindOf, maxPlayersOf, type Duration, type GameInfo, type Order } from "./games";
+import { GameLine, Menu, ShelfTabs, useKeepInView, type Shelf } from "./GameBrowse";
 import { GameSearch, GameTags } from "./GameSearch";
 import { listRules, SEAT_RULES } from "./rules";
-import { FolderPicker, SaveButton, SavedView, useSavedCount } from "./SavedGames";
+import { FolderPicker, SaveButton, SavedView } from "./SavedGames";
 import { PlayedCount, playedCount } from "./screens/common";
 import { gameTitle } from "./screens/Entry";
 import { fold, searchGames } from "./tags";
 import type { TopBarRoom } from "./TopBar";
 
 const LISTED = GAMES.filter((g) => g.available);
+/** The last one stands for every bigger group: the games for 13 people take 30. */
+const PEOPLE = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
 
 interface GameListProps {
   room: TopBarRoom | null;
@@ -22,28 +25,28 @@ interface GameListProps {
 
 /** Every game with its rules, how often this person has played it, and a way to save it or go and play it. */
 export default function GameList({ room, savedFirst, onPlay, onSeats }: GameListProps) {
-  const [savedOnly, setSavedOnly] = useState(savedFirst);
-  const savedCount = useSavedCount();
-  const [kind, setKind] = useState<Kind | null>(null);
+  const [shelf, setShelf] = useState<Shelf>(savedFirst ? "saved" : null);
+  const [duration, setDuration] = useState<Duration | null>(null);
+  const [people, setPeople] = useState<number | null>(null);
+  const [order, setOrder] = useState<Order | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQueryText] = useState("");
   const setQuery = (q: string) => {
     setSelected(null);
     setQueryText(q);
   };
-  const kinds = KINDS.filter((k) => !kind || k.id === kind);
-  const card = (g: GameInfo, i: number, place = "") => (
+  const played = (id: string) => (room ? playedCount(room.state, room.me, id) : 0);
+  const card = (g: GameInfo, place = "") => (
     <ListCard
       key={g.id}
       game={g}
-      index={i}
-      played={room ? playedCount(room.state, room.me, g.id) : null}
+      played={room ? played(g.id) : null}
       state={room?.state ?? null}
       open={selected === place + g.id}
       onToggle={() => setSelected(selected === place + g.id ? null : place + g.id)}
       onPlay={() => onPlay(g.id as GameType)}
       onTag={(q) => {
-        setSavedOnly(false);
+        setShelf(null);
         setQuery(q);
         // The panel scrolls, not the page.
         document.querySelector(".panel")?.scrollTo(0, 0);
@@ -51,78 +54,64 @@ export default function GameList({ room, savedFirst, onPlay, onSeats }: GameList
     />
   );
 
-  const views = (
-    <div className="list-views">
-      {[false, true].map((saved) => (
-        <button
-          key={String(saved)}
-          aria-pressed={savedOnly === saved}
-          onClick={() => {
-            setSelected(null);
-            setSavedOnly(saved);
-          }}
-        >
-          {saved ? `気になるゲーム（${savedCount}）` : "すべてのゲーム"}
-        </button>
-      ))}
-    </div>
-  );
-  if (savedOnly) {
-    return (
-      <>
-        {views}
-        <SavedView card={card} />
-      </>
-    );
-  }
-
-  const search = (
-    <>
-      {views}
-      <GameSearch query={query} onQuery={setQuery} />
-    </>
-  );
+  const search = <GameSearch query={query} onQuery={setQuery} />;
   const found = searchGames(query);
   if (found) {
     const seats = !query.includes("#") && SEAT_WORDS.some((w) => w.includes(fold(query)));
     return (
       <>
         {search}
-        <h3>見つかったゲーム（{found.length + (seats ? 1 : 0)}）</h3>
+        <div className="game-rows">
+          <h4>見つかったゲーム（{found.length + (seats ? 1 : 0)}）</h4>
+          {found.map((g) => card(g))}
+        </div>
         {found.length === 0 && !seats && <p className="hint">見つかりませんでした。別の言葉か、#タグで探してみてください。</p>}
         {seats && <SeatCard room={room} onSeats={onSeats} />}
-        {found.map((g, i) => card(g, i))}
       </>
     );
   }
 
+  const games = LISTED.filter(
+    (g) => (!shelf || kindOf(g.id) === shelf) && (people === null || fitsBest(g.id, people)) && (duration === null || g.minMinutes <= duration),
+  );
   return (
     <>
       {search}
-      <div className="moods">
-        <button className={`pill ${kind === null ? "active" : ""}`} onClick={() => setKind(null)}>
-          すべて
-        </button>
-        {KINDS.map((k) => (
-          <button key={k.id} className={`pill ${kind === k.id ? "active" : ""}`} onClick={() => setKind(kind === k.id ? null : k.id)}>
-            {k.label}
-          </button>
-        ))}
-      </div>
-      <p className="hint">
-        全{LISTED.length}種類。タップするとルールが見られます。
-        {room ? "回数は、この部屋であなたが遊んだ数です。" : "気になったら「保存」で残しておけます。"}
-      </p>
-      {!kind && <SeatCard room={room} onSeats={onSeats} />}
-      {kinds.map((k) => {
-        const games = LISTED.filter((g) => kindOf(g.id) === k.id);
-        return [
-          <h3 key={k.id}>
-            {k.label}（{games.length}）
-          </h3>,
-          ...games.map((g, i) => card(g, i)),
-        ];
-      })}
+      <ShelfTabs
+        shelf={shelf}
+        onShelf={(to) => {
+          setSelected(null);
+          setShelf(to);
+        }}
+      />
+      {shelf === "saved" ? (
+        <SavedView card={card} />
+      ) : (
+        <>
+          <div className="menus">
+            <Menu label="人数" value={people} onChange={setPeople} options={[[null, "全部"], ...PEOPLE.map((n): [number, string] => [n, n === 13 ? "13人〜" : `${n}人`])]} />
+            <Menu label="遊べる時間" value={duration} onChange={setDuration} options={[[null, "全部"], ...DURATIONS.map((d): [Duration, string] => [d, `${d}分`])]} />
+            <Menu
+              label="並べ方"
+              value={order}
+              onChange={setOrder}
+              options={[[null, "タイプ別"], ["short", "短い順"], ...(room ? [["fresh", "遊んでない順"] as [Order, string]] : [])]}
+            />
+          </div>
+          <p className="hint browse-count">{games.length ? `${games.length}個。押すとルールが見られます。` : "この人数・時間・タイプに合うゲームはありません。"}</p>
+          {arrange(games, order ?? "kind", played).map(({ id, label, games: list }) => (
+            <div key={id} className="game-rows">
+              {label && (
+                <h4 className={`kind-${id}`}>
+                  {label}（{list.length}）
+                </h4>
+              )}
+              {list.map((g) => card(g))}
+            </div>
+          ))}
+          {!shelf && <SeatCard room={room} onSeats={onSeats} />}
+        </>
+      )}
     </>
   );
 }
@@ -190,7 +179,6 @@ function PlayButton({ game, state, onPlay }: { game: GameInfo; state: RoomState;
 
 function ListCard(props: {
   game: GameInfo;
-  index: number;
   /** null outside a room, where nothing is counted. */
   played: number | null;
   state: RoomState | null;
@@ -199,25 +187,35 @@ function ListCard(props: {
   onPlay: () => void;
   onTag: (query: string) => void;
 }) {
-  const { game, index, played, state, open, onToggle, onPlay, onTag } = props;
+  const { game, played, state, open, onToggle, onPlay, onTag } = props;
   const [from, to] = bestOf(game.id);
   const [picking, setPicking] = useState(false);
+  const card = useKeepInView(open);
   return (
-    <div className={`game-card variant-${index % 3}`}>
+    <div ref={card} className={`game-card row-card kind-${kindOf(game.id)} ${open ? "open" : ""}`}>
       <div className="game-line">
         <button className="game-head" aria-expanded={open} onClick={onToggle}>
-          <div>
-            <div className="game-name">{game.name}</div>
-            <div className="game-desc">{game.description}</div>
-            {played !== null && <PlayedCount count={played} />}
-          </div>
-          <div className="game-meta">
-            {game.minMinutes === game.maxMinutes ? `${game.minMinutes}分` : `${game.minMinutes}〜${game.maxMinutes}分`}
-            <span className="tag">
-              おすすめ{from}〜{to}人
-            </span>
-            {game.team && <span className="tag">チーム戦OK</span>}
-          </div>
+          <GameLine
+            game={game}
+            open={open}
+            side={
+              played !== null ? (
+                <PlayedCount count={played} />
+              ) : (
+                <span className="row-people">
+                  {from}〜{to}人
+                </span>
+              )
+            }
+          />
+          {open && (
+            <div className="row-tags">
+              <span className="tag">
+                おすすめ{from}〜{to}人
+              </span>
+              {game.team && <span className="tag">チーム戦OK</span>}
+            </div>
+          )}
         </button>
         <SaveButton game={game} open={picking} onOpen={setPicking} />
       </div>

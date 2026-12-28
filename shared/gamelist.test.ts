@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitsBest, GAMES, KINDS, kindOf, recommend, suggest } from "../src/games";
+import { arrange, CATCH_MAX, catchOf, fitsBest, GAMES, KINDS, kindOf, recommend, suggest } from "../src/games";
 import { listRules } from "../src/rules";
 
 describe("ゲーム一覧", () => {
@@ -17,6 +17,30 @@ describe("ゲーム一覧", () => {
   it("全ゲームがどれかのタイプに入る", () => {
     const kinds = KINDS.map((k) => k.id);
     for (const g of listed) expect(kinds).toContain(kindOf(g.id));
+  });
+});
+
+describe("一覧の見せ方", () => {
+  const listed = GAMES.filter((g) => g.available);
+
+  it.each(listed.map((g) => [g.name, g.id]))("%s に、1行で収まる短い説明がある", (_name, id) => {
+    expect(catchOf(id).length).toBeGreaterThan(0);
+    expect(catchOf(id).length).toBeLessThanOrEqual(CATCH_MAX);
+  });
+
+  it.each(["kind", "short", "fresh"] as const)("並べ方 %s で、どのゲームも1回ずつ出る", (order) => {
+    const ids = arrange(listed, order, () => 0).flatMap((x) => x.games.map((g) => g.id));
+    expect([...ids].sort()).toEqual(listed.map((g) => g.id).sort());
+  });
+
+  it("短い順は、長くても早く終わるゲームから", () => {
+    const max = arrange(listed, "short", () => 0)[0].games.map((g) => g.maxMinutes);
+    expect(max).toEqual([...max].sort((a, b) => a - b));
+  });
+
+  it("遊んでない順は、遊んだゲームが後ろ", () => {
+    const { games } = arrange(listed, "fresh", (id) => (id === listed[0].id ? 1 : 0))[0];
+    expect(games.at(-1)!.id).toBe(listed[0].id);
   });
 });
 

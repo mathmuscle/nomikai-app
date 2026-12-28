@@ -117,7 +117,7 @@ export function useSavedIds(): Set<string> {
 }
 
 /** The saved games, folder by folder. `card` draws one game; `place` tells copies in different folders apart. */
-export function SavedView({ card }: { card: (game: GameInfo, index: number, place: string) => ReactNode }) {
+export function SavedView({ card }: { card: (game: GameInfo, place: string) => ReactNode }) {
   const saved = useSaved();
   const [chosen, setChosen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -155,7 +155,7 @@ export function SavedView({ card }: { card: (game: GameInfo, index: number, plac
       )}
       {(only ? [only] : saved.folders).map((f) => (
         <FolderSection key={f.id} folder={f}>
-          {gamesIn(f).map((g, i) => card(g, i, f.id))}
+          {gamesIn(f).map((g) => card(g, f.id))}
         </FolderSection>
       ))}
       <Backup />
@@ -205,7 +205,7 @@ function FolderSection({ folder, children }: { folder: Folder; children: ReactNo
           </div>
         </div>
       )}
-      {children.length ? children : <p className="folder-empty">まだ空です。「すべてのゲーム」で、ゲームの右にある「保存」を押すと入ります。</p>}
+      {children.length ? children : <p className="folder-empty">まだ空です。「すべて」で、ゲームの右にある「保存」を押すと入ります。</p>}
     </section>
   );
 }
