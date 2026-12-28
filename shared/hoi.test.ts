@@ -24,8 +24,8 @@ function pick(s: RoomState, dirs: Record<string, HoiDir>): RoomState {
   return s;
 }
 function next(s: RoomState): RoomState {
-  now = hoi(s).nextAt;
-  return send(s, "a", { type: "roundTimeUp" });
+  now = hoi(s).showAt;
+  return send(s, "a", { type: "revealNext" });
 }
 
 beforeEach(() => {

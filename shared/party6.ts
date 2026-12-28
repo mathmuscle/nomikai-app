@@ -221,7 +221,6 @@ export const ATO_MIN = 2;
 export const ATO_QUESTION_CHOICES = [5, 10];
 export const ATO_LEAD_MS = 1_500;
 export const ATO_ANSWER_MS = 3_000;
-export const ATO_REVEAL_MS = 2_000;
 
 const BEATS: Record<Hand, Hand> = { rock: "scissors", scissors: "paper", paper: "rock" };
 const HANDS: Hand[] = ["rock", "scissors", "paper"];
@@ -246,7 +245,6 @@ export function startAto(questions: number, players: string[], now: number, rand
     q: makeAto(rand),
     showAt: now + ATO_LEAD_MS,
     endsAt: now + ATO_LEAD_MS + ATO_ANSWER_MS,
-    nextAt: 0,
     answers: {},
     revealed: false,
     scores: Object.fromEntries(players.map((id) => [id, 0])),
@@ -254,14 +252,13 @@ export function startAto(questions: number, players: string[], now: number, rand
 }
 
 /** Fastest right answer 2, other right answers 1, a wrong hand −1, no answer 0. */
-export function revealAto(a: AtoState, now: number) {
+export function revealAto(a: AtoState) {
   const right = Object.entries(a.answers)
     .filter(([, x]) => x.hand === a.q.answer)
     .sort((x, y) => x[1].ms - y[1].ms);
   right.forEach(([id], i) => (a.scores[id] = (a.scores[id] ?? 0) + (i === 0 ? 2 : 1)));
   for (const [id, x] of Object.entries(a.answers)) if (x.hand !== a.q.answer) a.scores[id] = (a.scores[id] ?? 0) - 1;
   a.revealed = true;
-  a.nextAt = now + ATO_REVEAL_MS;
 }
 
 export function nextAto(a: AtoState, now: number, rand: Rand) {
@@ -271,7 +268,6 @@ export function nextAto(a: AtoState, now: number, rand: Rand) {
   a.endsAt = a.showAt + ATO_ANSWER_MS;
   a.answers = {};
   a.revealed = false;
-  a.nextAt = 0;
 }
 
 // ---------------- みんなで神経衰弱 ----------------

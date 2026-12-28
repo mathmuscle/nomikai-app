@@ -105,15 +105,13 @@ describe("手拍子リレー：脱落と勝ち負け", () => {
     const first = clapBeats(r.clap)[1].who;
     hit(r, 1, 220);
     expect(r.clap).toMatchObject({ stage: "out", outs: [{ id: first, why: "late", ms: 220 }] });
-    r.now = r.clap.until;
-    r.send("a", { type: "roundTimeUp" });
+    r.send("a", { type: "revealNext" });
     expect(r.clap).toMatchObject({ stage: "run", run: 1 });
     expect(r.clap.alive).not.toContain(first);
     const second = clapBeats(r.clap)[0].who;
     hit(r, 0, -200);
     expect(r.clap.outs[1]).toMatchObject({ id: second, why: "early" });
-    r.now = r.clap.until;
-    r.send("a", { type: "roundTimeUp" });
+    r.send("a", { type: "revealNext" });
     expect(r.s.phase).toBe("result");
     expect(r.s.game!.result).toMatchObject({ losers: [first], winners: r.clap.alive });
   });
@@ -127,12 +125,10 @@ describe("手拍子リレー：脱落と勝ち負け", () => {
     r.s = { ...r.s, players: r.s.players.map((p) => ({ ...p, connected: p.id !== b.who })) };
     r.send(r.names.find((n) => n !== b.who)!, { type: "roundTimeUp" });
     expect(r.clap.outs).toEqual([{ id: b.who, why: "away" }]);
-    r.now = r.clap.until;
-    r.send("a", { type: "roundTimeUp" });
+    r.send("a", { type: "revealNext" });
     const next = clapBeats(r.clap)[0].who;
     hit(r, 0, 250);
-    r.now = r.clap.until;
-    r.send("a", { type: "roundTimeUp" });
+    r.send("a", { type: "revealNext" });
     expect(r.s.game!.result!.losers).toEqual([next]);
   });
   it("ほかの人の番でたたくと脱落。同じ拍の2度押しと、数え始めの手拍子は数えない", () => {
@@ -222,8 +218,7 @@ describe("手拍子リレー：大人数", () => {
     const r = practised(names);
     while (r.s.phase === "playing") {
       hit(r, 0, 250);
-      r.now = r.clap.until;
-      r.send(names[0], { type: "roundTimeUp" });
+      r.send(names[0], { type: "revealNext" });
     }
     return r;
   };

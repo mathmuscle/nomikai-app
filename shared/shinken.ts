@@ -144,7 +144,6 @@ const zeros = (ids: string[]): Record<string, number> => Object.fromEntries(ids.
 // ---------------- 頭2文字リレー ----------------
 
 export const MOJI2_LEAD_MS = 6_000;
-export const MOJI2_OUT_MS = 5_000;
 
 export interface Moji2State extends Survival {
   kind: "moji2";
@@ -155,15 +154,14 @@ export interface Moji2State extends Survival {
   /** People still in, starting with whoever opens this topic. Turns run on the clock: `config.n` seconds each from startAt. */
   ring: string[];
   startAt: number;
-  /** While stage is "out": who, and when the next topic comes. */
+  /** While stage is "out": who. */
   lastOut: string | null;
-  nextAt: number;
 }
 
 export function startMoji2(config: SkConfig, order: string[], teams: TeamMap | null, now: number, rand: Rand, seen?: Seen): Moji2State {
   const [topic, ...deck] = freshFirst(MOJI2_TOPICS, rand, seen);
   const ring = alternate(order, teams);
-  return { kind: "moji2", config, teams, seq: 0, order: ring, out: {}, deck, topic, stage: "play", ring, startAt: now + MOJI2_LEAD_MS, lastOut: null, nextAt: 0 };
+  return { kind: "moji2", config, teams, seq: 0, order: ring, out: {}, deck, topic, stage: "play", ring, startAt: now + MOJI2_LEAD_MS, lastOut: null };
 }
 
 /** Which turn it is, counted from 0. Negative before the start. */
@@ -186,7 +184,6 @@ function moji2Out(g: Moji2State, id: string, turn: number, now: number) {
   g.out[id] = Object.keys(g.out).length;
   g.lastOut = id;
   g.stage = "out";
-  g.nextAt = now + MOJI2_OUT_MS;
   g.seq++;
 }
 
@@ -200,19 +197,14 @@ function moji2Restart(g: Moji2State, first: string, now: number) {
   g.ring = ringFrom(g, first);
   g.stage = "play";
   g.lastOut = null;
-  g.nextAt = 0;
   g.startAt = now + MOJI2_LEAD_MS;
   g.seq++;
 }
 
-/** True when the game is over. */
-function moji2Tick(g: Moji2State, now: number, rand: Rand, oneLoss: boolean): boolean {
-  if (g.stage !== "out" || now < g.nextAt) return false;
-  if (survivalOver(g, oneLoss)) return true;
+function moji2Next(g: Moji2State, now: number, rand: Rand) {
   if (g.deck.length === 0) g.deck = shuffled(MOJI2_TOPICS, rand);
   g.topic = g.deck.shift()!;
   moji2Restart(g, g.lastOut!, now); // ringFrom skips them, so the next person opens
-  return false;
 }
 
 // ---------------- Laps (勝ち残り2択, 文字数しばりしりとり) ----------------
@@ -227,8 +219,6 @@ function settleLap(g: Survival & { lapOrder: string[]; revived: boolean }) {
 
 export const TAKU2_LEAD_MS = 4_000;
 export const TAKU2_ASK_MS = 6_000;
-export const TAKU2_SHOW_MS = 2_500;
-export const TAKU2_LAP_MS = 4_000;
 
 export interface Taku2Option {
   name: string;
@@ -319,34 +309,33 @@ export function taku2Who(g: Taku2State): string | null {
   return g.lapOrder[g.pos] ?? null;
 }
 
-function taku2Show(g: Taku2State, now: number) {
+function taku2Show(g: Taku2State) {
   const right = taku2Right(g);
   if (g.picked !== right) g.out[taku2Who(g)!] = g.lap;
   g.champ = TAKU_THEMES[g.theme].items.findIndex(([name]) => name === g.options[right].name);
   g.stage = "show";
-  g.endsAt = now + TAKU2_SHOW_MS;
   g.seq++;
 }
 
-function taku2Tick(g: Taku2State, now: number, rand: Rand, oneLoss: boolean): boolean {
-  if (now < g.endsAt) return false;
+function taku2Tick(g: Taku2State, now: number, rand: Rand) {
+  if (now < g.endsAt) return;
   if (g.stage === "lead") taku2Ask(g, now, rand);
-  else if (g.stage === "ask") taku2Show(g, now);
-  else if (g.stage === "show") {
-    if (oneLoss && survivalOver(g, true)) return true;
-    g.pos++;
-    if (g.pos < g.lapOrder.length) taku2Ask(g, now, rand);
-    else {
-      settleLap(g);
-      g.stage = "lap";
-      g.endsAt = now + TAKU2_LAP_MS;
-      g.seq++;
-    }
-  } else {
-    if (survivalOver(g, oneLoss) || g.lap + 1 >= g.config.n) return true;
-    taku2Lap(g, now, rand);
-  }
-  return false;
+  else if (g.stage === "ask") taku2Show(g);
+}
+
+function taku2Next(g: Taku2State, now: number, rand: Rand) {
+  if (g.stage === "lap") return taku2Lap(g, now, rand);
+  g.pos++;
+  if (g.pos < g.lapOrder.length) return taku2Ask(g, now, rand);
+  settleLap(g);
+  g.stage = "lap";
+  g.seq++;
+}
+
+/** After one person's turn or a whole lap: whether that was the end. */
+function lapOver(g: Taku2State | LimitState, oneLoss: boolean): boolean {
+  if (g.stage === "show") return oneLoss && survivalOver(g, true);
+  return survivalOver(g, oneLoss) || g.lap + 1 >= g.config.n;
 }
 
 // ---------------- 文字数しばりしりとり ----------------
@@ -354,7 +343,6 @@ function taku2Tick(g: Taku2State, now: number, rand: Rand, oneLoss: boolean): bo
 export const LIMIT_DRAW_MS = 7_000;
 /** The clock shows 0 this long before the turn is lost, so that the others can still press 言えた. */
 export const LIMIT_GRACE_MS = 2_000;
-export const LIMIT_SHOW_MS = 3_500;
 const NORMAL_CARDS = [2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 6];
 const HARD_CARDS = [3, 3, 3, 4, 4, 4, 4, 5, 6, 7, 0, 0]; // 0: a genre card
 const KANA = [..."あいうえおかきくけこさしすせそたちつてとなにのはひふへほまみむめもやゆよわ"];
@@ -425,7 +413,6 @@ function limitNext(g: LimitState, now: number) {
   if (g.pos < g.lapOrder.length) return limitTurn(g, now);
   settleLap(g);
   g.stage = "lap";
-  g.endsAt = now + TAKU2_LAP_MS;
   g.seq++;
 }
 
@@ -449,31 +436,17 @@ function limitAnswer(g: LimitState, ok: boolean, now: number, rand: Rand) {
     }
   }
   g.stage = "show";
-  g.endsAt = now + LIMIT_SHOW_MS;
   g.seq++;
 }
 
-function limitTick(g: LimitState, now: number, rand: Rand, oneLoss: boolean): boolean {
-  if (g.stage === "turn") {
-    if (now >= g.endsAt + LIMIT_GRACE_MS) limitAnswer(g, false, now, rand);
-    return false;
-  }
-  if (now < g.endsAt) return false;
-  if (g.stage === "draw") limitTurn(g, now);
-  else if (g.stage === "show") {
-    if (oneLoss && survivalOver(g, true)) return true;
-    limitNext(g, now);
-  } else {
-    if (survivalOver(g, oneLoss) || g.lap + 1 >= g.config.n) return true;
-    limitLap(g, now, rand);
-  }
-  return false;
+function limitTick(g: LimitState, now: number, rand: Rand) {
+  if (g.stage === "turn" && now >= g.endsAt + LIMIT_GRACE_MS) limitAnswer(g, false, now, rand);
+  else if (g.stage === "draw" && now >= g.endsAt) limitTurn(g, now);
 }
 
 // ---------------- Questions for everyone at once (バラバラ文字ならべ, おばけの仲間はずれ) ----------------
 
 export const RACE_LEAD_MS = 2_500;
-export const RACE_SHOW_MS = 5_000;
 
 interface Race extends Common {
   index: number;
@@ -492,28 +465,20 @@ export function raceFastest(answers: Race["answers"]): string | null {
   return right.sort((a, b) => a[1].ms - b[1].ms)[0]?.[0] ?? null;
 }
 
-function raceShow(g: Race, now: number) {
+function raceShow(g: Race) {
   const fastest = raceFastest(g.answers);
   for (const [id, a] of Object.entries(g.answers)) if (a.ok) g.scores[id] = (g.scores[id] ?? 0) + (id === fastest ? 2 : 1);
   g.stage = "show";
-  g.endsAt = now + RACE_SHOW_MS;
   g.seq++;
 }
 
-function raceTick(g: Race, count: number, timeFor: (index: number) => number, now: number): boolean {
-  if (now < g.endsAt) return false;
-  if (g.stage === "play") {
-    raceShow(g, now);
-    return false;
-  }
-  if (g.index + 1 >= count) return true;
+function raceNext(g: GochaState | GhostState, now: number) {
   g.index++;
   g.answers = {};
   g.stage = "play";
   g.startAt = now + RACE_LEAD_MS;
-  g.endsAt = g.startAt + timeFor(g.index);
+  g.endsAt = g.startAt + (g.kind === "gocha" ? GOCHA_MS[g.qs[g.index].level] : ghostMs(g.config));
   g.seq++;
-  return false;
 }
 
 // ---------------- バラバラ文字ならべ ----------------
@@ -664,7 +629,6 @@ export function ghostRight(q: GhostQ, picks: number[]): boolean {
 export const KAKEHOI_POINTS: Record<HoiDir, number> = { up: 50, right: 100, down: 10, left: 30 };
 export const KAKEHOI_PICK_MS = 15_000;
 export const KAKEHOI_LEAD_MS = 1_800;
-export const KAKEHOI_SHOW_MS = 5_000;
 const DIRS: readonly HoiDir[] = ["up", "right", "down", "left"];
 
 export interface KakehoiState extends Common {
@@ -678,7 +642,6 @@ export interface KakehoiState extends Common {
   revealed: boolean;
   endsAt: number;
   showAt: number;
-  nextAt: number;
   /** Points won so far, by player, or by team ("A" / "B") in チーム戦. ドボン brings them back to 0. */
   scores: Record<string, number>;
   /** This round: what each face gained, or lost by ドボン (negative, or 0 if there was nothing to lose). */
@@ -710,7 +673,7 @@ export function kakehoiRounds(players: string[], teams: TeamMap | null, n: numbe
 export function startKakehoi(config: SkConfig, order: string[], teams: TeamMap | null, now: number): KakehoiState {
   const rounds = kakehoiRounds(order, teams, config.n);
   return {
-    kind: "kakehoi", config, teams, seq: 0, round: 0, rounds, picks: {}, revealed: false, endsAt: now + KAKEHOI_PICK_MS, showAt: 0, nextAt: 0,
+    kind: "kakehoi", config, teams, seq: 0, round: 0, rounds, picks: {}, revealed: false, endsAt: now + KAKEHOI_PICK_MS, showAt: 0,
     scores: teams ? { A: 0, B: 0 } : zeros(order), change: {}, dobon: [],
   };
 }
@@ -735,27 +698,18 @@ function kakehoiReveal(g: KakehoiState, now: number, rand: Rand) {
   }
   g.revealed = true;
   g.showAt = now + KAKEHOI_LEAD_MS;
-  g.nextAt = g.showAt + KAKEHOI_SHOW_MS;
   g.seq++;
 }
 
-function kakehoiTick(g: KakehoiState, now: number, rand: Rand): boolean {
-  if (!g.revealed) {
-    if (now >= g.endsAt) kakehoiReveal(g, now, rand);
-    return false;
-  }
-  if (now < g.nextAt) return false;
-  if (g.round + 1 >= g.rounds.length) return true;
+function kakehoiNext(g: KakehoiState, now: number) {
   g.round++;
   g.picks = {};
   g.change = {};
   g.dobon = [];
   g.revealed = false;
   g.showAt = 0;
-  g.nextAt = 0;
   g.endsAt = now + KAKEHOI_PICK_MS;
   g.seq++;
-  return false;
 }
 
 // ---------------- 手札じゃんけん ----------------
@@ -763,7 +717,6 @@ function kakehoiTick(g: KakehoiState, now: number, rand: Rand): boolean {
 export const KAKEJAN_ROUNDS = 5;
 export const KAKEJAN_PICK_MS = 25_000;
 export const KAKEJAN_LEAD_MS = 1_500;
-export const KAKEJAN_SHOW_MS = 5_000;
 /** 強制あいこ always draws, whatever the other card is. */
 export type JanCard = Hand | "draw";
 const HANDS: readonly Hand[] = ["rock", "scissors", "paper"];
@@ -841,22 +794,20 @@ function kakejanShow(g: KakejanState, now: number, rand: Rand) {
   for (const group of g.groups) for (const s of group.sides) s.wins += janWins(group, s, g.round);
   g.stage = "show";
   g.showAt = now + KAKEJAN_LEAD_MS;
-  g.endsAt = g.showAt + KAKEJAN_SHOW_MS;
   g.seq++;
 }
 
-function kakejanTick(g: KakejanState, now: number, rand: Rand): boolean {
-  if (now < g.endsAt) return false;
+function kakejanTick(g: KakejanState, now: number, rand: Rand) {
+  if (now < g.endsAt) return;
   if (g.stage === "extra") kakejanDeal(g, now, rand);
-  else if (g.stage === "pick") kakejanShow(g, now, rand);
-  else {
-    if (g.round + 1 >= KAKEJAN_ROUNDS) return true;
-    g.round++;
-    g.stage = "pick";
-    g.endsAt = now + KAKEJAN_PICK_MS;
-    g.seq++;
-  }
-  return false;
+  else kakejanShow(g, now, rand);
+}
+
+function kakejanNext(g: KakejanState, now: number) {
+  g.round++;
+  g.stage = "pick";
+  g.endsAt = now + KAKEJAN_PICK_MS;
+  g.seq++;
 }
 
 /** In each group the most wins win and the fewest lose; a tie is a draw. */
@@ -936,7 +887,7 @@ export function actSk(g: SkState, playerId: string, players: string[], seq: numb
   } else if (g.kind === "taku2") {
     if (a.act !== "takuPick" || g.stage !== "ask" || taku2Who(g) !== playerId || (a.side !== 0 && a.side !== 1)) return;
     g.picked = a.side;
-    taku2Show(g, now);
+    taku2Show(g);
   } else if (g.kind === "limit") {
     if (a.act === "limit") limitAnswer(g, a.ok === true, now, rand);
   } else if (g.kind === "gocha" || g.kind === "ghost") {
@@ -951,7 +902,7 @@ export function actSk(g: SkState, playerId: string, players: string[], seq: numb
       if (g.answers[playerId] || a.picks.length !== 2) return;
       g.answers[playerId] = { ok: ghostRight(g.qs[g.index], a.picks), ms };
     }
-    if (players.every((id) => g.answers[id])) raceShow(g, now);
+    if (players.every((id) => g.answers[id])) raceShow(g);
   } else if (g.kind === "kakehoi") {
     if (a.act !== "face" || g.revealed || !DIRS.includes(a.dir) || !kakehoiPickers(g).includes(playerId)) return;
     g.picks[playerId] = a.dir;
@@ -969,31 +920,81 @@ export function actSk(g: SkState, playerId: string, players: string[], seq: numb
   }
 }
 
-/** Moves on when a timer has run out. True when the game is over. */
-export function tickSk(g: SkState, now: number, rand: Rand, oneLoss = false): boolean {
+/** Moves on when a timer has run out. What is on show (skShown) stays until 次へ is pressed. */
+export function tickSk(g: SkState, now: number, rand: Rand) {
+  if (skShown(g)) return;
   switch (g.kind) {
     case "gocha":
-      return raceTick(g, g.qs.length, (i) => GOCHA_MS[g.qs[i].level], now);
     case "ghost":
-      return raceTick(g, g.qs.length, () => ghostMs(g.config), now);
+      if (now >= g.endsAt) raceShow(g);
+      return;
     case "moji2":
-      return moji2Tick(g, now, rand, oneLoss);
+      return; // the turns run on the phones' clocks
     case "taku2":
-      return taku2Tick(g, now, rand, oneLoss);
+      return taku2Tick(g, now, rand);
     case "limit":
-      return limitTick(g, now, rand, oneLoss);
+      return limitTick(g, now, rand);
     case "kakehoi":
-      return kakehoiTick(g, now, rand);
+      if (now >= g.endsAt) kakehoiReveal(g, now, rand);
+      return;
     case "kakejan":
       return kakejanTick(g, now, rand);
   }
 }
 
+/** An answer or the result of a turn is on show, and the game waits for 次へ. */
+export function skShown(g: SkState): boolean {
+  if (g.kind === "moji2") return g.stage === "out";
+  if (g.kind === "kakehoi") return g.revealed;
+  return g.stage === "show" || g.stage === "lap";
+}
+
+/** The phones show the result from here on. */
+export function skShownAt(g: SkState): number {
+  return g.kind === "kakehoi" || g.kind === "kakejan" ? g.showAt : 0;
+}
+
+/** Whether the game ends with what is on show. */
+export function skLast(g: SkState, oneLoss = false): boolean {
+  switch (g.kind) {
+    case "gocha":
+    case "ghost":
+      return g.index + 1 >= g.config.n; // phones don't get the questions to come
+    case "moji2":
+      return survivalOver(g, oneLoss);
+    case "taku2":
+    case "limit":
+      return lapOver(g, oneLoss);
+    case "kakehoi":
+      return g.round + 1 >= g.rounds.length;
+    case "kakejan":
+      return g.round + 1 >= KAKEJAN_ROUNDS;
+  }
+}
+
+/** 次へ was pressed on what is on show, and the game isn't over. */
+export function nextSk(g: SkState, now: number, rand: Rand) {
+  switch (g.kind) {
+    case "gocha":
+    case "ghost":
+      return raceNext(g, now);
+    case "moji2":
+      return moji2Next(g, now, rand);
+    case "taku2":
+      return taku2Next(g, now, rand);
+    case "limit":
+      return g.stage === "lap" ? limitLap(g, now, rand) : limitNext(g, now);
+    case "kakehoi":
+      return kakehoiNext(g, now);
+    case "kakejan":
+      return kakejanNext(g, now);
+  }
+}
+
 /** When phones should ask the server to move on. 0: nothing to wait for. */
 export function skDue(g: SkState): number {
-  if (g.kind === "moji2") return g.nextAt;
+  if (skShown(g) || g.kind === "moji2") return 0;
   if (g.kind === "limit" && g.stage === "turn") return g.endsAt + LIMIT_GRACE_MS;
-  if (g.kind === "kakehoi" && g.revealed) return g.nextAt;
   return g.endsAt;
 }
 

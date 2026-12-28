@@ -4,7 +4,8 @@
 import { serverNow } from "../clock";
 import { useEffect, useRef, useState } from "react";
 import type { RoomProps } from "./RoomScreen";
-import { CloseEarly, nameOf } from "./common";
+import { CloseEarly, nameOf, RevealNext } from "./common";
+import { useDue } from "./PartyPlay6";
 import { Watching, WatchProgress } from "./PartyPlay";
 import { Scoreboard, useMsLeft } from "./PartyPlay3";
 import { useTimeUp } from "./PartyPlay4";
@@ -943,20 +944,7 @@ export function StroopPlay({ state, me, send }: RoomProps) {
   const mine = st.answers[me];
   const shown = toShow === 0;
 
-  // Ask the server to move on when the answer time or the reveal pause is over.
-  useEffect(() => {
-    const due = st.revealed ? st.nextAt : st.endsAt;
-    const wait = Math.max(0, due - serverNow()) + 300;
-    const first = window.setTimeout(() => send({ type: "roundTimeUp" }), wait);
-    const again = window.setInterval(() => {
-      if (serverNow() > due) send({ type: "roundTimeUp" });
-    }, 2000);
-    return () => {
-      window.clearTimeout(first);
-      window.clearInterval(again);
-    };
-  }, [st.revealed, st.index, st.nextAt, st.endsAt, send]);
-
+  useDue(st.revealed ? 0 : st.endsAt, send);
   useEffect(() => {
     if (!st.revealed) return;
     const a = st.answers[me];
@@ -1030,6 +1018,11 @@ export function StroopPlay({ state, me, send }: RoomProps) {
       )}
       {mine && !st.revealed && <p className="summary">回答済み。みんなを待っています…</p>}
       <Scoreboard state={state} me={me} scores={st.scores} />
+      {st.revealed && (
+        <RevealNext state={state} me={me} send={send}>
+          次の問題へ
+        </RevealNext>
+      )}
     </main>
   );
 }

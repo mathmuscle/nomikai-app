@@ -34,7 +34,6 @@ const PRACTICE_WAIT_MS = 2_000;
 /** The beats counted out before a run. */
 export const CLAP_COUNT_IN = 4;
 const RUN_LEAD_MS = 1_200;
-const OUT_MS = 3_200;
 /** How long a tap may take to reach the server before the turn counts as missed. */
 const GRACE_MS = 800;
 const MIN_BEAT_MS = 330;
@@ -114,7 +113,7 @@ export function clapBeats(c: Pick<ClapState, "alive" | "startAt" | "run" | "seed
 export function startClap(order: string[], now: number, rand: Rand): ClapState {
   return {
     stage: "practice", startAt: now + PRACTICE_LEAD_MS, order, alive: [...order], lags: {}, run: 0, seed: Math.floor(rand() * 2 ** 31),
-    hits: {}, fouls: [], judged: 0, outs: [], until: 0,
+    hits: {}, fouls: [], judged: 0, outs: [],
   };
 }
 
@@ -175,24 +174,24 @@ export function clapMissAt(c: ClapState, beats: ClapBeat[]): number {
   return b ? b.at + (c.lags[b.who] ?? 0) + b.win + GRACE_MS : 0;
 }
 
-/** When the room needs a nudge from a phone, because no tap would move it on. */
+/** When the room needs a nudge from a phone, because no tap would move it on. 0: never, it waits for 次へ. */
 export function clapDue(c: ClapState, beats: ClapBeat[]): number {
   if (c.stage === "practice") return clapPracticeEnd(c) + PRACTICE_WAIT_MS;
-  return c.stage === "out" ? c.until : clapMissAt(c, beats);
+  return c.stage === "out" ? 0 : clapMissAt(c, beats);
+}
+
+/** The next run, after 次へ was pressed on 脱落. */
+export function nextClap(c: ClapState, now: number) {
+  startRun(c, now);
 }
 
 /** Judges every beat that can be judged by now, in order. True when the game is over. */
-export function settleClap(c: ClapState, players: Player[], now: number, oneLoss = false): boolean {
+export function settleClap(c: ClapState, players: Player[], now: number): boolean {
   if (c.stage === "practice") {
     if (now >= clapDue(c, [])) startRun(c, now);
     return false;
   }
-  if (c.stage === "out") {
-    if (now < c.until) return false;
-    if (clapWon(c, oneLoss)) return true;
-    startRun(c, now);
-    return false;
-  }
+  if (c.stage === "out") return false;
   const beats = clapBeats(c);
   const out = (o: ClapOut) => {
     c.outs.push(o);
@@ -200,7 +199,6 @@ export function settleClap(c: ClapState, players: Player[], now: number, oneLoss
     const i = c.alive.indexOf(o.id);
     c.alive = [...c.alive.slice(i + 1), ...c.alive.slice(0, i)];
     c.stage = "out";
-    c.until = now + OUT_MS;
     return false;
   };
   for (; c.judged < beats.length; c.judged++) {

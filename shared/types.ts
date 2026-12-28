@@ -685,7 +685,6 @@ export interface StroopState {
   q: StroopQuestion;
   showAt: number;
   endsAt: number;
-  nextAt: number;
   /** ms = time from showAt. Others' choices are hidden until revealed. */
   answers: Record<string, { choice: string; ms: number }>;
   revealed: boolean;
@@ -720,8 +719,6 @@ export interface ClapState {
   /** Beats before this one are settled. */
   judged: number;
   outs: ClapOut[];
-  /** The out is shown until then. */
-  until: number;
 }
 
 // ---- まねっこリズム ----
@@ -819,7 +816,6 @@ export interface AtoState {
   q: { hand: Hand; order: "win" | "lose" | "draw"; answer: Hand };
   showAt: number;
   endsAt: number;
-  nextAt: number;
   answers: Record<string, { hand: Hand; ms: number }>;
   revealed: boolean;
   scores: Record<string, number>;
@@ -866,7 +862,7 @@ export interface MaruState {
   answers: Record<string, boolean>;
   /** The answer to the current question is on show. */
   revealed: boolean;
-  /** End of the answering time, or of the answer being shown. */
+  /** End of the answering time. */
   endsAt: number;
   /** Player → index of the question that knocked them out. */
   out: Record<string, number>;
@@ -893,7 +889,6 @@ export interface KietaState {
   hideAt: number;
   askAt: number;
   endsAt: number;
-  nextAt: number;
   /** ms = time from askAt. Others' choices are hidden until revealed. */
   answers: Record<string, { choice: string; ms: number }>;
   revealed: boolean;
@@ -909,7 +904,7 @@ export interface HikariState {
   showAt: number;
   /** All have lit up: people tap from here to endsAt. */
   tapAt: number;
-  /** End of the tapping time, or of the answer being shown. */
+  /** End of the tapping time. */
   endsAt: number;
   /** What each person has tapped in this round, up to their first mistake. */
   taps: Record<string, number[]>;
@@ -977,7 +972,6 @@ export interface HoiState {
   endsAt: number;
   /** When the phones show 「ホイ！」 after everyone has picked. */
   showAt: number;
-  nextAt: number;
   /** Hit by this ホイ. */
   outs: string[];
   /** How often each player faced the pointed way. The most hits lose. */
@@ -1032,7 +1026,9 @@ export interface DoubtState {
   lastDoubt: { doubter: string; player: string; lie: boolean; taker: string; cards: string[]; count: number } | null;
   /** How many times ダウト has been called, so phones can tell a new call from the last one. */
   calls: number;
-  /** The next card can't be played before this, while the cards of a ダウト are being shown. */
+  /** The cards of a ダウト are on show until someone presses 次へ. Missing in rooms made before that. */
+  showing?: boolean;
+  /** 次へ can't be pressed before this: the cards have to open first. */
   showUntil: number;
   /** The latest plays, newest first. `doubter` is null when nobody called. Holds nothing secret. */
   log: DoubtLog[];
@@ -1831,6 +1827,8 @@ export type ClientMessage =
   /** Uses a ready-made rhythm, when the person who should make one doesn't. */
   | { type: "echoSkip" }
   | { type: "echoNext" }
+  /** 次へ on a shown answer or result (reveal.ts). */
+  | { type: "revealNext" }
   | { type: "reroll" }
   /** How many get a 罰ゲーム in the game about to start. */
   | { type: "penaltyCount"; count: number }

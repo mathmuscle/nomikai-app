@@ -21,7 +21,7 @@ import type { ClapOut } from "../../shared/types";
 import { serverNow, tapTime } from "../clock";
 import { audioRunning, isMuted, onMutedChange, playOut, playStomp, playSuccess, playTurn, setMuted } from "../sound";
 import type { RoomProps } from "./RoomScreen";
-import { formatSec, nameOf, SkipButton } from "./common";
+import { formatSec, nameOf, RevealNext, SkipButton } from "./common";
 import { WinLose } from "./WinLose";
 
 /** Server time, updated about 30 times a second. */
@@ -248,6 +248,11 @@ export function ClapPlay(props: RoomProps) {
       <TapZone className={look} onTap={alive && c.stage !== "out" ? tap : undefined}>
         {zone}
       </TapZone>
+      {last && (
+        <RevealNext state={state} me={me} send={send}>
+          次の回へ
+        </RevealNext>
+      )}
       {button}
     </main>
   );

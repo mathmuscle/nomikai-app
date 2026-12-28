@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReady } from "./testing";
 import { bingoCurrent, MARU_QUESTIONS, makeBingoCard, startDefuse, startSugo, SUGO_GOAL } from "./party7";
-import { babaActive, DOUBT_SCENE_MS, doubtHandSize, doubtLaps, doubtNext, dropPairs, nanaPlayable } from "./cards";
+import { babaActive, DOUBT_OPEN_MS, doubtHandSize, doubtLaps, doubtNext, dropPairs, nanaPlayable } from "./cards";
 import { canPlayDaifugo, strength } from "./daifugo";
 import type { ClientMessage, GameSpec, RoomState, Team } from "./types";
 
@@ -80,8 +80,7 @@ describe("○×サバイバル", () => {
     return send(s, "a", { type: "roundTimeUp" });
   }
   function next(s: RoomState): RoomState {
-    now = s.game!.maru!.endsAt;
-    return send(s, "a", { type: "roundTimeUp" });
+    return send(s, "a", { type: "revealNext" });
   }
 
   it("a wrong answer, or none, knocks you out at once; the last one left wins and the first one out loses", () => {
@@ -389,7 +388,8 @@ describe("トランプ", () => {
     expect(s.game!.doubt!.log[0]).toEqual({ player: "a", claim: 1, count: 1, doubter: "c", lie: true, taker: "a", took: 1 });
     expect(next("b")).toEqual({ rank: 2, away: 0 });
     expect(() => send(s, "b", { type: "doubtPlay", cards: ["S2"] })).toThrow();
-    now += DOUBT_SCENE_MS;
+    now += DOUBT_OPEN_MS;
+    s = send(s, "a", { type: "revealNext" });
     s = send(s, "b", { type: "doubtPlay", cards: ["S2"] });
 
     // Nobody calls: straight on to the next player, without saying whether it was true.
@@ -426,8 +426,8 @@ describe("トランプ", () => {
     s = send(s, "a", { type: "doubtCall" });
     expect(d()).toMatchObject({ over: true, winner: null });
     expect(() => send(s, "a", { type: "doubtPlay", cards: ["S2"] })).toThrow();
-    now += DOUBT_SCENE_MS;
-    s = send(s, "a", { type: "roundTimeUp" });
+    now += DOUBT_OPEN_MS;
+    s = send(s, "a", { type: "revealNext" });
     expect(s.game!.result).toMatchObject({ winners: ["a"], losers: ["c"] });
   });
 
@@ -439,8 +439,8 @@ describe("トランプ", () => {
     s = send(s, "a", { type: "roundTimeUp" });
     expect(s.phase).toBe("playing");
     expect(() => send(s, "b", { type: "doubtPlay", cards: ["S2"] })).toThrow();
-    now += DOUBT_SCENE_MS;
-    s = send(s, "a", { type: "roundTimeUp" });
+    now += DOUBT_OPEN_MS;
+    s = send(s, "a", { type: "revealNext" });
     expect(s.game!.result).toMatchObject({ winners: ["a"], losers: ["b"] });
   });
 });

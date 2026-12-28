@@ -67,7 +67,7 @@ describe("消えたのはどれ？", () => {
       expect(s.game!.kieta!.index).toBe(i);
       s = wait(s, s.game!.kieta!.endsAt);
       expect(s.game!.kieta!.revealed).toBe(true);
-      s = wait(s, s.game!.kieta!.nextAt);
+      s = send(s, "a", { type: "revealNext" });
     }
     expect(s.phase).toBe("result");
     expect(s.game!.result!.losers).toEqual([]);
@@ -94,14 +94,14 @@ describe("光った順タッチ", () => {
     s = tap(s, "c", upTo(s, 2));
     expect(H(s).revealed).toBe(true);
     expect(H(s).out).toEqual({ c: 0 });
-    s = wait(s, H(s).endsAt);
+    s = send(s, "a", { type: "revealNext" });
     expect(H(s).order).toHaveLength(4);
     now = H(s).tapAt;
     s = tap(s, "c", upTo(s, 4)); // already out: ignored
     expect(H(s).taps).toEqual({});
     s = tap(s, "a", upTo(s, 4));
     s = tap(s, "b", upTo(s, 0));
-    s = wait(s, H(s).endsAt);
+    s = send(s, "a", { type: "revealNext" });
     expect(s.phase).toBe("result");
     expect(s.game!.result!.winners).toEqual(["a"]);
     expect(s.game!.result!.losers).toEqual(["c"]);
@@ -137,7 +137,7 @@ describe("光った順タッチ", () => {
     s = wait(s, H(s).endsAt); // c never tapped
     expect(H(s).close).toBe(true);
     expect(H(s).out).toEqual({ b: 0, c: 0 });
-    s = wait(s, H(s).endsAt);
+    s = send(s, "a", { type: "revealNext" });
     expect(s.game!.result!.winners).toEqual(["a"]);
   });
 
@@ -147,7 +147,7 @@ describe("光った順タッチ", () => {
       expect(H(s).order).toHaveLength(n);
       s = wait(s, H(s).endsAt);
       expect(H(s).out).toEqual({});
-      s = wait(s, H(s).endsAt);
+      s = send(s, "a", { type: "revealNext" });
     }
     expect(s.phase).toBe("result");
     expect(s.game!.result!.losers).toEqual([]);

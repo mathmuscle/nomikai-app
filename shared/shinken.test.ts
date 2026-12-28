@@ -1,3 +1,4 @@
+import { nextSk, skShown, skShownAt } from "./shinken";
 import { describe, expect, it } from "vitest";
 import { applyMessage, newRoom, publicView } from "./room";
 import { allReadyToEnd } from "./testing";
@@ -36,8 +37,11 @@ function started(game: SkType, players: number, mode: Mode = "solo", n = SK_CHOI
 }
 const sk = <T extends SkState>(s: RoomState) => s.game!.sk as T;
 const act = (s: RoomState, id: string, a: SkAct, seq = s.game!.sk!.seq) => applyMessage(s, id, { type: "sk", seq, act: a }, ctx);
+/** Whatever comes next: 次へ on what is on show, or else the timer runs out. */
 function due(s: RoomState): RoomState {
-  now = Math.max(now, skDue(s.game!.sk!));
+  const g = s.game!.sk!;
+  now = Math.max(now, skDue(g), skShownAt(g));
+  if (skShown(g)) return applyMessage(s, "a", { type: "revealNext" }, ctx);
   return applyMessage(s, "a", { type: "roundTimeUp" }, ctx);
 }
 const len = (w: string) => [...w].length;
@@ -359,7 +363,7 @@ describe("おばけの仲間はずれ", () => {
       const g = startSk("ghost", config, ["a", "b"], null, 0, seeded(1)) as GhostState;
       expect(g.endsAt - g.startAt).toBe(secs * 1000);
       tickSk(g, g.endsAt, seeded(1));
-      tickSk(g, g.endsAt, seeded(1));
+      nextSk(g, g.endsAt + 60_000, seeded(1));
       expect(g).toMatchObject({ index: 1, stage: "play" });
       expect(g.endsAt - g.startAt).toBe(secs * 1000);
     }
