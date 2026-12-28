@@ -31,8 +31,7 @@ import { SeatLink, useShuffling } from "./Seating";
 import { useSavedIds } from "../SavedGames";
 import { GameSearch, GameTags } from "../GameSearch";
 import { searchGames } from "../tags";
-import { EXERCISE_PENALTIES } from "../../shared/penalties";
-import { PenaltyCount } from "./Penalties";
+import { PenaltyChoice, PenaltyCount } from "./Penalties";
 import Stats from "./Stats";
 import { LeaveButton, PlayedCount, playedCount, PlayerChip } from "./common";
 
@@ -78,15 +77,7 @@ export default function Lobby({ state, me, send }: RoomProps) {
               <span>罰ゲームで「お酒を飲む」を選べる</span>
             </label>
             <p className="hint">負けた人は、出た罰ゲームの代わりに「お酒を飲む」を選べます。オフにすると選べません。</p>
-            <label className="switch">
-              <input
-                type="checkbox"
-                checked={state.settings.exercise !== false}
-                onChange={(e) => send({ type: "setSettings", settings: { exercise: e.target.checked } })}
-              />
-              <span>体を動かす罰ゲームを出す</span>
-            </label>
-            <p className="hint">オフにすると、腕立て伏せやスクワットなどの{EXERCISE_PENALTIES.length}種類が出なくなります。お店で遊ぶときにどうぞ。</p>
+            <PenaltyChoice state={state} send={send} />
             <PenaltyCount state={state} send={send} />
           </section>
           <LeaveButton state={state} send={send} />

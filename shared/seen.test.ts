@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { GAMES } from "../src/games";
 import { freshFirst, pickFresh } from "./fresh";
 import { QUIZ_BANK } from "./party2";
-import { EXERCISE_PENALTIES, PENALTIES, PENALTY_LEAD_MS, penaltySeconds } from "./penalties";
+import { ADDED_MAX, chosenPenalties, PENALTIES, PENALTY_LEAD_MS, penaltySeconds, PER_LOSER_PUSHUPS, TALK_PENALTIES } from "./penalties";
 import { applyMessage, MAX_PLAYERS_BY_GAME, MIN_PLAYERS_BY_GAME, newRoom, publicView } from "./room";
 import type { ListName } from "./seen";
 import { stepOf } from "./step";
@@ -114,26 +114,96 @@ describe("topics that have come up in this room", () => {
 });
 
 describe("罰ゲーム", () => {
-  it("gives all of them before any comes again", () => {
-    let s = room(3);
-    const got: string[] = [];
-    for (let i = 0; i < PENALTIES.length; i++) {
-      s = lose(s);
-      got.push(s.game!.result!.penalties[0].text);
-    }
-    expect(new Set(got).size).toBe(PENALTIES.length);
+  const use = (s: RoomState, texts: readonly string[], on: boolean, id = "p1") => send(s, id, { type: "usePenalties", texts: [...texts], on });
+  const texts = (s: RoomState) => s.game!.result!.penalties.map((p) => p.text);
+
+  it("is random every time, whatever has come up before", () => {
+    const first = (s: RoomState) => {
+      s.game = null;
+      s.phase = "lobby";
+      s = start(s, { game: "kuji", config: { hits: 0, misses: 1 } });
+      s.game!.participants.forEach((id, card) => (s = applyMessage(s, id, { type: "kujiPick", card } as ClientMessage, { ...ctx, rand: () => 0 })));
+      return s;
+    };
+    let s = first(room(3));
+    expect(texts(s)).toEqual([PENALTIES[0]]);
+    s = first(s);
+    expect(texts(s)).toEqual([PENALTIES[0]]);
   });
 
-  it("leaves out the ones that take exercise when that is off, 別のにする included", () => {
-    let s = send(room(3), "p1", { type: "setSettings", settings: { exercise: false } });
-    for (let i = 0; i < 25; i++) {
+  it("gives only the ones the room has chosen, 別のにする included", () => {
+    const three = [PENALTIES[1], PENALTIES[4], "プランク30秒"];
+    let s = use(use(room(3), PENALTIES, false), three, true, "p2");
+    expect(chosenPenalties(s.settings)).toEqual(three);
+    const got = new Set<string>();
+    for (let i = 0; i < 40; i++) {
       s = lose(s, 2);
-      for (const { playerId } of s.game!.result!.penalties) s = send(s, playerId, { type: "reroll" });
-      for (const p of s.game!.result!.penalties) {
-        expect(EXERCISE_PENALTIES).not.toContain(p.text);
-        expect(p.text).not.toContain("腕立て伏せ");
-      }
+      texts(s).forEach((t) => got.add(t));
+      const before = texts(s);
+      s.game!.result!.penalties.forEach(({ playerId }) => (s = send(s, playerId, { type: "reroll" })));
+      texts(s).forEach((t, k) => {
+        expect(three).toContain(t);
+        expect(t).not.toBe(before[k]);
+      });
     }
+    expect([...got].sort()).toEqual([...three].sort());
+  });
+
+  it("changes only the ones pressed, and ignores unknown ones", () => {
+    let s = use(use(room(3), [PENALTIES[0]], false), [PENALTIES[2]], false, "p2");
+    s = use(s, ["知らない罰ゲーム"], false);
+    expect(s.settings.penaltyOff).toEqual([PENALTIES[0], PENALTIES[2]]);
+    expect(chosenPenalties(use(s, [PENALTIES[0]], true).settings)).toHaveLength(PENALTIES.length - 1);
+  });
+
+  it("uses all of them while none is chosen", () => {
+    const s = use(room(3), PENALTIES, false);
+    expect(chosenPenalties(s.settings)).toEqual([]);
+    expect(texts(lose(s))).toHaveLength(1);
+  });
+
+  it("with only one chosen, everyone gets it and it cannot be changed for another", () => {
+    const s = lose(use(use(room(3), PENALTIES, false), [PER_LOSER_PUSHUPS], true), 2);
+    expect(texts(s)).toEqual(Array(2).fill("腕立て伏せ10回（負けた人数×5回）"));
+    expect(() => send(s, s.game!.result!.penalties[0].playerId, { type: "reroll" })).toThrow("ほかにありません");
+    let r = start(use(use(room(3), PENALTIES, false), [PER_LOSER_PUSHUPS], true), { game: "roulette", config: {} });
+    r = send(r, "p0", { type: "rouletteSpin", purpose: "罰ゲーム" });
+    expect(r.game!.roulette!.spins[0].penalty!.text).toBe("腕立て伏せ5回（負けた人数×5回）");
+  });
+
+  it("keeps 体を動かす罰ゲーム out in a room that had switched them off before", () => {
+    const s = room(3);
+    s.settings.exercise = false;
+    expect(chosenPenalties(s.settings)).toEqual(TALK_PENALTIES);
+    const next = use(s, ["プランク30秒"], true);
+    expect(chosenPenalties(next.settings)).toEqual([...TALK_PENALTIES, "プランク30秒"]);
+  });
+
+  it("can have ones people add, which come up like the others until removed", () => {
+    const add = (s: RoomState, text: string, id = "p1") => send(s, id, { type: "addPenalty", text });
+    let s = add(use(room(3), PENALTIES, false), "  変顔を  10秒 ");
+    expect(s.settings.penaltyAdded).toEqual(["変顔を 10秒"]);
+    s = lose(s);
+    expect(texts(s)).toEqual(["変顔を 10秒"]);
+    expect(penaltySeconds(s.game!.result!.penalties[0])).toBeNull();
+    // Off, then typed again: back in, and not twice. The same for one in the app.
+    s = add(use(s, ["変顔を 10秒"], false), "変顔を 10秒", "p2");
+    s = add(s, PENALTIES[3]);
+    expect(s.settings.penaltyAdded).toEqual(["変顔を 10秒"]);
+    expect(chosenPenalties(s.settings)).toEqual([PENALTIES[3], "変顔を 10秒"]);
+    s = send(use(s, ["変顔を 10秒"], false), "p0", { type: "removePenalty", text: "変顔を 10秒" });
+    s = send(s, "p0", { type: "removePenalty", text: PENALTIES[3] }); // not an added one
+    expect(chosenPenalties(s.settings)).toEqual([PENALTIES[3]]);
+    expect(s.settings.penaltyOff).not.toContain("変顔を 10秒");
+  });
+
+  it("takes up to 20 added ones, 40 letters each, and none that is empty", () => {
+    let s = room(2);
+    expect(() => send(s, "p0", { type: "addPenalty", text: "  " })).toThrow("入力");
+    for (let i = 0; i < ADDED_MAX; i++) s = send(s, "p0", { type: "addPenalty", text: `${i}`.padEnd(60, "あ") });
+    expect(s.settings.penaltyAdded).toHaveLength(ADDED_MAX);
+    expect(s.settings.penaltyAdded!.every((p) => p.length === 40)).toBe(true);
+    expect(() => send(s, "p0", { type: "addPenalty", text: "もう1つ" })).toThrow("20個まで");
   });
 
   it("counts down only those with a time", () => {

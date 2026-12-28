@@ -1,4 +1,4 @@
-// Remembers which topics, questions and 罰ゲーム a room has had, so the next game can avoid them (fresh.ts).
+// Remembers which topics and questions a room has had, so the next game can avoid them (fresh.ts).
 // When adding a game with a list of topics: add the list to LISTS, what is on the screen to shownIn, and pass
 // s.seen?.<list> to the function that picks from it.
 
@@ -11,7 +11,6 @@ import { MATCH_TOPICS } from "./party3";
 import { WARAI_LINES } from "./party4";
 import { APPROX_QUESTIONS, BANANA_WORDS, KING_COMMANDS } from "./party5";
 import { MARU_QUESTIONS, SUGO_TASKS } from "./party7";
-import { PENALTIES, penaltyText } from "./penalties";
 import { DROP_ONE, LAWS, MOJI2_TOPICS, TAKU_THEMES, WORDS } from "./shinkenData";
 import { START_WORDS } from "./shiritori";
 import { POSE_TOPICS, TRAITOR_MATCH } from "./traitorTopics";
@@ -45,7 +44,6 @@ const LISTS = {
   start: START_WORDS,
   pose: POSE_TOPICS.map((x) => [...x].sort().join()),
   traitorMatch: TRAITOR_MATCH.map((x) => x.q),
-  penalty: PENALTIES,
 } satisfies Record<string, readonly string[]>;
 
 export type ListName = keyof typeof LISTS;
@@ -96,10 +94,6 @@ function shownIn(g: Game): [ListName, string[]][] {
   if (m?.kind === "number") add("number", m.topic);
   if (m?.kind === "average") add("approx", m.q);
   if (m?.kind === "draw") add("start", m.chain.startWord);
-
-  const penalties = [...(g.result?.penalties ?? []), ...(g.roulette?.spins.flatMap((x) => x.penalty ?? []) ?? [])];
-  const losers = g.result?.penalties.length ?? 1;
-  if (penalties.length) add("penalty", ...PENALTIES.filter((p) => penalties.some((x) => x.kind === "random" && x.text === penaltyText(p, losers))));
   return out;
 }
 
