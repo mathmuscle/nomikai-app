@@ -102,6 +102,15 @@ describe("ひとりで試す：見ているだけで最後まで進む", () => {
     expect(t.room.state.phase).toBe("result");
   });
 
+  it.each([2, 3, 4])("塗り合いバトルの%iチーム", (teams) => {
+    const t = new Table(8, 3);
+    t.watch(spec("paint", { teams }));
+    expect(t.errors).toEqual([]);
+    expect(t.room.state.phase).toBe("result");
+    expect(t.room.state.game!.paint!.teams).toBe(teams);
+    expect(t.room.state.game!.paint!.owner.filter((o) => o >= 0).length).toBeGreaterThan(40);
+  });
+
   it.each([1, 2, 3, 4, 5, 6])("裏切り者は誰だ！ の全ミッション（%i回目）", (seed) => {
     const t = new Table(7, seed);
     t.watch(spec("traitor", { missions: 5 }));

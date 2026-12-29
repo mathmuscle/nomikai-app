@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { applyPaint } from "../shared/paint";
 import { addRecent, dropRecent, readRecent, type RecentRoom } from "../shared/recent";
 import { ROOM_TTL_MS } from "../shared/room";
 import { isGuarded, STEP_SETTLE_MS, stepOf } from "../shared/step";
@@ -114,6 +115,15 @@ export function useRoom(code: string, name: string) {
             step.current = { at, since: Date.now() };
           }
           setState(msg.state);
+        }
+        else if (msg.type === "paint") {
+          setState((s) => {
+            const g = s?.game;
+            if (!s || !g?.paint || g.paint.startAt !== msg.game) return s;
+            const paint = structuredClone(g.paint);
+            for (const c of msg.changes) applyPaint(paint, c);
+            return { ...s, game: { ...g, paint } };
+          });
         }
         else if (msg.type === "clock") clockAnswer(msg.t, msg.now);
         else if (msg.type === "tiltPos") tiltLive.set(msg.id, { x: msg.x, y: msg.y, wind: msg.wind });

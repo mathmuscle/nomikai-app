@@ -12,6 +12,7 @@ import { dotchiStar } from "./dotchi";
 import { hitokotoActor, hitokotoTopic } from "./hitokoto";
 import { HOI_DIRS } from "./hoi";
 import { HIKARI_COLORS, hikariDone } from "./kioku";
+import { PAINT_CELLS, paintBombAt } from "./paint";
 import { katakanaCanJudge, katakanaSpeaker } from "./katakana";
 import { canDrawWin, canRiichi, handOf, waitsOf } from "./mahjong";
 import { bombTurn, ngAlive, ngCanCall } from "./party";
@@ -319,6 +320,17 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
     const length = e.pattern[e.pattern.length - 1];
     const taps = () => e.pattern.filter(() => chance(0.95)).map((t) => t + spread(130));
     return plan(`copy${e.index}`, [length + 300, length + 2_000], () => ({ type: "echoCopy", round: e.index, taps: taps() }), e.copyAt);
+  }
+  if (g.paint) {
+    const p = g.paint;
+    if (now >= p.endsAt) return null;
+    return plan("paint", [500, 1_200], () => {
+      const cells = range(PAINT_CELLS);
+      const bombs = cells.filter((c) => paintBombAt(p, c, now) >= 0);
+      const open = cells.filter((c) => p.owner[c] !== p.sides[id]);
+      const pool = bombs.length > 0 && chance(0.4) ? bombs : open;
+      return pool.length > 0 ? { type: "paintTap", cell: one(pool), t: now } : null;
+    }, p.startAt);
   }
   if (g.numtouch?.teams) {
     const t = g.numtouch.teams.find((x) => x.members.includes(id));

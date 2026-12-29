@@ -22,6 +22,7 @@ import { ClapPlay, EchoPlay } from "./RhythmPlay";
 import { ApproxPlay, BananaPlay, KingPlay, NumTouchPlay, NyokkiPlay, RelayPlay, StroopPlay, TiltPlay, UnuborePlay } from "./PartyPlay5";
 import { DefusePlay } from "./DefusePlay";
 import { BingoPlay, MaruPlay, SugoPlay } from "./PartyPlay7";
+import { PaintPlay } from "./PaintPlay";
 import { HikariPlay, KietaPlay } from "./KiokuPlay";
 import { ShinkenPlay } from "./ShinkenPlay";
 import { TraitorPlay } from "./TraitorPlay";
@@ -349,6 +350,9 @@ export function RoomBody({ code, name, joined, inRoom, room, onName }: {
             break;
           case "kieta":
             body = <KietaPlay {...props} />;
+            break;
+          case "paint":
+            body = <PaintPlay key={state.game.startedAt ?? 0} {...props} />;
             break;
           case "hikari":
             body = <HikariPlay {...props} />;
