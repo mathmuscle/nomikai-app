@@ -23,7 +23,7 @@ export interface PlayerStats {
   games?: Partial<Record<GameType, number>>;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "katakana" | "hitokoto" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | "kieta" | "hikari" | "ladder" | "clap" | "echo" | "dotchi" | "dareno" | SkType;
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "katakana" | "hitokoto" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | "kieta" | "hikari" | "ladder" | "clap" | "echo" | "dotchi" | "dareno" | "paint" | SkType;
 
 export type Mode = "solo" | "team";
 
@@ -925,6 +925,37 @@ export interface LadderState {
   scores: Record<string, number>;
 }
 
+// ---- 塗り合いバトル ----
+export interface PaintState {
+  config: { teams: number };
+  /** Teams in this game: the chosen number, or fewer when there aren't enough people. */
+  teams: number;
+  /** Player → team, from 0. Drawn at the start of every game. */
+  sides: Record<string, number>;
+  startAt: number;
+  /** 前半 ends here: the cells held at this moment count once, those held at endsAt twice. */
+  doubleAt: number;
+  endsAt: number;
+  /** Team of each cell, row by row. -1: nobody's. */
+  owner: number[];
+  /** When each cell was last painted (server time). */
+  when: number[];
+  /** The board as it was at doubleAt, kept apart because taps from before then can still arrive after it. */
+  half: { owner: number[]; when: number[] };
+  /** All of them from the start; each lies on its cell from `at` until a team (`by`) takes it. */
+  bombs: { cell: number; at: number; by: number | null }[];
+  /** When each player last painted. */
+  last: Record<string, number>;
+}
+/** What one tap did. */
+export interface PaintChange {
+  side: number;
+  at: number;
+  cells: number[];
+  /** Index of the bomb it set off. */
+  bomb?: number;
+}
+
 // ---- 光った順タッチ ----
 export interface HikariState {
   /** Round, from 0. */
@@ -1502,6 +1533,7 @@ export interface Game {
   kieta?: KietaState | null;
   hikari?: HikariState | null;
   ladder?: LadderState | null;
+  paint?: PaintState | null;
   sugo?: SugoState | null;
   defuse?: DefuseState | null;
   hoi?: HoiState | null;
@@ -1585,6 +1617,7 @@ export type GameSpec =
   | { game: "kieta"; config: { questions: number } }
   | { game: "ladder"; config: { questions: number; mode?: Mode } }
   | { game: "hikari"; config: Record<string, never> }
+  | { game: "paint"; config: { teams: number } }
   | { game: "sugo"; config: Record<string, never> }
   | { game: "defuse"; config: DefuseConfig }
   | { game: "hoi"; config: { laps: number } }
@@ -1792,6 +1825,8 @@ export type ClientMessage =
   | { type: "ladderUndo"; index: number; from: string }
   /** Everything tapped in this round so far. */
   | { type: "hikariTap"; index: number; taps: number[] }
+  /** t: when it was tapped, on the server's clock. */
+  | { type: "paintTap"; cell: number; t: number }
   | { type: "numtouchDone"; misses: number }
   /** チーム戦: one touch. */
   | { type: "numtouchTap"; value: number }
@@ -1890,6 +1925,8 @@ export type ServerMessage =
   | (ClockPing & { now: number })
   | { type: "state"; state: RoomState }
   | ({ type: "tiltPos"; id: string } & TiltPos)
+  /** 塗り合いバトル: the taps since the last one. game: startAt of the game they belong to. */
+  | { type: "paint"; game: number; changes: PaintChange[] }
   /** `full`: they could not join because the room has no place left. */
   | { type: "error"; message: string; full?: boolean };
 

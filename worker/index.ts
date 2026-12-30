@@ -2,16 +2,21 @@ import { DurableObject } from "cloudflare:workers";
 import { upgradeOldHoi } from "../shared/hoi";
 import { applyMessage, dropRemovedGame, markOnline, newRoom, publicView, RoomError, RoomFullError } from "../shared/room";
 import { relayTilt } from "../shared/party5";
+import { tapPaint } from "../shared/paint";
 import { stalledBy } from "../shared/offline";
 import { handleKeep } from "../shared/keep";
 import { cleanSaved, CODE_LETTERS, readSaveCode, type Saved } from "../shared/saved";
-import type { ClockPing, SentMessage, RoomState, ServerMessage } from "../shared/types";
+import type { ClockPing, PaintChange, SentMessage, RoomState, ServerMessage } from "../shared/types";
 
 interface Env {
   ROOM: DurableObjectNamespace<Room>;
   SAVED: DurableObjectNamespace<SavedList>;
   ASSETS: Fetcher;
 }
+
+/** 塗り合いバトル: how often the taps are passed on to every phone, and how often the board is saved. */
+const PAINT_FLUSH_MS = 60;
+const PAINT_SAVE_MS = 2_000;
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const CODE_LENGTH = 4;
@@ -116,6 +121,9 @@ interface Attachment {
 /** One Durable Object per party room. Holds the room state and every phone's WebSocket. */
 export class Room extends DurableObject<Env> {
   private state: RoomState | null = null;
+  /** Taps not yet passed on. */
+  private painted: PaintChange[] = [];
+  private paintSavedAt = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -192,6 +200,14 @@ export class Room extends DurableObject<Env> {
       }
       return;
     }
+    // A dozen people tapping several times a second: only what changed goes out, a few taps at a time.
+    if (msg.type === "paintTap") {
+      const p = this.state.phase === "playing" ? this.state.game?.paint : null;
+      const change = p && tapPaint(p, playerId, msg.cell, msg.t, Date.now());
+      if (!change) return;
+      if (this.painted.push(change) === 1) setTimeout(() => this.flushPaint(p.startAt), PAINT_FLUSH_MS);
+      return;
+    }
     // Let the room logic see who is connected right now (offline players sit the next game out).
     markOnline(this.state, this.onlineIds(), Date.now());
     try {
@@ -204,6 +220,19 @@ export class Room extends DurableObject<Env> {
     }
     await this.ctx.storage.put("state", this.state);
     this.broadcast();
+  }
+
+  private flushPaint(game: number) {
+    const out = JSON.stringify({ type: "paint", game, changes: this.painted } satisfies ServerMessage);
+    this.painted = [];
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.send(out);
+      } catch {}
+    }
+    if (!this.state || Date.now() - this.paintSavedAt < PAINT_SAVE_MS) return;
+    this.paintSavedAt = Date.now();
+    this.ctx.waitUntil(this.ctx.storage.put("state", this.state));
   }
 
   async webSocketClose(ws: WebSocket) {

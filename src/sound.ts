@@ -157,6 +157,21 @@ export function playPad(panel: number) {
   note([523, 659, 784, 1047][panel] ?? 523, 0, 0.28, "triangle", 0.8);
 }
 
+/** ピチャッ: a cell painted. Short and light, as it comes several times a second. */
+export function playSplat() {
+  note(620, 0, 0.07, "triangle", 0.6, 1150);
+  hiss(0, 0.04, 0.8, 2200);
+  vibrate(10);
+}
+
+/** ボンッ: a bomb of paint. */
+export function playPaintBomb() {
+  hiss(0, 0.25, 3, 1200);
+  note(1100, 0, 0.25, "triangle", 0.9, 420);
+  note(1400, 0.08, 0.18, "triangle", 0.5, 700);
+  vibrate(60);
+}
+
 /** ティロン♪: main actions such as starting or the next topic. */
 export function playConfirm() {
   note(523, 0, 0.12, "triangle", 0.7);

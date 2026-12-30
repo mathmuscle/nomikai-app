@@ -278,6 +278,7 @@ import {
   startMemory,
   startStack,
 } from "./party6";
+import { judgePaint, PAINT_MIN, PAINT_TEAM_CHOICES, paintOver, startPaint, tapPaint } from "./paint";
 import {
   closeHikari,
   HIKARI_MIN,
@@ -1307,6 +1308,7 @@ function applyOne(state: RoomState, playerId: string, msg: ClientMessage & { at?
       if (g.relay && ctx.now >= g.relay.explodesAt) finishRound(s, ctx);
       if (g.tilt && g.tilt.stage === "play" && ctx.now >= g.tilt.endsAt) finishRound(s, ctx);
       if (g.numtouch && ctx.now >= g.numtouch.endsAt) finishRound(s, ctx);
+      if (g.paint && paintOver(g.paint, ctx.now)) finishRound(s, ctx);
       if (g.daruma && ctx.now >= g.daruma.endsAt) finishRound(s, ctx);
       // Once an answer is on show, the game goes on by revealNext only.
       const answering = (q: { revealed: boolean; endsAt: number } | null | undefined) => !!q && !q.revealed && ctx.now >= q.endsAt;
@@ -1767,6 +1769,12 @@ function applyOne(state: RoomState, playerId: string, msg: ClientMessage & { at?
       if (msg.index !== h.index || h.revealed) return s; // meant for the round before
       tapHikari(h, playerId, msg.taps);
       if (hikariAlive(h, g.participants).every((id) => hikariDone(h, id))) closeHikari(h, g.participants);
+      return s;
+    }
+
+    // Real rooms take a shorter way (see worker/index.ts); this one is for ひとりで試す.
+    case "paintTap": {
+      if (s.phase === "playing" && s.game?.paint) tapPaint(s.game.paint, playerId, msg.cell, msg.t, ctx.now);
       return s;
     }
 
@@ -2778,6 +2786,7 @@ export function specOf(g: Game): GameSpec {
   if (g.kieta) return { game: "kieta", config: g.kieta.config };
   if (g.hikari) return { game: "hikari", config: {} };
   if (g.ladder) return { game: "ladder", config: g.ladder.config };
+  if (g.paint) return { game: "paint", config: g.paint.config };
   if (g.sugo) return { game: "sugo", config: {} };
   if (g.defuse) return { game: "defuse", config: { mode: g.config.mode } };
   if (g.hoi) return { game: "hoi", config: g.hoi.config };
@@ -2860,6 +2869,7 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   kieta: KIETA_MIN,
   hikari: HIKARI_MIN,
   ladder: LADDER_MIN,
+  paint: PAINT_MIN,
   sugo: SUGO_MIN,
   defuse: DEFUSE_MIN,
   hoi: HOI_MIN,
@@ -2962,6 +2972,7 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "stroop") return { ...solo, type: "stroop", stroop: startStroop(choose(spec.config.questions, STROOP_QUESTION_CHOICES, 5), [], 0, () => 0) };
   if (spec.game === "clap") return { ...solo, type: "clap", clap: startClap([], 0, () => 0) };
   if (spec.game === "echo") return { ...solo, type: "echo", echo: startEcho(spec.config, []) };
+  if (spec.game === "paint") return { ...solo, type: "paint", paint: startPaint({ teams: choose(spec.config.teams, PAINT_TEAM_CHOICES, 2) }, [], 0, () => 0) };
   if (spec.game === "numtouch") return { ...withMode, type: "numtouch", numtouch: startNumTouch(0, () => 0) };
   if (spec.game === "tilt") return { ...withMode, type: "tilt", tilt: { stage: "ready", ready: [], startAt: 0, endsAt: 0, falls: [] } };
   if (spec.game === "banana") return { ...solo, type: "banana", banana: { word: "バナナ", round: 1, losers: [] } };
@@ -3147,6 +3158,7 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.stroop) g.stroop = startStroop(g.stroop.config.questions, joined, ctx.now, ctx.rand);
   if (g.clap) g.clap = startClap(order, ctx.now, ctx.rand);
   if (g.echo) g.echo = startEcho(g.echo.config, order);
+  if (g.paint) g.paint = startPaint(g.paint.config, joined, ctx.now, ctx.rand);
   if (g.numtouch) g.numtouch = startNumTouch(ctx.now, ctx.rand, order, teams);
   if (g.banana) g.banana = { word: pickBananaWord("", ctx.rand, s.seen?.banana), round: 1, losers: [] };
   if (g.unubore) g.unubore = startUnubore(joined, ctx.rand, s.seen?.survey);
@@ -3296,6 +3308,8 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], ...judgeClap(g.clap) }
                     : g.echo
                     ? { rows: [], ...judgeEcho(g.echo) }
+                    : g.paint
+                    ? { rows: [], ...judgePaint(g.paint, g.participants) }
                     : g.numtouch
                     ? { rows: [], ...judgeNumTouch(g.numtouch, g.participants) }
                     : g.tilt

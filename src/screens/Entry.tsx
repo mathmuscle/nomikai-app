@@ -1,4 +1,5 @@
 import { SK_CHOICES, skSecs } from "../../shared/shinken";
+import { PAINT_SECONDS } from "../../shared/paint";
 import type { RoomProps } from "./RoomScreen";
 import { LeaveButton, PlayerChip } from "./common";
 import { joinedPlayers } from "../../shared/room";
@@ -64,6 +65,7 @@ const TITLES: Record<GameSpec["game"], string> = {
   kieta: "消えたのはどれ？",
   ladder: "1文字チェンジ",
   hikari: "光った順タッチ",
+  paint: "塗り合いバトル",
   sugo: "罰ゲームすごろく",
   defuse: "爆弾解除",
   hoi: "一斉あっちむいてホイ",
@@ -165,6 +167,8 @@ export function gameSummary(spec: GameSpec): string {
       return `${spec.config.questions}問／${spec.config.mode === "team" ? "チーム戦" : "個人戦"}`;
     case "tilt":
       return spec.config.mode === "team" ? "チーム戦・1人でも残れば勝ち" : "最初に落とした人が負け";
+    case "paint":
+      return `${spec.config.teams}チーム・${PAINT_SECONDS}秒`;
     case "hikari":
       return "3つから始まり、1回ごとに1つ増える";
     case "ladder":

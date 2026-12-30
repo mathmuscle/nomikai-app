@@ -6,6 +6,7 @@ import { hitokotoRoundsFor } from "./hitokoto";
 import { hoiLapsFor } from "./hoi";
 import { katakanaSecondsFor } from "./katakana";
 import { OYA_FROM } from "./party4";
+import { paintTeamsFor } from "./paint";
 import type { GameSpec, GameType } from "./types";
 
 /** Only what differs from the fallbacks in room.ts. */
@@ -17,6 +18,7 @@ const CONFIG: Partial<Record<GameType, (players: number) => object>> = {
   dareno: (n) => ({ rounds: darenoRoundsFor(n) }),
   hitokoto: (n) => ({ rounds: hitokotoRoundsFor(n) }),
   katakana: (n) => ({ seconds: katakanaSecondsFor(n) }),
+  paint: (n) => ({ teams: paintTeamsFor(n) }),
   daifugo: () => ({ joker: true }),
 };
 
