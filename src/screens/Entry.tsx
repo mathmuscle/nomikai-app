@@ -63,6 +63,7 @@ const TITLES: Record<GameSpec["game"], string> = {
   bingo: "5×5ビンゴ",
   maru: "○×サバイバル",
   kieta: "消えたのはどれ？",
+  ladder: "1文字チェンジ",
   hikari: "光った順タッチ",
   paint: "塗り合いバトル",
   sugo: "罰ゲームすごろく",
@@ -170,6 +171,8 @@ export function gameSummary(spec: GameSpec): string {
       return `${spec.config.teams}チーム・${PAINT_SECONDS}秒`;
     case "hikari":
       return "3つから始まり、1回ごとに1つ増える";
+    case "ladder":
+      return `${spec.config.questions}問／${spec.config.mode === "team" ? "チーム戦・文字を分担" : "個人戦"}`;
     case "kieta":
     case "stroop":
       return `${spec.config.questions}問`;

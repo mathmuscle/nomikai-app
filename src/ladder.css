@@ -1,0 +1,151 @@
+/* 1文字チェンジ */
+.page.ladder {
+  gap: 10px;
+}
+.ladder-lead,
+.ladder-goal,
+.ladder-answer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 12px;
+  text-align: center;
+}
+.ladder-goal {
+  background: var(--yellow);
+}
+.ladder-goal strong {
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 34px;
+  line-height: 1.2;
+  letter-spacing: 0.12em;
+  margin-right: -0.12em;
+}
+.ladder-hint {
+  padding: 2px 10px;
+  background: #fffdf6;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  font-size: 15px;
+}
+.ladder-word {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  width: 100%;
+  max-width: 300px;
+  margin: 0 auto;
+}
+.ladder-tile,
+.ladder-letter {
+  padding: 0;
+  border: var(--border);
+  border-radius: 10px;
+  background: #fffdf6;
+  color: var(--ink);
+  font-family: var(--head);
+  font-weight: 400;
+  line-height: 1;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ladder-tile {
+  aspect-ratio: 1;
+  font-size: 46px;
+}
+/* Already the same letter as in the goal. */
+.ladder-tile.same {
+  background: #b9f3df;
+}
+.ladder-tile:active,
+.ladder-letter:active,
+.ladder-tile.selected,
+.ladder-letter.selected {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+.ladder-tile.selected,
+.ladder-letter.selected {
+  background: var(--coral);
+}
+.ladder-word.done .ladder-tile {
+  background: var(--mint);
+  opacity: 1;
+  cursor: default;
+}
+.ladder-word.missed {
+  animation: ladder-miss 0.35s ease-out;
+}
+@keyframes ladder-miss {
+  20% { transform: translateX(-10px); }
+  45% { transform: translateX(9px); }
+  70% { transform: translateX(-5px); }
+}
+.ladder-say {
+  margin: 0;
+  min-height: 28px;
+  text-align: center;
+  font-size: 17px;
+  line-height: 28px;
+}
+.ladder-say.bad {
+  color: #b3261e;
+}
+.ladder-letters {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.ladder-letter {
+  height: 56px;
+  font-size: 28px;
+}
+.ladder-way {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+}
+.ladder-way .btn {
+  flex: none;
+}
+.ladder-trail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  margin: 0;
+  line-height: 1.5;
+}
+.ladder-trail > span {
+  white-space: nowrap;
+}
+.ladder-trail i {
+  margin-right: 4px;
+  font-style: normal;
+}
+.ladder-trail mark {
+  background: var(--yellow);
+  color: inherit;
+}
+.ladder-answer .ladder-trail {
+  justify-content: center;
+  font-size: 20px;
+}
+.ladder-trails > li {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.ladder-trails .ladder-trail {
+  flex: 0 0 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ladder-word.missed {
+    animation: none;
+  }
+}

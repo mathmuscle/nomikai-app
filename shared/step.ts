@@ -78,6 +78,7 @@ export function stepOf(s: RoomState): string {
     g.doubt && [g.doubt.turn, !!g.doubt.play, !!g.doubt.showing],
     g.maru && [g.maru.index, g.maru.revealed],
     g.kieta && [g.kieta.index, g.kieta.revealed],
+    g.ladder && [g.ladder.index, g.ladder.revealed],
     g.hikari && [g.hikari.index, g.hikari.revealed],
     g.stroop && [g.stroop.index, g.stroop.revealed],
     g.ato && [g.ato.index, g.ato.revealed],

@@ -5,6 +5,7 @@
 import { closeDoubtScene } from "./cards";
 import { hoiLast, nextHoi } from "./hoi";
 import { hikariOver, nextHikari, nextKieta } from "./kioku";
+import { ladderLast, nextLadder } from "./ladder";
 import { nextStroop } from "./party5";
 import { nextAto } from "./party6";
 import { maruOver, nextMaru } from "./party7";
@@ -17,7 +18,7 @@ export function onReveal(g: Game): boolean {
   if (g.sk) return skShown(g.sk);
   if (g.clap) return g.clap.stage === "out";
   if (g.doubt) return g.doubt.showing === true;
-  return (g.maru ?? g.kieta ?? g.hikari ?? g.stroop ?? g.ato ?? g.hoi)?.revealed ?? false;
+  return (g.maru ?? g.kieta ?? g.hikari ?? g.ladder ?? g.stroop ?? g.ato ?? g.hoi)?.revealed ?? false;
 }
 
 /** When 次へ can be pressed: not before the phones have shown the result, where they keep people in suspense first. */
@@ -34,6 +35,7 @@ export function revealLast(g: Game): boolean {
   if (g.maru) return maruOver(g.maru, g.participants, g.oneLoss);
   if (g.hikari) return hikariOver(g.hikari, g.participants, g.oneLoss);
   if (g.hoi) return hoiLast(g.hoi);
+  if (g.ladder) return ladderLast(g.ladder);
   const asked = g.kieta ?? g.stroop ?? g.ato;
   return !!asked && asked.index + 1 >= asked.config.questions;
 }
@@ -48,6 +50,7 @@ export function leaveReveal(g: Game, now: number, rand: () => number): boolean {
   else if (g.maru) nextMaru(g.maru, now);
   else if (g.hikari) nextHikari(g.hikari, now, rand);
   else if (g.hoi) nextHoi(g.hoi, now);
+  else if (g.ladder) nextLadder(g.ladder, now);
   else if (g.kieta) nextKieta(g.kieta, now, rand);
   else if (g.stroop) nextStroop(g.stroop, now, rand);
   else if (g.ato) nextAto(g.ato, now, rand);

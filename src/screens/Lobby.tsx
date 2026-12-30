@@ -15,6 +15,7 @@ import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "..
 import { ECHO_ROUND_CHOICES, ECHO_ROUNDS } from "../../shared/rhythm";
 import { KATAKANA_SECOND_CHOICES, katakanaSecondsFor } from "../../shared/katakana";
 import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QUIZ_QUESTION_CHOICES } from "../../shared/party2";
+import { LADDER_QUESTION_CHOICES } from "../../shared/ladder";
 import { PAINT_TEAM_CHOICES, paintTeamsFor } from "../../shared/paint";
 import { KIETA_QUESTION_CHOICES } from "../../shared/kioku";
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
@@ -709,6 +710,14 @@ function GameCard(props: {
           label="問題の数" choices={KIETA_QUESTION_CHOICES} initial={5} suffix="問"
           hint={RULES.kieta}
           onStart={(questions) => props.send({ type: "selectGame", game: "kieta", config: { questions } })}
+        />
+      )}
+      {open && game.id === "ladder" && (
+        <ModeChoiceSetup
+          state={props.state} send={props.send} minPerTeam={2}
+          label="問題の数" choices={LADDER_QUESTION_CHOICES} initial={3} suffix="問"
+          hint="" rule={(mode) => teamGameRules("ladder", mode)}
+          onStart={(questions, mode) => props.send({ type: "selectGame", game: "ladder", config: { questions, mode } })}
         />
       )}
       {open && game.id === "paint" && (

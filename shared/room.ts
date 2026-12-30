@@ -294,6 +294,18 @@ import {
   viewKieta,
 } from "./kioku";
 import {
+  changeLadder,
+  judgeLadderTeams,
+  LADDER_MIN,
+  LADDER_QUESTION_CHOICES,
+  ladderSettled,
+  revealLadder,
+  startLadder,
+  tickLadder,
+  undoLadder,
+  viewLadder,
+} from "./ladder";
+import {
   BANANA_MIN,
   judgeNumTouch,
   NUMTOUCH_MIN,
@@ -1302,6 +1314,7 @@ function applyOne(state: RoomState, playerId: string, msg: ClientMessage & { at?
       const answering = (q: { revealed: boolean; endsAt: number } | null | undefined) => !!q && !q.revealed && ctx.now >= q.endsAt;
       if (answering(g.maru)) closeMaruQuestion(g.maru!, g.participants);
       if (answering(g.kieta)) revealKieta(g.kieta!);
+      if (g.ladder) tickLadder(g.ladder, ctx.now);
       if (answering(g.hikari)) closeHikari(g.hikari!, g.participants);
       if (answering(g.hoi)) revealHoi(g.hoi!, ctx.now, ctx.rand);
       if (answering(g.ato)) revealAto(g.ato!);
@@ -1731,6 +1744,20 @@ function applyOne(state: RoomState, playerId: string, msg: ClientMessage & { at?
       if (!k.q.choices.includes(msg.choice)) throw new RoomError("選び直してください");
       k.answers[playerId] = { choice: msg.choice, ms: ctx.now - k.askAt };
       if (g.participants.every((id) => k.answers[id])) revealKieta(k);
+      return s;
+    }
+
+    case "ladderChange":
+    case "ladderUndo": {
+      if (s.phase !== "playing") return s;
+      const g = playing(s, "ladder");
+      requireParticipant(g, playerId);
+      const l = g.ladder!;
+      if (msg.index !== l.index) return s; // meant for the question before
+      if (ctx.now >= l.endsAt) tickLadder(l, ctx.now);
+      else if (msg.type === "ladderUndo") undoLadder(l, playerId, msg.from);
+      else changeLadder(l, playerId, msg, ctx.now, (id) => s.players.find((p) => p.id === id)?.connected ?? false);
+      if (ladderSettled(l)) revealLadder(l);
       return s;
     }
 
@@ -2356,7 +2383,11 @@ function applyOne(state: RoomState, playerId: string, msg: ClientMessage & { at?
         revealApprox(g.approx, g.participants);
         return s;
       }
-      if (g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth || g.king || g.relay || g.nyokki || g.unubore || g.approx || g.tilt || g.banana || g.stroop || g.numtouch || g.stack || g.stackRace || g.slot || g.daruma || g.ato || g.memory || g.bingo || g.maru || g.kieta || g.hikari || g.sugo || g.defuse || g.hoi || g.baba || g.nana || g.doubt || g.daifugo || g.sk || g.mahjong) {
+      if (g.ladder && !g.ladder.revealed) {
+        revealLadder(g.ladder);
+        return s;
+      }
+      if (g.ladder || g.hilo || g.janken || g.poker || g.chicken || g.pittari || g.warai || g.stealth || g.king || g.relay || g.nyokki || g.unubore || g.approx || g.tilt || g.banana || g.stroop || g.numtouch || g.stack || g.stackRace || g.slot || g.daruma || g.ato || g.memory || g.bingo || g.maru || g.kieta || g.hikari || g.sugo || g.defuse || g.hoi || g.baba || g.nana || g.doubt || g.daifugo || g.sk || g.mahjong) {
         finishRound(s, ctx);
         return s;
       }
@@ -2754,6 +2785,7 @@ export function specOf(g: Game): GameSpec {
   if (g.maru) return { game: "maru", config: {} };
   if (g.kieta) return { game: "kieta", config: g.kieta.config };
   if (g.hikari) return { game: "hikari", config: {} };
+  if (g.ladder) return { game: "ladder", config: g.ladder.config };
   if (g.paint) return { game: "paint", config: g.paint.config };
   if (g.sugo) return { game: "sugo", config: {} };
   if (g.defuse) return { game: "defuse", config: { mode: g.config.mode } };
@@ -2836,6 +2868,7 @@ export const MIN_PLAYERS_BY_GAME: Record<Game["type"], number> = {
   maru: MARU_MIN,
   kieta: KIETA_MIN,
   hikari: HIKARI_MIN,
+  ladder: LADDER_MIN,
   paint: PAINT_MIN,
   sugo: SUGO_MIN,
   defuse: DEFUSE_MIN,
@@ -2919,6 +2952,8 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "maru") return { ...solo, type: "maru", maru: startMaru(0, () => 0) };
   if (spec.game === "kieta") return { ...solo, type: "kieta", kieta: startKieta(choose(spec.config.questions, KIETA_QUESTION_CHOICES, 5), [], 0, () => 0) };
   if (spec.game === "hikari") return { ...solo, type: "hikari", hikari: startHikari(0, () => 0) };
+  if (spec.game === "ladder")
+    return { ...withMode, type: "ladder", ladder: startLadder({ mode, questions: choose(spec.config.questions, LADDER_QUESTION_CHOICES, 3) }, [], null, 0, () => 0) };
   if (spec.game === "sugo") return { ...solo, type: "sugo", sugo: startSugo([], () => 0) };
   if (spec.game === "hoi") return { ...solo, type: "hoi", hoi: startHoi(choose(spec.config.laps, HOI_LAP_CHOICES, HOI_LAPS), [], 0) };
   if (spec.game === "baba") return { ...solo, type: "baba", baba: { order: [], hands: {}, turn: "", finished: [], aim: null, draws: 0, showUntil: 0, last: null } };
@@ -3039,7 +3074,7 @@ function checkPlayers(s: RoomState, g: Game, joined: string[]) {
     if (joined.some((id) => teamOf(id) === null)) throw new RoomError("チーム戦では、参加者全員がチームAかBに入ってください");
     if (!joined.some((id) => teamOf(id) === "A") || !joined.some((id) => teamOf(id) === "B"))
       throw new RoomError("チームAとチームBに1人以上ずつ必要です");
-    if ((g.type === "shiritori" || g.type === "pittari" || g.type === "defuse" || g.type === "numtouch" || g.type === "ngword") && ["A", "B"].some((t) => joined.filter((id) => teamOf(id) === t).length < 2))
+    if ((g.type === "shiritori" || g.type === "pittari" || g.type === "defuse" || g.type === "numtouch" || g.type === "ladder" || g.type === "ngword") && ["A", "B"].some((t) => joined.filter((id) => teamOf(id) === t).length < 2))
       throw new RoomError("このゲームのチーム戦は、各チーム2人以上必要です");
   }
 }
@@ -3094,6 +3129,7 @@ function startGame(s: RoomState, g: Game, joined: string[], ctx: Context) {
   if (g.bingo) g.bingo = startBingo(joined, ctx.now, ctx.rand);
   if (g.maru) g.maru = startMaru(ctx.now, ctx.rand, s.seen?.maru);
   if (g.kieta) g.kieta = startKieta(g.kieta.config.questions, joined, ctx.now, ctx.rand);
+  if (g.ladder) g.ladder = startLadder(g.ladder.config, order, teams, ctx.now, ctx.rand, teams ? s.seen?.ladderTeam : s.seen?.ladder);
   if (g.hikari) g.hikari = startHikari(ctx.now, ctx.rand);
   if (g.sugo) g.sugo = startSugo(order, ctx.rand, s.seen?.sugo);
   if (g.defuse) g.defuse = startDefuse(joined, ctx.now, ctx.rand, g.config.mode === "team" ? (id) => findPlayer(s, id).team : undefined);
@@ -3226,6 +3262,8 @@ function finishRound(s: RoomState, ctx: Context) {
                     ? { rows: [], ...judgeBingo(g.bingo, g.participants) }
                     : g.maru
                     ? { rows: [], ...judgeMaru(g.maru, g.participants) }
+                    : g.ladder
+                    ? { rows: [], ...(g.ladder.teams ? judgeLadderTeams(g.ladder, g.participants) : judgeScores(g.ladder.scores, g.participants)) }
                     : g.kieta
                     ? { rows: [], ...judgeScores(g.kieta.scores, g.participants) }
                     : g.hikari
@@ -3542,6 +3580,7 @@ export function publicView(room: RoomState, viewerId: string | null = null): Roo
     for (const [id, a] of Object.entries(st.answers)) answers[id] = st.revealed || id === viewerId ? a : { choice: "", ms: 0 };
     game = { ...game, stroop: { ...st, answers } };
   }
+  if (playingNow && g.ladder) game = { ...game, ladder: viewLadder(g.ladder, viewerId) };
   if (playingNow && g.kieta) game = { ...game, kieta: viewKieta(g.kieta, viewerId) };
   if (playingNow && g.relay) game = { ...game, relay: { ...g.relay, explodesAt: 0 } };
   if (g.unubore) {

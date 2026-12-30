@@ -23,7 +23,7 @@ export interface PlayerStats {
   games?: Partial<Record<GameType, number>>;
 }
 
-export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "katakana" | "hitokoto" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | "kieta" | "hikari" | "clap" | "echo" | "dotchi" | "dareno" | "paint" | SkType;
+export type GameType = "timing" | "shiritori" | "bomb" | "wordwolf" | "ngword" | "survey" | "number" | "kokon" | "gesture" | "katakana" | "hitokoto" | "quiz" | "match" | "mash" | "liar" | "tel" | "yamanote" | "yubi" | "roulette" | "hilo" | "kuji" | "janken" | "poker" | "chicken" | "pittari" | "warai" | "stealth" | "chinchiro" | "king" | "relay" | "nyokki" | "unubore" | "approx" | "tilt" | "banana" | "stroop" | "numtouch" | "stack" | "slot" | "daruma" | "ato" | "memory" | "bingo" | "maru" | "sugo" | "defuse" | "hoi" | "baba" | "nana" | "doubt" | "daifugo" | "umigame" | "traitor" | "mahjong" | "kieta" | "hikari" | "ladder" | "clap" | "echo" | "dotchi" | "dareno" | "paint" | SkType;
 
 export type Mode = "solo" | "team";
 
@@ -895,6 +895,36 @@ export interface KietaState {
   scores: Record<string, number>;
 }
 
+// ---- 1文字チェンジ ----
+export interface LadderPuzzle {
+  start: string;
+  goal: string;
+  /** One shortest way, start and goal included. Until the answer is shown, phones get "" for each word (but the hint). */
+  path: string[];
+  /** The letters to choose from. */
+  letters: string[];
+}
+export interface LadderState {
+  config: { mode: Mode; questions: number };
+  puzzles: LadderPuzzle[];
+  index: number;
+  /** チーム戦: hands = the letters each member can put in. */
+  teams: (TeamMembers & { hands: Record<string, string[]> })[] | null;
+  askAt: number;
+  hintAt: number;
+  endsAt: number;
+  hinted: boolean;
+  revealed: boolean;
+  /** Everything below is kept per person, or per team ("A", "B") in チーム戦. */
+  /** The words so far, from the start on. */
+  trails: Record<string, string[]>;
+  /** The last try that is not a word. `count` goes up with each. */
+  misses: Record<string, { word: string; by: string; count: number }>;
+  /** ms from askAt to reaching the goal. */
+  doneAt: Record<string, number>;
+  scores: Record<string, number>;
+}
+
 // ---- 塗り合いバトル ----
 export interface PaintState {
   config: { teams: number };
@@ -1502,6 +1532,7 @@ export interface Game {
   maru?: MaruState | null;
   kieta?: KietaState | null;
   hikari?: HikariState | null;
+  ladder?: LadderState | null;
   paint?: PaintState | null;
   sugo?: SugoState | null;
   defuse?: DefuseState | null;
@@ -1584,6 +1615,7 @@ export type GameSpec =
   | { game: "bingo"; config: Record<string, never> }
   | { game: "maru"; config: Record<string, never> }
   | { game: "kieta"; config: { questions: number } }
+  | { game: "ladder"; config: { questions: number; mode?: Mode } }
   | { game: "hikari"; config: Record<string, never> }
   | { game: "paint"; config: { teams: number } }
   | { game: "sugo"; config: Record<string, never> }
@@ -1788,6 +1820,9 @@ export type ClientMessage =
   | { type: "bananaNext" }
   | { type: "stroopAnswer"; choice: string }
   | { type: "kietaAnswer"; choice: string }
+  /** `from`: the word on the screen when it was tapped. */
+  | { type: "ladderChange"; index: number; from: string; place: number; letter: string }
+  | { type: "ladderUndo"; index: number; from: string }
   /** Everything tapped in this round so far. */
   | { type: "hikariTap"; index: number; taps: number[] }
   /** t: when it was tapped, on the server's clock. */
