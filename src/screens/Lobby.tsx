@@ -15,6 +15,7 @@ import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "..
 import { ECHO_ROUND_CHOICES, ECHO_ROUNDS } from "../../shared/rhythm";
 import { KATAKANA_SECOND_CHOICES, katakanaSecondsFor } from "../../shared/katakana";
 import { GESTURE_SECOND_CHOICES, KOKON_SECOND_CHOICES, NUMBER_MINUTE_CHOICES, QUIZ_QUESTION_CHOICES } from "../../shared/party2";
+import { PAINT_TEAM_CHOICES, paintTeamsFor } from "../../shared/paint";
 import { KIETA_QUESTION_CHOICES } from "../../shared/kioku";
 import { APPROX_QUESTION_CHOICES, STROOP_QUESTION_CHOICES } from "../../shared/party5";
 import { ATO_QUESTION_CHOICES } from "../../shared/party6";
@@ -708,6 +709,13 @@ function GameCard(props: {
           label="問題の数" choices={KIETA_QUESTION_CHOICES} initial={5} suffix="問"
           hint={RULES.kieta}
           onStart={(questions) => props.send({ type: "selectGame", game: "kieta", config: { questions } })}
+        />
+      )}
+      {open && game.id === "paint" && (
+        <ChoiceSetup
+          label="チームの数" choices={PAINT_TEAM_CHOICES.filter((n) => n <= Math.max(2, props.playerCount))} initial={paintTeamsFor(props.playerCount)} suffix="チーム"
+          hint={RULES.paint}
+          onStart={(teams) => props.send({ type: "selectGame", game: "paint", config: { teams } })}
         />
       )}
       {open && game.id === "hikari" && (
