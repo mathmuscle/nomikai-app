@@ -5,6 +5,8 @@
 import { DOTCHI_QUESTIONS, DARENO_TOPICS } from "./talkTopics";
 import { HITOKOTO_PHRASES } from "./hitokotoTopics";
 import { KATAKANA_TOPICS } from "./katakana";
+import { ladderName } from "./ladder";
+import { LADDER_SOLO, LADDER_TEAM } from "./ladderWords";
 import { NG_WORDS, SURVEY_QUESTIONS, WOLF_GROUPS } from "./party";
 import { GESTURE_TOPICS, KOKON_TOPICS, NUMBER_TOPICS, QUIZ_BANK } from "./party2";
 import { MATCH_TOPICS } from "./party3";
@@ -42,6 +44,8 @@ export const LISTS = {
   laws: LAWS.map(([rule]) => rule),
   words: Object.values(WORDS).flat(),
   start: START_WORDS,
+  ladder: LADDER_SOLO.map(ladderName),
+  ladderTeam: LADDER_TEAM.map(ladderName),
   pose: POSE_TOPICS.map((x) => [...x].sort().join()),
   traitorMatch: TRAITOR_MATCH.map((x) => x.q),
 } satisfies Record<string, readonly string[]>;
@@ -74,6 +78,7 @@ function shownIn(g: Game): [ListName, string[]][] {
   if (g.banana) add("banana", g.banana.word);
   if (g.approx) add("approx", ...g.approx.items.slice(0, g.approx.index + 1).map((x) => x.q));
   if (g.maru) add("maru", ...g.maru.items.slice(0, g.maru.index + 1).map((x) => x.q));
+  if (g.ladder) add(g.ladder.config.mode === "team" ? "ladderTeam" : "ladder", ...g.ladder.puzzles.slice(0, g.ladder.index + 1).map((p) => p.path.join(" ")));
   if (g.sugo) add("sugo", ...(g.sugo.squares ?? []));
   if (g.shiritori) add("start", ...g.shiritori.chains.map((c) => c.startWord));
   if (g.sk?.kind === "moji2") add("moji2", g.sk.topic);

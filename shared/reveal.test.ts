@@ -23,6 +23,7 @@ function seeded(seed: number) {
 const SHOWS: [GameType, string, (g: Game) => boolean][] = [
   ["maru", "正解", (g) => g.maru!.revealed],
   ["kieta", "正解", (g) => g.kieta!.revealed],
+  ["ladder", "正解", (g) => g.ladder!.revealed],
   ["hikari", "正解", (g) => g.hikari!.revealed],
   ["stroop", "正解", (g) => g.stroop!.revealed],
   ["ato", "正解", (g) => g.ato!.revealed],

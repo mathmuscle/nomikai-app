@@ -15,6 +15,7 @@ import { UmigameResult } from "./UmigamePlay";
 import { HandIcon } from "./HandIcon";
 import { KUJI_LABEL, RankGroups } from "./PartyPlay4";
 import { chickenDiff, chickenValue, kujiCardOf } from "../../shared/party4";
+import { LadderResult } from "./LadderPlay";
 import { hikariLength } from "../../shared/kioku";
 import { ClapResult, EchoResult } from "./RhythmPlay";
 import { katakanaScores } from "../../shared/katakana";
@@ -238,6 +239,8 @@ function GameResult(props: RoomProps) {
           <p className="summary">得点（一番早い正解2点・ほかの正解1点）</p>
           <WinLose {...props} scores={game.kieta.scores} />
         </>
+      ) : game.ladder ? (
+        <LadderResult {...props} />
       ) : game.hikari ? (
         <WinLose
           {...props}

@@ -9,6 +9,7 @@ import "./mahjong.css";
 import "./katakana.css";
 import "./hitokoto.css";
 import "./kioku.css";
+import "./ladder.css";
 import "./rhythm.css";
 import "./talk.css";
 import "./defuse.css";

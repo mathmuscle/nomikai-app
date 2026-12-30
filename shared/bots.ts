@@ -12,6 +12,7 @@ import { dotchiStar } from "./dotchi";
 import { hitokotoActor, hitokotoTopic } from "./hitokoto";
 import { HOI_DIRS } from "./hoi";
 import { HIKARI_COLORS, hikariDone } from "./kioku";
+import { ladderKey, ladderLetters, ladderStep, ladderWord } from "./ladder";
 import { katakanaCanJudge, katakanaSpeaker } from "./katakana";
 import { canDrawWin, canRiichi, handOf, waitsOf } from "./mahjong";
 import { bombTurn, ngAlive, ngCanCall } from "./party";
@@ -376,6 +377,20 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
     const k = g.kieta;
     if (k.revealed || k.answers[id]) return null;
     return plan(k.index, [1_200, 5_000], () => ({ type: "kietaAnswer", choice: chance(0.65) ? k.q.missing : one(k.q.choices) }), k.askAt);
+  }
+  if (g.ladder) {
+    const l = g.ladder;
+    const key = ladderKey(l, id);
+    if (l.revealed || !key || l.doneAt[key] !== undefined) return null;
+    const { goal, letters } = l.puzzles[l.index];
+    const from = ladderWord(l, key);
+    const next = ladderStep(from, goal, letters);
+    const step = `${l.index}/${l.trails[key].join()}`;
+    if (!next) return plan(step, [1_500, 4_000], () => ({ type: "ladderUndo", index: l.index, from }), l.askAt);
+    const place = [0, 1, 2].find((i) => next[i] !== from[i])!;
+    // In a team only whoever has the letter can put it in.
+    if (!ladderLetters(l, id, (p) => s.players.find((x) => x.id === p)?.connected ?? false).includes(next[place])) return null;
+    return plan(step, [4_000, 15_000], () => ({ type: "ladderChange", index: l.index, from, place, letter: next[place] }), l.askAt);
   }
   if (g.hikari) {
     const h = g.hikari;
