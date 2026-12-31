@@ -49,7 +49,16 @@ describe("1文字チェンジの問題", () => {
 });
 
 describe("1文字チェンジ 個人戦", () => {
-  it("一番早い人2点、ほかに着いた人1点", () => {
+  it("着いた順に1点ずつ減り、着けなかった人は0点", () => {
+    const l = startLadder({ mode: "solo", questions: 3 }, ["a", "b", "c", "d"], null, T, Math.random);
+    ["c", "a", "d"].forEach((id, i) => {
+      while (l.doneAt[id] === undefined) step(l, [id], id, at + i * 1_000);
+    });
+    revealLadder(l);
+    expect(l.scores).toEqual({ a: 3, b: 0, c: 4, d: 2 });
+  });
+
+  it("2人なら2点と1点。答えを2回出しても点は増えない", () => {
     const l = solo();
     while (l.doneAt.b === undefined) step(l, ["b"], "b", at);
     while (l.doneAt.a === undefined) step(l, ["a"], "a", at + 5_000);

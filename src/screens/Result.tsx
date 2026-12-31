@@ -841,7 +841,7 @@ function HiloResult(props: RoomProps) {
   const h = props.state.game!.hilo!;
   return (
     <>
-      <p className="summary">数字の流れ：{[h.history[0]?.from, ...h.history.map((x) => x.to)].filter((n) => n !== undefined).join(" → ")}</p>
+      <p className="summary">数字の流れ：{h.history.map((x, i) => (i === 0 ? `${x.from} → ${x.to}` : h.history[i - 1].to === x.from ? ` → ${x.to}` : `、新しいカード ${x.from} → ${x.to}`)).join("")}</p>
       <WinLose {...props} />
     </>
   );

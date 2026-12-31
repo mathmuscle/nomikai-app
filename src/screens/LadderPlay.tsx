@@ -263,7 +263,7 @@ export function LadderResult(props: RoomProps) {
   if (!l.teams)
     return (
       <>
-        <p className="summary">得点（一番早く着いた人2点・ほかに着いた人1点）</p>
+        <p className="summary">得点（早く着いた人ほど高い点・着けなかったら0点）</p>
         <WinLose {...props} scores={l.scores} />
       </>
     );

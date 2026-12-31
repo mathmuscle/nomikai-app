@@ -1293,7 +1293,7 @@ function applyOne(state: RoomState, playerId: string, msg: ClientMessage & { at?
       const h = g.hilo!;
       if (h.stage !== "reveal") return s;
       if (hiloOver(h)) finishRound(s, ctx);
-      else nextHiloTurn(h, ctx.now);
+      else nextHiloTurn(h, ctx.now, ctx.rand);
       return s;
     }
 

@@ -52,6 +52,22 @@ describe("ハイ＆ロー", () => {
     expect(s.game!.result).toMatchObject({ winners: ["b", "c"], losers: ["a"] });
   });
 
+  it.each([13, 1])("gives the next player a new card after %i", (end) => {
+    let s = started(["a", "b"], { game: "hilo", config: {} });
+    const h = s.game!.hilo!;
+    h.alive = ["a", "b"];
+    h.turn = "a";
+    h.current = 7;
+    h.deck = [end, 2, 5, 9];
+    s = send(s, "a", { type: "hiloGuess", guess: end === 13 ? "high" : "low" });
+    expect(s.game!.hilo!.current).toBe(end);
+    s = send(s, "a", { type: "hiloNext" });
+    expect(s.game!.hilo!).toMatchObject({ turn: "b", current: 5, deck: [2, 9] });
+    expect(hiloCards(s.game!.hilo!).map(rankOf)).toEqual([7, end, 5]);
+    s = send(s, "b", { type: "hiloGuess", guess: "low" });
+    expect(hiloCards(s.game!.hilo!).map(rankOf)).toEqual([7, end, 5, 2]);
+  });
+
   it("treats no guess at time-up as wrong", () => {
     let s = started(["a", "b"], { game: "hilo", config: {} });
     const h = s.game!.hilo!;
