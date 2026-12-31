@@ -203,7 +203,7 @@ function playPlan(s: RoomState, g: Game, id: string, ctx: BotContext): BotPlan |
   if (g.hilo) {
     const h = g.hilo;
     if (h.stage !== "guess" || h.turn !== id) return null;
-    return plan(h.round, [1_500, 4_000], () => ({ type: "hiloGuess", guess: chance(0.15) === h.current <= 50 ? "low" : "high" }));
+    return plan(h.round, [1_500, 4_000], () => ({ type: "hiloGuess", guess: chance(0.15) === h.current <= 7 ? "low" : "high" }));
   }
   if (g.kuji) {
     const k = g.kuji;

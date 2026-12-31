@@ -113,10 +113,14 @@ export function ladderSettled(l: LadderState): boolean {
   return l.teams ? done > 0 : done === Object.keys(l.trails).length;
 }
 
-/** The first to get there 2 points, everyone else who does 1. */
+/**
+ * One point fewer for each place, down to 1 for the last of all the players to get there. Fewer points than
+ * places would leave most of a big group level at the bottom, and all of them would lose.
+ */
 export function ladderPoints(l: LadderState): Record<string, number> {
   const order = Object.entries(l.doneAt).sort((a, b) => a[1] - b[1]);
-  return Object.fromEntries(order.map(([k], i) => [k, l.teams || i > 0 ? 1 : 2]));
+  const players = Object.keys(l.scores).length;
+  return Object.fromEntries(order.map(([k], i) => [k, l.teams ? 1 : players - i]));
 }
 
 export function revealLadder(l: LadderState) {

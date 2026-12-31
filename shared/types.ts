@@ -466,7 +466,7 @@ export interface HiloTurn {
   out: boolean;
 }
 export interface HiloState {
-  /** The number the player whose turn it is guesses against (the previous player's number). */
+  /** The number the player whose turn it is guesses against (the previous player's, or a new one after an A or a K). */
   current: number;
   /** Hidden from phones. */
   deck: number[];

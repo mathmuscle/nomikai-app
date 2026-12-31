@@ -213,7 +213,7 @@ function HikariRound({ state, me, send }: RoomProps) {
         {step === "tap" && (!inRound ? "みんなが押しています" : missed ? "あっ、間違い！" : finished ? "ぜんぶ正解！" : `同じ順に押して！ ${taps.length} / ${length}`)}
         {step === "reveal" && (!inRound ? "正解はこの順番" : wentOut.includes(me) ? "あなたは脱落…" : "あなたは勝ち残り！")}
       </p>
-      <div className={`hikari-pads ${canTap ? "ready" : ""} ${missed && !h.revealed ? "missed" : ""}`}>
+      <div className={`hikari-pads ${h.revealed ? "revealed" : ""} ${canTap ? "ready" : ""} ${missed && !h.revealed ? "missed" : ""}`}>
         {PANELS.slice(0, HIKARI_COLORS).map((p, i) => (
           <button
             key={i}
@@ -231,6 +231,7 @@ function HikariRound({ state, me, send }: RoomProps) {
       </div>
       {h.revealed ? (
         <div className="card hikari-answer">
+          <strong>{news}</strong>
           <div>
             <small className="note">正解</small>
             <Order panels={h.order} />
@@ -241,7 +242,6 @@ function HikariRound({ state, me, send }: RoomProps) {
               {taps.length > 0 ? <Order panels={taps} wrongAt={missed ? right : undefined} /> : <span>押せなかった</span>}
             </div>
           )}
-          <strong>{news}</strong>
         </div>
       ) : !g.participants.includes(me) ? (
         <Watching />

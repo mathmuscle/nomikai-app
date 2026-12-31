@@ -1021,7 +1021,8 @@ function DefuseSetup({ state, send }: { state: RoomProps["state"]; send: RoomPro
 }
 
 function JankenSetup({ playerCount, send }: { playerCount: number; send: RoomProps["send"] }) {
-  const [rule, setRule] = useState<"win" | "lose" | "rank">("win");
+  // 負け残り always ends with one loser.
+  const [rule, setRule] = useState<"win" | "lose" | "rank">("lose");
   const [versus, setVersus] = useState(playerCount >= OYA_FROM);
   const mustOya = playerCount > USUAL_MAX_PLAYERS;
   const oya = playerCount >= 3 && (versus || mustOya);
@@ -1035,7 +1036,7 @@ function JankenSetup({ playerCount, send }: { playerCount: number; send: RoomPro
               className={`btn small ${oya ? "selected" : ""}`}
               onClick={() => {
                 setVersus(true);
-                if (rule === "rank") setRule("win");
+                if (rule === "rank") setRule("lose");
               }}
             >
               親 対 全員
@@ -1050,11 +1051,11 @@ function JankenSetup({ playerCount, send }: { playerCount: number; send: RoomPro
       <div className="field">
         <span>ルール</span>
         <div className="row">
-          <button className={`btn small ${rule === "win" ? "selected" : ""}`} onClick={() => setRule("win")}>
-            勝ち残り
-          </button>
           <button className={`btn small ${rule === "lose" ? "selected" : ""}`} onClick={() => setRule("lose")}>
             負け残り
+          </button>
+          <button className={`btn small ${rule === "win" ? "selected" : ""}`} onClick={() => setRule("win")}>
+            勝ち残り
           </button>
           {!oya && (
             <button className={`btn small ${rule === "rank" ? "selected" : ""}`} onClick={() => setRule("rank")}>

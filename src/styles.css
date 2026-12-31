@@ -1725,11 +1725,13 @@ body:has(.shiritori-turn) #root {
 .btn.choice.right,
 .btn.choice.right:disabled {
   background: var(--mint);
+  color: var(--ink);
   opacity: 1;
 }
 .btn.choice.wrong,
 .btn.choice.wrong:disabled {
   background: var(--pink);
+  color: var(--ink);
   opacity: 1;
 }
 .quiz-answers {
@@ -1784,7 +1786,7 @@ body:has(.shiritori-turn) #root {
   font-size: 13px;
   color: var(--muted);
 }
-.btn.choice.selected:disabled {
+.btn.choice.selected:disabled:not(.right, .wrong) {
   background: var(--ink);
   color: var(--paper);
 }
@@ -2523,8 +2525,11 @@ body:has(.page.mash) #root {
   background: var(--paper-dark);
 }
 .ranking .rank.place {
+  flex: none;
+  width: auto;
+  min-width: 4.2em;
+  font-size: 18px;
   white-space: nowrap;
-  min-width: 3.2em;
 }
 .kuji-grid {
   display: grid;
@@ -4035,6 +4040,13 @@ body:has(.page.chinchiro) .abort-bar .btn.ghost {
 }
 .maru-side.wrong > .maru-mark {
   opacity: 0.35;
+}
+.maru-sides.revealed .maru-side {
+  min-height: 0;
+}
+.maru-sides.revealed .maru-side > .maru-mark {
+  min-height: 64px;
+  font-size: 40px;
 }
 .maru-side .chips,
 .maru-undecided .chips {

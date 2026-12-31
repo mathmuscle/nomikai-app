@@ -217,20 +217,8 @@ export function MaruPlay({ state, me, send }: RoomProps) {
         <span className="sticker-title">○か×か？</span>
         <strong className="secret-word">{item.q}</strong>
       </div>
-      <div className="maru-sides">
-        {side(true)}
-        {side(false)}
-      </div>
-      {undecided.length > 0 && (
-        <div className="maru-undecided">
-          <small className="note">
-            {m.revealed ? "答えなし" : "まだ選んでいない人"}
-            {big && `：${undecided.length}人`}
-          </small>
-          {!big && <div className="chips">{undecided.map(chip)}</div>}
-        </div>
-      )}
-      {m.revealed ? (
+      {/* Above the sides, so that the button at the bottom never covers it. */}
+      {m.revealed && (
         <div className={`card maru-answer ${item.a ? "yes" : "no"}`}>
           <span className="maru-mark">{item.a ? "○" : "×"}</span>
           <div>
@@ -247,7 +235,21 @@ export function MaruPlay({ state, me, send }: RoomProps) {
             <p>{item.note}</p>
           </div>
         </div>
-      ) : !inGame ? (
+      )}
+      <div className={`maru-sides ${m.revealed ? "revealed" : ""}`}>
+        {side(true)}
+        {side(false)}
+      </div>
+      {undecided.length > 0 && (
+        <div className="maru-undecided">
+          <small className="note">
+            {m.revealed ? "答えなし" : "まだ選んでいない人"}
+            {big && `：${undecided.length}人`}
+          </small>
+          {!big && <div className="chips">{undecided.map(chip)}</div>}
+        </div>
+      )}
+      {m.revealed ? null : !inGame ? (
         <Watching />
       ) : canAnswer ? (
         <p className="summary">時間内なら何度でも選び直せます</p>

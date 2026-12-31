@@ -471,7 +471,7 @@ export function YamanotePlay({ state, send }: RoomProps) {
             </button>
           ))}
         </div>
-        <button className="btn primary big" disabled={losers.length === 0} onClick={() => send({ type: "yamanoteResult", losers })}>
+        <button className={`btn primary big ${losers.length ? "stay" : ""}`} disabled={losers.length === 0} onClick={() => send({ type: "yamanoteResult", losers })}>
           {losers.length === 0 ? "負けた人を選んでね" : "この結果で決定"}
         </button>
         <button className="btn ghost" onClick={() => setPicking(false)}>
@@ -533,7 +533,7 @@ export function YubiPlay({ state, send }: RoomProps) {
           </div>
         ))}
       </div>
-      <button className="btn primary big" disabled={winners.length + losers.length === 0} onClick={() => send({ type: "yubiResult", winners, losers })}>
+      <button className={`btn primary big ${winners.length + losers.length ? "stay" : ""}`} disabled={winners.length + losers.length === 0} onClick={() => send({ type: "yubiResult", winners, losers })}>
         {winners.length + losers.length === 0 ? "勝ち負けを選んでね" : "この結果で決定"}
       </button>
     </main>

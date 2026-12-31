@@ -77,6 +77,8 @@ export function HiloPlay({ state, me, send }: RoomProps) {
   const stillIn = h.alive.filter((id) => !isOut(id));
   const over = stillIn.length < h.alive.length;
   const before = h.history[h.round - 2];
+  // After an A or a K the guess is against a new card, not the one the player before drew.
+  const carried = before?.to === (guessing ? h.current : last.from);
   useTimeUp(left, guessing, send);
 
   useEffect(() => {
@@ -95,9 +97,9 @@ export function HiloPlay({ state, me, send }: RoomProps) {
       <div className={`turn-banner ${mine ? "mine" : ""}`}>{mine ? "あなたの番！" : `${nameOf(state, h.turn)} さんの番`}</div>
       <div className={`card hilo-card ${open ? (last.out ? "bad" : "good") : ""}`}>
         <div className="hilo-table">
-          <HiloCard key={`from${h.round}`} label={before ? `${nameOf(state, before.playerId)} さん` : "最初のカード"} card={cards[h.round - 1]} up named className={before ? "moved" : ""} />
+          <HiloCard key={`from${h.round}`} label={carried ? `${nameOf(state, before.playerId)} さん` : before ? "新しいカード" : "最初のカード"} card={cards.at(guessing ? -1 : -2)!} up named className={carried ? "moved" : ""} />
           <span className={`hilo-guess ${!guessing && !last.guess ? "late" : ""}`}>{guessing ? "▶" : last.guess ? HILO_GUESS[last.guess] : "時間切れ"}</span>
-          <HiloCard key={`to${h.round}`} label="次のカード" card={cards[h.round] ?? null} up={!guessing} named={open} />
+          <HiloCard key={`to${h.round}`} label="次のカード" card={guessing ? null : cards.at(-1)!} up={!guessing} named={open} />
         </div>
         <span className={open ? "hilo-num small" : "mash-label"} aria-live="polite">
           {guessing ? "次は上？下？（1〜13）" : open ? (last.out ? "はずれ！" : "セーフ！") : "めくります…"}
@@ -117,7 +119,7 @@ export function HiloPlay({ state, me, send }: RoomProps) {
           ) : !g.participants.includes(me) ? (
             <Watching />
           ) : null}
-          <p className="hint">残り{left}秒。時間内に選ばないと負けです。前と同じ数字は出ません。</p>
+          <p className="hint">残り{left}秒。時間内に選ばないと負けです。前と同じ数字は出ません。{before && !carried && `前の人が${before.to === 1 ? "A" : "K"}だったので、新しいカードで始めます。`}</p>
         </>
       ) : (
         open &&

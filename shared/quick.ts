@@ -12,7 +12,7 @@ import type { GameSpec, GameType } from "./types";
 /** Only what differs from the fallbacks in room.ts. */
 const CONFIG: Partial<Record<GameType, (players: number) => object>> = {
   kuji: () => ({ hits: 1, misses: 1 }),
-  janken: (n) => ({ rule: "win", oya: n >= OYA_FROM }),
+  janken: (n) => ({ rule: "lose", oya: n >= OYA_FROM }),
   hoi: (n) => ({ laps: hoiLapsFor(n) }),
   dotchi: (n) => ({ rounds: dotchiRoundsFor(n) }),
   dareno: (n) => ({ rounds: darenoRoundsFor(n) }),

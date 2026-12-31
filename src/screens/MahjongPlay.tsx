@@ -441,7 +441,7 @@ function RoundEnd({ state, me, send }: RoomProps) {
         ))}
       </ul>
       {state.game!.participants.includes(me) ? (
-        <button className="btn primary big" onClick={() => send({ type: "mahjongNext" })}>
+        <button className="btn primary big stay" onClick={() => send({ type: "mahjongNext" })}>
           {last ? "結果発表へ" : `次へ（${m.round + 2}/${roundsOf(m)}回目）`}
         </button>
       ) : (

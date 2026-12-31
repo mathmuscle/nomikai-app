@@ -39,15 +39,17 @@ function newDeck(rand: Rand): number[] {
   );
 }
 
+/** Takes a middle-ish card, one that leaves the guess open. */
+function drawMiddle(deck: number[]): number | undefined {
+  const i = deck.findIndex((n) => n >= 4 && n <= 10);
+  return i < 0 ? undefined : deck.splice(i, 1)[0];
+}
+
 /** Players take turns. Each guesses whether the next number is higher or lower than the previous one. */
 export function startHilo(players: string[], now: number, rand: Rand): HiloState {
   const order = [...players];
   const deck = newDeck(rand);
-  // Start from a middle-ish card so the first guess isn't obvious.
-  let first = deck.findIndex((n) => n >= 4 && n <= 10);
-  if (first < 0) first = 0;
-  const [current] = deck.splice(first, 1);
-  return { current, deck, round: 1, alive: order, turn: order[0] ?? "", stage: "guess", endsAt: now + HILO_SECONDS * 1000, history: [], outRound: {} };
+  return { current: drawMiddle(deck)!, deck, round: 1, alive: order, turn: order[0] ?? "", stage: "guess", endsAt: now + HILO_SECONDS * 1000, history: [], outRound: {} };
 }
 
 /** Draws the next number (never the same as the previous one) for the player whose turn it is. Wrong (or no guess) is out. */
@@ -69,11 +71,17 @@ export function resolveHilo(h: HiloState, guess: HiloGuess | null, rand: Rand) {
 }
 
 /**
- * The first card and every card drawn since, with suits ("S7"). Only numbers are dealt, so the suit is
+ * Every card put down so far in order, with suits ("S7"): the first one, those drawn, and those laid after an A or a K. Only numbers are dealt, so the suit is
  * picked here: the same on every phone, and no card comes up twice before its four suits are used.
  */
 export function hiloCards(h: Pick<HiloState, "current" | "history">): string[] {
-  const numbers = h.history.length ? [h.history[0].from, ...h.history.map((t) => t.to)] : [h.current];
+  const numbers: number[] = [];
+  const lay = (n: number) => numbers.at(-1) !== n && numbers.push(n);
+  for (const t of h.history) {
+    lay(t.from);
+    lay(t.to);
+  }
+  lay(h.current);
   const seen: Record<number, number> = {};
   return numbers.map((n) => {
     const nth = seen[n] ?? 0;
@@ -87,8 +95,16 @@ export function hiloOver(h: HiloState): boolean {
   return Object.keys(h.outRound).length > 0 || h.round >= HILO_MAX_TURNS;
 }
 
-/** The next player's turn. */
-export function nextHiloTurn(h: HiloState, now: number) {
+/** The next player's turn. After an A or a K they could not guess wrong, so they get a new card. */
+export function nextHiloTurn(h: HiloState, now: number, rand: Rand) {
+  if (h.current === 1 || h.current === 13) {
+    let card = drawMiddle(h.deck);
+    if (card === undefined) {
+      h.deck = newDeck(rand);
+      card = drawMiddle(h.deck)!;
+    }
+    h.current = card;
+  }
   h.turn = h.alive[(h.alive.indexOf(h.turn) + 1) % h.alive.length];
   h.round++;
   h.stage = "guess";

@@ -112,7 +112,7 @@ export function NumberPlay({ state, me, send }: RoomProps) {
       </ol>
       <p className="label">小さい（1）</p>
       <p className="hint">誰のスマホからでも並べ替えられます。みんなで話して決めよう。</p>
-      <button className="btn primary big" onClick={() => send({ type: "numberSubmit" })}>
+      <button className="btn primary big stay" onClick={() => send({ type: "numberSubmit" })}>
         この順番で決定
       </button>
     </main>

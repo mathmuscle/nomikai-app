@@ -86,6 +86,10 @@
   max-width: 330px;
   margin: 0 auto;
 }
+/* The answer and who dropped out must fit above the button. */
+.hikari-pads.revealed {
+  max-width: 190px;
+}
 .hikari-pad {
   aspect-ratio: 1.08;
   padding: 0;
