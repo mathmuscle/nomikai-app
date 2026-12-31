@@ -561,15 +561,24 @@ function WolfResult(props: RoomProps) {
       <h3 className={`outcome-banner ${wolfWon ? "wolf" : "citizen"}`}>{wolfWon ? "ウルフの勝ち" : "市民の勝ち"}</h3>
       <p className="summary">{why}</p>
       <WinLose {...props} />
-      <div className="word-reveal">
+      <div className={`word-reveal ${w.config.topics === 3 ? "three" : ""}`}>
         <div className="card">
           <small>市民のお題</small>
           <strong>{w.majorityWord}</strong>
         </div>
-        <div className="card wolf-word">
-          <small>ウルフのお題</small>
-          <strong>{w.minorityWord}</strong>
-        </div>
+        {w.config.topics === 3 ? (
+          w.wolves.map((id) => (
+            <div key={id} className="card wolf-word">
+              <small>ウルフ {nameOf(state, id)}</small>
+              <strong>{w.words[id]}</strong>
+            </div>
+          ))
+        ) : (
+          <div className="card wolf-word">
+            <small>ウルフのお題</small>
+            <strong>{w.minorityWord}</strong>
+          </div>
+        )}
       </div>
       <p className="summary">ウルフ：{w.wolves.map((id) => nameOf(state, id)).join("、")}</p>
     </>

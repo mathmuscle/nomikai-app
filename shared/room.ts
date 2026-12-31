@@ -47,7 +47,8 @@ import {
   SURVEY_QUESTION_CHOICES,
   tallyWolf,
   WOLF_MIN,
-  WOLF_MINUTE_CHOICES,
+  WOLF_THREE_MIN,
+  wolfConfig,
 } from "./party";
 import {
   KATAKANA_MIN,
@@ -2929,7 +2930,7 @@ function buildGame(spec: GameSpec): Game {
   if (spec.game === "bomb")
     return { ...solo, type: "bomb", bomb: { config: { tiles: choose(spec.config.tiles, BOMB_TILE_CHOICES, 16) }, order: [], bomb: null, opened: [] } };
   if (spec.game === "wordwolf")
-    return { ...solo, type: "wordwolf", wordwolf: { ...startWolf({ talkMinutes: choose(spec.config.talkMinutes, WOLF_MINUTE_CHOICES, 3) }, [], 0, () => 0) } };
+    return { ...solo, type: "wordwolf", wordwolf: { ...startWolf(wolfConfig(spec.config), [], 0, () => 0) } };
   if (spec.game === "ngword")
     return { ...withMode, type: "ngword", ngword: { config: ngConfig(spec.config), words: {}, out: [], endsAt: 0 } };
   if (spec.game === "survey")
@@ -3068,6 +3069,7 @@ function checkPlayers(s: RoomState, g: Game, joined: string[]) {
   // With this many hands all three kinds nearly always come out, so it would be あいこ forever.
   if (g.janken && !g.janken.config.oya && joined.length > USUAL_MAX_PLAYERS)
     throw new RoomError(`${USUAL_MAX_PLAYERS + 1}人以上のジャンケン大会は「親 対 全員」で遊べます`);
+  if (g.wordwolf?.config.topics === 3 && joined.length < WOLF_THREE_MIN) throw new RoomError(`お題3つは参加者が${WOLF_THREE_MIN}人以上必要です`);
   if (g.ngword?.config.mode === "secret" && joined.length < NG_SECRET_MIN) throw new RoomError(`「チームは秘密」は参加者が${NG_SECRET_MIN}人以上必要です`);
   if (g.config.mode === "team") {
     const teamOf = (id: string): Team | null => findPlayer(s, id).team;

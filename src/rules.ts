@@ -342,6 +342,13 @@ const NG_RULES: Record<NgMode, string> = {
   secret: "チームは始まるときにランダムで決まり、自分がどちらかだけわかります。自分以外の全員のNGワードが見えるので、普通に話して言わせよう。言った人を見つけたら、誰でも「アウト」を押せます。アウトになった人は、その場でチームが公開されます。「何チーム？」と聞くのも、ウソをつくのもOK。先に全員アウトになったチームの負け。時間切れなら、残っている人の割合が多いチームの勝ち。",
 };
 
+const WOLF_THREE_RULES =
+  "お題は3つ。ほとんどの人は同じお題で、2人だけ違うお題の人（ウルフ）がいます。ウルフどうしもお題が違います。話し合って、ウルフのどちらか1人を投票で当てれば市民の勝ち。ウルフ以外を選んだときと、同票だったときはウルフの勝ち。見つかっても、ウルフのどちらかがみんなのお題を当てれば、ウルフ2人の逆転勝ち。4人以上で遊べます。";
+
+export function wolfRules(topics: number | undefined): string {
+  return topics === 3 ? WOLF_THREE_RULES : RULES.wordwolf;
+}
+
 export function ngRules(mode: NgMode | undefined): string {
   return NG_RULES[mode ?? "solo"];
 }
@@ -432,6 +439,8 @@ function rulesText(spec: GameSpec, players: number): string {
     case "numtouch":
     case "ladder":
       return teamGameRules(spec.game, spec.config.mode);
+    case "wordwolf":
+      return wolfRules(spec.config.topics);
     case "ngword":
       return ngRules(spec.config.mode);
     case "gesture":
@@ -679,6 +688,8 @@ function gameRules(id: string): RuleSection[] {
     case "numtouch":
     case "ladder":
       return [section("個人戦", teamGameRules(id, "solo")), section("チーム戦", teamGameRules(id, "team"))];
+    case "wordwolf":
+      return [section("お題2つ", wolfRules(2)), section("お題3つ", wolfRules(3))];
     case "ngword":
       return [section("個人戦", ngRules("solo")), section("チーム戦（チームを公開）", ngRules("team")), section("チーム戦（チームは秘密）", ngRules("secret"))];
     case "gesture":

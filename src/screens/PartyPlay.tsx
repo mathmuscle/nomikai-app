@@ -106,7 +106,8 @@ export function WolfPlay({ state, me, send }: RoomProps) {
         </div>
         {wordCard}
         {!playing && <Watching />}
-        <p className="hint">お題について話そう。1人だけ（7人以上なら2人）違うお題の「ウルフ」がいます。自分がウルフかもしれません。見つかっても、みんなのお題を当てれば逆転勝ちです。</p>
+        <p className="hint">{w.config.topics === 3 ? "お題は3つ。違うお題の「ウルフ」が2人いて、ウルフどうしもお題が違います。" : "お題について話そう。1人だけ（7人以上なら2人）違うお題の「ウルフ」がいます。"}
+          自分がウルフかもしれません。見つかっても、みんなのお題を当てれば逆転勝ちです。</p>
         {playing &&
           (left === 0 ? (
             <button className="btn primary big" onClick={() => send({ type: "wolfStartVote" })}>
@@ -162,6 +163,7 @@ export function WolfPlay({ state, me, send }: RoomProps) {
     <main className="page wolf">
       <h2 className="page-title result-banner">ウルフ発見！</h2>
       <p className="summary">{w.votedOut ? nameOf(state, w.votedOut) : ""} さんはウルフでした</p>
+      {w.wolves.length > 1 && <p className="summary">ウルフは {w.wolves.map((id) => nameOf(state, id)).join(" さんと ")} さん</p>}
       {amWolf ? (
         <form
           className="card guess-form"

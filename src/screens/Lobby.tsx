@@ -10,7 +10,7 @@ import { fitName, nameProblem } from "../../shared/name";
 import { joinedPlayers, OMAKASE_MS } from "../../shared/room";
 import { SOLO_CODE } from "../../shared/solo";
 import { MINUTES_MAX, MINUTES_MIN } from "../../shared/shiritori";
-import { BOMB_TILE_CHOICES, NG_MINUTE_CHOICES, NG_MODES, NG_SECRET_MIN, SURVEY_QUESTION_CHOICES, WOLF_MINUTE_CHOICES } from "../../shared/party";
+import { BOMB_TILE_CHOICES, NG_MINUTE_CHOICES, NG_MODES, NG_SECRET_MIN, SURVEY_QUESTION_CHOICES, WOLF_MINUTE_CHOICES, WOLF_THREE_MIN, WOLF_TOPIC_CHOICES } from "../../shared/party";
 import { MASH_SECOND_CHOICES, MATCH_ROUND_CHOICES, TEL_SECOND_CHOICES } from "../../shared/party3";
 import { ECHO_ROUND_CHOICES, ECHO_ROUNDS } from "../../shared/rhythm";
 import { KATAKANA_SECOND_CHOICES, katakanaSecondsFor } from "../../shared/katakana";
@@ -29,7 +29,7 @@ import { HITOKOTO_ROUND_CHOICES, hitokotoRoundsFor } from "../../shared/hitokoto
 import { HOI_LAP_CHOICES, hoiLapsFor } from "../../shared/hoi";
 import { DAIFUGO_RULE_KEYS, daifugoRules } from "../../shared/daifugo";
 import { HANDS_MAX, MAHJONG_LAP_CHOICES, mahjongConfig, shareHands } from "../../shared/mahjong";
-import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, gestureScoreRule, katakanaScoreRule, hitokotoScoreRule, jankenRules, kujiRules, MAHJONG_BASICS, MAHJONG_LAPS, MAHJONG_OPTIONS, NG_MODE_NAMES, ngRules, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules, teamGameRules } from "../rules";
+import { DAIFUGO_RULE_GROUPS, DAIFUGO_RULES, daifugoRulesOn, defuseRules, gestureScoreRule, katakanaScoreRule, hitokotoScoreRule, jankenRules, kujiRules, MAHJONG_BASICS, MAHJONG_LAPS, MAHJONG_OPTIONS, NG_MODE_NAMES, ngRules, wolfRules, pittariRules, RULES, scoreRule, skRules, shiritoriRules, stackRules, TIMING_TEAM_RULE, UMIGAME_LENGTHS, umigameRules, teamGameRules } from "../rules";
 import { SeatLink, useShuffling } from "./Seating";
 import { useSavedIds } from "../SavedGames";
 import { GameSearch, GameTags } from "../GameSearch";
@@ -502,13 +502,7 @@ function GameCard(props: {
           onStart={(tiles) => props.send({ type: "selectGame", game: "bomb", config: { tiles } })}
         />
       )}
-      {open && game.id === "wordwolf" && (
-        <ChoiceSetup
-          label="話し合う時間" choices={WOLF_MINUTE_CHOICES} initial={3} suffix="分"
-          hint={RULES.wordwolf}
-          onStart={(talkMinutes) => props.send({ type: "selectGame", game: "wordwolf", config: { talkMinutes } })}
-        />
-      )}
+      {open && game.id === "wordwolf" && <WolfSetup state={props.state} send={props.send} />}
       {open && game.id === "ngword" && (
         <NgSetup state={props.state} send={props.send} />
       )}
@@ -1261,6 +1255,38 @@ function SkSetup(props: { game: SkType; state: RoomProps["state"]; send: RoomPro
         </div>
       )}
     </ModeChoiceSetup>
+  );
+}
+
+function WolfSetup({ state, send }: { state: RoomProps["state"]; send: RoomProps["send"] }) {
+  const [talkMinutes, setTalkMinutes] = useState(3);
+  const [topics, setTopics] = useState(2);
+  const problem = topics === 3 && joinedPlayers(state).length < WOLF_THREE_MIN ? `お題3つは${WOLF_THREE_MIN}人以上で遊べます` : null;
+  return (
+    <div className="setup">
+      <div className="field">
+        <span>話し合う時間</span>
+        <div className="row">
+          {WOLF_MINUTE_CHOICES.map((c) => (
+            <button key={c} className={`btn small ${talkMinutes === c ? "selected" : ""}`} onClick={() => setTalkMinutes(c)}>
+              {c}分
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="field">
+        <span>お題の数</span>
+        <div className="row">
+          {WOLF_TOPIC_CHOICES.map((c) => (
+            <button key={c} className={`btn small ${topics === c ? "selected" : ""}`} onClick={() => setTopics(c)}>
+              {c}つ
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="hint">{wolfRules(topics)}</p>
+      <StartButton problem={problem} onClick={() => send({ type: "selectGame", game: "wordwolf", config: { talkMinutes, topics } })} />
+    </div>
   );
 }
 
