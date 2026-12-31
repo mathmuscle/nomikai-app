@@ -1545,6 +1545,9 @@ body:has(.shiritori-turn) #root {
   font-size: 22px;
   word-break: break-all;
 }
+.word-reveal.three .card:first-child {
+  grid-column: 1 / -1;
+}
 .word-reveal .wolf-word {
   background: var(--coral);
 }

@@ -46,9 +46,13 @@ export function judgeBomb(b: BombState) {
 
 export const WOLF_MIN = 3;
 export const WOLF_MINUTE_CHOICES = [2, 3, 5];
+export const WOLF_TOPIC_CHOICES = [2, 3];
+/** With three words. Two wolves and at least two people who share a word. */
+export const WOLF_THREE_MIN = 4;
 
 /**
- * A game uses any two words of one group. Two kinds of groups, about equally likely:
+ * A game uses any two words of one group, or with 3 topics all three words of a group of the first kind.
+ * Two kinds of groups, about equally likely:
  * - three different kinds of things that share one trait (in the comment), so the talk overlaps
  *   but your own word doesn't give the other away
  * - classic pairs of similar things (いぬ/ねこ)
@@ -118,15 +122,21 @@ export const WOLF_GROUPS: string[][] = [
   ["キャンプ", "バーベキュー"],
 ];
 
+export function wolfConfig(config: WolfConfig): WolfConfig {
+  return { talkMinutes: choose(config.talkMinutes, WOLF_MINUTE_CHOICES, 3), topics: choose(config.topics ?? 2, WOLF_TOPIC_CHOICES, 2) };
+}
+
 export function startWolf(config: WolfConfig, players: string[], now: number, rand: Rand, seen?: Seen): WolfState {
-  const talkMinutes = choose(config.talkMinutes, WOLF_MINUTE_CHOICES, 3);
-  const group = pickFresh(WOLF_GROUPS, rand, seen);
-  const [majorityWord, minorityWord] = shuffle(group, rand);
-  const wolves = shuffle(players, rand).slice(0, players.length >= 7 ? 2 : 1);
+  const { talkMinutes, topics } = wolfConfig(config);
+  const three = topics === 3;
+  // `seen` holds positions in WOLF_GROUPS, so the pairs are skipped here.
+  const group = pickFresh(WOLF_GROUPS, rand, seen, three ? (g) => g.length < 3 : undefined);
+  const [majorityWord, minorityWord, thirdWord] = shuffle(group, rand);
+  const wolves = shuffle(players, rand).slice(0, three || players.length >= 7 ? 2 : 1);
   const words: Record<string, string> = {};
-  for (const id of players) words[id] = wolves.includes(id) ? minorityWord : majorityWord;
+  for (const id of players) words[id] = !wolves.includes(id) ? majorityWord : three && id === wolves[1] ? thirdWord : minorityWord;
   return {
-    config: { talkMinutes },
+    config: { talkMinutes, topics },
     stage: "talk",
     words,
     wolves,

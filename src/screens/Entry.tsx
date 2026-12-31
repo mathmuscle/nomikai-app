@@ -103,7 +103,7 @@ export function gameSummary(spec: GameSpec): string {
     case "bomb":
       return `${spec.config.tiles}マス`;
     case "wordwolf":
-      return `話し合い${spec.config.talkMinutes}分`;
+      return `話し合い${spec.config.talkMinutes}分／お題${spec.config.topics ?? 2}つ`;
     case "ngword":
       return `制限時間${spec.config.minutes}分／${NG_MODE_NAMES[spec.config.mode ?? "solo"]}`;
     case "survey":

@@ -80,6 +80,42 @@ describe("ワードウルフ", () => {
     expect(s.game!.wordwolf!.wolves).toHaveLength(2);
   });
 
+  it("with three topics, two wolves have a word each and everyone else shares one", () => {
+    const trios = WOLF_GROUPS.filter((g) => g.length === 3).length;
+    let seen: number[] = [];
+    for (let i = 0; i < trios; i++) {
+      const w = startWolf({ talkMinutes: 3, topics: 3 }, names, 0, Math.random, seen);
+      expect(w.wolves).toHaveLength(2);
+      const [x, y] = w.wolves.map((id) => w.words[id]);
+      expect(new Set([x, y, w.majorityWord]).size).toBe(3);
+      expect(names.filter((id) => w.words[id] === w.majorityWord)).toHaveLength(2);
+      const at = WOLF_GROUPS.findIndex((g) => g.length === 3 && [x, y, w.majorityWord].every((t) => g.includes(t!)));
+      expect(at).toBeGreaterThanOrEqual(0);
+      expect(seen).not.toContain(at); // every trio comes up before one repeats
+      seen = [...seen, at];
+    }
+  });
+
+  it("with three topics, keeps the setting, hides the words, and either wolf can turn it around", () => {
+    let s = started(names, { game: "wordwolf", config: { talkMinutes: 3, topics: 3 } });
+    const w = s.game!.wordwolf!;
+    expect(w.config.topics).toBe(3);
+    const [first, second] = w.wolves;
+    const v = publicView(s, first).game!.wordwolf!;
+    expect(Object.values(v.words).filter((x) => x !== null)).toEqual([w.words[first]]);
+    expect(v.wolves).toEqual([]);
+    s = send(s, "a", { type: "wolfStartVote" });
+    for (const id of names) s = send(s, id, { type: "wolfVote", target: id === first ? second : first });
+    expect(s.game!.wordwolf!.stage).toBe("guess");
+    s = send(s, second, { type: "wolfGuess", word: w.majorityWord! });
+    expect(s.game!.result!.winners.sort()).toEqual([first, second].sort());
+    expect(publicView(s, "a").game!.wordwolf!.words).toEqual(w.words);
+  });
+
+  it("three topics need four players", () => {
+    expect(() => started(["a", "b", "c"], { game: "wordwolf", config: { talkMinutes: 3, topics: 3 } })).toThrow("4人以上");
+  });
+
   it("citizens win when they catch the wolf and the guess is wrong", () => {
     let s = started(names, { game: "wordwolf", config: { talkMinutes: 3 } });
     const wolf = s.game!.wordwolf!.wolves[0];

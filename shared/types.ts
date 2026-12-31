@@ -93,6 +93,8 @@ export interface BombState {
 // ---- ワードウルフ ----
 export interface WolfConfig {
   talkMinutes: number;
+  /** How many different words are dealt. 2 (when missing): the wolves share one. 3: two wolves, each with their own. */
+  topics?: number;
 }
 export type WolfStage = "talk" | "vote" | "guess" | "done";
 export interface WolfState {
@@ -103,6 +105,7 @@ export interface WolfState {
   /** Wolf ids. Hidden until the end. */
   wolves: string[];
   majorityWord: string | null;
+  /** The wolves' word. With three words, the first wolf's; `words` has them all. */
   minorityWord: string | null;
   talkEndsAt: number;
   votes: Record<string, string>;
